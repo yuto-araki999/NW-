@@ -1,0 +1,11 @@
+const L=require('./lib');
+(async()=>{ const {b,p,errs}=await L.start('/home/claude/sda/test/sda_test.html');
+  await p.evaluate(()=>window.__E(`(function(){ const T={id:"t_isis",name:"t",build:function(B){ B.dev("l3switch","a","A",100,100); B.dev("l3switch","b","B",300,100); B.dev("l3switch","c","C",500,100);
+    B.links([["a","GigabitEthernet1/0/1","b","GigabitEthernet1/0/1"],["b","GigabitEthernet1/0/2","c","GigabitEthernet1/0/1"]]); }}; TEMPLATES.push(T); openTemplate("t_isis"); })()`));
+  const base=(h,lo,net)=>['','enable','configure terminal','hostname '+h,'ip routing','interface Loopback0','ip address '+lo+' 255.255.255.255','ip router isis','exit','router isis','net '+net,'is-type level-2-only','metric-style wide','domain-password Lab#Isis2026','exit'];
+  console.log(await L.run(p,'a',[...base('A','10.0.0.1','49.0000.0100.0000.0001.00'),'interface GigabitEthernet1/0/1','no switchport','ip address 10.1.0.0 255.255.255.254','ip router isis','isis network point-to-point','no shutdown','end']).then(x=>x.split('\n').filter(l=>/%|Invalid|Incomplete/.test(l)).join('\n')||'a ok'));
+  console.log(await L.run(p,'b',[...base('B','10.0.0.2','49.0000.0100.0000.0002.00'),'interface GigabitEthernet1/0/1','no switchport','ip address 10.1.0.1 255.255.255.254','ip router isis','isis network point-to-point','no shutdown','interface GigabitEthernet1/0/2','no switchport','ip address 10.1.0.2 255.255.255.254','ip router isis','isis network point-to-point','no shutdown','exit','ip route 0.0.0.0 0.0.0.0 Null0','router isis','default-information originate','end']).then(x=>x.split('\n').filter(l=>/%|Invalid|Incomplete/.test(l)).join('\n')||'b ok'));
+  console.log(await L.run(p,'c',[...base('C','10.0.0.3','49.0000.0100.0000.0003.00'),'interface GigabitEthernet1/0/1','no switchport','ip address 10.1.0.3 255.255.255.254','ip router isis','isis network point-to-point','no shutdown','end']).then(x=>x.split('\n').filter(l=>/%|Invalid|Incomplete/.test(l)).join('\n')||'c ok'));
+  console.log(await L.run(p,'a',['','show isis neighbors','show ip route isis','ping 10.0.0.3 source Loopback0','show running-config | section isis']));
+  console.log(await L.run(p,'c',['','configure terminal','router isis','domain-password WRONG','end','show isis neighbors','show clns neighbors']));
+  console.log('errors',errs.slice(0,5)); await b.close(); })();

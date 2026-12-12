@@ -1,0 +1,6 @@
+inst = json.loads(h.js("JSON.stringify(axAsgBy(App.net,'web-asg').insts.map(i=>i.id))"))
+print(inst)
+P('ADMIN',['echo $DNS $TG','aws ec2 terminate-instances --instance-ids %s --query "TerminatingInstances[0].CurrentState.Name" --output text' % inst[0],'for i in 1 2 3 4; do curl -s -m 3 http://$DNS/; done',"aws elbv2 describe-target-health --target-group-arn $TG --query 'TargetHealthDescriptions[].[Target.Id,TargetHealth.State,TargetHealth.Reason]' --output text"])
+h.js("(function(){ const G=axAsgBy(App.net,'web-asg'); G.insts.forEach(i=>i.t-=120000); axAsgTick(App.net); return 1; })()")
+h.js("new Promise(r=>setTimeout(r,1500))")
+P('ADMIN',["aws autoscaling describe-scaling-activities --auto-scaling-group-name web-asg --max-items 2 --query 'Activities[].[Description,Cause]' --output text","aws autoscaling describe-auto-scaling-groups --auto-scaling-group-names web-asg --query 'AutoScalingGroups[0].Instances[].[InstanceId,AvailabilityZone,LifecycleState,HealthStatus]' --output text","aws elbv2 describe-target-health --target-group-arn $TG --query 'TargetHealthDescriptions[].[Target.Id,TargetHealth.State]' --output text",'for i in 1 2 3 4; do curl -s -m 3 http://$DNS/; done'])

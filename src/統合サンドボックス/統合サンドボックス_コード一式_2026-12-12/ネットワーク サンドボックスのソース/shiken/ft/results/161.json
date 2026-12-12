@@ -1,0 +1,22 @@
+{
+ "no": 161,
+ "rows": [
+  {
+   "label": "マネージャーの停止と再送",
+   "proc": "JP1IM1 で /etc/opt/jp1base/jbs_stop → WEB01 で jevsend（Warning）→ WEB01 の統合トレースログ（/var/opt/hitachi/HNTRLib2/spool/hntr21.log）→ JP1IM1 で jbs_start・jco_start → jcoevtreport",
+   "expect": "止めている間は WEB01 のトレースログに「転送できませんでした（転送先 jp1im1）…あとで再送します」。JP1IM1 を起動すると数秒で再送され、jcoevtreport にそのイベントが出る（トレースログに「再送しました」）",
+   "ok": true,
+   "out": "[root@jp1im1 ~]# /etc/opt/jp1base/jbs_stop\nJP1/IM - Manager と JP1/Base を停止しました。[root@web01 ~]# jevsend -i 101 -m 'disk usage 90% (manager down)' -e SEVERITY=Warning[root@web01 ~]# tail -1 /var/opt/hitachi/HNTRLib2/spool/hntr21.log\n0001 2026/11/29 10:35:35.852 JP1/Base  転送できませんでした（転送先 jp1im1）：接続を拒否されました（相手の JP1 が停止）。あとで再送します[root@jp1im1 ~]# /etc/opt/jp1base/jbs_start\nJP1/Base を起動しました。\n[root@jp1im1 ~]# /etc/opt/jp1cons/jco_start\nJP1/IM - Manager を起動しました。[root@jp1im1 ~]# jcoevtreport | grep -v ^通番 | grep -E 'manager down'\n5,00000101,Warning,,2026-11-29 10:35:35,2026-11-29 10:35:40,web01,未対処,,\"disk usage 90% (manager down)\"[root@web01 ~]# tail -1 /var/opt/hitachi/HNTRLib2/spool/hntr21.log\n0002 2026/11/29 10:35:40.453 JP1/Base  再送しました（転送先 jp1im1、ID 00000101）",
+   "note": ""
+  },
+  {
+   "label": "エージェント 1 台の停止",
+   "proc": "WEB02 の電源を切る → WEB01・AP01 で jevsend（Error）→ jcoevtreport → WEB02 の電源を戻し、jbsrt_get と jevsend",
+   "expect": "WEB01・AP01 のイベントはそのまま届く（ほかのサーバーに影響しない）。WEB02 は起動後も上位（jp1im1）を覚えていて、イベントが届く",
+   "ok": true,
+   "out": "[root@web01 ~]# jevsend -i 102 -m 'web01 error while web02 down' -e SEVERITY=ErrorPS C:\\Users\\Administrator> jevsend -i 103 -m 'ap01 error while web02 down' -e SEVERITY=Error[root@jp1im1 ~]# jcoevtreport | grep -v ^通番 | grep -E 'while web02 down'\n6,00000102,Error,,2026-11-29 10:35:42,2026-11-29 10:35:42,web01,未対処,,\"web01 error while web02 down\"\n7,00000103,Error,,2026-11-29 10:35:42,2026-11-29 10:35:42,ap01,未対処,,\"ap01 error while web02 down\"[root@web02 ~]# jbsrt_get\n[jp1im1]\nweb02\n[root@web02 ~]# jevsend -i 102 -m 'web02 is back' -e SEVERITY=Error[root@jp1im1 ~]# jcoevtreport | grep -v ^通番 | grep -E 'web02 is back'\n8,00000102,Error,,2026-11-29 10:35:46,2026-11-29 10:35:46,web02,未対処,,\"web02 is back\"",
+   "note": ""
+  }
+ ],
+ "at": "2026-11-29 10:35"
+}

@@ -1,0 +1,13 @@
+ep = ns['ep']
+pri = h.js("(function(){ const I=axRdsBy(App.net,'minato-db'); return App.net.dev(I.nodes.pri).label+'/'+App.net.dev(I.nodes.sby).label; })()"); print(pri)
+power(h, pri.split('/')[0], False)
+h.js("(axRdsTick(App.net),1)")
+P('web1',['getent hosts '+ep,"mysql -h %s -u admin -p'Minato#DB2026' appdb -e 'SELECT item FROM orders'" % ep])
+P('ADMIN',["aws rds describe-db-instances --db-instance-identifier minato-db --query 'DBInstances[0].[AvailabilityZone,SecondaryAvailabilityZone,DBInstanceStatus]' --output text","aws rds describe-events --source-identifier minato-db --source-type db-instance --max-items 3 --query 'Events[].Message' --output text"])
+power(h, pri.split('/')[0], True)
+h.js("(axRdsTick(App.net),1)")
+P('ADMIN',["aws rds describe-db-instances --db-instance-identifier minato-db --query 'DBInstances[0].[AvailabilityZone,SecondaryAvailabilityZone,DBInstanceStatus]' --output text"])
+P('web1',["mysql -h %s -u admin -p'Minato#DB2026' appdb -e 'DELETE FROM orders; SELECT count(*) FROM orders'" % ep])
+P('ADMIN',['aws rds restore-db-instance-from-db-snapshot --db-instance-identifier minato-db-restore --db-snapshot-identifier minato-db-snap1 --db-subnet-group-name minato-db-subnets --vpc-security-group-ids $(aws rds describe-db-instances --db-instance-identifier minato-db --query "DBInstances[0].VpcSecurityGroups[0].VpcSecurityGroupId" --output text) --query DBInstance.DBInstanceStatus --output text; echo rc=$?','aws rds wait db-instance-available --db-instance-identifier minato-db-restore; echo rc=$?','aws rds describe-db-instances --db-instance-identifier minato-db-restore --query "DBInstances[0].Endpoint.Address" --output text'])
+rep = h.js("(function(){ const I=axRdsBy(App.net,'minato-db-restore'); return I? (I.endpoint||I.ep||JSON.stringify(Object.keys(I))):'none'; })()"); print(rep)
+P('web1',["mysql -h $(aws rds describe-db-instances --db-instance-identifier minato-db-restore --query 'DBInstances[0].Endpoint.Address' --output text 2>/dev/null || echo x) -u admin -p'Minato#DB2026' appdb -e 'SELECT item FROM orders'; echo rc=$?"])

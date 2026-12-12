@@ -1,0 +1,22 @@
+{
+ "no": 195,
+ "rows": [
+  {
+   "label": "スイッチ 1 台の停止（ACC1）",
+   "proc": "ACC1 の電源を切る → AUTO1 で ./collect.py・echo $? → 電源を戻して ./collect.py",
+   "expect": "ACC1 だけ NG  NetmikoTimeoutException になり、CORE・ACC2 は OK のまま最後まで進む（成功 2 台・失敗 2 台、終了コード 1）。戻すと ACC1 も OK",
+   "ok": true,
+   "out": "[root@auto1 ~]# cd /root/netauto\n[root@auto1 netauto]# ./collect.py\nnetadmin のパスワード: \n--- CORE (10.196.99.1)\nOK  C9300-24T 17.6.4 -> backups/CORE_20261206.cfg\n--- ACC1 (10.196.99.11)\nNG  NetmikoTimeoutException\n--- ACC2 (10.196.99.12)\nOK  C9200L-24T-4G 17.6.4 -> backups/ACC2_20261206.cfg\n--- ACC3 (10.196.99.13)\nNG  NetmikoTimeoutException\n\n成功 2 台・失敗 2 台 ['ACC1', 'ACC3']\n[root@auto1 netauto]# echo $?\n1[root@auto1 netauto]# ./collect.py\nnetadmin のパスワード: \n--- CORE (10.196.99.1)\nOK  C9300-24T 17.6.4 -> backups/CORE_20261206.cfg\n--- ACC1 (10.196.99.11)\nOK  C9200L-24T-4G 17.6.4 -> backups/ACC1_20261206.cfg\n--- ACC2 (10.196.99.12)\nOK  C9200L-24T-4G 17.6.4 -> backups/ACC2_20261206.cfg\n--- ACC3 (10.196.99.13)\nNG  NetmikoTimeoutException\n\n成功 3 台・失敗 1 台 ['ACC3']",
+   "note": ""
+  },
+  {
+   "label": "ACC2 への上り（CORE Gi1/0/3）の切断",
+   "proc": "CORE で Gi1/0/3 を shutdown → ./collect.py → no shutdown → ./collect.py",
+   "expect": "ACC2 の管理アドレスに届かず ACC2 だけ NG  NetmikoTimeoutException（ほかは OK）。戻すと ACC2 も OK",
+   "ok": true,
+   "out": "[root@auto1 netauto]# ./collect.py\nnetadmin のパスワード: \n--- CORE (10.196.99.1)\nOK  C9300-24T 17.6.4 -> backups/CORE_20261206.cfg\n--- ACC1 (10.196.99.11)\nOK  C9200L-24T-4G 17.6.4 -> backups/ACC1_20261206.cfg\n--- ACC2 (10.196.99.12)\nNG  NetmikoTimeoutException\n--- ACC3 (10.196.99.13)\nNG  NetmikoTimeoutException\n\n成功 2 台・失敗 2 台 ['ACC2', 'ACC3'][root@auto1 netauto]# ./collect.py\nnetadmin のパスワード: \n--- CORE (10.196.99.1)\nOK  C9300-24T 17.6.4 -> backups/CORE_20261206.cfg\n--- ACC1 (10.196.99.11)\nOK  C9200L-24T-4G 17.6.4 -> backups/ACC1_20261206.cfg\n--- ACC2 (10.196.99.12)\nOK  C9200L-24T-4G 17.6.4 -> backups/ACC2_20261206.cfg\n--- ACC3 (10.196.99.13)\nNG  NetmikoTimeoutException\n\n成功 3 台・失敗 1 台 ['ACC3']",
+   "note": ""
+  }
+ ],
+ "at": "2026-12-06 18:15"
+}

@@ -1,0 +1,22 @@
+{
+ "no": 190,
+ "rows": [
+  {
+   "label": "公開サーバーの停止",
+   "proc": "DMZ-WEB の電源を切る → EXT-CL から curl http://203.0.113.10/、CL1 から curl http://198.51.100.10/ → 電源を戻す",
+   "expect": "公開サイトだけ見えなくなる（タイムアウト）。社内からインターネットは変わらない。戻すと表示される",
+   "ok": true,
+   "out": "[root@ext-cl ~]# curl -m 3 http://203.0.113.10/\ncurl: (28) Failed to connect to 203.0.113.10 port 80 after 2500 ms: Connection timed out[root@cl1 ~]# curl http://198.51.100.10/\n<h1>EXT-WEB (internet)</h1>[root@ext-cl ~]# curl http://203.0.113.10/\n<h1>DMZ-WEB www.minato.example</h1>",
+   "note": ""
+  },
+  {
+   "label": "コミットしていない変更と再起動",
+   "proc": "PA1 の設定モードで allow-web-in を無効（コミットしない）→ EXT-CL から curl → PA1 を再起動 → curl・show running security-policy",
+   "expect": "コミットしていない変更は効かない（公開サイトは見えたまま）。再起動すると候補の変更は消え、コミット済みの設定で動く",
+   "ok": true,
+   "out": "[root@ext-cl ~]# curl http://203.0.113.10/\n<h1>DMZ-WEB www.minato.example</h1>[root@ext-cl ~]# curl http://203.0.113.10/\n<h1>DMZ-WEB www.minato.example</h1>admin@PA1> show running security-policy\n\"allow-out; index: 1\" {\n        from trust;\n        source 10.190.10.0/24;\n        source-region none;\n        to untrust;\n        destination any;\n        destination-region none;\n        user any;\n        category any;\n        application/service [ web-browsing/tcp/any/80 ssl/tcp/any/443 dns/udp/any/53 dns/tcp/any/53 ping/icmp/any/any ];\n        action allow;\n        icmp-unreachable: no\n        terminal yes;\n}\n\n\"allow-web-in; index: 2\" {\n        from untrust;\n        source any;\n        source-region none;\n        to dmz;\n        destination web-public;\n        destination-region none;\n        user any;\n        category any;\n        application/service [ web-browsing/tcp/any/80 ];\n        action allow;\n        icmp-unreachable: no\n        terminal yes;\n}\n\n\"allow-admin-ssh; index: 3\" {\n        from trust;\n        source 10.190.10.0/24;\n        source-region none;\n        to dmz;\n        destination web-dmz;\n        destination-region none;\n        user any;\n        category any;\n        application/service [ ssh/tcp/any/22 ];\n        action allow;\n        icmp-unreachable: no\n        terminal yes;\n}\n\n\"deny-dmz-to-trust; index: 4\" {\n        from dmz;\n        source any;\n        source-region none;\n        to trust;\n        destination any;\n        destination-region none;\n        user any;\n        category any;\n        application/service 0:any/any/any/any;\n        action deny;\n        icmp-unreachable: no\n        terminal yes;\n}\n",
+   "note": ""
+  }
+ ],
+ "at": "2026-12-06 09:02"
+}

@@ -1,0 +1,4 @@
+P('web1',['curl -s -m 5 -o /dev/null -w "%{http_code}\\n" http://198.51.100.2/; echo rc=$?','aws sts get-caller-identity --query Arn --output text; echo rc=$?','curl -s -m 5 -o /dev/null -w "%{http_code}\\n" https://sts.ap-northeast-1.amazonaws.com/; echo rc=$?'])
+P('ADMIN',['NATA=$(aws ec2 describe-nat-gateways --filter Name=tag:Name,Values=nat-a --query NatGateways[0].NatGatewayId --output text)','aws ec2 delete-nat-gateway --nat-gateway-id $NATA --query NatGatewayId --output text','aws ec2 wait nat-gateway-deleted --nat-gateway-ids $NATA; echo rc=$?'])
+P('web1',['aws sts get-caller-identity --query Arn --output text; echo rc=$?','curl -s -m 5 -o /dev/null -w "%{http_code}\\n" https://sts.ap-northeast-1.amazonaws.com/; echo rc=$?','curl -s -m 5 -o /dev/null -w "%{http_code}\\n" https://s3.ap-northeast-1.amazonaws.com/; echo rc=$?'])
+P('web2',['aws sts get-caller-identity --query Arn --output text; echo rc=$?'])

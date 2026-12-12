@@ -1,0 +1,22 @@
+{
+ "no": 112,
+ "rows": [
+  {
+   "label": "Pod を消す",
+   "proc": "K8S-CP で kubectl -n shop delete pod ＜shop-web の 1 つ＞ → kubectl -n shop get pods",
+   "expect": "deleted のあとすぐ新しい Pod（AGE が数秒）ができ、shop-web の数は変わらない（ReplicaSet が数を保つ）",
+   "ok": true,
+   "out": "root@k8s-cp:~# kubectl -n shop get pods\nNAME                        READY   STATUS    RESTARTS   AGE\nshop-web-5894fc9c59-8hsdf   1/1     Running   0          13d\nshop-web-5894fc9c59-jsjq4   1/1     Running   0          13d\nhello-cf32ddffcf-rbf7r      1/1     Running   0          13d\nshop-web-5894fc9c59-kqnft   1/1     Running   0          13d\nshop-web-5894fc9c59-d6ms6   1/1     Running   0          13d\nshop-web-5894fc9c59-4dwx2   1/1     Running   0          13d\nhello-cf32ddffcf-rtkcr      1/1     Running   0          13droot@k8s-cp:~# kubectl -n shop delete pod shop-web-5894fc9c59-8hsdf\npod \"shop-web-5894fc9c59-8hsdf\" deleted\nroot@k8s-cp:~# kubectl -n shop get pods\nNAME                        READY   STATUS    RESTARTS   AGE\nshop-web-5894fc9c59-jsjq4   1/1     Running   0          13d\nhello-cf32ddffcf-rbf7r      1/1     Running   0          13d\nshop-web-5894fc9c59-kqnft   1/1     Running   0          13d\nshop-web-5894fc9c59-d6ms6   1/1     Running   0          13d\nshop-web-5894fc9c59-4dwx2   1/1     Running   0          13d\nhello-cf32ddffcf-rtkcr      1/1     Running   0          13d\nshop-web-5894fc9c59-hrbkb   1/1     Running   0          1s",
+   "note": ""
+  },
+  {
+   "label": "ワーカー ノードの電源断",
+   "proc": "K8S-W1 の電源を切る → K8S-CP で kubectl get nodes と get pods -o wide → CL01 で curl http://10.112.10.12:30080/ と .11 → 電源を戻して get nodes",
+   "expect": "k8s-w1 が NotReady、Pod は k8s-cp・k8s-w2 で動き続ける（作り直された分は AGE が新しい）。.12:30080 は Minato Shop、止まった .11 はタイムアウト（rc=28。NodePort は生きているノードの IP で使う）。戻すと Ready",
+   "ok": true,
+   "out": "root@k8s-cp:~# kubectl get nodes\nNAME     STATUS     ROLES                  AGE   VERSION\nk8s-cp   Ready      control-plane,master   13d   v1.31.3+k3s1\nk8s-w1   NotReady   <none>                 13d   v1.31.3+k3s1\nk8s-w2   Ready      <none>                 13d   v1.31.3+k3s1\nroot@k8s-cp:~# kubectl -n shop get pods -o wide\nNAME                        READY   STATUS    RESTARTS   AGE   IP           NODE     NOMINATED NODE   READINESS GATES\nshop-web-5894fc9c59-jsjq4   1/1     Running   0          13d   10.42.0.6    k8s-cp   <none>           <none>\nshop-web-5894fc9c59-kqnft   1/1     Running   0          13d   10.42.0.12   k8s-cp   <none>           <none>\nshop-web-5894fc9c59-4dwx2   1/1     Running   0          13d   10.42.0.15   k8s-cp   <none>           <none>\nshop-web-5894fc9c59-hrbkb   1/1     Running   0          1s    10.42.2.17   k8s-w2   <none>           <none>\nshop-web-5894fc9c59-7chw5   1/1     Running   0          1s    10.42.2.18   k8s-w2   <none>           <none>\nhello-cf32ddffcf-bp5xg      1/1     Running   0          1s    10.42.2.19   k8s-w2   <none>           <none>\nhello-cf32ddffcf-lzsx8      1/1     Running   0          1s    10.42.2.20   k8s-w2   <none>           <none>[root@cl01 ~]# curl -s -m 3 http://10.112.10.12:30080/ | head -1; echo rc=$?\n<h1>Minato Shop (k3s)</h1>\nrc=0\n[root@cl01 ~]# curl -s -m 3 http://10.112.10.11:30080/ ; echo rc=$?\nrc=28root@k8s-cp:~# kubectl get nodes\nNAME     STATUS   ROLES                  AGE   VERSION\nk8s-cp   Ready    control-plane,master   13d   v1.31.3+k3s1\nk8s-w1   Ready    <none>                 13d   v1.31.3+k3s1\nk8s-w2   Ready    <none>                 13d   v1.31.3+k3s1",
+   "note": ""
+  }
+ ],
+ "at": "2026-11-28 12:11"
+}

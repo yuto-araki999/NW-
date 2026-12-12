@@ -1,0 +1,22 @@
+{
+ "no": 148,
+ "rows": [
+  {
+   "label": "Web サーバー 1 台の停止（EFS は残る）",
+   "proc": "ADMIN で web1 を stop-instances → bastion から curl http://（web2）/shared/hello.html、web2 で shared に w2.html を書く → web1 を起動して df と cat",
+   "expect": "web1 が止まっても web2 は共有のファイルを出し続け、書き込みもできる（EFS は AZ に依存しないリージョンのサービス）。起動した web1 は fstab で自動でマウントし、止まっていた間に web2 が書いた w2.html が見える",
+   "ok": true,
+   "out": "[root@admin ~]# aws ec2 stop-instances --instance-ids $W1 --query \"StoppingInstances[0].CurrentState.Name\" --output text\nstopping\n[root@admin ~]# aws ec2 wait instance-stopped --instance-ids $W1; echo rc=$?\nrc=0[root@ip-10-139-1-11 ~]# curl -s -m 5 http://10.139.12.10/shared/hello.html\n<h1>shared by web1</h1>[root@ip-10-139-12-10 ~]# echo \"<h1>written by web2</h1>\" > /var/www/html/shared/w2.html; echo rc=$?\nrc=0[root@admin ~]# aws ec2 start-instances --instance-ids $W1 --query \"StartingInstances[0].CurrentState.Name\" --output text\npending\n[root@admin ~]# aws ec2 wait instance-running --instance-ids $W1; echo rc=$?\nrc=0[root@ip-10-139-11-10 ~]# df -h /var/www/html/shared | tail -1\n127.0.0.1:/     8.0E     0  8.0E   0% /var/www/html/shared\n[root@ip-10-139-11-10 ~]# cat /var/www/html/shared/w2.html\n<h1>written by web2</h1>",
+   "note": ""
+  },
+  {
+   "label": "1a のマウントターゲットの削除",
+   "proc": "ADMIN で 1a のマウントターゲットを delete-mount-target → web1 で umount してから mount -a、web2 で cat → マウントターゲットを作り直して web1 で mount -a",
+   "expect": "web1 は Failed to resolve \"fs-….efs.ap-northeast-1.amazonaws.com\"（その AZ にマウントターゲットがない）で rc=32、web2 は 1c のマウントターゲットを使うので影響なし。作り直すと rc=0 でマウントでき、hello.html が読める（マウントターゲットは AZ ごとに必要）",
+   "ok": true,
+   "out": "[root@admin ~]# MTA=$(aws efs describe-mount-targets --file-system-id fs-0246467ad2364661a --query \"MountTargets[?AvailabilityZoneName=='ap-northeast-1a'].MountTargetId\" --output text)\n[root@admin ~]# aws efs delete-mount-target --mount-target-id $MTA; echo rc=$?\nrc=0\n[root@admin ~]# aws efs describe-mount-targets --file-system-id fs-0246467ad2364661a --query 'MountTargets[].AvailabilityZoneName' --output text\nap-northeast-1c[root@ip-10-139-11-10 ~]# umount /var/www/html/shared; mount -a; echo rc=$?\nFailed to resolve \"fs-0246467ad2364661a.efs.ap-northeast-1.amazonaws.com\" - check that your file system ID is correct, and ensure that the VPC has an EFS mount target for this file system ID.\nSee https://docs.aws.amazon.com/console/efs/mount-dns-name for more detail.\nAttempting to lookup mount target ip address using botocore. Failed to import necessary dependency botocore, please install botocore first.\nrc=32[root@ip-10-139-12-10 ~]# cat /var/www/html/shared/hello.html\n<h1>shared by web1</h1>[root@admin ~]# aws efs create-mount-target --file-system-id fs-0246467ad2364661a --subnet-id $RA --security-groups $ESG --query LifeCycleState --output text\ncreating[root@ip-10-139-11-10 ~]# mount -a; echo rc=$?\nrc=0\n[root@ip-10-139-11-10 ~]# cat /var/www/html/shared/hello.html\n<h1>shared by web1</h1>",
+   "note": ""
+  }
+ ],
+ "at": "2026-11-28 12:38"
+}

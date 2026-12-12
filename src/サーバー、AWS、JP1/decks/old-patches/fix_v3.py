@@ -1,0 +1,20 @@
+p='v3.js'; s=open(p).read()
+def rep(a,b):
+    global s
+    assert a in s, a[:80]
+    s=s.replace(a,b)
+rep('{ t: "ハイパーバイザー導入", d: "BIOS設定→ESXi等のインストール", color: "accent1" },','{ t: "ESXi等の導入", d: "BIOS設定→ハイパーバイザーのインストール", color: "accent1" },')
+rep('["管理（ESXi・vCenter）", "99", "192.168.99.0/24", "vmk0", "vmnic0 / vmnic1"],','["管理", "99", "192.168.99.0/24", "vmk0", "vmnic0・1"],')
+rep('["vMotion", "98", "192.168.98.0/24", "vmk1", "vmnic0 / vmnic1"],','["vMotion", "98", "192.168.98.0/24", "vmk1", "vmnic0・1"],')
+rep('["iSCSI", "97", "192.168.97.0/24", "vmk2 / vmk3", "vmnic2 / vmnic3"],','["iSCSI", "97", "192.168.97.0/24", "vmk2・3", "vmnic2・3"],')
+rep('["VM：Web", "10", "192.168.10.0/24", "ポートグループ", "vmnic2 / vmnic3"],','["VM：Web", "10", "192.168.10.0/24", "PG", "vmnic2・3"],')
+rep('["VM：DB", "20", "192.168.20.0/24", "ポートグループ", "vmnic2 / vmnic3"],','["VM：DB", "20", "192.168.20.0/24", "PG", "vmnic2・3"],')
+rep('], { x: 0.6, y: 1.85, w: 7.6, colW: [2.1, 0.8, 1.9, 1.3, 1.5], size: 13, rowH: 0.55 });','], { x: 0.6, y: 1.85, w: 7.6, colW: [1.7, 0.8, 2.2, 1.2, 1.7], size: 13, rowH: 0.52 });')
+rep('["スナップショット / バックアップ", "作業前のみ / 日次", "作業前のみ（短時間）/ 日次＋DB側", "スナップショットは残さない"],','["スナップ／バックアップ", "作業前のみ / 日次", "作業前のみ / 日次＋DB側", "スナップショットは残さない"],')
+rep('["ディスク", "40GB シン", "OS 40GB シン ＋ データ 500GB・ログ 100GB シック", "DBは用途ごとに分ける"],','["ディスク", "40GB シン", "OS 40GB＋データ500GB＋ログ100GB", "DBは用途ごとに分ける"],')
+rep('["ゲストOS", "Rocky Linux 9", "Rocky Linux 9", "VMの設定でも正しく選ぶ（既定のデバイスが変わる）"],','["ゲストOS", "Rocky Linux 9", "Rocky Linux 9", "正しく選ぶ（既定のデバイスが変わる）"],')
+rep('], { x: 0.6, y: 1.85, w: 12.13, colW: [2.7, 2.6, 3.6, 3.23], size: 13, rowH: 0.5, boldFirst: true });\n\n  s = D.slide("VMの作成からOSインストールまで"','], { x: 0.6, y: 1.85, w: 12.13, colW: [2.6, 2.5, 3.7, 3.33], size: 13, rowH: 0.47, boldFirst: true });\n\n  s = D.slide("VMの作成からOSインストールまで"')
+rep('{ t: "OSインストール", d: "Webコンソールで物理編③と同じ手順", color: "accent2" },','{ t: "OS導入", d: "Webコンソールで物理編③と同じ手順", color: "accent2" },')
+rep('{ t: "メンテナンスモード", d: "VMが他ホストへ自動で退避（vMotion）", color: "accent1" },','{ t: "保守モード", d: "メンテナンスモードでVMが他ホストへ自動退避", color: "accent1" },')
+rep('{ icon: "FaServer", title: "B：ミニPC・中古サーバー＋Proxmox",','{ icon: "FaServer", title: "B：ミニPC＋Proxmox",')
+open(p,'w').write(s); print('ok')

@@ -1,0 +1,22 @@
+{
+ "no": 128,
+ "rows": [
+  {
+   "label": "稼働ノードの電源断",
+   "proc": "NODE1（webgroup が動いている）の電源を切る → NODE2 で pcs status、CL01 で curl → NODE1 を戻す",
+   "expect": "NODE2 で OFFLINE: [ node1.minato.local ]、VIP・WEB が Started node2、CL01 に served by node2。戻すと Online に 2 台",
+   "ok": true,
+   "out": "[root@node2 ~]# pcs status | grep -E \"OFFLINE|Online\"\n  * Online: [ node2.minato.local ]\n  * OFFLINE: [ node1.minato.local ]\n[root@node2 ~]# pcs status resources\n  * Resource Group: webgroup:\n    * VIP\t(ocf:heartbeat:IPaddr2):\t Started node2.minato.local\n    * WEB\t(ocf:heartbeat:apache):\t Started node2.minato.local[root@cl01 ~]# curl -s http://www.minato.local/\n<h1>MINATO Web</h1>\n<p>served by node2</p>[root@node2 ~]# pcs status | grep -E \"Online\"\n  * Online: [ node1.minato.local node2.minato.local ]",
+   "note": ""
+  },
+  {
+   "label": "待機ノードの電源断",
+   "proc": "待機側のノード（NODE1）の電源を切る → 動いている側で pcs status resources、CL01 で curl → 電源を戻す",
+   "expect": "リソースは node2 のまま動き続け、CL01 の curl に served by node2（2Node のクォーラムなので 1 台でも止まらない）",
+   "ok": true,
+   "out": "[root@node1 ~]# pcs status resources\n  * Resource Group: webgroup:\n    * VIP\t(ocf:heartbeat:IPaddr2):\t Started node2.minato.local\n    * WEB\t(ocf:heartbeat:apache):\t Started node2.minato.local[root@node2 ~]# pcs status resources\n  * Resource Group: webgroup:\n    * VIP\t(ocf:heartbeat:IPaddr2):\t Started node2.minato.local\n    * WEB\t(ocf:heartbeat:apache):\t Started node2.minato.local[root@cl01 ~]# curl -s http://www.minato.local/\n<h1>MINATO Web</h1>\n<p>served by node2</p>",
+   "note": ""
+  }
+ ],
+ "at": "2026-11-28 12:05"
+}

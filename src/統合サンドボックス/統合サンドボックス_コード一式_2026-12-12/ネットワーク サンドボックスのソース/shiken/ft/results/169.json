@@ -1,0 +1,38 @@
+{
+ "no": 169,
+ "rows": [
+  {
+   "label": "JP1IM1 の停止中のイベント",
+   "proc": "JP1IM1 で jbs_stop → WEB01 で jevsend -i 150（Error）→ jbs_start・jco_start → jcoevtreport",
+   "expect": "再開後、WEB01 の JP1/Base が再送して届く（forward-limit の 86400 秒のうちなら）",
+   "ok": true,
+   "out": "[root@jp1im1 ~]# /etc/opt/jp1base/jbs_stop\nJP1/IM - Manager と JP1/Base を停止しました。[root@web01 ~]# jevsend -i 150 -m 'event while manager is down' -e SEVERITY=Error[root@jp1im1 ~]# /etc/opt/jp1base/jbs_start\nJP1/Base を起動しました。\n[root@jp1im1 ~]# /etc/opt/jp1cons/jco_start\nJP1/IM - Manager を起動しました。[root@jp1im1 ~]# jcoevtreport | grep -v ^通番 | grep -E '00000150'\n7,00000150,Error,,2026-11-29 10:40:50,2026-11-29 10:40:56,web01,未対処,,\"event while manager is down\"",
+   "note": ""
+  },
+  {
+   "label": "WEB01 の停止と夜間バッチ",
+   "proc": "WEB01 の電源を切った状態で NIGHTLY が動く → ajsshow -R・ajsagtshow -a WEB01 → WEB02 の /opt/batch/report.log",
+   "expect": "WEB01 は CONNECT Uc で飛ばされ、REPORT は WEB02 で動いて NIGHTLY は正常終了（report.log に daily report on web02）",
+   "ok": true,
+   "out": "[root@ajs01 ~]# ajsshow -F AJSROOT1 -R /MINATO/NIGHTLY\nユニット名                              実行ID   開始日時            終了日時            状態          戻り値\n/MINATO/NIGHTLY                         @A103    2026/11/29 10:40:59 2026/11/29 10:41:04 正常終了          \n/MINATO/NIGHTLY/DBBKUP                  @A103    2026/11/29 10:40:59 2026/11/29 10:40:59 正常終了          0\n/MINATO/NIGHTLY/REPORT                  @A103    2026/11/29 10:40:59 2026/11/29 10:41:04 正常終了          0\n/MINATO/NIGHTLY                         @A104    2026/11/30 02:00:00                     開始時刻待ち\n[root@ajs01 ~]# ajsagtshow -a WEB01\nAGENT       WEB01\nHOST        web01\nJOBLMT      00:00-00:00=5\nSTATUS      Ef\nCONNECT     Uc（相手に届きません（web01:20242/tcp））\nJOB         0（実行中）[root@web02 ~]# tail -1 /opt/batch/report.log\n2026-11-29 10:40:59 daily report on web02",
+   "note": ""
+  },
+  {
+   "label": "PFM01 の停止と再開",
+   "proc": "PFM01 で jpcspm stop -key all → start → jpctool service list -id \"UA*\"",
+   "expect": "UA1web01・UA1web02・UA1db01 がつながりなおして Active",
+   "ok": true,
+   "out": "[root@pfm01 ~]# jpcspm stop -key all\nName Server（PN1001）を停止しました\nMaster Manager（PM1001）を停止しました\nMaster Store（PS1001）を停止しました\nCorrelator（PE1001）を停止しました\nTrap Generator（PC1pfm01）を停止しました\nAction Handler（PH1pfm01）を停止しました\nStatus Server（PT1pfm01）を停止しました[root@pfm01 ~]# jpcspm start -key all\nName Server（PN1001）を起動しました\nMaster Manager（PM1001）を起動しました\nMaster Store（PS1001）を起動しました\nCorrelator（PE1001）を起動しました\nTrap Generator（PC1pfm01）を起動しました\nAction Handler（PH1pfm01）を起動しました\nStatus Server（PT1pfm01）を起動しました[root@pfm01 ~]# jpctool service list -id \"UA*\"\nHost Name  ServiceID         Service Name      PID    Port   Status\n---------  ----------------  ----------------  -----  -----  --------\ndb01       UA1db01           Agent Collector   2370          Active\nweb01      UA1web01          Agent Collector   2846          Active\nweb02      UA1web02          Agent Collector   1700          Active",
+   "note": ""
+  },
+  {
+   "label": "GW-RT の停止",
+   "proc": "GW-RT の電源を切る → 35 秒ほど待って JP1IM1 の jcoevtreport → 戻す",
+   "expect": "NNMi が GW-RT の NodeDown を見つけ、JP1IM1 に 00004100 Critical（GW-RT）。戻すと 00004101 Information",
+   "ok": true,
+   "out": "[root@jp1im1 ~]# jcoevtreport | grep -v ^通番 | grep -E 'GW-RT'\n12,00004100,Critical,,2026-11-29 10:41:51,2026-11-29 10:41:51,nnmi1,未対処,,\"[NodeDown] GW-RT：ノードがダウンしています（10.169.10.1 が ICMP に応答しません。隣接するデバイスは応答しています）\"[root@jp1im1 ~]# jcoevtreport | grep -v ^通番 | grep -E 'GW-RT'\n12,00004100,Critical,,2026-11-29 10:41:51,2026-11-29 10:41:51,nnmi1,対処済み,,\"[NodeDown] GW-RT：ノードがダウンしています（10.169.10.1 が ICMP に応答しません。隣接するデバイスは応答しています）\"\n16,00004101,Information,,2026-11-29 10:42:21,2026-11-29 10:42:21,nnmi1,未対処,,\"NNMi インシデントが解決済みになりました：NodeDown（GW-RT）\"",
+   "note": ""
+  }
+ ],
+ "at": "2026-11-29 10:42"
+}

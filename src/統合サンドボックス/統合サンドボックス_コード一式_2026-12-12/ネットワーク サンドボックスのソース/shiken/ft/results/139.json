@@ -1,0 +1,30 @@
+{
+ "no": 139,
+ "rows": [
+  {
+   "label": "NAT ゲートウェイ（1a）の障害",
+   "proc": "ADMIN で nat-a を delete-nat-gateway → private-rt-a の 0.0.0.0/0 の State → web1・web2 で aws sts get-caller-identity、web1 で curl https://s3.ap-northeast-1.amazonaws.com/ → 同じ EIP（nat-a-eip）で public-a に NAT を作り直し、replace-route",
+   "expect": "private-rt-a の 0.0.0.0/0 が blackhole になり、web1 は Could not connect to the endpoint URL（rc=255。STS などインターネット側の API に出られない）。S3 はゲートウェイ エンドポイント経由なので 200 のまま、web2 は nat-c を使うので影響なし（NAT を AZ ごとに置いた効果）。作り直して replace-route すると web1 も assumed-role/web-role/… に戻る",
+   "ok": true,
+   "out": "[root@admin ~]# NATA=$(aws ec2 describe-nat-gateways --filter Name=tag:Name,Values=nat-a --query NatGateways[0].NatGatewayId --output text)\n[root@admin ~]# aws ec2 delete-nat-gateway --nat-gateway-id $NATA --query NatGatewayId --output text\nnat-029d7fac02ad7fc53\n[root@admin ~]# aws ec2 wait nat-gateway-deleted --nat-gateway-ids $NATA; echo rc=$?\nrc=0\n[root@admin ~]# aws ec2 describe-route-tables --filters Name=tag:Name,Values=private-rt-a --query \"RouteTables[0].Routes[?DestinationCidrBlock=='0.0.0.0/0'].State\" --output text\nblackhole[root@ip-10-139-11-10 ~]# aws sts get-caller-identity --query Arn --output text; echo rc=$?\n\nCould not connect to the endpoint URL: \"https://sts.ap-northeast-1.amazonaws.com/\"\nrc=255\n[root@ip-10-139-11-10 ~]# curl -s -m 5 -o /dev/null -w \"%{http_code}\\n\" https://s3.ap-northeast-1.amazonaws.com/\n200[root@ip-10-139-12-10 ~]# aws sts get-caller-identity --query Arn --output text; echo rc=$?\narn:aws:sts::123456789012:assumed-role/web-role/i-0fa7c8dfcfb7c8f8f\nrc=0[root@admin ~]# PUBA=$(aws ec2 describe-subnets --filters Name=tag:Name,Values=public-a --query Subnets[0].SubnetId --output text)\n[root@admin ~]# EIPA=$(aws ec2 describe-addresses --filters Name=tag:Name,Values=nat-a-eip --query Addresses[0].AllocationId --output text)\n[root@admin ~]# NATA=$(aws ec2 create-nat-gateway --subnet-id $PUBA --allocation-id $EIPA --tag-specifications \"ResourceType=natgateway,Tags=[{Key=Name,Value=nat-a}]\" --query NatGateway.NatGatewayId --output text)\n[root@admin ~]# aws ec2 wait nat-gateway-available --nat-gateway-ids $NATA; echo rc=$?\nrc=0\n[root@admin ~]# RTA=$(aws ec2 describe-route-tables --filters Name=tag:Name,Values=private-rt-a --query RouteTables[0].RouteTableId --output text)\n[root@admin ~]# aws ec2 replace-route --route-table-id $RTA --destination-cidr-block 0.0.0.0/0 --nat-gateway-id $NATA; echo rc=$?\nrc=0[root@ip-10-139-11-10 ~]# aws sts get-caller-identity --query Arn --output text; echo rc=$?\narn:aws:sts::123456789012:assumed-role/web-role/i-0f600e420f700e5b3\nrc=0",
+   "note": ""
+  },
+  {
+   "label": "踏み台の停止と起動",
+   "proc": "ADMIN で bastion を stop-instances → wait instance-stopped → start-instances → wait instance-running → パブリック IP を確かめて ssh",
+   "expect": "起動し直してもパブリック IP は同じ（Elastic IP を関連付けてあるので変わらない）で、ssh でそのまま入れる",
+   "ok": true,
+   "out": "[root@admin ~]# BID=$(aws ec2 describe-instances --filters Name=tag:Name,Values=bastion --query Reservations[0].Instances[0].InstanceId --output text)\n[root@admin ~]# aws ec2 describe-instances --instance-ids $BID --query 'Reservations[0].Instances[0].PublicIpAddress' --output text\n52.68.74.34\n[root@admin ~]# aws ec2 stop-instances --instance-ids $BID --output text >/dev/null\n[root@admin ~]# aws ec2 wait instance-stopped --instance-ids $BID; echo rc=$?\nrc=0\n[root@admin ~]# aws ec2 start-instances --instance-ids $BID --output text >/dev/null\n[root@admin ~]# aws ec2 wait instance-running --instance-ids $BID; echo rc=$?\nrc=0\n[root@admin ~]# aws ec2 describe-instances --instance-ids $BID --query 'Reservations[0].Instances[0].[State.Name,PublicIpAddress]' --output text\nrunning\t52.68.74.34[root@admin ~]# ssh -i minato-key.pem ec2-user@52.68.74.34 hostname\nip-10-139-1-11.ap-northeast-1.compute.internal",
+   "note": ""
+  },
+  {
+   "label": "Web サーバーの再起動",
+   "proc": "web1 で reboot → 起動したら systemctl is-active httpd → bastion から curl http://10.139.11.10/",
+   "expect": "httpd は自動で起動し（ユーザーデータで enable 済み）、ip-10-139-11-10 ap-northeast-1a を返す",
+   "ok": true,
+   "out": "[root@ip-10-139-11-10 ~]# systemctl is-active httpd\nactive[root@ip-10-139-1-11 ~]# curl -s http://10.139.11.10/\nip-10-139-11-10 ap-northeast-1a",
+   "note": ""
+  }
+ ],
+ "at": "2026-11-28 12:38"
+}

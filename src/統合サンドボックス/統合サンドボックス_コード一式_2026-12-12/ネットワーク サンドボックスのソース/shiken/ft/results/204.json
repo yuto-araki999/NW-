@@ -1,0 +1,22 @@
+{
+ "no": 204,
+ "rows": [
+  {
+   "label": "バックエンドの VM の停止（vm-web2）",
+   "proc": "vm-web2 を停止（割り当て解除）→ curl を繰り返す → 開始 → curl を繰り返す",
+   "expect": "止めている間は正常性プローブで外れて vm-web1 だけが返る（つながらない接続はない）。開始すると両方に戻る",
+   "ok": true,
+   "out": "[root@admin ~]# az vm deallocate -g rg-odai204 -n vm-web2\n[root@admin ~]# sleep 1\n[root@admin ~]# for i in 1 2 3 4; do curl -s http://$LB/; done | sort -u\nvm-web1[root@admin ~]# az vm start -g rg-odai204 -n vm-web2\n[root@admin ~]# sleep 2\n[root@admin ~]# for i in 1 2 3 4 5 6 7 8; do curl -s http://$LB/; done | sort -u\nvm-web1\nvm-web2",
+   "note": ""
+  },
+  {
+   "label": "NAT ゲートウェイの関連付けを外す",
+   "proc": "snet-web から NAT ゲートウェイを外す → vm-web1 で apt update・ADMIN から LB に curl → 関連付けを戻す → apt update",
+   "expect": "外すと VM からの送信（apt）がタイムアウト（負荷分散規則のアウトバウンド SNAT も無効のため）。ロード バランサー経由の受信の Web は影響なし。戻すと apt が成功",
+   "ok": true,
+   "out": "[root@admin ~]# az network vnet subnet update -g rg-odai204 --vnet-name vnet-odai204 -n snet-web --nat-gateway \"\" -o none\n[root@admin ~]# az vm run-command invoke -g rg-odai204 -n vm-web1 --command-id RunShellScript --scripts 'apt-get update 2>&1 | tail -1' --query 'value[0].message' -o tsv\nEnable succeeded: \n[stdout]\nReading package lists... Done\n\n[stderr]\nW: Failed to fetch http://azure.archive.ubuntu.com/ubuntu/dists/noble/InRelease  Could not connect to azure.archive.ubuntu.com:80 (20.43.161.20), connection timed out\nW: Failed to fetch http://azure.archive.ubuntu.com/ubuntu/dists/noble-updates/InRelease  Could not connect to azure.archive.ubuntu.com:80 (20.43.161.20), connection timed out\nW: Some index files failed to download. They have been ignored, or old ones used instead.\n\n[root@admin ~]# curl -s http://$LB/\nvm-web2[root@admin ~]# az network vnet subnet update -g rg-odai204 --vnet-name vnet-odai204 -n snet-web --nat-gateway natgw-odai204 -o none\n[root@admin ~]# az vm run-command invoke -g rg-odai204 -n vm-web1 --command-id RunShellScript --scripts 'apt-get update 2>&1 | tail -1' --query 'value[0].message' -o tsv\nEnable succeeded: \n[stdout]\nReading package lists... Done\n\n[stderr]\n",
+   "note": ""
+  }
+ ],
+ "at": "2026-12-12 13:59"
+}

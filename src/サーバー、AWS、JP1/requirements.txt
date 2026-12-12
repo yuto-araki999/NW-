@@ -1,0 +1,6 @@
+# Excel の手順書・パラメータシートを作る
+openpyxl>=3.1
+# 資料の確認用（decks/render.sh・decks/pick.py）だけで使う
+Pillow>=10
+# サンドボックスの画面テスト（各 sandbox-*/test/ui*.py）だけで使う
+playwright>=1.40

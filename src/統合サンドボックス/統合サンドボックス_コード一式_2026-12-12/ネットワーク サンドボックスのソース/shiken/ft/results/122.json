@@ -1,0 +1,30 @@
+{
+ "no": 122,
+ "rows": [
+  {
+   "label": "DC の停止（キャッシュでのログイン）",
+   "proc": "DC01 の電源を切る → APP01 で sssctl domain-status minato.local と id tanaka@minato.local → OPS01 から ssh tanaka@minato.local@app01（パスワード）",
+   "expect": "SSSD は Online status: Offline になるが、前にログインしたことのある tanaka は id が引け、キャッシュした資格情報で ssh ログインできる（cache_credentials = True）",
+   "ok": true,
+   "out": "[root@app01 ~]# sssctl domain-status minato.local | head -1\nOnline status: Offline\n[root@app01 ~]# id tanaka@minato.local\nuid=503001103(tanaka@minato.local) gid=503000513(domain users@minato.local) groups=503000513(domain users@minato.local),503001106(linux-admins@minato.local)[root@ops01 ~]# ssh tanaka@minato.local@app01\ntanaka@minato.local@app01's password: \nLast login: Sat Nov 28 10:05:05 2026 from 10.122.20.31[tanaka@minato.local@app01 ~]$ whoami\ntanaka@minato.local\n[tanaka@minato.local@app01 ~]$ exit\nlogout\nConnection to app01 closed.",
+   "note": ""
+  },
+  {
+   "label": "DC の停止（初めてのユーザー）",
+   "proc": "DC01 を止めたまま、APP01 に一度もログインしていない suzuki で ssh suzuki@minato.local@app01",
+   "expect": "Permission denied（キャッシュがないユーザーは、DC が戻るまでログインできない）",
+   "ok": true,
+   "out": "[root@ops01 ~]# ssh suzuki@minato.local@app01\nsuzuki@minato.local@app01's password: \nPermission denied, please try again.\nsuzuki@minato.local@app01's password: \nPermission denied, please try again.\nsuzuki@minato.local@app01's password: \nsuzuki@minato.local@app01: Permission denied (publickey,gssapi-keyex,gssapi-with-mic,password).[root@ops01 ~]# whoami\nroot",
+   "note": ""
+  },
+  {
+   "label": "DC の復旧",
+   "proc": "DC01 の電源を戻し、APP01 で systemctl restart sssd → sssctl domain-status minato.local と id suzuki@minato.local",
+   "expect": "Online status: Online に戻り、suzuki も引ける（linux-users@minato.local）",
+   "ok": true,
+   "out": "[root@app01 ~]# systemctl restart sssd\n[root@app01 ~]# sssctl domain-status minato.local | head -1\nOnline status: Online\n[root@app01 ~]# id suzuki@minato.local\nuid=503001104(suzuki@minato.local) gid=503000513(domain users@minato.local) groups=503000513(domain users@minato.local),503001107(linux-users@minato.local)",
+   "note": ""
+  }
+ ],
+ "at": "2026-11-28 12:05"
+}

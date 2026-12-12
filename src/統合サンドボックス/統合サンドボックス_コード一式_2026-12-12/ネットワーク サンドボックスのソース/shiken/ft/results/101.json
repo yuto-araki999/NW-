@@ -1,0 +1,14 @@
+{
+ "no": 101,
+ "rows": [
+  {
+   "label": "FTD の再起動",
+   "proc": "FTD1 の電源を切る → CL01 で curl -O http://dl.example-soft.net/files/setup_tool.exe → 電源を戻して setup_tool.exe と invoice_viewer.exe をもう一度",
+   "expect": "止めている間は落とせない（rc=6）。戻すとファイルポリシーがそのまま効き、setup_tool.exe は rc=0、invoice_viewer.exe は rc=56 でファイルが残らない",
+   "ok": true,
+   "out": "[root@cl01 tmp]# curl -s -m 5 -O http://dl.example-soft.net/files/setup_tool.exe; echo rc=$?\ncurl: (6) Could not resolve host: dl.example-soft.net\nrc=6[root@cl01 tmp]# rm -f setup_tool.exe invoice_viewer.exe\n[root@cl01 tmp]# curl -s -m 10 -O http://dl.example-soft.net/files/setup_tool.exe; echo rc=$?\nrc=0\n[root@cl01 tmp]# curl -s -m 10 -O http://cdn-patch.example/files/invoice_viewer.exe; echo rc=$?\nrc=56\n[root@cl01 tmp]# ls\nsetup_tool.exe",
+   "note": ""
+  }
+ ],
+ "at": "2026-11-28 12:14"
+}

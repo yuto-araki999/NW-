@@ -1,0 +1,22 @@
+{
+ "no": 121,
+ "rows": [
+  {
+   "label": "ファイルサーバーの停止",
+   "proc": "FS01 の電源を切ったまま WEB01 を reboot する。起動したら mount -a。FS01 の電源を戻して、もう一度 mount -a",
+   "expect": "WEB01 は起動する（fstab の _netdev）が NFS はマウントされず、mount -a は Connection timed out（rc=32）。httpd はローカルのテストページを出す。FS01 を戻すと mount -a でマウントされ、社内ページ（MINATO）に戻る",
+   "ok": true,
+   "out": "[root@web01 ~]# reboot\n\nBroadcast message from root@web01 on pts/0:\n\nThe system will reboot now!\n\n（再起動しました。有効化（enable）したサービスだけが起動しています）\n[root@web01 ~]# df -hT | grep -c fs01\n0\n[root@web01 ~]# mount -a; echo rc=$?\nmount.nfs: Connection timed out\nmount.nfs: Connection timed out\nrc=32\n[root@web01 ~]# curl -s -m 5 http://localhost/ | grep -o \"Test Page\" | head -1\nTest Page[root@web01 ~]# mount -a; echo rc=$?\nrc=0\n[root@web01 ~]# df -hT | grep fs01\nfs01:/srv/nfs/web    nfs4       40G  1.2G   39G   3% /var/www/html\nfs01:/srv/nfs/backup nfs4       40G  1.2G   39G   3% /backup\n[root@web01 ~]# curl -s http://localhost/\n<h1>MINATO</h1>",
+   "note": ""
+  },
+  {
+   "label": "Samba の停止",
+   "proc": "FS01 で systemctl stop smb → PC01 で net use T: \\\\10.121.10.10\\sales → FS01 で systemctl start smb → もう一度 net use",
+   "expect": "止めている間は System error 53（The network path was not found）。start すると The command completed successfully でつながる",
+   "ok": true,
+   "out": "[root@fs01 ~]# systemctl stop smbPS C:\\Users\\admin> net use T: \\\\10.121.10.10\\sales /user:tanaka Tanaka#121\nSystem error 53 has occurred.\n\nThe network path was not found.\n[root@fs01 ~]# systemctl start smbPS C:\\Users\\admin> net use T: \\\\10.121.10.10\\sales /user:tanaka Tanaka#121\nThe command completed successfully.\n\nPS C:\\Users\\admin> net use T: /delete\nT: was deleted successfully.\n",
+   "note": ""
+  }
+ ],
+ "at": "2026-11-28 12:05"
+}

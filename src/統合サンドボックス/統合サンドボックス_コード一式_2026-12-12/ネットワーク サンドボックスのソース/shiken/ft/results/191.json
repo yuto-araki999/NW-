@@ -1,0 +1,22 @@
+{
+ "no": 191,
+ "rows": [
+  {
+   "label": "Active の BIG-IP の停止",
+   "proc": "BIGIP1（Active）の電源を切る → BIGIP2 で show sys failover → EXT-CL から curl を 2 回 → BIGIP1 の電源を入れる → show sys failover・show cm sync-status",
+   "expect": "BIGIP2 が Active になり、公開サイトは見えたまま（WEB1・WEB2 に振り分け）。BIGIP1 は戻っても Standby のまま（自動で戻らない）、同期は In Sync",
+   "ok": true,
+   "out": "[root@bigip2:Active:In Sync] config # tmsh show sys failover\n------------------------------------\nSys::Failover\n------------------------------------\nFailover active for 0d 00:14:10[root@ext-cl ~]# curl http://203.0.113.12/\n<h1>WEB1</h1>\n[root@ext-cl ~]# curl http://203.0.113.12/\n<h1>WEB2</h1>[root@bigip1:Standby:In Sync] config # tmsh show sys failover\n------------------------------------\nSys::Failover\n------------------------------------\nFailover standby for 0d 00:00:07\n[root@bigip1:Standby:In Sync] config # tmsh show cm sync-status\n------------------------------------------------------------------------\nCM::Sync Status\n------------------------------------------------------------------------\nColor   : green\nStatus  : In Sync\nSummary : All devices in the device group are in sync\nDetails dg_web: In Sync\n        bigip1.minato.local: connected\n        bigip2.minato.local: connected[root@ext-cl ~]# curl http://203.0.113.12/\n<h1>WEB1</h1>",
+   "note": ""
+  },
+  {
+   "label": "Web サーバー 1 台の停止（冗長化した構成）",
+   "proc": "WEB1 の電源を切る → Active の BIG-IP で show ltm pool pool_web members → EXT-CL から curl を 2 回 → 戻す",
+   "expect": "WEB1 は down、WEB2 だけが答える。戻すとまた振り分ける",
+   "ok": true,
+   "out": "[root@bigip2:Active:In Sync] config # tmsh show ltm pool pool_web members\n------------------------------------------------------------------------\nLtm::Pool: pool_web\n------------------------------------------------------------------------\nStatus\n  Availability   : available\n  State          : enabled\n  Reason         : The pool is available\n  Monitor        : mon_web\n  Minimum Active Members : 0\n  Current Active Members : 1\n  Available Members      : 1\n  Total Members          : 2\n  Total Requests         : 3\n  Current Sessions       : 0\n\n  --------------------------------------------------------------------\n  Ltm::Pool Member: 10.191.30.21:80\n  --------------------------------------------------------------------\n  Status\n    Availability   : offline\n    State          : enabled\n    Reason         : Pool member has been marked down by a monitor\n    Monitor Status : down\n    Session Status : enabled\n\n  Traffic                     ServerSide  General\n    Total Connections                  2        -\n\n  --------------------------------------------------------------------\n  Ltm::Pool Member: 10.191.30.22:80\n  --------------------------------------------------------------------\n  Status\n    Availability   : available\n    State          : enabled\n    Reason         : Pool member is available\n    Monitor Status : up\n    Session Status : enabled\n\n  Traffic                     ServerSide  General\n    Total Connections                  1        -\n[root@ext-cl ~]# curl http://203.0.113.12/\n<h1>WEB2</h1>\n[root@ext-cl ~]# curl http://203.0.113.12/\n<h1>WEB2</h1>[root@ext-cl ~]# curl http://203.0.113.12/\n<h1>WEB2</h1>\n[root@ext-cl ~]# curl http://203.0.113.12/\n<h1>WEB1</h1>",
+   "note": ""
+  }
+ ],
+ "at": "2026-12-06 09:03"
+}

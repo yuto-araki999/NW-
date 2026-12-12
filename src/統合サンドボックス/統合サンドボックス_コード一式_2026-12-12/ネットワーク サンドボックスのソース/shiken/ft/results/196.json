@@ -1,0 +1,22 @@
+{
+ "no": 196,
+ "rows": [
+  {
+   "label": "配る途中で 1 台つながらない（ACC2 の停止）",
+   "proc": "ACC2 の電源を切る → ./deploy.py → 電源を戻して ./deploy.py",
+   "expect": "CORE・ACC1 は（変更なし）のあと、ACC2 で Traceback（NetmikoTimeoutException）が出て止まる。戻してもう一度流すと、3 台とも（変更なし）（何回流しても同じ）",
+   "ok": true,
+   "out": "[root@auto1 ~]# cd /root/netauto\n[root@auto1 netauto]# ./deploy.py\nnetadmin のパスワード: \n===== CORE (10.196.99.1) 15 行\n（変更なし）\n===== ACC1 (10.196.99.11) 18 行\n（変更なし）\n===== ACC2 (10.196.99.12) 18 行\nTraceback (most recent call last):\n  File \"/root/netauto/deploy.py\", line 47, in <module>\n    with ConnectHandler(device_type=\"cisco_xe\", host=d[\"host\"],\nnetmiko.exceptions.NetmikoTimeoutException: TCP connection to device failed.\n\nCommon causes of this problem are:\n1. Incorrect hostname or IP address.\n2. Wrong TCP port.\n3. Intermediate firewall blocking access.\n\nDevice settings: cisco_xe 10.196.99.12:22\n\n[root@auto1 netauto]# ./deploy.py\nnetadmin のパスワード: \n===== CORE (10.196.99.1) 15 行\n（変更なし）\n===== ACC1 (10.196.99.11) 18 行\n（変更なし）\n===== ACC2 (10.196.99.12) 18 行\n（変更なし）",
+   "note": ""
+  },
+  {
+   "label": "スイッチの再起動（ACC1）",
+   "proc": "ACC1 の電源を切って戻す → show vlan brief・show running-config | include ntp server|logging host・show interfaces status",
+   "expect": "deploy.py の save_config（write memory）で保存してあるので、VLAN 30・NTP・syslog・Gi1/0/2 の説明が残っている",
+   "ok": true,
+   "out": "\nACC1>enable\nPassword: \nACC1#show vlan brief | include PRINTER\n30   PRINTER                          active    Gi1/0/2\nACC1#show running-config | include ntp server|logging host\nlogging host 10.196.99.10\nntp server 10.196.99.10\nACC1#show interfaces status | include Gi1/0/2\nGi1/0/2   PRINTER1           notconnect   30         auto     auto RJ45",
+   "note": ""
+  }
+ ],
+ "at": "2026-12-06 18:10"
+}

@@ -1,0 +1,14 @@
+{
+ "no": 142,
+ "rows": [
+  {
+   "label": "オブジェクトの誤削除（バージョニングで戻す）",
+   "proc": "ADMIN で aws s3 rm s3://（バケット）/share/report.txt → s3 ls と list-object-versions → 削除マーカーの VersionId を指定して delete-object → s3 cp で読む",
+   "expect": "s3 ls には出なくなるが、list-object-versions に元の版（Versions 1）と削除マーカー（IsLatest True）が残る。削除マーカーを消すと元に戻り、2026 Q3 report が読める（バージョニングでは削除も「版」の 1 つ）",
+   "ok": true,
+   "out": "[root@admin ~]# aws s3 rm s3://$B/share/report.txt\ndelete: s3://minato-assets-123456789012/share/report.txt\n[root@admin ~]# aws s3 ls s3://$B/share/ | grep -c report.txt\n0\n[root@admin ~]# aws s3api list-object-versions --bucket $B --prefix share/report.txt --query '[length(Versions),DeleteMarkers[0].IsLatest]' --output text\n1\tTrue\n[root@admin ~]# MID=$(aws s3api list-object-versions --bucket $B --prefix share/report.txt --query 'DeleteMarkers[0].VersionId' --output text)\n[root@admin ~]# aws s3api delete-object --bucket $B --key share/report.txt --version-id $MID --output text\n5ae711485be712db5ce7146e5de71601\n[root@admin ~]# aws s3 cp s3://$B/share/report.txt -\n2026 Q3 report",
+   "note": ""
+  }
+ ],
+ "at": "2026-11-28 12:45"
+}

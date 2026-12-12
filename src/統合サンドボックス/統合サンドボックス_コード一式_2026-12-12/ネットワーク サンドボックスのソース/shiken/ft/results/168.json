@@ -1,0 +1,14 @@
+{
+ "no": 168,
+ "rows": [
+  {
+   "label": "1F へのリンクの障害",
+   "proc": "GW-RT で interface GigabitEthernet0/1 を shutdown → 35 秒ほど待って JP1IM1 の jcoevtreport と nnmtopodump.ovpl → no shutdown",
+   "expect": "SW-FL1（1F）に届かなくなり、NNMi のインシデント（SW-FL1 の NodeDown など）が JP1IM1 に Critical で届く（ネットワーク機器のグループなので転送される）。戻すと回復（Information）が届く",
+   "ok": true,
+   "out": "\nGW-RT>enable\nGW-RT#configure terminal\nEnter configuration commands, one per line.  End with CNTL/Z.\nGW-RT(config)#interface GigabitEthernet0/1\nGW-RT(config-if)#shutdown\nGW-RT(config-if)#end[root@jp1im1 ~]# jcoevtreport | grep -v ^通番 | grep -E 'GW-RT|SW-FL1'\n11,00004100,Error,,2026-11-29 10:39:36,2026-11-29 10:39:36,nnmi1,未対処,,\"[SNMPLinkDown] GW-RT：linkDown トラップを受信しました（Gi0/1）\"\n12,00004100,Critical,,2026-11-29 10:39:37,2026-11-29 10:39:37,nnmi1,未対処,,\"[NodeDown] SW-FL1：ノードがダウンしています（10.168.20.2 が ICMP に応答しません。隣接するデバイスは応答しています）\"[root@nnmi1 ~]# nnmtopodump.ovpl -type node -u system -p system | grep -E \"GW-RT|SW-FL1\"\nGW-RT                10.168.10.1      正常域          ルーター                 あり    SNMPv2-SMI::enterprises.9.1.1041\nSW-FL1               10.168.20.2      危険域          スイッチ                 あり    SNMPv2-SMI::enterprises.9.1.1208GW-RT#configure terminal\nEnter configuration commands, one per line.  End with CNTL/Z.\nGW-RT(config)#interface GigabitEthernet0/1\nGW-RT(config-if)#no shutdown\nGW-RT(config-if)#end[root@jp1im1 ~]# jcoevtreport | grep -v ^通番 | grep -E 'GW-RT|SW-FL1'\n11,00004100,Error,,2026-11-29 10:39:36,2026-11-29 10:39:36,nnmi1,対処済み,,\"[SNMPLinkDown] GW-RT：linkDown トラップを受信しました（Gi0/1）\"\n12,00004100,Critical,,2026-11-29 10:39:37,2026-11-29 10:39:37,nnmi1,対処済み,,\"[NodeDown] SW-FL1：ノードがダウンしています（10.168.20.2 が ICMP に応答しません。隣接するデバイスは応答しています）\"\n13,00004101,Information,,2026-11-29 10:40:12,2026-11-29 10:40:12,nnmi1,未対処,,\"NNMi インシデントが解決済みになりました：SNMPLinkDown（GW-RT）\"\n14,00004101,Information,,2026-11-29 10:40:38,2026-11-29 10:40:38,nnmi1,未対処,,\"NNMi インシデントが解決済みになりました：NodeDown（SW-FL1）\"",
+   "note": ""
+  }
+ ],
+ "at": "2026-11-29 10:40"
+}

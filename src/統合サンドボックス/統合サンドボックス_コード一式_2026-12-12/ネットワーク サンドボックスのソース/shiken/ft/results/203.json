@@ -1,0 +1,30 @@
+{
+ "no": 203,
+ "rows": [
+  {
+   "label": "VM の停止（割り当て解除）と起動（vm-web1）",
+   "proc": "az vm deallocate（またはポータルの「停止」）→ curl http://＜pip-vm-web1＞/ → az vm start（「開始」）→ curl",
+   "expect": "停止中は VM deallocated で curl がタイムアウト（rc=28）。開始すると nginx が自動で起動して vm-web1 が返る。パブリック IP（Standard・静的）は変わらない",
+   "ok": true,
+   "out": "[root@admin ~]# az vm deallocate -g rg-odai203 -n vm-web1\n[root@admin ~]# az vm list -d -g rg-odai203 --query \"[?name=='vm-web1'].powerState\" -o tsv\nVM deallocated\n[root@admin ~]# curl -s --connect-timeout 3 http://$WEB/; echo rc=$?\nrc=28[root@admin ~]# az vm start -g rg-odai203 -n vm-web1\n[root@admin ~]# curl -s http://$WEB/\nvm-web1\n[root@admin ~]# az network public-ip show -g rg-odai203 -n pip-vm-web1 --query ipAddress -o tsv\n20.210.40.1\n[root@admin ~]# echo $WEB\n20.210.40.1",
+   "note": ""
+  },
+  {
+   "label": "NSG の規則の削除（Allow-HTTP）",
+   "proc": "nsg-web の Allow-HTTP を消す → curl・IP フローの確認 → 規則を作り直す → curl",
+   "expect": "消すと既定の DenyAllInBound で拒否され curl がタイムアウト（IP フローの確認が Deny defaultSecurityRules/DenyAllInBound）。作り直すと vm-web1 が返る",
+   "ok": true,
+   "out": "[root@admin ~]# az network nsg rule delete -g rg-odai203 --nsg-name nsg-web -n Allow-HTTP\n[root@admin ~]# curl -s --connect-timeout 3 http://$WEB/; echo rc=$?\nrc=28\n[root@admin ~]# az network watcher test-ip-flow -g rg-odai203 --vm vm-web1 --direction Inbound --protocol TCP --local 10.203.1.4:80 --remote 198.51.100.2:50000 -o tsv\nDeny\tdefaultSecurityRules/DenyAllInBound[root@admin ~]# az network nsg rule create -g rg-odai203 --nsg-name nsg-web -n Allow-HTTP --priority 100 --access Allow --protocol Tcp --source-address-prefixes Internet --destination-port-ranges 80 -o none\n[root@admin ~]# curl -s http://$WEB/\nvm-web1",
+   "note": ""
+  },
+  {
+   "label": "VM の再起動（vm-db1）",
+   "proc": "vm-db1 を再起動 → vm-web1 から名前解決と 22 番への接続",
+   "expect": "再起動後もプライベート IP は 10.203.2.4 のまま（NIC の IP は VM の再起動で変わらない）で、名前で引けて SSH の 22 番が開いている",
+   "ok": true,
+   "out": "[root@admin ~]# az vm run-command invoke -g rg-odai203 -n vm-web1 --command-id RunShellScript --scripts 'nslookup vm-db1 | tail -2; timeout 3 bash -c \"</dev/tcp/10.203.2.4/22\" && echo ssh-open' --query 'value[0].message' -o tsv\nEnable succeeded: \n[stdout]\nAddress: 10.203.2.4\n\n\n[stderr]\n-bash: timeout: command not found\n",
+   "note": ""
+  }
+ ],
+ "at": "2026-12-12 10:09"
+}

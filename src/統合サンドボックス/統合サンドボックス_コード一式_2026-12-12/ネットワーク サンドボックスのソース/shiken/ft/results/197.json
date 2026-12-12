@@ -1,0 +1,22 @@
+{
+ "no": 197,
+ "rows": [
+  {
+   "label": "スイッチの再起動（CORE）",
+   "proc": "CORE の電源を切る → curl で hostname を GET → 電源を戻して ./restconf_if.py",
+   "expect": "止まっている間は curl が 000（つながらない、終了コード 7 か 28）。戻すと保存した設定（aaa・ip http secure-server・restconf）で RESTCONF が動き、HTTP 200",
+   "ok": true,
+   "out": "[root@auto1 ~]# cd /root/netauto\n[root@auto1 netauto]# curl -k -s -o /dev/null -w \"%{http_code}\\n\" -u netadmin:Minato%23Adm1n https://10.198.99.1/restconf/data/Cisco-IOS-XE-native:native/hostname\n000\n[root@auto1 netauto]# echo $?\n28[root@auto1 netauto]# ./restconf_if.py\nnetadmin のパスワード: \n10.198.99.1  HTTP 200\nNAME                    ENABLED  IPv4                          DESCRIPTION\nGigabitEthernet1/0/1    True     -                             AUTO1\nGigabitEthernet1/0/2    True     -                             ACC1\nGigabitEthernet1/0/3    True     -                             ACC2\nGigabitEthernet1/0/4    True     -                             \nGigabitEthernet1/0/5    True     -                             \nGigabitEthernet1/0/6    True     -                             \nGigabitEthernet1/0/7    True     -                             \nGigabitEthernet1/0/8    True     -                             \nGigabitEthernet2/0/1    True     -                             \nGigabitEthernet2/0/2    True     -                             \nGigabitEthernet2/0/3    True     -                             \nGigabitEthernet2/0/4    True     -                             \nGigabitEthernet2/0/5    True     -                             \nGigabitEthernet2/0/6    True     -                             \nGigabitEthernet2/0/7    True     -                             \nGigabitEthernet2/0/8    True     -                             \nTenGigabitEthernet1/1/1 True     -                             \nTenGigabitEthernet1/1/2 True     -                             \nTenGigabitEthernet2/1/1 True     -                             \nTenGigabitEthernet2/1/2 True     -                             \nLoopback0               True     10.255.198.1/255.255.255.255  NETCONF-CANDIDATE\nVlan1                   False    -                             \nVlan10                  True     10.198.10.1/255.255.255.0     \nVlan30                  True     10.198.30.1/255.255.255.0     \nVlan99                  True     10.198.99.1/255.255.255.0     ",
+   "note": ""
+  },
+  {
+   "label": "HTTPS サーバーの停止（ACC1）",
+   "proc": "ACC1 で no ip http secure-server → ./restconf_vlan.py add 70 TEST → ip http secure-server に戻す → もう一度 add と delete",
+   "expect": "CORE は HTTP 204 のあと、ACC1 で requests.exceptions.ConnectionError が出て止まる（ACC2 には進まない）。戻すと 3 台とも 204",
+   "ok": true,
+   "out": "[root@auto1 netauto]# ./restconf_vlan.py add 70 TEST\nnetadmin のパスワード: \nCORE  add VLAN 70: HTTP 204 OK\nTraceback (most recent call last):\n  File \"/root/netauto/restconf_vlan.py\", line 24, in <module>\n    r = requests.patch(base, json=body, headers=HEADERS, auth=auth, verify=False)\nrequests.exceptions.ConnectionError: HTTPSConnectionPool(host='10.198.99.11', port=443): Max retries exceeded with url: /restconf/data/Cisco-IOS-XE-native:native/vlan (Caused by NewConnectionError('<urllib3.connection.HTTPSConnection object at 0x7f3a1c2b7c40>: Failed to establish a new connection: [Errno 111] Connection refused'))[root@auto1 netauto]# ./restconf_vlan.py add 70 TEST\nnetadmin のパスワード: \nCORE  add VLAN 70: HTTP 204 OK\nACC1  add VLAN 70: HTTP 204 OK\nACC2  add VLAN 70: HTTP 204 OK\n[root@auto1 netauto]# ./restconf_vlan.py delete 70\nnetadmin のパスワード: \nCORE  delete VLAN 70: HTTP 204 OK\nACC1  delete VLAN 70: HTTP 204 OK\nACC2  delete VLAN 70: HTTP 204 OK",
+   "note": ""
+  }
+ ],
+ "at": "2026-12-06 18:12"
+}

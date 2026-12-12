@@ -1,0 +1,22 @@
+{
+ "no": 188,
+ "rows": [
+  {
+   "label": "パーシステンス先のサーバーの停止",
+   "proc": "WEB1 の電源を切る → WEB1 の Cookie を付けて CL1 から curl -k -b … https://www.minato.local/ を 2 回 → 電源を戻す（httpd を起動）",
+   "expect": "Cookie の先（WEB1）が down なので、BIG-IP は WEB2 に振る（利用者はエラーにならない）。WEB1 が戻ると、同じ Cookie でまた WEB1 に行く",
+   "ok": true,
+   "out": "[root@cl1 ~]# curl -k -s -b 'BIGipServerpool_web=185908234.20480.0000' https://www.minato.local/\n<h1>WEB2</h1>\n[root@cl1 ~]# curl -k -s -b 'BIGipServerpool_web=185908234.20480.0000' https://www.minato.local/\n<h1>WEB2</h1>[root@cl1 ~]# curl -k -s -b 'BIGipServerpool_web=185908234.20480.0000' https://www.minato.local/\n<h1>WEB1</h1>",
+   "note": ""
+  },
+  {
+   "label": "BIG-IP の外側（1.1）の切断",
+   "proc": "CORE で Gi1/0/5 を shutdown → CL1 から curl -k https://www.minato.local/・ping 10.188.30.100 → no shutdown",
+   "expect": "仮想アドレスに届かず、curl はタイムアウト・ping も届かない。戻すと表示される",
+   "ok": true,
+   "out": "[root@cl1 ~]# curl -k -m 3 https://www.minato.local/\ncurl: (28) Failed to connect to www.minato.local port 443 after 2500 ms: Connection timed out\n[root@cl1 ~]# ping -c 1 -W 2 10.188.30.100\nPING 10.188.30.100 (10.188.30.100) 56(84) bytes of data.\nFrom 10.188.10.1 icmp_seq=1 Destination Net Unreachable\n\n--- 10.188.30.100 ping statistics ---\n1 packets transmitted, 0 received, +1 errors, 100% packet loss, time 3ms[root@cl1 ~]# curl -k https://www.minato.local/\n<h1>WEB1</h1>",
+   "note": ""
+  }
+ ],
+ "at": "2026-12-06 09:01"
+}

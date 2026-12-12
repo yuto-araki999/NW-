@@ -1,0 +1,22 @@
+{
+ "no": 182,
+ "rows": [
+  {
+   "label": "WAN の切断（FlexConnect のスタンドアロン）",
+   "proc": "BR-RTR で Gi0/0 を shutdown → NOTE-BR1 から BR-PRN と SRV1 へ ping、AP-BR-01 で show capwap client rcb → no shutdown",
+   "expect": "AP は WLC1 を見失ってスタンドアロンになるが、ローカルスイッチングの MINATO-STAFF はそのまま。NOTE-BR1 は拠点の BR-PRN へ届き、本社の SRV1 へは届かない。戻すと AP は登録し直す",
+   "ok": true,
+   "out": "C:\\>ping 10.182.120.50\n\nPinging 10.182.120.50 with 32 bytes of data:\n\nRequest timed out.\nReply from 10.182.120.50: bytes=32 time=6ms TTL=128\nReply from 10.182.120.50: bytes=32 time=7ms TTL=128\nReply from 10.182.120.50: bytes=32 time=6ms TTL=128\n\nPing statistics for 10.182.120.50:\n    Packets: Sent = 4, Received = 3, Lost = 1 (25% loss),\nApproximate round trip times in milli-seconds:\n    Minimum = 5ms, Maximum = 7ms, Average = 6ms\n\nC:\\>ping 10.182.100.10\n\nPinging 10.182.100.10 with 32 bytes of data:\n\nReply from 10.182.120.1: Destination host unreachable.\nReply from 10.182.120.1: Destination host unreachable.\nReply from 10.182.120.1: Destination host unreachable.\nReply from 10.182.120.1: Destination host unreachable.\n\nPing statistics for 10.182.100.10:\n    Packets: Sent = 4, Received = 0, Lost = 4 (100% loss),\nUsername: Cisco\nPassword: \n\nAP-BR-01>show capwap client rcb\nAdminState                  : ADMIN_ENABLED\nSwVer                       : 17.12.4.0\nNumFilledSlots              : 2\nName                        : AP-BR-01\nLocation                    : default location\nMwarName                    : \nMwarApMgrIp                 : 0.0.0.0\nMwarHwVer                   : 0.0.0.0\nApMode                      : FlexConnect\nApSubMode                   : Not Configured\nLink-Encryption             : Disabled\nOperationState              : STANDALONE\nCAPWAP Path MTU             : 1485\nLinkAuditing                : disabled\nApRole                      : NONE\nApMeshRole                  : NONE\n\nWLC1>show ap summary\nNumber of APs: 2\n\nCC = Country Code\nRD = Regulatory Domain\n\nAP Name                          Slots AP Model             Ethernet MAC   Radio MAC      CC   RD   IP Address                                State        Location\n----------------------------------------------------------------------------------------------------------------------------------------------------------------------\nAP-BR-01                         2     C9120AXI-Q           00a2.ee66.4765 00a2.ee66.5700 JP   -Q   10.182.110.11                             Registered   default location\nAP-BR-02                         2     C9120AXI-Q           00a2.eeed.b1a4 00a2.eeed.c100 JP   -Q   10.182.110.12                             Registered   default location\n",
+   "note": ""
+  },
+  {
+   "label": "拠点の AP 1 台の停止",
+   "proc": "AP-BR-01 の電源を切る → NOTE-BR1 の Wi-Fi・ipconfig・BR-PRN へ ping → 戻す",
+   "expect": "NOTE-BR1 は AP-BR-02 につなぎ直す（同じ VLAN 120 なのでアドレスはそのまま）",
+   "ok": true,
+   "out": "C:\\>ping 10.182.120.50\n\nPinging 10.182.120.50 with 32 bytes of data:\n\nReply from 10.182.120.50: bytes=32 time=2ms TTL=128\nReply from 10.182.120.50: bytes=32 time=5ms TTL=128\nReply from 10.182.120.50: bytes=32 time=2ms TTL=128\nReply from 10.182.120.50: bytes=32 time=5ms TTL=128\n\nPing statistics for 10.182.120.50:\n    Packets: Sent = 4, Received = 4, Lost = 0 (0% loss),\nApproximate round trip times in milli-seconds:\n    Minimum = 2ms, Maximum = 5ms, Average = 4ms\n",
+   "note": ""
+  }
+ ],
+ "at": "2026-12-05 22:38"
+}

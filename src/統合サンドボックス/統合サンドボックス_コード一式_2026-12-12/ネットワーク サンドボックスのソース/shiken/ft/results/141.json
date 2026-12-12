@@ -1,0 +1,22 @@
+{
+ "no": 141,
+ "rows": [
+  {
+   "label": "プライマリのノードの電源断（AZ 障害）",
+   "proc": "describe-db-instances でプライマリの AZ を確かめ、その AZ のノード（キャンバスの minato-db）の電源を切る → web1 で getent hosts（エンドポイント）と SELECT → describe-db-instances・describe-events → 電源を戻す",
+   "expect": "エンドポイントの名前はそのままで IP がもう一方の AZ（10.139.22.x）に変わり、SELECT が返る（apple・banana）。AvailabilityZone が 1c・SecondaryAvailabilityZone が 1a になり、イベントに Multi-AZ instance failover started. (the primary host is unreachable) と failover completed。電源を戻しても自動では戻らない（1c がプライマリのまま）",
+   "ok": true,
+   "out": "[root@admin ~]# aws rds describe-db-instances --db-instance-identifier minato-db --query 'DBInstances[0].[AvailabilityZone,SecondaryAvailabilityZone]' --output text\nap-northeast-1a\tap-northeast-1c[root@ip-10-139-11-10 ~]# getent hosts minato-db.c9ed41fcc9fd.ap-northeast-1.rds.amazonaws.com\n10.139.22.10    minato-db.c9ed41fcc9fd.ap-northeast-1.rds.amazonaws.com\n[root@ip-10-139-11-10 ~]# mysql -h minato-db.c9ed41fcc9fd.ap-northeast-1.rds.amazonaws.com -u admin -p'Minato#DB2026' appdb -e 'SELECT item FROM orders'\n+--------+\n| item   |\n+--------+\n| apple  |\n| banana |\n+--------+\n2 rows in set (0.001 sec)[root@admin ~]# aws rds describe-db-instances --db-instance-identifier minato-db --query 'DBInstances[0].[AvailabilityZone,SecondaryAvailabilityZone,DBInstanceStatus]' --output text\nap-northeast-1c\tap-northeast-1a\tavailable\n[root@admin ~]# aws rds describe-events --source-identifier minato-db --source-type db-instance --query 'Events[-3:].Message' --output text\nMulti-AZ instance failover started. (the primary host is unreachable)\tDB instance restarted\tMulti-AZ instance failover completed.[root@admin ~]# aws rds describe-db-instances --db-instance-identifier minato-db --query 'DBInstances[0].[AvailabilityZone,SecondaryAvailabilityZone]' --output text\nap-northeast-1c\tap-northeast-1a",
+   "note": ""
+  },
+  {
+   "label": "データの誤削除（スナップショットから復元）",
+   "proc": "web1 で DELETE FROM orders → ADMIN で restore-db-instance-from-db-snapshot（minato-db-snap1 から minato-db-restore、サブネットグループ minato-db-subnets・同じ SG）→ wait db-instance-available → web1 から新しいエンドポイントで SELECT",
+   "expect": "復元は別の新しい DB インスタンス（別のエンドポイント）として作られ、スナップショットを取った時点の行（apple）が戻る。アプリは接続先を新しいエンドポイントに変える（DNS の CNAME を向け直すなど）必要がある",
+   "ok": true,
+   "out": "[root@ip-10-139-11-10 ~]# mysql -h minato-db.c9ed41fcc9fd.ap-northeast-1.rds.amazonaws.com -u admin -p'Minato#DB2026' appdb -e 'DELETE FROM orders; SELECT count(*) FROM orders'\nQuery OK, 2 rows affected (0.007 sec)\n+----------+\n| count(*) |\n+----------+\n|        0 |\n+----------+\n1 row in set (0.008 sec)[root@admin ~]# SG=$(aws rds describe-db-instances --db-instance-identifier minato-db --query \"DBInstances[0].VpcSecurityGroups[0].VpcSecurityGroupId\" --output text)\n[root@admin ~]# aws rds restore-db-instance-from-db-snapshot --db-instance-identifier minato-db-restore --db-snapshot-identifier minato-db-snap1 --db-subnet-group-name minato-db-subnets --vpc-security-group-ids $SG --query DBInstance.DBInstanceStatus --output text\ncreating\n[root@admin ~]# aws rds wait db-instance-available --db-instance-identifier minato-db-restore; echo rc=$?\nrc=0\n[root@admin ~]# aws rds describe-db-instances --db-instance-identifier minato-db-restore --query \"DBInstances[0].Endpoint.Address\" --output text\nminato-db-restore.cab05ea94ac0.ap-northeast-1.rds.amazonaws.com[root@ip-10-139-11-10 ~]# mysql -h minato-db-restore.cab05ea94ac0.ap-northeast-1.rds.amazonaws.com -u admin -p'Minato#DB2026' appdb -e 'SELECT item FROM orders'\n+-------+\n| item  |\n+-------+\n| apple |\n+-------+\n1 row in set (0.001 sec)",
+   "note": ""
+  }
+ ],
+ "at": "2026-11-28 12:39"
+}

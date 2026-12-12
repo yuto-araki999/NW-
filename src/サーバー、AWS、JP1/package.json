@@ -1,0 +1,23 @@
+{
+  "name": "server-aws-jp1-study-materials",
+  "version": "1.0.0",
+  "private": true,
+  "description": "サーバー・AWS・JP1 の解説資料（PowerPoint）、構築サンドボックス（HTML）、構築手順書・パラメータシート（Excel）を作るコード",
+  "scripts": {
+    "build:sandbox": "cd sandbox-server && node build.js && cd ../sandbox-aws && node build.js && cd ../sandbox-jp1 && node build.js",
+    "build:decks": "node decks/build.js p1 p2 p3 v1 v2 v3 a1 a2 a3 a4 j1 j2 j3 j4",
+    "build:excel": "python3 excel/gen.py jp1 && python3 excel/gen.py aws && python3 excel/gen.py srv",
+    "build": "npm run build:sandbox && npm run build:decks && npm run build:excel",
+    "test": "cd sandbox-server && node test/core.js && cd ../sandbox-aws && node test/core.js && cd ../sandbox-jp1 && node test/core.js"
+  },
+  "dependencies": {
+    "pptxgenjs": "^4.0.1",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "react-icons": "^5.7.0",
+    "sharp": "^0.35.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

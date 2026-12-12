@@ -1,0 +1,22 @@
+{
+ "no": 180,
+ "rows": [
+  {
+   "label": "インターネット側（EDGE）の切断",
+   "proc": "EDGE で Gi0/0 を shutdown → GUEST1 から EXT-SRV、NOTE1 から SRV1 へ ping → no shutdown",
+   "expect": "ゲストはインターネットに出られなくなるが、Wi-Fi にはつながったまま。社員の社内の通信は変わらない。戻すとゲストも届く",
+   "ok": true,
+   "out": "C:\\>ping 198.51.100.10\n\nPinging 198.51.100.10 with 32 bytes of data:\n\nReply from 10.180.30.1: Destination host unreachable.\nReply from 10.180.30.1: Destination host unreachable.\nReply from 10.180.30.1: Destination host unreachable.\nReply from 10.180.30.1: Destination host unreachable.\n\nPing statistics for 198.51.100.10:\n    Packets: Sent = 4, Received = 0, Lost = 4 (100% loss),\nC:\\>ping 10.180.100.10\n\nPinging 10.180.100.10 with 32 bytes of data:\n\nRequest timed out.\nReply from 10.180.100.10: bytes=32 time=4ms TTL=127\nReply from 10.180.100.10: bytes=32 time=7ms TTL=127\nReply from 10.180.100.10: bytes=32 time=2ms TTL=127\n\nPing statistics for 10.180.100.10:\n    Packets: Sent = 4, Received = 3, Lost = 1 (25% loss),\nApproximate round trip times in milli-seconds:\n    Minimum = 4ms, Maximum = 7ms, Average = 5ms\nC:\\>ping 198.51.100.10\n\nPinging 198.51.100.10 with 32 bytes of data:\n\nRequest timed out.\nReply from 198.51.100.10: bytes=32 time=7ms TTL=126\nReply from 198.51.100.10: bytes=32 time=4ms TTL=126\nReply from 198.51.100.10: bytes=32 time=5ms TTL=126\n\nPing statistics for 198.51.100.10:\n    Packets: Sent = 4, Received = 3, Lost = 1 (25% loss),\nApproximate round trip times in milli-seconds:\n    Minimum = 2ms, Maximum = 7ms, Average = 4ms\n",
+   "note": ""
+  },
+  {
+   "label": "WLC の停止",
+   "proc": "WLC1 の電源を切る → AP-1F-01 で show capwap client rcb・GUEST1 の Wi-Fi → WLC1 の電源を戻す",
+   "expect": "AP は WLC を探す状態になり（OperationState DOWN）、ローカルモードなので SSID がすべて消える。戻すと AP は登録し直し、端末もつなぎ直す",
+   "ok": true,
+   "out": "Username: Cisco\nPassword: \n\nAP-1F-01>show capwap client rcb\nAdminState                  : ADMIN_ENABLED\nSwVer                       : 17.12.4.0\nNumFilledSlots              : 2\nName                        : AP-1F-01\nLocation                    : default location\nMwarName                    : \nMwarApMgrIp                 : 0.0.0.0\nMwarHwVer                   : 0.0.0.0\nApMode                      : Local\nApSubMode                   : Not Configured\nLink-Encryption             : Disabled\nOperationState              : DOWN\nCAPWAP Path MTU             : 1485\nLinkAuditing                : disabled\nApRole                      : NONE\nApMeshRole                  : NONE\n\nWLC1>show ap summary\nNumber of APs: 2\n\nCC = Country Code\nRD = Regulatory Domain\n\nAP Name                          Slots AP Model             Ethernet MAC   Radio MAC      CC   RD   IP Address                                State        Location\n----------------------------------------------------------------------------------------------------------------------------------------------------------------------\nAP-1F-01                         2     C9120AXI-Q           00a2.ee7b.48c5 00a2.ee7b.5800 JP   -Q   10.180.11.11                              Registered   default location\nAP-1F-02                         2     C9120AXI-Q           00a2.ee41.3204 00a2.ee41.4200 JP   -Q   10.180.11.12                              Registered   default location\n\nWLC1>show wireless client summary\nNumber of Clients: 2\n\nMAC Address    AP Name                                        Type ID   State             Protocol Method     Role\n-------------------------------------------------------------------------------------------------------------------------\n8c8d.28f1.9755 AP-1F-01                                       WLAN 1    Run               11ax(5)  None       Local\n8c8d.28fe.d581 AP-1F-02                                       WLAN 2    Run               11ax(5)  None       Local\n\nNumber of Excluded Clients: 0\n",
+   "note": ""
+  }
+ ],
+ "at": "2026-12-05 22:38"
+}

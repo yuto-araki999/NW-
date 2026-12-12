@@ -1,0 +1,22 @@
+{
+ "no": 100,
+ "rows": [
+  {
+   "label": "DNS サーバーの停止",
+   "proc": "PUB-DNS の電源を切る → CL01 で dig c2-beacon.example・free-prize.example・news.example-press.jp → 電源を戻す",
+   "expect": "c2-beacon.example は 192.0.2.254（シンクホール）、free-prize.example は NXDOMAIN のまま（DNS ポリシーの答えは FTD が返すので、DNS サーバーがなくても出る）。ふつうの名前は connection timed out（rc=9）。戻すと 198.51.100.10",
+   "ok": true,
+   "out": "[root@cl01 ~]# dig +short c2-beacon.example; echo rc=$?\n192.0.2.254\nrc=0\n[root@cl01 ~]# dig free-prize.example | grep status\n;; ->>HEADER<<- opcode: QUERY, status: NXDOMAIN, id: 16299\n[root@cl01 ~]# dig +short news.example-press.jp; echo rc=$?\n;; connection timed out; no servers could be reached\nrc=9[root@cl01 ~]# dig +short news.example-press.jp\n198.51.100.10",
+   "note": ""
+  },
+  {
+   "label": "FTD の再起動",
+   "proc": "FTD1 の電源を切って戻す → CL01 で dig c2-beacon.example、curl http://198.51.100.166/ と http://www.minato-partner.co.jp/",
+   "expect": "シンクホール（192.0.2.254）と CnC の IP のブロック（curl が時間切れ rc=28）が続き、取引先のページ（Do-Not-Block）は出る",
+   "ok": true,
+   "out": "[root@cl01 ~]# dig +short c2-beacon.example\n192.0.2.254\n[root@cl01 ~]# curl -s -m 5 -o /dev/null http://198.51.100.166/; echo rc=$?\nrc=28\n[root@cl01 ~]# curl -s -m 5 http://www.minato-partner.co.jp/ | head -1\n<h1>Minato Partner portal</h1>",
+   "note": ""
+  }
+ ],
+ "at": "2026-11-28 12:14"
+}

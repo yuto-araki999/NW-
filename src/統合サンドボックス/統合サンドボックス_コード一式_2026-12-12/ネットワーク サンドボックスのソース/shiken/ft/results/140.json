@@ -1,0 +1,14 @@
+{
+ "no": 140,
+ "rows": [
+  {
+   "label": "インスタンス 1 台の終了",
+   "proc": "ADMIN で ASG のインスタンスを 1 台 terminate-instances → すぐ curl http://（ALB の DNS 名）/ を 4 回と describe-target-health → 数分後に describe-scaling-activities と describe-auto-scaling-groups → もう一度 curl",
+   "expect": "止めた直後から残りの 1 台だけが応答し、エラーにならない（ターゲットは unhealthy・Target.NotRegistered）。ASG が「Terminating EC2 instance」と「Launching a new EC2 instance」で入れ替え、InService が 2 台に戻ると 1a と 1c が交互に応答する",
+   "ok": true,
+   "out": "[root@admin ~]# aws ec2 terminate-instances --instance-ids i-0aa1c0059a91bfec6 --query \"TerminatingInstances[0].CurrentState.Name\" --output text\nshutting-down\n[root@admin ~]# for i in 1 2 3 4; do curl -s -m 3 http://$DNS/; done\ni-0394925a538492412 ap-northeast-1c\ni-0394925a538492412 ap-northeast-1c\ni-0394925a538492412 ap-northeast-1c\ni-0394925a538492412 ap-northeast-1c\n[root@admin ~]# aws elbv2 describe-target-health --target-group-arn $TG --query 'TargetHealthDescriptions[].[Target.Id,TargetHealth.State,TargetHealth.Reason]' --output text\ni-0aa1c0059a91bfec6\tunhealthy\tTarget.NotRegistered\ni-0394925a538492412\thealthy\tNone[root@admin ~]# aws autoscaling describe-scaling-activities --auto-scaling-group-name web-asg --max-items 2 --query 'Activities[].Description' --output text\nLaunching a new EC2 instance: i-0544fbaf3534fb960\tTerminating EC2 instance: i-0aa1c0059a91bfec6\n[root@admin ~]# aws autoscaling describe-auto-scaling-groups --auto-scaling-group-names web-asg --query 'AutoScalingGroups[0].Instances[].[InstanceId,AvailabilityZone,LifecycleState]' --output text\ni-0394925a538492412\tap-northeast-1c\tInService\ni-0544fbaf3534fb960\tap-northeast-1a\tInService\n[root@admin ~]# for i in 1 2 3 4; do curl -s -m 3 http://$DNS/; done\ni-0394925a538492412 ap-northeast-1c\ni-0544fbaf3534fb960 ap-northeast-1a\ni-0394925a538492412 ap-northeast-1c\ni-0544fbaf3534fb960 ap-northeast-1a",
+   "note": ""
+  }
+ ],
+ "at": "2026-11-28 12:38"
+}

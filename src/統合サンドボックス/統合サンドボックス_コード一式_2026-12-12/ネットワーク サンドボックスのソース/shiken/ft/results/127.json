@@ -1,0 +1,22 @@
+{
+ "no": 127,
+ "rows": [
+  {
+   "label": "メールサーバーの停止",
+   "proc": "MAIL01 で systemctl stop postfix → APP01 から admin あてに送る → mailq → MAIL01 で start → APP01 で postqueue -f",
+   "expect": "止めている間、メールは APP01 のキューに残る（-- 1 Kbytes in 1 Request.）。start して postqueue -f で送られ、Mail queue is empty、ops1 の Maildir に届く",
+   "ok": true,
+   "out": "[root@mail01 ~]# systemctl stop postfix[root@app01 ~]# echo 'queued' | mail -s 'while down' admin@minato.local\n[root@app01 ~]# sleep 1\n[root@app01 ~]# mailq | tail -1\n-- 1 Kbytes in 1 Request.[root@mail01 ~]# systemctl start postfix[root@app01 ~]# postqueue -f\n[root@app01 ~]# sleep 1\n[root@app01 ~]# mailq\nMail queue is empty[root@mail01 ~]# grep -c \"while down\" /home/ops1/Maildir/new/*  | grep -c \":1\"\n1",
+   "note": ""
+  },
+  {
+   "label": "プロキシの停止",
+   "proc": "PROXY01 の電源を切る → PC01 で -Proxy あり・なしの Invoke-WebRequest → 電源を戻す",
+   "expect": "どちらも Unable to connect to the remote server（直接は GW-RT の TO-INTERNET で止まるので、プロキシが単一障害点）。戻すと 200",
+   "ok": true,
+   "out": "PS C:\\Users\\admin> (Invoke-WebRequest -Uri http://www.example.com/ -UseBasicParsing -Proxy http://proxy01.minato.local:3128 -TimeoutSec 5).StatusCode\nInvoke-WebRequest : Unable to connect to the remote server\nAt line:1 char:1\n+ (Invoke-WebRequest -Uri http://www.example.com/ -UseBasicParsing -Proxy http://proxy01.minato.local:3128 -TimeoutSec 5).StatusCode\n+ ~~~~~~~~~~~~~~~~~\n    + CategoryInfo          : InvalidOperation: (System.Net.HttpWebRequest:HttpWebRequest) [Invoke-WebRequest], WebException\n    + FullyQualifiedErrorId : WebCmdletWebResponseException,Microsoft.PowerShell.Commands.InvokeWebRequestCommand\n\nPS C:\\Users\\admin> (Invoke-WebRequest -Uri http://www.example.com/ -UseBasicParsing -TimeoutSec 5).StatusCode\nInvoke-WebRequest : Unable to connect to the remote server\nAt line:1 char:1\n+ (Invoke-WebRequest -Uri http://www.example.com/ -UseBasicParsing -TimeoutSec 5).StatusCode\n+ ~~~~~~~~~~~~~~~~~\n    + CategoryInfo          : InvalidOperation: (System.Net.HttpWebRequest:HttpWebRequest) [Invoke-WebRequest], WebException\n    + FullyQualifiedErrorId : WebCmdletWebResponseException,Microsoft.PowerShell.Commands.InvokeWebRequestCommand\nPS C:\\Users\\admin> (Invoke-WebRequest -Uri http://www.example.com/ -UseBasicParsing -Proxy http://proxy01.minato.local:3128).StatusCode\n200",
+   "note": ""
+  }
+ ],
+ "at": "2026-11-28 12:05"
+}

@@ -1,0 +1,22 @@
+{
+ "no": 205,
+ "rows": [
+  {
+   "label": "ファイアウォールからポリシーを外す",
+   "proc": "fw-odai205 のファイアウォール ポリシーを「なし」→ スポーク間 ping・apt → ポリシーを戻す",
+   "expect": "ポリシーがないとすべて拒否（既定は拒否）：ping が通らず apt は 470。戻すと両方成功",
+   "ok": true,
+   "out": "[root@admin ~]# az network firewall update -g rg-odai205 -n fw-odai205 --firewall-policy \"\" -o none\nThe command requires the extension azure-firewall. It will be installed first.\nExtension 'azure-firewall' 1.2.3 is installed.\n[root@admin ~]# az vm run-command invoke -g rg-odai205 -n vm-spoke1 --command-id RunShellScript --scripts 'ping -c 2 -W 1 10.225.1.4 | tail -2; apt-get update 2>&1 | tail -1' --query 'value[0].message' -o tsv\nEnable succeeded: \n[stdout]\n--- 10.225.1.4 ping statistics ---\n2 packets transmitted, 0 received, 100% packet loss, time 1003ms\nReading package lists... Done\n\n[stderr]\nE: Failed to fetch http://azure.archive.ubuntu.com/ubuntu/dists/noble/InRelease  470  status code 470 [IP: 20.43.161.20 80]\nE: The repository 'http://azure.archive.ubuntu.com/ubuntu noble InRelease' is no longer signed.\nN: Updating from such a repository can't be done securely, and is therefore disabled by default.\n[root@admin ~]# az network firewall update -g rg-odai205 -n fw-odai205 --firewall-policy fwp-odai205 -o none\n[root@admin ~]# az vm run-command invoke -g rg-odai205 -n vm-spoke1 --command-id RunShellScript --scripts 'ping -c 2 -W 1 10.225.1.4 | tail -2; apt-get update 2>&1 | tail -1' --query 'value[0].message' -o tsv\nEnable succeeded: \n[stdout]\n2 packets transmitted, 2 received, 0% packet loss, time 1003ms\nrtt min/avg/max/mdev = 2.100/2.150/2.200/0.050 ms\nReading package lists... Done\n\n[stderr]\n",
+   "note": ""
+  },
+  {
+   "label": "ピアリングの片側の削除（peer-spoke2-hub）",
+   "proc": "vnet-spoke2 側のピアリングを消す → ハブ側の状態・スポーク間 ping → 両側を作り直す（ハブ側の Disconnected のピアリングも消して作る）",
+   "expect": "片側を消すと、もう片側（peer-hub-spoke2）は Disconnected になり、spoke2 に届かない。Disconnected のピアリングは戻らないので両側を作り直すと Connected に戻り ping が通る",
+   "ok": true,
+   "out": "[root@admin ~]# az network vnet peering delete -g rg-odai205 --vnet-name vnet-spoke2 -n peer-spoke2-hub\n[root@admin ~]# az network vnet peering show -g rg-odai205 --vnet-name vnet-hub -n peer-hub-spoke2 --query peeringState -o tsv\nDisconnected\n[root@admin ~]# az vm run-command invoke -g rg-odai205 -n vm-spoke1 --command-id RunShellScript --scripts 'ping -c 2 -W 1 10.225.1.4 | tail -2' --query 'value[0].message' -o tsv\nEnable succeeded: \n[stdout]\n--- 10.225.1.4 ping statistics ---\n2 packets transmitted, 0 received, 100% packet loss, time 1003ms\n\n[stderr]\n[root@admin ~]# az network vnet peering delete -g rg-odai205 --vnet-name vnet-hub -n peer-hub-spoke2\n[root@admin ~]# az network vnet peering create -g rg-odai205 -n peer-hub-spoke2 --vnet-name vnet-hub --remote-vnet vnet-spoke2 --allow-vnet-access --allow-forwarded-traffic -o none\n[root@admin ~]# az network vnet peering create -g rg-odai205 -n peer-spoke2-hub --vnet-name vnet-spoke2 --remote-vnet vnet-hub --allow-vnet-access --allow-forwarded-traffic -o none\n[root@admin ~]# az network vnet peering show -g rg-odai205 --vnet-name vnet-hub -n peer-hub-spoke2 --query peeringState -o tsv\nConnected\n[root@admin ~]# az vm run-command invoke -g rg-odai205 -n vm-spoke1 --command-id RunShellScript --scripts 'ping -c 2 -W 1 10.225.1.4 | tail -2' --query 'value[0].message' -o tsv\nEnable succeeded: \n[stdout]\n2 packets transmitted, 2 received, 0% packet loss, time 1003ms\nrtt min/avg/max/mdev = 2.100/2.150/2.200/0.050 ms\n\n[stderr]\n",
+   "note": ""
+  }
+ ],
+ "at": "2026-12-12 14:00"
+}

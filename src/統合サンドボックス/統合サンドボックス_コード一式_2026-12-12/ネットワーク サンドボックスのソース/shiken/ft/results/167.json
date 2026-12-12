@@ -1,0 +1,22 @@
+{
+ "no": 167,
+ "rows": [
+  {
+   "label": "PFM - Manager の再起動",
+   "proc": "PFM01 で jpcspm stop -key all → jpcspm start -key all → 20 秒ほど待って jpctool service list -id \"*\"",
+   "expect": "エージェント（UA1web01・UA1db01・TA1ap01）は自分からつながりなおし、すべて Active に戻る",
+   "ok": true,
+   "out": "[root@pfm01 ~]# jpcspm stop -key all\nName Server（PN1001）を停止しました\nMaster Manager（PM1001）を停止しました\nMaster Store（PS1001）を停止しました\nCorrelator（PE1001）を停止しました\nTrap Generator（PC1pfm01）を停止しました\nAction Handler（PH1pfm01）を停止しました\nStatus Server（PT1pfm01）を停止しました[root@pfm01 ~]# jpcspm start -key all\nName Server（PN1001）を起動しました\nMaster Manager（PM1001）を起動しました\nMaster Store（PS1001）を起動しました\nCorrelator（PE1001）を起動しました\nTrap Generator（PC1pfm01）を起動しました\nAction Handler（PH1pfm01）を起動しました\nStatus Server（PT1pfm01）を起動しました[root@pfm01 ~]# jpctool service list -id \"*\"\nHost Name  ServiceID         Service Name      PID    Port   Status\n---------  ----------------  ----------------  -----  -----  --------\npfm01      PN1001            Name Server       2006   22285  Active\npfm01      PM1001            Master Manager    2691          Active\npfm01      PS1001            Master Store      3409          Active\npfm01      PE1001            Correlator        1883          Active\npfm01      PC1pfm01          Trap Generator    1140          Active\npfm01      PH1pfm01          Action Handler    2313          Active\npfm01      PT1pfm01          Status Server     1621   22350  Active\nap01       TA1ap01           Agent Collector   2467          Active\nap01       TS1ap01           Agent Store       3328          Active\ndb01       UA1db01           Agent Collector   2370          Active\ndb01       US1db01           Agent Store       2483          Active\nweb01      UA1web01          Agent Collector   2846          Active\nweb01      US1web01          Agent Store       2631          Active",
+   "note": ""
+  },
+  {
+   "label": "エージェントのサーバー（DB01）の停止",
+   "proc": "DB01 の電源を切る → PFM01 で jpctool service list -id \"UA1db01\" → 戻す",
+   "expect": "止まっている間は UA1db01 が Active ではなくなる（PFM - Web Console のエージェント階層でも状態が変わる）。戻すとつながりなおして Active",
+   "ok": true,
+   "out": "[root@pfm01 ~]# jpctool service list -id \"UA1db01\"\nHost Name  ServiceID         Service Name      PID    Port   Status\n---------  ----------------  ----------------  -----  -----  --------\ndb01       UA1db01           Agent Collector                 Inactive[root@pfm01 ~]# jpctool service list -id \"UA1db01\"\nHost Name  ServiceID         Service Name      PID    Port   Status\n---------  ----------------  ----------------  -----  -----  --------\ndb01       UA1db01           Agent Collector   2370          Active",
+   "note": ""
+  }
+ ],
+ "at": "2026-11-29 10:39"
+}

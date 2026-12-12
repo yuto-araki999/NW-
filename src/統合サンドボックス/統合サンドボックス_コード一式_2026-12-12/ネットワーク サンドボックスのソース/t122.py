@@ -1,0 +1,71 @@
+from harness import H
+h=H()
+h.tpl("odai122")
+D="minato.local"
+# ① DNS still points at the router: the realm cannot be found
+o=h.run("APP01",["dnf install -y realmd","realm discover minato.local"])
+h.ok("No such realm found" in o, "realm discover fails with the wrong DNS", o)
+o=h.run("APP01",["nmcli con mod eth0 ipv4.dns 10.122.10.11","nmcli con up eth0","cat /etc/resolv.conf","realm discover minato.local"])
+h.ok("type: kerberos" in o and "realm-name: MINATO.LOCAL" in o and "configured: no" in o and "required-package: oddjob-mkhomedir" in o, "realm discover after DNS fix", o)
+# ② join without the packages
+o=h.run("APP01",["realm join -U Administrator minato.local"])
+h.ok("Necessary packages are not installed" in o, "join needs packages", o)
+o=h.run("APP01",["dnf install -y sssd oddjob oddjob-mkhomedir adcli samba-common-tools krb5-workstation"])
+h.ok("Complete!" in o, "install packages", o)
+# ③ wrong password, then join into the OU
+o=h.run("APP01",["realm join --computer-ou=\"OU=LinuxServers,DC=minato,DC=local\" -U Administrator minato.local"],["wrong"])
+h.ok("Couldn't authenticate as: Administrator@MINATO.LOCAL" in o, "join with a wrong password", o)
+o=h.run("APP01",["realm join --computer-ou=\"OU=LinuxServers,DC=minato,DC=local\" -U Administrator minato.local","echo rc=$?","realm list","systemctl is-active sssd","ls -l /etc/sssd/sssd.conf"],["P@ssw0rd"])
+h.ok("rc=0" in o and "configured: kerberos-member" in o and "login-formats: %U@minato.local" in o and "login-policy: allow-realm-logins" in o, "realm join + realm list", o)
+h.ok("\nactive" in o and "-rw-------" in o, "sssd running, sssd.conf 600", o)
+o=h.run("DC01",["Get-ADComputer APP01 | Select-Object Name,DistinguishedName","Resolve-DnsName app01.minato.local"])
+h.ok("OU=LinuxServers" in o, "computer account in OU=LinuxServers", o)
+h.ok("10.122.10.21" in o, "dynamic DNS A record", o)
+# identity
+o=h.run("APP01",["id tanaka@minato.local","getent passwd tanaka@minato.local","id tanaka","getent group linux-admins@minato.local"])
+h.ok("(tanaka@minato.local)" in o and "(domain users@minato.local)" in o and "(linux-admins@minato.local)" in o, "id with AD groups", o)
+h.ok(":/home/tanaka@minato.local:/bin/bash" in o, "getent passwd", o)
+h.ok("id: ‘tanaka’: no such user" in o, "short name refused with FQN", o)
+h.ok("linux-admins@minato.local:*:" in o and "tanaka@minato.local" in o.split("linux-admins@minato.local:*:")[1], "getent group", o)
+# ④ access: only the two groups
+o=h.run("APP01",["realm deny --all","realm permit -g linux-admins@minato.local linux-users@minato.local","realm list","grep -E 'access_provider|simple_allow' /etc/sssd/sssd.conf"])
+h.ok("login-policy: allow-permitted-logins" in o and "permitted-groups: linux-admins@minato.local, linux-users@minato.local" in o, "realm permit -g", o)
+h.ok("access_provider = simple" in o, "sssd.conf access_provider simple", o)
+# ⑤ sudo for Linux-Admins
+o=h.run("APP01",["echo '%linux-admins@minato.local ALL=(ALL) ALL' > /etc/sudoers.d/ad-admins","chmod 440 /etc/sudoers.d/ad-admins","visudo -c"])
+h.ok("parsed OK" in o and "syntax error" not in o, "sudoers with @ group", o)
+# ⑥ ssh from OPS01
+o=h.run("OPS01",["ssh tanaka@minato.local@app01"],["yes","Mk#Pass2026"])
+h.ok("Creating home directory" in o or "]$" in o, "tanaka logs in", o)
+o=h.run("OPS01",["pwd","whoami","id","sudo -l","sudo whoami"],["Mk#Pass2026"])
+h.ok("/home/tanaka@minato.local" in o and "\nroot" in o, "home created, sudo works", o)
+o=h.run("OPS01",["exit","ssh suzuki@minato.local@app01"],["Mk#Pass2026"])
+h.ok("]$" in o, "suzuki logs in", o)
+o=h.run("OPS01",["sudo whoami"],["Mk#Pass2026"])
+h.ok("is not in the sudoers file" in o or "not allowed" in o, "suzuki has no sudo", o)
+o=h.run("OPS01",["exit","ssh sato@minato.local@app01"],["Mk#Pass2026"])
+h.ok("Connection closed by 10.122.10.21 port 22" in o, "sato refused by realm permit", o)
+o=h.run("APP01",["grep pam_sss /var/log/secure | tail -n 3","ls -ld /home/tanaka@minato.local"])
+h.ok("Access denied for user sato@minato.local" in o, "secure log shows pam_sss deny", o)
+h.ok("tanaka@minato.local domain users@minato.local" in o, "home dir owner", o)
+# kerberos tools
+o=h.run("APP01",["klist -k","kinit tanaka","klist","adcli testjoin","sssctl domain-status minato.local"],["Mk#Pass2026"])
+h.ok("APP01$@MINATO.LOCAL" in o and "Default principal: tanaka@MINATO.LOCAL" in o and "Sucessfully validated join" in o and "Online status: Online" in o, "klist/kinit/adcli/sssctl", o)
+# sssd.conf permissions trouble
+o=h.run("APP01",["chmod 644 /etc/sssd/sssd.conf","systemctl restart sssd","systemctl status sssd","journalctl -u sssd -n 5"])
+h.ok("failed" in o and "permissions check failed" in o, "sssd refuses a 644 sssd.conf", o)
+o=h.run("APP01",["chmod 600 /etc/sssd/sssd.conf","systemctl restart sssd","systemctl is-active sssd"])
+h.ok(o.rstrip().splitlines()[-2].strip()=="active" or "\nactive" in o, "sssd back after chmod 600", o)
+# APP02: short names (use_fully_qualified_names = False)
+o=h.run("APP02",["nmcli con mod eth0 ipv4.dns 10.122.10.11","nmcli con up eth0","dnf install -y realmd sssd oddjob oddjob-mkhomedir adcli samba-common-tools","realm join -U Administrator minato.local",
+  "sed -i 's/use_fully_qualified_names = True/use_fully_qualified_names = False/; s#fallback_homedir = /home/%u@%d#fallback_homedir = /home/%u#' /etc/sssd/sssd.conf","systemctl restart sssd","sss_cache -E","id tanaka","id tanaka@minato.local"],["P@ssw0rd"])
+h.ok(o.count("uid=")>=2 and "(tanaka)" in o and "(domain users)" in o, "short names on APP02", o)
+o=h.run("OPS01",["exit","ssh tanaka@app02"],["yes","Mk#Pass2026"])
+o=h.run("OPS01",["pwd"])
+h.ok("/home/tanaka" in o, "home /home/tanaka on APP02", o)
+# DC down: cached login still works
+o=h.run("OPS01",["exit"])
+h.js("App.net.dev('dc').off=true,App.net.recompute(),1")
+o=h.run("APP01",["sssctl domain-status minato.local","id tanaka@minato.local"])
+h.ok("Online status: Offline" in o and "uid=" in o, "offline: cached identity", o)
+h.done()

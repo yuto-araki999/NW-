@@ -1,0 +1,22 @@
+{
+ "no": 206,
+ "rows": [
+  {
+   "label": "トンネルの停止（R1 Tunnel1 shutdown）",
+   "proc": "R1 で interface Tunnel1 を shutdown → 接続の状態・ADMIN から ping・show ip bgp summary → no shutdown",
+   "expect": "接続が NotConnected（未接続）になり、BGP が落ちて ping が通らない。no shutdown で 接続済み に戻り、BGP が上がって ping が通る",
+   "ok": true,
+   "out": "[root@admin ~]# az network vpn-connection show -g rg-odai206 -n cn-office --query connectionStatus -o tsv\nNotConnected\n[root@admin ~]# ping -c 2 -W 1 10.206.1.4 | tail -2\n--- 10.206.1.4 ping statistics ---\n2 packets transmitted, 0 received, +2 errors, 100% packet loss, time 1003msR1#show ip bgp summary | include 10.206.255.30\n10.206.255.30   4        65515      13      15        4    0    0 00:29:14        2[root@admin ~]# az network vpn-connection show -g rg-odai206 -n cn-office --query connectionStatus -o tsv\nConnected\n[root@admin ~]# ping -c 2 10.206.1.4 | tail -2\n2 packets transmitted, 2 received, 0% packet loss, time 1003ms\nrtt min/avg/max/mdev = 0.500/0.550/0.600/0.050 ms",
+   "note": ""
+  },
+  {
+   "label": "R1 の再起動",
+   "proc": "R1 の電源を切って戻す → show crypto ikev2 sa・show ip route bgp → ADMIN から vm-spoke1 に ping",
+   "expect": "write memory で保存してあるので、起動後に IKEv2 が READY、BGP で 10.206.0.0/16・10.216.0.0/16 を学び、ping が通る",
+   "ok": true,
+   "out": "R1#\nR1#enable\nR1#show crypto ikev2 sa\n\n IPv4 Crypto IKEv2  SA \n\nTunnel-id Local                 Remote                fvrf/ivrf            Status \n1         198.51.100.2/500      20.210.135.112/500    none/none            READY  \n      Encr: AES-CBC, keysize: 256, PRF: SHA256, Hash: SHA256, DH Grp:14, Auth sign: PSK, Auth verify: PSK\n      Life/Active Time: 86400/1 sec\n\n IPv6 Crypto IKEv2  SA \n\nR1#show ip route bgp | include 10.2\nB        10.206.0.0/16 [20/0] via 10.206.255.30, 00:00:01\nB        10.216.0.0/16 [20/0] via 10.206.255.30, 00:00:01[root@admin ~]# ping -c 2 10.216.1.4 | tail -2\n2 packets transmitted, 2 received, 0% packet loss, time 1003ms\nrtt min/avg/max/mdev = 0.500/0.550/0.600/0.050 ms",
+   "note": ""
+  }
+ ],
+ "at": "2026-12-12 13:59"
+}

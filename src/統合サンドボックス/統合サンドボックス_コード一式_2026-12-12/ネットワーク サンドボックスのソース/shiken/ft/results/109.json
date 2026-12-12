@@ -1,0 +1,14 @@
+{
+ "no": 109,
+ "rows": [
+  {
+   "label": "ホストの上りの停止",
+   "proc": "CORE-SW で interface GigabitEthernet1/0/1 → shutdown → ADM01 から ping 10.109.20.11（web01）と 10.109.10.20（PVE01）→ no shutdown → もう一度 ping",
+   "expect": "VM にも PVE01 の管理画面にも届かない（どちらも rc=1。vmbr0 の bridge-ports は eno1 だけなので、この 1 本が単一障害点）。no shutdown で戻る（rc=0）",
+   "ok": true,
+   "out": "\nCORE-SW>enable\nCORE-SW#configure terminal\nEnter configuration commands, one per line.  End with CNTL/Z.\nCORE-SW(config)#interface GigabitEthernet1/0/1\nCORE-SW(config-if)#shutdown\nCORE-SW(config-if)#end[root@adm01 ~]# ping -c 2 -W 1 10.109.20.11; echo rc=$?\nPING 10.109.20.11 (10.109.20.11) 56(84) bytes of data.\nFrom 10.109.10.1 icmp_seq=1 Destination Net Unreachable\nFrom 10.109.10.1 icmp_seq=2 Destination Net Unreachable\n\n--- 10.109.20.11 ping statistics ---\n2 packets transmitted, 0 received, +2 errors, 100% packet loss, time 1003ms\nrc=1\n[root@adm01 ~]# ping -c 1 -W 1 10.109.10.20; echo rc=$?\nPING 10.109.10.20 (10.109.10.20) 56(84) bytes of data.\n\n--- 10.109.10.20 ping statistics ---\n1 packets transmitted, 0 received, 100% packet loss, time 3ms\nrc=1CORE-SW#configure terminal\nEnter configuration commands, one per line.  End with CNTL/Z.\nCORE-SW(config)#interface GigabitEthernet1/0/1\nCORE-SW(config-if)#no shutdown\nCORE-SW(config-if)#end[root@adm01 ~]# ping -c 2 -W 1 10.109.20.11; echo rc=$?\nPING 10.109.20.11 (10.109.20.11) 56(84) bytes of data.\n64 bytes from 10.109.20.11: icmp_seq=1 ttl=127 time=1.40 ms\n64 bytes from 10.109.20.11: icmp_seq=2 ttl=127 time=1.30 ms\n\n--- 10.109.20.11 ping statistics ---\n2 packets transmitted, 2 received, 0% packet loss, time 1003ms\nrtt min/avg/max/mdev = 1.300/1.350/1.400/0.050 ms\nrc=0",
+   "note": ""
+  }
+ ],
+ "at": "2026-11-28 12:11"
+}

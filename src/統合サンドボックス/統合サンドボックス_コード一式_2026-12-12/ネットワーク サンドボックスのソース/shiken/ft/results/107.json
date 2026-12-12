@@ -1,0 +1,22 @@
+{
+ "no": 107,
+ "rows": [
+  {
+   "label": "サーバーの再起動",
+   "proc": "UBU01 で reboot → 起動したら ip -4 addr・systemctl is-active apache2・ufw status → CL01 で curl http://10.107.10.21/",
+   "expect": "再起動のあとも 10.107.10.21/24 が付き（netplan）、apache2 は active（enable 済み）、ufw は Status: active のまま。CL01 に Corp Portal",
+   "ok": true,
+   "out": "root@ubu01:~# ip -4 addr show | grep 10.107\n    inet 10.107.10.21/24 brd 10.107.10.255 scope global noprefixroute eth0\nroot@ubu01:~# systemctl is-active apache2\nactive\nroot@ubu01:~# ufw status | head -3\nStatus: active\n\nTo                         Action      From[root@cl01 ~]# curl -s http://10.107.10.21/ | head -2\n<h1>Corp Portal (UBU01)</h1>\n<p>updated by hanako</p>",
+   "note": ""
+  },
+  {
+   "label": "Web サービスの停止",
+   "proc": "UBU01 で systemctl stop apache2 → CL01 で curl、OPS01 から ssh opsuser@10.107.10.21 hostname → systemctl start apache2",
+   "expect": "止めている間 curl は接続できない（rc=7）が、SSH は使える（OS は生きていてサービスだけ落ちた状態）。start で Corp Portal に戻る",
+   "ok": true,
+   "out": "root@ubu01:~# systemctl stop apache2[root@cl01 ~]# curl -s -m 3 http://10.107.10.21/; echo rc=$?\nrc=7[root@ops01 ~]# ssh opsuser@10.107.10.21 hostname\nubu01root@ubu01:~# systemctl start apache2[root@cl01 ~]# curl -s http://10.107.10.21/ | head -2\n<h1>Corp Portal (UBU01)</h1>\n<p>updated by hanako</p>",
+   "note": ""
+  }
+ ],
+ "at": "2026-11-28 12:10"
+}

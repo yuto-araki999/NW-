@@ -1,0 +1,46 @@
+{
+ "no": 146,
+ "rows": [
+  {
+   "label": "Direct Connect の回線断",
+   "proc": "R1 で interface GigabitEthernet0/2（DX の回線）→ shutdown → R1 の show ip route 10.139.0.0、ADMIN で VIF の bgpStatus・TGW の 192.168.1.0/24 の行き先・curl http://10.139.11.10/",
+   "expect": "R1 の行き先が VPN のトンネル（169.254.10.1 か .11.1）に、VIF の BGP が down、TGW の 192.168.1.0/24 が vpn に変わり、curl は通り続ける（DX が切れても VPN がバックアップ）",
+   "ok": true,
+   "out": "R1#\nR1#enable\nR1#configure terminal\nEnter configuration commands, one per line.  End with CNTL/Z.\nR1(config)#interface GigabitEthernet0/2\nR1(config-if)#shutdown\nR1(config-if)#end\nR1#show ip route 10.139.0.0\nRouting entry for 10.139.0.0/16\n  Known via \"bgp 65000\", distance 20, metric 0\n  Routing Descriptor Blocks:\n  * 169.254.11.1\n      Route metric is 0, traffic share count is 1[root@admin ~]# aws directconnect describe-virtual-interfaces --query 'virtualInterfaces[0].bgpPeers[0].bgpStatus' --output text\ndown\n[root@admin ~]# aws ec2 search-transit-gateway-routes --transit-gateway-route-table-id $RTP --filters Name=route-search.exact-match,Values=192.168.1.0/24 --query 'Routes[0].TransitGatewayAttachments[].ResourceType' --output text\nvpn\n[root@admin ~]# aws ec2 describe-vpn-connections --vpn-connection-ids $VPN --query 'VpnConnections[0].VgwTelemetry[].Status' --output text\nUP\tUP\n[root@admin ~]# curl -s -m 5 http://10.139.11.10/; echo rc=$?\nip-10-139-11-10 ap-northeast-1a\nrc=0",
+   "note": ""
+  },
+  {
+   "label": "DX が切れたまま VPN のトンネル 1 本が停止",
+   "proc": "DX を切ったまま R1 で interface Tunnel1 → shutdown → ADMIN で describe-vpn-connections の VgwTelemetry と curl",
+   "expect": "トンネルの状態が DOWN と UP になり、もう 1 本（Tunnel2）で curl が通り続ける（VPN は 2 本のトンネルで冗長）",
+   "ok": true,
+   "out": "R1#configure terminal\nEnter configuration commands, one per line.  End with CNTL/Z.\nR1(config)#interface Tunnel1\nR1(config-if)#shutdown\nR1(config-if)#end[root@admin ~]# aws directconnect describe-virtual-interfaces --query 'virtualInterfaces[0].bgpPeers[0].bgpStatus' --output text\ndown\n[root@admin ~]# aws ec2 search-transit-gateway-routes --transit-gateway-route-table-id $RTP --filters Name=route-search.exact-match,Values=192.168.1.0/24 --query 'Routes[0].TransitGatewayAttachments[].ResourceType' --output text\nvpn\n[root@admin ~]# aws ec2 describe-vpn-connections --vpn-connection-ids $VPN --query 'VpnConnections[0].VgwTelemetry[].Status' --output text\nDOWN\tUP\n[root@admin ~]# curl -s -m 5 http://10.139.11.10/; echo rc=$?\nip-10-139-11-10 ap-northeast-1a\nrc=0",
+   "note": ""
+  },
+  {
+   "label": "DX と VPN がすべて停止",
+   "proc": "さらに Tunnel2 も shutdown → ADMIN で TGW の 192.168.1.0/24 と curl",
+   "expect": "TGW から 192.168.1.0/24 の経路が消え（None）、トンネルは DOWN・DOWN、curl は時間切れ（rc=28）。社内と AWS の間は全断",
+   "ok": true,
+   "out": "R1#configure terminal\nEnter configuration commands, one per line.  End with CNTL/Z.\nR1(config)#interface Tunnel2\nR1(config-if)#shutdown\nR1(config-if)#end[root@admin ~]# aws directconnect describe-virtual-interfaces --query 'virtualInterfaces[0].bgpPeers[0].bgpStatus' --output text\ndown\n[root@admin ~]# aws ec2 search-transit-gateway-routes --transit-gateway-route-table-id $RTP --filters Name=route-search.exact-match,Values=192.168.1.0/24 --query 'Routes[0].TransitGatewayAttachments[].ResourceType' --output text\nNone\n[root@admin ~]# aws ec2 describe-vpn-connections --vpn-connection-ids $VPN --query 'VpnConnections[0].VgwTelemetry[].Status' --output text\nDOWN\tDOWN\n[root@admin ~]# curl -s -m 5 http://10.139.11.10/; echo rc=$?\nrc=28",
+   "note": ""
+  },
+  {
+   "label": "復旧（DX に戻る）",
+   "proc": "R1 で Tunnel1・Tunnel2・GigabitEthernet0/2 を no shutdown → ADMIN で同じ確認",
+   "expect": "VIF の BGP が up、トンネルが UP・UP、TGW の 192.168.1.0/24 が direct-connect-gateway に戻る（DX が優先）。curl も通る",
+   "ok": true,
+   "out": "R1#configure terminal\nEnter configuration commands, one per line.  End with CNTL/Z.\nR1(config)#interface range Tunnel1 - 2\nR1(config-if-range)#no shutdown\nR1(config-if-range)#interface GigabitEthernet0/2\nR1(config-if)#no shutdown\nR1(config-if)#end[root@admin ~]# aws directconnect describe-virtual-interfaces --query 'virtualInterfaces[0].bgpPeers[0].bgpStatus' --output text\nup\n[root@admin ~]# aws ec2 search-transit-gateway-routes --transit-gateway-route-table-id $RTP --filters Name=route-search.exact-match,Values=192.168.1.0/24 --query 'Routes[0].TransitGatewayAttachments[].ResourceType' --output text\ndirect-connect-gateway\n[root@admin ~]# aws ec2 describe-vpn-connections --vpn-connection-ids $VPN --query 'VpnConnections[0].VgwTelemetry[].Status' --output text\nUP\tUP\n[root@admin ~]# curl -s -m 5 http://10.139.11.10/; echo rc=$?\nip-10-139-11-10 ap-northeast-1a\nrc=0",
+   "note": ""
+  },
+  {
+   "label": "DX のサブインターフェイスだけ停止（ホールドタイム）",
+   "proc": "R1 で interface GigabitEthernet0/2.100 → shutdown → すぐに ADMIN で確認 → 3 分ほど待ってもう一度 → no shutdown",
+   "expect": "すぐあとは AWS 側の VIF が up のまま（物理のリンクは生きているので、相手は切れたことを知らない）で TGW は DX に送り続け、戻りが届かず curl は時間切れ（rc=28）。BGP のホールドタイムが切れると VIF が down・192.168.1.0/24 が vpn になって通る。切り替えを速くするには BFD を使う。no shutdown で DX に戻る",
+   "ok": true,
+   "out": "R1#configure terminal\nEnter configuration commands, one per line.  End with CNTL/Z.\nR1(config)#interface GigabitEthernet0/2.100\nR1(config-subif)#shutdown\nR1(config-subif)#end[root@admin ~]# aws directconnect describe-virtual-interfaces --query 'virtualInterfaces[0].bgpPeers[0].bgpStatus' --output text\nup\n[root@admin ~]# aws ec2 search-transit-gateway-routes --transit-gateway-route-table-id $RTP --filters Name=route-search.exact-match,Values=192.168.1.0/24 --query 'Routes[0].TransitGatewayAttachments[].ResourceType' --output text\ndirect-connect-gateway\n[root@admin ~]# aws ec2 describe-vpn-connections --vpn-connection-ids $VPN --query 'VpnConnections[0].VgwTelemetry[].Status' --output text\nUP\tUP\n[root@admin ~]# curl -s -m 5 http://10.139.11.10/; echo rc=$?\nrc=28[root@admin ~]# aws directconnect describe-virtual-interfaces --query 'virtualInterfaces[0].bgpPeers[0].bgpStatus' --output text\ndown\n[root@admin ~]# aws ec2 search-transit-gateway-routes --transit-gateway-route-table-id $RTP --filters Name=route-search.exact-match,Values=192.168.1.0/24 --query 'Routes[0].TransitGatewayAttachments[].ResourceType' --output text\nvpn\n[root@admin ~]# aws ec2 describe-vpn-connections --vpn-connection-ids $VPN --query 'VpnConnections[0].VgwTelemetry[].Status' --output text\nUP\tUP\n[root@admin ~]# curl -s -m 5 http://10.139.11.10/; echo rc=$?\nip-10-139-11-10 ap-northeast-1a\nrc=0R1#configure terminal\nEnter configuration commands, one per line.  End with CNTL/Z.\nR1(config)#interface GigabitEthernet0/2.100\nR1(config-subif)#no shutdown\nR1(config-subif)#end[root@admin ~]# aws directconnect describe-virtual-interfaces --query 'virtualInterfaces[0].bgpPeers[0].bgpStatus' --output text\nup\n[root@admin ~]# aws ec2 search-transit-gateway-routes --transit-gateway-route-table-id $RTP --filters Name=route-search.exact-match,Values=192.168.1.0/24 --query 'Routes[0].TransitGatewayAttachments[].ResourceType' --output text\ndirect-connect-gateway\n[root@admin ~]# aws ec2 describe-vpn-connections --vpn-connection-ids $VPN --query 'VpnConnections[0].VgwTelemetry[].Status' --output text\nUP\tUP\n[root@admin ~]# curl -s -m 5 http://10.139.11.10/; echo rc=$?\nip-10-139-11-10 ap-northeast-1a\nrc=0",
+   "note": ""
+  }
+ ],
+ "at": "2026-11-28 12:38"
+}

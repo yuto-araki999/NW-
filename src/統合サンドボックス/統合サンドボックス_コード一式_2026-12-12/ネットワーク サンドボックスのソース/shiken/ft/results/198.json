@@ -1,0 +1,22 @@
+{
+ "no": 198,
+ "rows": [
+  {
+   "label": "NETCONF の停止（CORE）",
+   "proc": "CORE で no netconf-yang → ./nc_vlan.py list → netconf-yang に戻す → ./nc_vlan.py list",
+   "expect": "最初の CORE で ncclient.transport.errors.SSHError（830 番につながらない）になり止まる。戻すと 3 台とも VLAN が出る",
+   "ok": true,
+   "out": "[root@auto1 ~]# cd /root/netauto\n[root@auto1 netauto]# ./nc_vlan.py list\nnetadmin のパスワード: \nTraceback (most recent call last):\n  File \"/root/netauto/nc_vlan.py\", line 22, in <module>\n    with manager.connect(host=host, port=830, username=\"netadmin\", password=password,\nncclient.transport.errors.SSHError: Could not open socket to 10.198.99.1:830[root@auto1 netauto]# ./nc_vlan.py list\nnetadmin のパスワード: \nCORE  10:USERS, 30:PRINTER, 99:MGMT\nACC1  10:USERS, 30:PRINTER, 99:MGMT\nACC2  10:USERS, 30:PRINTER, 99:MGMT",
+   "note": ""
+  },
+  {
+   "label": "バックアップの途中で 1 台止まる（ACC1）",
+   "proc": "ACC1 の電源を切る → backups の XML を消して ./nc_backup.py・ls backups → 戻して ./nc_backup.py",
+   "expect": "CORE の XML はでき、ACC1 で SSHError が出て止まる（ACC2 は取られない）。戻すと 3 台とも保存できる",
+   "ok": true,
+   "out": "[root@auto1 netauto]# rm -f backups/*.xml\n[root@auto1 netauto]# ./nc_backup.py\nnetadmin のパスワード: \nCORE  -> backups/CORE_20261206.xml\nTraceback (most recent call last):\n  File \"/root/netauto/nc_backup.py\", line 17, in <module>\n    with manager.connect(host=host, port=830, username=\"netadmin\", password=password,\nncclient.transport.errors.SSHError: Could not open socket to 10.198.99.11:830\n[root@auto1 netauto]# ls backups\nCORE_20261206.xml[root@auto1 netauto]# ./nc_backup.py\nnetadmin のパスワード: \nCORE  -> backups/CORE_20261206.xml\nACC1  -> backups/ACC1_20261206.xml\nACC2  -> backups/ACC2_20261206.xml\n[root@auto1 netauto]# ls backups\nACC1_20261206.xml  ACC2_20261206.xml  CORE_20261206.xml",
+   "note": ""
+  }
+ ],
+ "at": "2026-12-06 18:11"
+}

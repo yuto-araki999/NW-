@@ -1,0 +1,68 @@
+const L=require('./lib');
+const E=(p,s)=>p.evaluate(s=>window.__E(s),s);
+const seedCli=(h,lo,ip,gw)=>['','enable','configure terminal','hostname '+h,'ip routing','ip domain-name lab.local','username admin privilege 15 secret Lab#Admin2026','enable secret Lab#Admin2026','crypto key generate rsa modulus 2048','ip ssh version 2','snmp-server group DNAC v3 priv','snmp-server user dnac DNAC v3 auth sha Lab#Snmp2026 priv aes 128 Lab#Priv2026','line vty 0 4','login local','transport input ssh','exit','interface Loopback0','ip address '+lo+' 255.255.255.255','exit','interface GigabitEthernet1/0/1','no switchport','ip address '+ip+' 255.255.255.252','no shutdown','exit','ip route 0.0.0.0 0.0.0.0 '+gw,'end'];
+const errsOf=x=>x.split('\n').filter(l=>/^%|Invalid|Incomplete|Ambiguous/.test(l.trim())).join(' | ');
+const steps=async p=>E(p,`JSON.stringify(sdalSteps(App.net).map(x=>(x.ok?'✓':'·')+x.t.slice(0,22)))`);
+(async()=>{ const {b,p,errs}=await L.start('/home/claude/sda/test/sda_test.html');
+  await E(p,`openTemplate("sdalabnew")`); await p.waitForTimeout(500);
+  console.log('devs', await E(p,`App.net.data.devs.map(d=>d.label+(d.sdal?':'+d.sdal.k:'')).join(',')`));
+  console.log('br1 cli', errsOf(await L.run(p,'br1',seedCli('BORDER1','10.10.255.1','10.10.254.2','10.10.254.1')))||'ok');
+  console.log('br2 cli', errsOf(await L.run(p,'br2',seedCli('BORDER2','10.10.255.2','10.10.254.6','10.10.254.5')))||'ok');
+  console.log('A', await steps(p));
+  const mac=await E(p,`sdaMacIse(macOf("prn","Ethernet0"))`); console.log('PRN1 MAC',mac);
+  console.log(await E(p,`(function(){ const N=App.net, I=N.dev("ise").sda.ise, P=N.dev("cc").sda.cc; I.pw="Lab#Admin2026"; I.ers=true; I.groups.push("EMPLOYEES","CONTRACTORS","GUESTS"); I.egroups.push("PRINTERS");
+    I.users.push({name:"emp01",pw:"Lab#User2026",group:"EMPLOYEES"},{name:"con01",pw:"Lab#User2026",group:"CONTRACTORS"},{name:"guest01",pw:"Lab#User2026",group:"GUESTS"}); I.eps.push({mac:"${mac}",group:"PRINTERS"});
+    P.pw="Lab#Admin2026"; N.recompute(); const r=N.sdaIseAdd("cc",{ip:"10.10.100.20",secret:"Lab#Radius26",user:"admin",pw:"Lab#Admin2026"}); const s1=r.st.st; I.px.forEach(x=>x.st="Enabled"); const s2=N.sdaIseStatus("cc").st;
+    const R=[s1,s2]; R.push(JSON.stringify(N.sdaSite("cc","JAPAN","TOKYO-HQ")));
+    R.push(JSON.stringify(N.sdaCreds("cc",{user:"admin",pw:"Lab#Admin2026",en:"Lab#Admin2026",snmpUser:"dnac",snmpAuth:"Lab#Snmp2026",snmpPriv:"Lab#Priv2026"})));
+    R.push(JSON.stringify(N.sdaNetSet("cc",{aaa:"10.10.100.20",dhcp:"10.10.100.1",dns:"10.10.100.30"})));
+    R.push(JSON.stringify(N.sdaPoolAdd("cc",{name:"LAN_POOL",cidr:"10.10.240.0/24",type:"lan"})));
+    R.push(JSON.stringify(N.sdaPoolAdd("cc",{name:"BORDER_HANDOFF",cidr:"10.10.250.0/24",transit:true})));
+    R.push(JSON.stringify(N.sdaPoolAdd("cc",{name:"CORP_USERS",cidr:"10.20.10.0/24",gw:"10.20.10.1",dhcp:"10.10.100.1",dns:"10.10.100.30"})));
+    R.push(JSON.stringify(N.sdaPoolAdd("cc",{name:"GUEST_USERS",cidr:"10.20.20.0/24",gw:"10.20.20.1",dhcp:"10.10.99.1"})));
+    const d=N.sdaDiscover("cc","10.10.255.1","10.10.255.2"); R.push(d.res.map(x=>x.host+":"+x.cs+(x.why?"("+x.why+")":"")).join(","));
+    R.push(JSON.stringify(N.sdaProvision("cc","br1")),JSON.stringify(N.sdaProvision("cc","br2")));
+    return R.join("\\n"); })()`));
+  console.log('B', await steps(p));
+  console.log(await E(p,`(function(){ const N=App.net; const r=N.sdalLanStart("cc",{primary:"br1",peer:"br2",pIfs:["GigabitEthernet1/0/3","GigabitEthernet1/0/4"],qIfs:["Gi1/0/3","Gi1/0/4"],pool:"LAN_POOL",pw:"Lab#Isis2026",map:"FOC2716Y0R2,EDGE1;FOC2716Y0S9,EDGE2"});
+    return JSON.stringify(r.ok?{devs:r.devs.map(x=>x.host+" "+x.ip+" "+x.st+(x.why||"")),bad:r.bad,skip:r.skip}:r); })()`));
+  console.log(await L.run(p,'e1',['','enable','Lab#Admin2026','show isis neighbors','show ip route isis']));
+  console.log(await E(p,`(function(){ const N=App.net; const R=[JSON.stringify(N.sdalLanStop("cc")),JSON.stringify(N.sdaProvision("cc","e1")),JSON.stringify(N.sdaProvision("cc","e2"))];
+    R.push(JSON.stringify(N.sdaVnAdd("cc","CORP")),JSON.stringify(N.sdaVnAdd("cc","GUEST")),JSON.stringify(N.sdaSgtAdd("cc","Printers",20)));
+    R.push(JSON.stringify(N.sdaMatrixSet("cc","Contractors","Employees","deny")),JSON.stringify(N.sdaMatrixSet("cc","Contractors","Printers","deny")),JSON.stringify(N.sdaPolicyDeploy("cc")));
+    R.push(JSON.stringify(N.sdaFabric("cc",true)),JSON.stringify(N.sdaFabVn("cc","CORP",true)),JSON.stringify(N.sdaFabVn("cc","GUEST",true)));
+    R.push(JSON.stringify(N.sdaFabNode("cc","br1",{cp:true,border:true})),JSON.stringify(N.sdaBorder("cc","br1",{asn:65001,ras:65000,ifn:"GigabitEthernet1/0/2",pool:"BORDER_HANDOFF"})));
+    R.push(JSON.stringify(N.sdaFabNode("cc","br2",{cp:true,border:true})),JSON.stringify(N.sdaBorder("cc","br2",{asn:65001,ras:65000,ifn:"GigabitEthernet1/0/2",pool:"BORDER_HANDOFF"})));
+    R.push(JSON.stringify(N.sdaFabNode("cc","e1",{edge:true})),JSON.stringify(N.sdaFabNode("cc","e2",{edge:true})));
+    R.push(JSON.stringify(N.sdaFabPool("cc","CORP_USERS","CORP",true)),JSON.stringify(N.sdaFabPool("cc","GUEST_USERS","GUEST",true)));
+    const I=N.dev("ise").sda.ise; I.profiles.push({name:"EMPLOYEE",vlan:"CORP_USERS",sgt:"Employees"},{name:"CONTRACTOR",vlan:"CORP_USERS",sgt:"Contractors"},{name:"GUEST",vlan:"GUEST_USERS",sgt:"Guests"},{name:"PRINTER",vlan:"CORP_USERS",sgt:"Printers"});
+    I.rules.push({name:"Employees",kind:"user",group:"EMPLOYEES",prof:"EMPLOYEE"},{name:"Contractors",kind:"user",group:"CONTRACTORS",prof:"CONTRACTOR"},{name:"Guests",kind:"user",group:"GUESTS",prof:"GUEST"},{name:"Printers",kind:"ep",group:"PRINTERS",prof:"PRINTER"});
+    N.recompute(); ["emp","gst","con","prn"].forEach(h=>N.dhcpRenew(h)); N.recompute();
+    return R.map(x=>x.length>120?x.slice(0,120):x).join("\\n"); })()`));
+  console.log('C', await steps(p));
+  console.log(await L.run(p,'br1',['','enable','show running-config | section router bgp']));
+  const fus=['','enable','Lab#Admin2026','configure terminal','vlan 3001','name CORP-BR1','vlan 3002','name GUEST-BR1','vlan 3003','name CORP-BR2','vlan 3004','name GUEST-BR2','exit',
+    'interface GigabitEthernet1/0/2','switchport mode trunk','switchport trunk allowed vlan 3001,3002','exit','interface GigabitEthernet1/0/4','switchport mode trunk','switchport trunk allowed vlan 3003,3004','exit',
+    'interface Vlan3001','ip address 10.10.250.2 255.255.255.252','no shutdown','interface Vlan3002','vrf forwarding GUEST','ip address 10.10.250.6 255.255.255.252','no shutdown',
+    'interface Vlan3003','ip address 10.10.250.10 255.255.255.252','no shutdown','interface Vlan3004','vrf forwarding GUEST','ip address 10.10.250.14 255.255.255.252','no shutdown','exit',
+    'router bgp 65000','bgp router-id 10.10.255.254','neighbor 10.10.250.1 remote-as 65001','neighbor 10.10.250.9 remote-as 65001','network 10.10.100.0 mask 255.255.255.0',
+    'address-family ipv4 vrf GUEST','network 10.10.99.1 mask 255.255.255.255','neighbor 10.10.250.5 remote-as 65001','neighbor 10.10.250.5 activate','neighbor 10.10.250.13 remote-as 65001','neighbor 10.10.250.13 activate','exit-address-family','end'];
+  console.log('fusion', errsOf(await L.run(p,'fus',fus))||'ok');
+  await E(p,`(function(){ const N=App.net; N.recompute(); ["emp","gst","con","prn"].forEach(h=>N.dhcpRenew(h)); N.recompute(); })()`);
+  console.log('D', await steps(p));
+  console.log(await E(p,`(function(){ const N=App.net, ipOf=h=>{ const v=N.view.eps.find(e=>e.d===h&&e.ip!=null); return v?v.ip:null; }; const R={};
+    ["emp","gst","con","prn"].forEach(h=>R[h]=ipOf(h)!=null?n2ip(ipOf(h)):null);
+    const pg=(a,b)=>{ const t=typeof b==="string"&&b.indexOf(".")>0?ip2n(b):ipOf(b); return t==null?"noip":N.ping(a,t,null,false).ok?"OK":"NG"; };
+    R.emp_prn=pg("emp","prn"); R.emp_srv=pg("emp","10.10.100.30"); R.con_emp=pg("con","emp"); R.con_prn=pg("con","prn"); R.gst_emp=pg("gst","emp"); R.emp_con=pg("emp","con"); R.gst_dhcp=pg("gst","10.10.99.1");
+    return JSON.stringify(R); })()`));
+  const fs=require('fs'); const D={};
+  const LR=async(id,cmds)=>{ const o=await L.run(p,id,['']); let pre=[];
+    if(/Username:\s*$/.test(o)) pre=['admin','Lab#Admin2026','enable','Lab#Admin2026']; else if(/>\s*$/.test(o)) pre=['enable','Lab#Admin2026'];
+    return L.run(p,id,[...pre,'terminal length 0',...cmds]); };
+  const login=[];
+  D.e1=await LR('e1',['show running-config','show access-session','show access-session interface GigabitEthernet1/0/1 details','show lisp session','show lisp instance-id 4099 ipv4 server','show lisp instance-id 4099 ipv4 map-cache','show lisp instance-id 4099 ipv4 database','show cts role-based permissions','show cts role-based sgt-map all','show isis neighbors','show ip route isis','show device-tracking database','show vrf','show ip route vrf CORP','show cts environment-data']);
+  D.e2=await LR('e2',['show running-config','show access-session']);
+  D.br1=await LR('br1',['show running-config','show lisp session','show lisp instance-id 4099 ipv4 server','show ip bgp vpnv4 all summary','show bgp vpnv4 unicast all summary','show ip bgp summary','show ip route vrf CORP','show isis neighbors','show lisp site']);
+  D.fus=await LR('fus',['show ip bgp summary','show ip route','show ip route vrf GUEST','show ip bgp vpnv4 vrf GUEST summary']);
+  fs.writeFileSync('/home/claude/sda/dump.json',JSON.stringify(D,null,1));
+  console.log('errors',errs.slice(0,6)); await b.close(); })();

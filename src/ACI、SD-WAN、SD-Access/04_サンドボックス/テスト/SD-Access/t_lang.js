@@ -1,0 +1,15 @@
+const L=require('./lib'); const E=(p,s)=>p.evaluate(s=>window.__E(s),s); const D='/tmp/claude-0/-home-claude/92b2ee40-74b2-5476-8413-05db94e7631b/scratchpad/';
+const seedCli=(h,lo,ip,gw)=>['','enable','configure terminal','hostname '+h,'ip routing','ip domain-name lab.local','username admin privilege 15 secret Lab#Admin2026','enable secret Lab#Admin2026','crypto key generate rsa modulus 2048','ip ssh version 2','snmp-server group DNAC v3 priv','snmp-server user dnac DNAC v3 auth sha Lab#Snmp2026 priv aes 128 Lab#Priv2026','line vty 0 4','login local','transport input ssh','exit','interface Loopback0','ip address '+lo+' 255.255.255.255','exit','interface GigabitEthernet1/0/1','no switchport','ip address '+ip+' 255.255.255.252','no shutdown','exit','ip route 0.0.0.0 0.0.0.0 '+gw,'end'];
+(async()=>{ const {b,p,errs}=await L.start('/home/claude/sda/test/sda_test.html');
+  await E(p,`openTemplate("sdalabnew")`); await p.waitForTimeout(400);
+  await L.run(p,'br1',seedCli('BORDER1','10.10.255.1','10.10.254.2','10.10.254.1')); await L.run(p,'br2',seedCli('BORDER2','10.10.255.2','10.10.254.6','10.10.254.5'));
+  await E(p,`(function(){ const N=App.net, P=N.dev("cc").sda.cc; P.pw="Lab#Admin2026"; N.sdaSite("cc","JAPAN","TOKYO-HQ"); N.sdaCreds("cc",{user:"admin",pw:"Lab#Admin2026",en:"Lab#Admin2026",snmpUser:"dnac",snmpAuth:"Lab#Snmp2026",snmpPriv:"Lab#Priv2026"});
+    N.sdaPoolAdd("cc",{name:"LAN_POOL",cidr:"10.10.240.0/24",type:"lan"}); N.sdaDiscover("cc","10.10.255.1","10.10.255.2"); N.sdaProvision("cc","br1"); N.sdaProvision("cc","br2"); ccOpen("cc",{auth:true,top:"provision",sub:"lan"}); })()`);
+  await p.waitForTimeout(400);
+  for(const k of ['pp|GigabitEthernet1/0/3','pp|GigabitEthernet1/0/4','qp|GigabitEthernet1/0/3','qp|GigabitEthernet1/0/4']) await p.check(`#ccWin [data-form="lan"] input[data-k="${k}"]`);
+  await p.fill('#ccWin [data-form="lan"] input[data-k="pw"]','Lab#Isis2026'); await p.fill('#ccWin [data-form="lan"] input[data-k="map"]','FOC2716Y0R2,EDGE1;FOC2716Y0S9,EDGE2');
+  await p.screenshot({path:D+'lan_form.png'});
+  await p.click('#ccWin [data-a="lanStart"]'); await p.waitForTimeout(800);
+  await p.screenshot({path:D+'lan_run.png'});
+  console.log(await E(p,`JSON.stringify(App.net.dev("cc").sda.cc.lan.devs.map(x=>x.host+" "+x.st))`));
+  console.log('errors',errs.slice(0,5)); await b.close(); })();

@@ -1,0 +1,22 @@
+{
+ "no": 144,
+ "rows": [
+  {
+   "label": "監視対象のインスタンスの停止",
+   "proc": "ADMIN で web1 を stop-instances → 3 分ほど待って describe-alarms（web1-cpu-high）と受信トレイ → start-instances → また数分待つ",
+   "expect": "止めている間はデータが来ないので INSUFFICIENT_DATA（Insufficient Data: 2 datapoints were unknown.）になり、メールは来ない（アラームのアクションは ALARM と OK だけ）。止まったこと自体を知らせたいなら、--insufficient-data-actions を付けるか、StatusCheckFailed のアラームを別に作る。起動すると OK に戻る",
+   "ok": true,
+   "out": "[root@admin ~]# aws cloudwatch set-alarm-state --alarm-name web1-cpu-high --state-value OK --state-reason reset\n[root@admin ~]# aws ec2 stop-instances --instance-ids $W1 --query 'StoppingInstances[0].CurrentState.Name' --output text\nstopping\n[root@admin ~]# aws ec2 wait instance-stopped --instance-ids $W1; echo rc=$?\nrc=0[root@admin ~]# aws cloudwatch describe-alarms --alarm-names web1-cpu-high --query 'MetricAlarms[0].[StateValue,StateReason]' --output text\nINSUFFICIENT_DATA\tInsufficient Data: 2 datapoints were unknown.[root@admin ~]# aws ec2 start-instances --instance-ids $W1 --query 'StartingInstances[0].CurrentState.Name' --output text\npending\n[root@admin ~]# aws ec2 wait instance-running --instance-ids $W1; echo rc=$?\nrc=0[root@admin ~]# aws cloudwatch describe-alarms --alarm-names web1-cpu-high --query 'MetricAlarms[0].StateValue' --output text\nOK\nmail 9 9 9",
+   "note": ""
+  },
+  {
+   "label": "CloudWatch エージェントの停止",
+   "proc": "web1 で systemctl stop amazon-cloudwatch-agent → curl http://localhost/agent-stopped-test → ADMIN で filter-log-events（agent-stopped-test）→ エージェントを start → もう一度 filter-log-events",
+   "expect": "止めている間のアクセスは CloudWatch Logs に届かない（0 件。メトリクスの mem_used_percent も止まる）。起動するとファイルの続きから送るので、止めていた間の行も届く（1 件）",
+   "ok": true,
+   "out": "[root@ip-10-139-11-10 ~]# systemctl stop amazon-cloudwatch-agent\n[root@ip-10-139-11-10 ~]# curl -s -o /dev/null http://localhost/agent-stopped-test[root@admin ~]# aws logs filter-log-events --log-group-name /minato/web/httpd/access --filter-pattern agent-stopped-test --query 'length(events)'\n0[root@ip-10-139-11-10 ~]# systemctl start amazon-cloudwatch-agent[root@admin ~]# aws logs filter-log-events --log-group-name /minato/web/httpd/access --filter-pattern agent-stopped-test --query 'length(events)'\n1",
+   "note": ""
+  }
+ ],
+ "at": "2026-11-28 12:45"
+}

@@ -1,0 +1,14 @@
+{
+ "no": 99,
+ "rows": [
+  {
+   "label": "FTD の停止と再起動",
+   "proc": "FTD1 の電源を切る → CL01 で curl -k https://teams.microsoft.com/ と ping 10.99.10.1（FTD の内側）→ 電源を戻して CL01・CL02 で YouTube と Teams",
+   "expect": "止めている間は名前も引けず（curl の rc=6。DNS も FTD を通る）、ゲートウェイにも ping が届かない（FTD 1 台なので全部止まる）。戻すと配備し直さなくても同じポリシーで動き、CL01 の YouTube は Access Denied、Teams は表示、CL02 の YouTube は表示（設定は FTD に保存されている）",
+   "ok": true,
+   "out": "[root@cl01 ~]# curl -s -m 5 -k -o /dev/null https://teams.microsoft.com/; echo rc=$?\ncurl: (6) Could not resolve host: teams.microsoft.com\nrc=6\n[root@cl01 ~]# ping -c 1 -W 1 10.99.10.1; echo rc=$?\nPING 10.99.10.1 (10.99.10.1) 56(84) bytes of data.\n\n--- 10.99.10.1 ping statistics ---\n1 packets transmitted, 0 received, 100% packet loss, time 3ms\nrc=1[root@cl01 ~]# curl -s -m 5 http://www.youtube.com/ | grep -o \"Access Denied\" | head -1\nAccess Denied\n[root@cl01 ~]# curl -s -m 5 -k https://teams.microsoft.com/ | head -1\n<h1>INET-WEB (sandbox internet web server)</h1>[root@cl02 ~]# curl -s -m 5 http://www.youtube.com/ | grep -c \"Access Denied\"\n0",
+   "note": ""
+  }
+ ],
+ "at": "2026-11-28 12:13"
+}

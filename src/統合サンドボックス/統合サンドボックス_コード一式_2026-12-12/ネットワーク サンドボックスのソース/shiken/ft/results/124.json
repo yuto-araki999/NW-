@@ -1,0 +1,14 @@
+{
+ "no": 124,
+ "rows": [
+  {
+   "label": "社内リポジトリの停止",
+   "proc": "REPO01 の電源を切る → APP01 で dnf clean all → dnf check-update → REPO01 を戻してもう一度",
+   "expect": "止めている間は Curl error (28)・Cannot download repomd.xml で rc=1（インターネットには出ないので代わりはない）。戻すと rc=100（更新あり）で読める",
+   "ok": true,
+   "out": "[root@app01 ~]# dnf clean all >/dev/null\n[root@app01 ~]# dnf check-update; echo rc=$?\nInternal Rocky Linux 9 - BaseOS                   0.0  B/s |    0  B     00:30    \nErrors during downloading metadata for repository 'internal-baseos':\n  - Curl error (28): Timeout was reached for http://repo01.minato.local/repos/baseos/repodata/repomd.xml [Connection timed out after 30001 milliseconds]\nError: Failed to download metadata for repo 'internal-baseos': Cannot download repomd.xml: Curl error (28): Timeout was reached for http://repo01.minato.local/repos/baseos/repodata/repomd.xml [Connection timed out after 30001 milliseconds]\nrc=1[root@app01 ~]# dnf check-update >/dev/null; echo rc=$?\nrc=100",
+   "note": ""
+  }
+ ],
+ "at": "2026-11-28 12:05"
+}

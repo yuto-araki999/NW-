@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+"""Build sandbox.html from the frozen V38 build (base_v38.html) plus new modules.
+
+The original module sources were lost with the old workspace (2026-11-15); V38 as
+published is the base. New engine code goes in ENGINE (inserted before the guided-labs
+GUI block), new GUI code in GUI (inserted before the boot block). PATCHES are exact
+string replacements applied to the base (each must match exactly once).
+"""
+import os, sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ENGINE = ["add_sv6.js", "add_sv7.js", "add_sv8.js", "add_sv8b.js", "add_sv8c.js", "add_sv9.js", "add_win3.js", "add_win4.js", "add_win5.js", "add_sv10.js", "add_sv11.js", "add_sv12.js", "add_sv13.js", "add_aws1.js", "add_aws2.js", "add_aws3.js", "add_aws4.js", "add_aws_cli.js", "add_aws_cli_ec2.js", "add_aws_elb.js", "add_aws_asg.js", "add_aws_cli_elb.js", "add_aws_rds.js", "add_aws_cli_rds.js", "add_aws_s3.js", "add_aws_cli_s3.js", "add_aws_r53.js", "add_aws_cw.js", "add_aws_cw2.js", "add_aws_cli_cw.js", "add_aws_ssm.js", "add_aws_cli_ssm.js", "add_aws_net.js", "add_aws_cli_net.js", "add_aws_acm.js", "add_aws_cli_acm.js", "add_aws_efs.js", "add_aws_cli_efs.js", "add_aws_cfn.js", "add_aws_cli_cfn.js", "add_jp1_base.js", "add_jp1_im.js", "add_jp1_ajs.js", "add_jp1_pfm.js", "add_wlc.js", "add_wlc_eng.js", "add_wlc_show.js", "add_f5.js", "add_f5_cli.js", "add_pan.js", "add_py.js", "add_py_rt.js", "add_py_ev.js", "add_py_bi.js", "add_py_lib.js", "add_py_sh.js", "add_py_net.js", "add_yang.js", "add_py_nc.js", "add_c9k_ver.js", "add_ans_res.js", "add_git.js", "add_az.js", "add_az_ops.js", "add_az_vm.js", "add_az_dns.js", "add_az_net.js", "add_az_pe.js", "add_az_cli.js","add_az_cli2.js"]
+GUI = ["add_sv6_gui.js", "add_odai_tpl_p46.js", "add_tshoot_sv3.js", "add_p46_gui.js", "add_aws_gui.js", "add_aws_gui2.js", "add_aws_gui_elb.js", "add_aws_gui_rds.js", "add_aws_gui_s3.js", "add_aws_gui_r53.js", "add_aws_gui_cw.js", "add_aws_gui_ssm.js", "add_aws_gui_net.js", "add_aws_gui_acm.js", "add_aws_gui_efs.js", "add_aws_gui_cfn.js", "add_odai_tpl_aws.js", "add_tshoot_aws.js", "add_jp1_gui.js", "add_jp1_ajs_gui.js", "add_jp1_pfm_gui.js", "add_jp1_nnm2.js", "add_odai_tpl_jp1.js", "add_tshoot_jp1.js", "add_wlc_gui.js", "add_odai_tpl_wl.js", "add_tshoot_wl.js", "add_f5_gui.js", "add_pan_gui.js", "add_odai_tpl_lb.js", "add_tshoot_lb.js", "add_odai_tpl_auto.js", "add_tshoot_auto.js", "add_az_gui.js", "add_az_gui2.js", "add_odai_tpl_az.js", "add_tshoot_az.js"]
+PATCHES = [  # (old, new)
+    # Phase 52: nginx on Ubuntu answers as nginx/1.24.0 (Ubuntu)
+    ('SV_HTTP.nginx=function(net,dv,port,req){ const C=svNgxRun(dv), L=lxOf(dv), srv="nginx/1.20.1";', 'SV_HTTP.nginx=function(net,dv,port,req){ const C=svNgxRun(dv), L=lxOf(dv), srv=L&&L.distro==="ubuntu"?"nginx/1.24.0 (Ubuntu)":"nginx/1.20.1";'),
+    # Phase 52: Azure devices (dv.az) take part in the walk like AWS (azIn / azOut)
+    ("if(dv&&(dv.fw||dv.aws||dv.aci||", "if(dv&&(dv.fw||dv.aws||dv.az||dv.aci||"),
+    (":dv.aws?this.awsIn(cur,inIf,pkt,ctx,opt,hits):this.fwIn(", ":dv.az?this.azIn(cur,inIf,pkt,ctx,opt,hits):dv.aws?this.awsIn(cur,inIf,pkt,ctx,opt,hits):this.fwIn("),
+    ("if(t>0&&dv&&(dv.fw||dv.aws)){ var fy=dv.aws?this.awsOut(", "if(t>0&&dv&&(dv.fw||dv.aws||dv.az)){ var fy=dv.az?this.azOut(cur,inIf,f.ifn,pkt,ctx,opt,hits):dv.aws?this.awsOut("),
+    # Phase 51: ./script.py with #!/usr/bin/env python3 (or #!/usr/bin/python3) runs with python3
+    ("    if(sb&&!/^\\/(usr\\/)?bin\\/(env|bash|sh)$/.test(sb.path)){", "    if(sb&&(/\\/python3?(\\.\\d+)?$/.test(sb.path)||/\\/env$/.test(sb.path)&&/^python3?(\\.\\d+)?$/.test(sb.args))&&LX_CMDS.python3){ if(!svCanRead(sh,p)){ io.err(\"python3: can't open file '\"+p+\"': [Errno 13] Permission denied\"); return 2; } return LX_CMDS.python3(sh,[name].concat(a),io,\"python3\"); }\n    if(sb&&!/^\\/(usr\\/)?bin\\/(env|bash|sh)$/.test(sb.path)){"),
+    # Phase 51: Jinja2 keyword arguments in filters (map(attribute='id'), selectattr is not used)
+    (r"const op=/^(==|!=|<=|>=|\*\*|\/\/|[()\[\]{}.,|~+\-*/<>:%])/.exec(s.slice(i));", r"const op=/^(==|!=|<=|>=|\*\*|\/\/|[()\[\]{}.,|~+\-*/<>:%=])/.exec(s.slice(i));"),
+    ('const f=nx().v, args=[]; if(pk("(")){ nx(); if(!pk(")")) for(;;){ args.push(or());', 'const f=nx().v, args=[]; if(pk("(")){ nx(); if(!pk(")")) for(;;){ if(T[p]&&T[p].t==="w"&&T[p+1]&&T[p+1].v==="="){ args.push(T[p].v); p+=2; } args.push(or());'),
+    # Phase 51: Python's jinja2 renders an undefined variable as "" (Ansible raises); ANS_PY_UNDEF is set only while Python renders
+    ('const r=ansEval(e,VV); if(r===ANS_UNDEF) throw AnsErr("\'"+e.trim()+"\' is undefined"); return ansStr(r);', 'const r=ansEval(e,VV); if(r===ANS_UNDEF){ if(typeof ANS_PY_UNDEF==="string"&&ANS_PY_UNDEF!==null) return ANS_PY_UNDEF; throw AnsErr("\'"+e.trim()+"\' is undefined"); } return ansStr(r);'),
+    ('let L=ansEval(m[3],V); if(L===ANS_UNDEF) throw AnsErr("\'"+m[3]+"\' is undefined");', 'let L=ansEval(m[3],V); if(L===ANS_UNDEF){ if(typeof ANS_PY_UNDEF==="string") L=[]; else throw AnsErr("\'"+m[3]+"\' is undefined"); }'),
+    # JP1 (Phase 48): log file traps are polled by the new JP1/Base engine (no trap on the rsyslog path)
+    ('if(jpProd(dv)!=="im") return r0.apply(this,arguments); const J=jp1Db(lxOf(dv)), rt=lxRt(this,d), act=J.lt.filter(function(x){ return x.on; });',
+     'if(jpProd(dv)!=="im"||typeof JBS_NEW!=="undefined") return r0.apply(this,arguments); const J=jp1Db(lxOf(dv)), rt=lxRt(this,d), act=J.lt.filter(function(x){ return x.on; });'),
+    # grep -m N / --max-count=N
+    ('if(/^-[ivncErlowh]+$/.test(x)){ x.slice(1).split("").forEach(function(c){ o[c]=true; }); continue; } if(/^--color/.test(x)) continue;',
+     'const mm=/^-m(\\d*)$/.exec(x)||/^--max-count=(\\d+)$/.exec(x); if(mm){ o.m=+(mm[1]||a[++i]||0); continue; } if(/^-[ivncErlowh]+$/.test(x)){ x.slice(1).split("").forEach(function(c){ o[c]=true; }); continue; } if(/^--color/.test(x)) continue;'),
+    ('lines.forEach(function(l,i){ const m=re.test(l); if(m!==o.v){ c++; hit++; if(!o.c&&!o.l)',
+     'lines.forEach(function(l,i){ if(o.m!=null&&c>=o.m) return; const m=re.test(l); if(m!==o.v){ c++; hit++; if(!o.c&&!o.l)'),
+    # shell: unquoted expansions split on tabs and newlines too (aws --output text separates with tabs)
+    ('    if(ch===" "){ push(); i++; continue; }\n    if(ch==="#"&&cur==null){ break; }', '    if(ch===" "||ch==="\\t"||ch==="\\n"){ push(); i++; continue; }\n    if(ch==="#"&&cur==null){ break; }'),
+    # shell: stderr of a command inside a bash script goes to the script's stderr (not its stdout)
+    ('buf.push(l); }); return; } self.print(x); }};', 'buf.push(l); }); return; } if(self.printErr) self.printErr(x); else self.print(x); }};'),
+    ('async function bashDelegate(C,line,stdin){ const sh=C.sh, keep=sh.print; let inP=false;', 'async function bashDelegate(C,line,stdin){ const sh=C.sh, keep=sh.print, keepE=sh.printErr; let inP=false, inE=false; if(C.err) sh.printErr=function(x){ if(inE) return keepE?keepE.call(sh,x):keep.call(sh,x); inE=true; try{ C.err(Array.isArray(x)?x:String(x).split("\\n")); } finally{ inE=false; } };'),
+    ('let toks; try{ toks=lxTokens(line,sh); }catch(e){ bashErrOut(C,"-bash: syntax error: "+e.message); return 2; }\n    let r=sh.pipeline(toks,stdin); if(r&&typeof r.then==="function") r=await r; return r||0; }\n  finally{ sh.print=keep; } }', 'let toks; try{ toks=lxTokens(line,sh); }catch(e){ bashErrOut(C,"-bash: syntax error: "+e.message); return 2; }\n    let r=sh.pipeline(toks,stdin); if(r&&typeof r.then==="function") r=await r; return r||0; }\n  finally{ sh.print=keep; sh.printErr=keepE; } }'),
+    # shell: 2> file writes stderr to the file (simple engine)
+    ('const buf=[], io={stdin:input,live:!cap,', 'const buf=[], ebuf=[], io={stdin:input,live:!cap,'),
+    ('err:function(x){ if(o.err==="/dev/null") return; if(o.both&&cap)', 'err:function(x){ if(o.err==="/dev/null") return; if(o.err){ (Array.isArray(x)?x:String(x).split("\\n")).forEach(function(l){ ebuf.push(l); }); return; } if(o.both&&cap)'),
+    ('const finish=function(o,lines){ if(o.out){', 'const finish=function(o,lines,el){ if(o.err&&o.err!=="/dev/null"&&el){ const ep=lxNorm(o.err,self.cwd); if(!lxIsDir(self.net,self.dv,ep)) lxWrite(self.net,self.dv,ep,el.length?el.join("\\n")+"\\n":""); } if(o.out){'),
+    ('return r.then(function(c){ finish(o,buf); input=', 'return r.then(function(c){ finish(o,buf,ebuf); input='),
+    ('code=r||0; finish(o,buf); input=', 'code=r||0; finish(o,buf,ebuf); input='),
+    # shell: 2> file / 2>> file in the bash engine
+    ('let inp=null, outF=null, app=false, both=false;\n  for(const r of n.redir){', 'let inp=null, outF=null, app=false, both=false, errF=null, errApp=false;\n  for(const r of n.redir){'),
+    ('else if(/^2>/.test(r.op)){ /* stderr to a file: ignore */ }', 'else if(/^2>/.test(r.op)){ errF=sh.path(await bashExpandPlain(C,r.f)); errApp=/>>/.test(r.op); }'),
+    ('const buf=[]; const C2=Object.assign({},C,inp!=null?{stdin:bashIn(inp)}:{},', 'const buf=[], ebuf=[]; const C2=Object.assign({},C,errF?{err:function(L){ if(errF==="/dev/null") return; L.forEach(function(l){ ebuf.push(l); }); }}:{},inp!=null?{stdin:bashIn(inp)}:{},'),
+    ('const code=await fn(C2); if(outF&&outF!=="/dev/null"){', 'const code=await fn(C2); if(errF&&errF!=="/dev/null"){ const pe=errApp?(lxRead(sh.net,sh.dv,errF)||""):""; lxWrite(sh.net,sh.dv,errF,pe+(ebuf.length?ebuf.join("\\n")+"\\n":"")); } if(outF&&outF!=="/dev/null"){'),
+    # curl (generic path): a timeout exits 28, and -m/--max-time shortens the wait and the message
+    ('"curl: (28) Failed to connect to "+m[2]+" port "+port+" after 129436 ms: Couldn\'t connect to server"); return 7; }',
+     '(function(){ const mt=+(svCurlArgs(a).m||svCurlArgs(a)["max-time"]||0); return mt?"curl: (28) Connection timed out after "+(mt*1000+1)+" milliseconds":"curl: (28) Failed to connect to "+m[2]+" port "+port+" after 129436 ms: Couldn\'t connect to server"; })()); return f.why==="acl"||f.why==="refused"?7:28; }'),
+    ('    if(!f.ok){ io.err(f.why==="acl"?"curl: (7) Failed to connect to "+m[2]',
+     '    if(!f.ok){ const so=svCurlArgs(a); if(so.s&&!so.S) io={out:io.out,err:function(){}}; io.err(f.why==="acl"?"curl: (7) Failed to connect to "+m[2]'),
+    # sudoers: group names like %linux-admins@minato.local (SSSD with fully qualified names)
+    ('const m=/^(%?[A-Za-z_][\\w.-]*)\\s+(\\S+?)\\s*=', 'const m=/^(%?[A-Za-z_][\\w.@-]*)\\s+(\\S+?)\\s*='),
+    # ssh user@domain@host: the host is after the last @
+    ('if(w.indexOf("@")>0){ user=w.split("@")[0]; host=w.split("@")[1]; continue; }', 'if(w.indexOf("@")>0){ user=w.slice(0,w.lastIndexOf("@")); host=w.slice(w.lastIndexOf("@")+1); continue; }'),
+    # PowerShell: a bareword with = inside (CN=www.minato.local, KEY=VALUE) is one word; = is an operator only after a variable or with spaces
+    ('if(c==="="&&s[i+1]!=="="){ T.push({k:"eq"}); i++; continue; }', 'if(c==="="&&s[i+1]!=="="){ const pv=T[T.length-1]; if(pv&&pv.k==="word"&&i>0&&!/\\s/.test(s[i-1])&&i+1<n&&!/[\\s;|]/.test(s[i+1])){ const m2=/^=[^\\s|;,(){}\'"]*/.exec(s.slice(i)); pv.v+=m2[0]; i+=m2[0].length; continue; } T.push({k:"eq"}); i++; continue; }'),
+    # Apache ProxyPass: keep the method (POST stays POST)
+    ('hostHdr:req.host,from:n2ip(lxIp(dv)||0),xff:req.from,depth:(req.depth||0)+1});', 'hostHdr:req.host,from:n2ip(lxIp(dv)||0),xff:req.from,method:req.method,depth:(req.depth||0)+1});'),
+    # bash: VAR=value command puts VAR into the command's environment too (PGPASSWORD=... psql, LANG=C ...)
+    ('const saved={}; Object.keys(tmp).forEach(function(k){ saved[k]=sh.vars[k]; sh.vars[k]=tmp[k]; }); try{ return await bashCmd(C,Object.assign({},n,{words:words})); } finally{ Object.keys(saved).forEach(function(k){ if(saved[k]===undefined) delete sh.vars[k]; else sh.vars[k]=saved[k]; }); } }',
+     'const saved={}, E=sh.L.env||(sh.L.env={}), savedE={}; Object.keys(tmp).forEach(function(k){ saved[k]=sh.vars[k]; sh.vars[k]=tmp[k]; savedE[k]=Object.prototype.hasOwnProperty.call(E,k)?E[k]:undefined; E[k]=tmp[k]; }); try{ return await bashCmd(C,Object.assign({},n,{words:words})); } finally{ Object.keys(saved).forEach(function(k){ if(saved[k]===undefined) delete sh.vars[k]; else sh.vars[k]=saved[k]; if(savedE[k]===undefined) delete E[k]; else E[k]=savedE[k]; }); } }'),
+    # scp: the remote path ~ / ~/dir is the user's home (the remote shell expands it)
+    ('const home=U?U.home:"/", rp=R.path[0]==="/"?R.path:(R.path==="."?home:home+"/"+R.path);', 'const home=U?U.home:"/", rp0=R.path.replace(/^~(\\/|$)/,"").replace(/\\/$/,""), rp=R.path[0]==="/"?R.path:(rp0===""||rp0==="."?home:home+"/"+rp0);'),
+    # bash: a here-document with an unquoted delimiter (<<EOF) expands $VAR and $(...) -> the bash parser handles it
+    ('||/^(read|source|\\.|local|set)\\s/.test(t); }', '||/^(read|source|\\.|local|set)\\s/.test(t)||/<<-?\\s*[A-Za-z_]\\w*/.test(t); }'),
+    # bash: a here-document without its end line yet is incomplete (the prompt shows > and waits)
+    ('if(ll===H.end) break; body.push(H.tabs?l.replace(/^\\t+/,""):l); } H.tok.here=', 'if(ll===H.end){ H.ok=1; break; } body.push(H.tabs?l.replace(/^\\t+/,""):l); } if(!H.ok) throw new BashErr("here-document delimited by end-of-file (wanted `"+H.end+"\')",line,true); H.tok.here='),
+    ('push(); if(here.length) here.forEach(function(H){ H.tok.here={text:"",quoted:H.quoted}; });', 'push(); if(here.length) throw new BashErr("here-document delimited by end-of-file",line,true);'),
+    # mysql client: an RDS node shows its engine's version and MySQL [db]> for MySQL
+    ('"Server version: 10.5.22-MariaDB MariaDB Server"', '"Server version: "+(TL.rdsBanner||"10.5.22-MariaDB MariaDB Server")'),
+    ('sh.ask(buf?"    -> ":"MariaDB ["+(ctx.db||"(none)")+"]> "', 'sh.ask(buf?"    -> ":(TL.rdsEngine==="mysql"?"MySQL [":"MariaDB [")+(ctx.db||"(none)")+"]> "'),
+    # dnf -y does not print the "Is this ok" line (the old dnf for install/remove)
+    ('if(yes){ io.out("Is this ok [y/N]: y"); go(); return 0; }', 'if(yes){ go(); return 0; }'),
+    ('if(yes){ io.out("Is this ok [y/N]: y"); go2(); return 0; }', 'if(yes){ go2(); return 0; }'),
+    # bash: in a here-document a backslash is special only before $ ` \\ and newline (\\" stays \\")
+    ('bashExpand(C,\'"\'+n.here.text.replace(/"/g,\'\\\\"\')+\'"\')', 'bashExpand(C,\'"\'+bashHereEsc(n.here.text)+\'"\')'),
+    # cloudSync: a stopped instance (link down / device off) keeps its ENI (ID, SGs, Elastic IP); only an unlinked port loses it
+    ('if(!pr){ delete A.enis[p]; setIf(c,p,null,null); return; }', 'if(!pr){ if(!self.linkAt(dv.id,p)) delete A.enis[p]; setIf(c,p,null,null); return; }'),
+    # cloudSync: AWS devices that are not gateways (NAT gateway, service nodes) keep their own addresses
+    ('this.data.devs.forEach(function(dv){ const k=awsOf(dv); if(!k||k==="vpc") return; const A=dv.aws, c=dv.cfg; c.cdp=false;', 'this.data.devs.forEach(function(dv){ const k=awsOf(dv); if(!k||k==="vpc"||(typeof AWS_NOSYNC==="object"&&AWS_NOSYNC[k])) return; const A=dv.aws, c=dv.cfg; c.cdp=false;'),
+    # curl: -A / -H User-Agent, the other -H headers and -d body reach the server (WAF looks at them)
+    ('ua:pc?"curl/8.4.0":"curl/7.76.1"});', 'ua:svCurlUa(o,pc),hdrs:o.H,body:o.d!=null?String(o.d):null});'),
+    ('"> User-Agent: "+(pc?"curl/8.4.0":"curl/7.76.1")', '"> User-Agent: "+svCurlUa(o,pc)'),
+    # 無線 LAN (Phase 49): palette tiles, wireless hosts are up when associated, re-evaluate radio after a drag, ping times from the radio
+    ('<p class="note">ドラッグかクリックで追加</p>',
+     '<h2>無線 LAN</h2>\n      <div class="tile" data-type="wlc9800" draggable="true" title="ワイヤレス コントローラー Catalyst 9800-40（WLAN・ポリシー・タグ・AP の管理）をキャンバスへ"><svg viewBox="0 0 64 64" id="tileWlc"></svg><b>WLC</b><span>C9800</span></div>\n      <div class="tile" data-type="ap9120" draggable="true" title="アクセスポイント Catalyst 9120AX（CAPWAP で WLC に登録・ローカル／FlexConnect）をキャンバスへ"><svg viewBox="0 0 64 64" id="tileAp"></svg><b>AP</b><span>C9120AX</span></div>\n      <div class="tile" data-type="wifipc" draggable="true" title="Wi-Fi のノート PC（SSID を選んでつなぐ・動かすとローミング）をキャンバスへ"><svg viewBox="0 0 64 64" id="tileWifi"></svg><b>ノート PC</b><span>Wi-Fi</span></div>\n      <p class="note">ドラッグかクリックで追加</p>'),
+    ('if(isHost(dv.type)){ var p=self.peerOf(dv.id,"Ethernet0"); var up=!!p&&physUp(p.d,p.i); V.ifs[dv.id].Ethernet0={st:up?"up":"down",pr:up}; return; }',
+     'if(isHost(dv.type)){ var p=self.peerOf(dv.id,"Ethernet0"); var up=!!p&&physUp(p.d,p.i); if(!p&&!self.linkAt(dv.id,"Ethernet0")&&self.wlUp&&self.wlUp(dv)) up=true; V.ifs[dv.id].Ethernet0={st:up?"up":"down",pr:up}; return; }'),
+    ('if(D.moved){ scheduleSave(); return; }', 'if(D.moved){ scheduleSave(); if(typeof wlMoved==="function") wlMoved(D.id); return; }'),
+    ('"time"+(r.self?"<1ms":"="+(1+(h32(i+"")%3))+"ms")', '"time"+(r.self?"<1ms":"="+(r.rtt?r.rtt[i]:(1+(h32(i+"")%3)))+"ms")'),
+    ('if(ok) self.print(["Approximate round trip times in milli-seconds:","    Minimum = 0ms, Maximum = 3ms, Average = 1ms"]);',
+     'if(ok){ const T=r.rtt?r.rtt.filter(function(x,j){ return !(r.lost&&r.lost[j]); }).slice(0,ok):null; self.print(["Approximate round trip times in milli-seconds:",T&&T.length?"    Minimum = "+Math.min.apply(null,T)+"ms, Maximum = "+Math.max.apply(null,T)+"ms, Average = "+Math.round(T.reduce(function(a,b){ return a+b; },0)/T.length)+"ms":"    Minimum = 0ms, Maximum = 3ms, Average = 1ms"]); }'),
+    # F5 BIG-IP と Palo Alto (Phase 50): palette tiles in FW / LB
+    ('<svg viewBox="0 0 64 64" id="tileFtd"></svg><b>Firepower</b><span>FTD</span></div>',
+     '<svg viewBox="0 0 64 64" id="tileFtd"></svg><b>Firepower</b><span>FTD</span></div>\n      <div class="tile" data-type="bigip" draggable="true" title="F5 BIG-IP（LTM：仮想サーバー・プール・ヘルスモニター・SNAT・SSL オフロード・冗長化）をキャンバスへ"><svg viewBox="0 0 64 64" id="tileF5"></svg><b>BIG-IP</b><span>F5·LB</span></div>\n      <div class="tile" data-type="pavm" draggable="true" title="Palo Alto PA-VM（ゾーン・セキュリティポリシー・NAT・App-ID、設定は Commit で反映）をキャンバスへ"><svg viewBox="0 0 64 64" id="tilePan"></svg><b>Palo Alto</b><span>PA-VM</span></div>'),
+    # httpd: LogFormat with %{X-Forwarded-For}i (BIG-IP / proxies insert X-Forwarded-For)
+    ('svHttpLog(net,dv.id,"/var/log/httpd/access_log",req.from+" - - ["+svClf(L,Date.now())+"] \\""+(req.method||"GET")+" "+req.path+" HTTP/1.1\\" "+code+" "+(body.join("\\n").length||"-")+" \\"-\\" \\""+(req.ua||"curl/7.76.1")+"\\"");',
+     'svHttpLog(net,dv.id,"/var/log/httpd/access_log",svHttpdLogLine(net,dv,req,code,body,L));'),
+    # curl -b / --cookie and Cookie: headers reach the server (BIG-IP cookie persistence)
+    ('"output":1,"header":1,"request":1,"data":1,"user":1,"cacert":1};', '"output":1,"header":1,"request":1,"data":1,"user":1,"cacert":1,"b":1,"cookie":1,"c":1,"cookie-jar":1};'),
+    ('ua:svCurlUa(o,pc),hdrs:o.H,body:o.d!=null?String(o.d):null});', 'ua:svCurlUa(o,pc),hdrs:o.H,body:o.d!=null?String(o.d):null,cookie:svCurlCookie(o)});'),
+]
+
+ENG_MARK = "/* =====================================================================\n   CCNP Lab — guided labs"
+GUI_MARK = "/* ---------------- boot ---------------- */"
+
+
+def rd(n):
+    p = os.path.join(HERE, n)
+    return open(p, encoding="utf8").read() if os.path.exists(p) else None
+
+
+def build(out_name="sandbox.html"):
+    base = rd("base_v38.html")
+    for old, new in PATCHES:
+        c = base.count(old)
+        if c != 1:
+            sys.exit("patch matched %d times: %r" % (c, old[:80]))
+        base = base.replace(old, new)
+    i = base.index(ENG_MARK)
+    j = base.index(GUI_MARK)
+    eng = [rd(n) for n in ENGINE]
+    gui = [rd(n) for n in GUI]
+    if os.environ.get("TEST"):
+        gui.append(rd("test_hook.js"))
+    eng = "\n".join(x for x in eng if x)
+    gui = "\n".join(x for x in gui if x)
+    out = base[:i] + eng + ("\n" if eng else "") + base[i:j] + gui + ("\n" if gui else "") + base[j:]
+    open(os.path.join(HERE, out_name), "w", encoding="utf8").write(out)
+    print(out_name, len(out.encode("utf8")), "bytes")
+
+
+if __name__ == "__main__":
+    build(os.environ.get("OUTHTML", "sandbox.html"))
+    if not os.environ.get("NOTEST"):
+        os.environ["TEST"] = "1"
+        build("sandbox_test.html")

@@ -1,0 +1,21 @@
+# SD-WAN 構築ラボ — 共通パラメーター（資料③・ラボ・手順書で共通）
+
+- Organization Name: MINATO-SDWAN
+- Validator: 198.51.100.6 (UDP 12346)
+- Controllers (site-id 1):
+  - MANAGER     system-ip 1.1.1.1  VPN0 eth0 198.51.100.2/30 gw 198.51.100.1   VPN512 eth1 DHCP   persona COMPUTE_AND_DATA, storage hdb
+  - VALIDATOR   system-ip 1.1.1.2  VPN0 ge0/0 198.51.100.6/30 gw 198.51.100.5 (vbond 198.51.100.6 local, tunnel-interface encapsulation ipsec)
+  - CONTROLLER  system-ip 1.1.1.3  VPN0 eth0 198.51.100.10/30 gw 198.51.100.9
+- WAN Edges (C8300-1N1S-6T, IOS XE 17.15, controller mode):
+  - HUB-ED  system-ip 1.1.1.10 site 100  Gi0/0/0 INET DHCP (ISP gives 203.0.113.2/30 gw .1)  Gi0/0/1 MPLS 172.31.0.2/30  Gi0/0/2 LAN 192.168.10.1/24 VPN10
+  - BR1-ED  system-ip 1.1.1.20 site 200  Gi0/0/0 DHCP (203.0.113.6/30 gw .5)  Gi0/0/1 172.31.0.6/30  Gi0/0/2 192.168.20.1/24
+  - BR2-ED  system-ip 1.1.1.30 site 300  Gi0/0/0 DHCP (203.0.113.10/30 gw .9) Gi0/0/1 172.31.0.10/30 Gi0/0/2 192.168.30.1/24
+- Hosts: HUB-SRV 192.168.10.10/24 gw .1, BR1-PC 192.168.20.10/24, BR2-PC 192.168.30.10/24
+- Colors: Gi0/0/0 biz-internet (no restrict), Gi0/0/1 mpls restrict, max-control-connections 0
+- Configuration Group: CG-BRANCH (Single Router)
+  - System Profile SP-BASE: Basic (Timezone Asia/Tokyo), OMP (advertise connected, static), BFD default
+  - Transport & Management Profile TP-DUAL: Transport VPN (VPN 0), Ethernet Gi0/0/0 (DHCP, Tunnel biz-internet), Ethernet Gi0/0/1 (static {{mpls_ip}}/30, Tunnel mpls restrict, max-cc 0)
+  - Service Profile SVC-CORP: Service VPN 10 (name CORP), Ethernet Gi0/0/2 ({{lan_ip}}/24)
+  - Device values: host-name, system-ip, site-id, mpls_ip, lan_ip
+- Policy: Centralized Policy LAB-POLICY — AAR VPN 10, DSCP 46 → Preferred Color mpls (SLA VOICE-SLA 150ms/1%/30ms); optional Topology Hub-and-Spoke (hub 100, spokes 200,300, VPN 10)
+- Passwords (lab only): controllers admin → Lab#Admin2026 ; Manager GUI admin / same

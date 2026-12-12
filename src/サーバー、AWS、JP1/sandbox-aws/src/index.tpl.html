@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AWS 構築サンドボックス</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+JP:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/*@@CSS@@*/
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><b>AWS 構築サンドボックス</b><span>アカウントの初期設定から、VPC・EC2・ALB・RDS の 3 層構成、運用と障害対応まで（練習用の再現環境）</span></div>
+  <div id="prog" class="prog" aria-label="達成したミッションの数"></div>
+</header>
+<div class="layout">
+  <aside id="side" class="side">
+    <nav id="mlist" class="mlist" aria-label="ミッション一覧"></nav>
+    <article id="mdetail" class="mdetail" aria-live="polite"></article>
+    <div class="foot"><p>本物の AWS には接続していません。料金もかかりません。進み具合はこのブラウザの中だけに保存されます。</p><button type="button" class="btn sm ghost" data-act="reset">最初からやり直す</button></div>
+  </aside>
+  <main id="work" class="work">
+    <div id="wstabs" class="wstabs" role="tablist" aria-label="作業場所"></div>
+    <section id="pane-console" class="pane lab" aria-label="マネジメントコンソール"></section>
+    <section id="pane-term" class="pane term" aria-label="ターミナル" hidden>
+      <div id="tbar" class="tbar"></div>
+      <div id="tout" class="tout"></div>
+      <form id="tform" class="tin" autocomplete="off">
+        <label id="tprompt" for="tcmd"></label>
+        <input id="tcmd" placeholder="コマンドを入力（help で一覧）" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" aria-label="コマンド">
+        <button type="submit" class="run">実行</button>
+      </form>
+      <div id="tkeys" class="tkeys" aria-label="補助キー">
+        <button type="button" data-act="tkey" data-arg="Tab">Tab</button>
+        <button type="button" data-act="tkey" data-arg="ArrowUp" aria-label="前の履歴">↑</button>
+        <button type="button" data-act="tkey" data-arg="ArrowDown" aria-label="次の履歴">↓</button>
+        <button type="button" data-act="tkey" data-arg="CtrlC">Ctrl+C</button>
+        <span class="tk-help">help でコマンド一覧</span>
+      </div>
+    </section>
+    <section id="pane-browser" class="pane lab" aria-label="ブラウザ" hidden></section>
+    <section id="pane-diagram" class="pane lab" aria-label="構成図" hidden></section>
+    <section id="pane-mail" class="pane lab" aria-label="受信箱" hidden></section>
+  </main>
+</div>
+<div id="ed" class="modal" hidden>
+  <div class="ed-box" role="dialog" aria-modal="true" aria-labelledby="ed-title">
+    <div class="ed-h"><b id="ed-title"></b><span id="ed-ro"></span></div>
+    <textarea id="ed-ta" spellcheck="false" autocapitalize="off" autocorrect="off" aria-label="ファイルの内容"></textarea>
+    <div class="ed-f"><span>簡易エディタ（本物の vi は i で入力 → Esc → :wq で保存、:q! で破棄）</span><button type="button" class="btn" data-act="ed-quit">保存せず閉じる（:q!）</button><button type="button" class="btn pri" data-act="ed-save">保存して閉じる（:wq）</button></div>
+  </div>
+</div>
+<div id="toast" class="toast" role="status" hidden></div>
+<script>
+{
+/*@@JS@@*/
+}
+</script>
+</body>
+</html>

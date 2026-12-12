@@ -1,0 +1,22 @@
+{
+ "no": 164,
+ "rows": [
+  {
+   "label": "実行先（DB01）の停止",
+   "proc": "DB01 の電源を切った状態で NIGHTLY が動く（2:00 の計画実行）→ ajsshow -R と JP1IM1 の jcoevtreport → DB01 を戻して ajsrerun",
+   "expect": "DBBKUP は起動失敗（DB01 に接続できない）、LOGARC・EXPORT は動かず、NIGHTLY は異常検出終了。JP1IM1 に 00004104・00004107（Error）。戻して ajsrerun で正常終了、次の 02:00 の予定もそのまま",
+   "ok": true,
+   "out": "[root@ajs01 ~]# ajsshow -F AJSROOT1 -R /MINATO/NIGHTLY\nユニット名                              実行ID   開始日時            終了日時            状態          戻り値\n/MINATO/NIGHTLY                         @A103    2026/11/29 10:36:34 2026/11/29 10:36:34 異常検出終了        \n/MINATO/NIGHTLY/DBBKUP                  @A103    2026/11/29 10:36:34 2026/11/29 10:36:34 起動失敗          \n/MINATO/NIGHTLY/LOGARC                  @A103    ----/--/-- --:--:--                     未実行終了         \n/MINATO/NIGHTLY/EXPORT                  @A103    ----/--/-- --:--:--                     未実行終了         \n/MINATO/NIGHTLY                         @A104    2026/11/30 02:00:00                     開始時刻待ち[root@jp1im1 ~]# jcoevtreport | grep -v ^通番 | grep -E '0000410[47]'\n4,00004107,Error,,2026-11-29 10:36:34,2026-11-29 10:36:34,ajs01,未対処,,\"KAVS0265-E ジョブ(/MINATO/NIGHTLY/DBBKUP:@A103)が異常終了しました（起動失敗）。：実行エージェント DB01（db01）に接続できません：相手に届きません（db01:20242/tcp）\"\n5,00004104,Error,,2026-11-29 10:36:34,2026-11-29 10:36:34,ajs01,未対処,,\"KAVS0262-E ジョブネット(/MINATO/NIGHTLY:@A103)が異常終了しました。\"[root@ajs01 ~]# ajsrerun -F AJSROOT1 /MINATO/NIGHTLY[root@ajs01 ~]# ajsshow -F AJSROOT1 -R /MINATO/NIGHTLY\nユニット名                              実行ID   開始日時            終了日時            状態          戻り値\n/MINATO/NIGHTLY                         @A103    2026/11/29 10:36:34 2026/11/29 10:36:52 正常終了          \n/MINATO/NIGHTLY/DBBKUP                  @A103    2026/11/29 10:36:51 2026/11/29 10:36:51 正常終了          0\n/MINATO/NIGHTLY/LOGARC                  @A103    2026/11/29 10:36:51 2026/11/29 10:36:51 正常終了          0\n/MINATO/NIGHTLY/EXPORT                  @A103    2026/11/29 10:36:51 2026/11/29 10:36:52 正常終了          0\n/MINATO/NIGHTLY                         @A104    2026/11/30 02:00:00                     開始時刻待ち\n[root@ajs01 ~]# ajsshow -F AJSROOT1 -s /MINATO/NIGHTLY\nジョブネット /MINATO/NIGHTLY の実行予定（登録 計画実行）\n  2026/11/30 02:00（月）\n  2026/12/01 02:00（火）\n  2026/12/02 02:00（水）\n  2026/12/03 02:00（木）\n  2026/12/04 02:00（金）\n  2026/12/05 02:00（土）\n  2026/12/06 02:00（日）\n  2026/12/07 02:00（月）",
+   "note": ""
+  },
+  {
+   "label": "JP1/IM3 の停止中の夜間バッチ",
+   "proc": "JP1IM1 の JP1/Base を止めた状態で NIGHTLY が動く → ajsshow -R → JP1IM1 を起動して jcoevtreport",
+   "expect": "バッチは JP1/IM3 がなくても正常終了する（JP1/AJS3 だけで動く）。止まっている間のジョブのイベントは AJS01 から再送され、起動後に届く",
+   "ok": true,
+   "out": "[root@jp1im1 ~]# /etc/opt/jp1base/jbs_stop\nJP1/IM - Manager と JP1/Base を停止しました。[root@ajs01 ~]# ajsshow -F AJSROOT1 -R /MINATO/NIGHTLY\nユニット名                              実行ID   開始日時            終了日時            状態          戻り値\n/MINATO/NIGHTLY                         @A104    2026/11/29 10:37:00 2026/11/29 10:37:00 正常終了          \n/MINATO/NIGHTLY/DBBKUP                  @A104    2026/11/29 10:37:00 2026/11/29 10:37:00 正常終了          0\n/MINATO/NIGHTLY/LOGARC                  @A104    2026/11/29 10:37:00 2026/11/29 10:37:00 正常終了          0\n/MINATO/NIGHTLY/EXPORT                  @A104    2026/11/29 10:37:00 2026/11/29 10:37:00 正常終了          0\n/MINATO/NIGHTLY                         @A105    2026/11/30 02:00:00                     開始時刻待ち[root@jp1im1 ~]# /etc/opt/jp1base/jbs_start\nJP1/Base を起動しました。\n[root@jp1im1 ~]# /etc/opt/jp1cons/jco_start\nJP1/IM - Manager を起動しました。[root@jp1im1 ~]# jcoevtreport | grep -v ^通番 | grep -E '00004102|00004106'",
+   "note": ""
+  }
+ ],
+ "at": "2026-11-29 10:37"
+}

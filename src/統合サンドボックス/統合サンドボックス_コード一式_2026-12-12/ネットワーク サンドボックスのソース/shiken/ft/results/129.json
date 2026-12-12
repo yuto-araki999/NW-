@@ -1,0 +1,30 @@
+{
+ "no": 129,
+ "rows": [
+  {
+   "label": "AP サーバー（Tomcat）の停止",
+   "proc": "APP01 で systemctl stop tomcat → CL01 で curl http://www.minato.local/order/ → start",
+   "expect": "止めている間は 503（Apache が中継先に届かない）。start すると orders: の件数が出る",
+   "ok": true,
+   "out": "[root@app01 ~]# systemctl stop tomcat[root@cl01 ~]# curl -s -o /dev/null -w '%{http_code}\\n' http://www.minato.local/order/\n503[root@app01 ~]# systemctl start tomcat[root@cl01 ~]# curl -s http://www.minato.local/order/ | grep orders\n<p>orders: 4</p>",
+   "note": ""
+  },
+  {
+   "label": "DB サーバーの停止",
+   "proc": "DB01 で systemctl stop postgresql → APP01 で curl http://localhost:8080/minato-order/health → start",
+   "expect": "止めている間は 500 で PSQLException（Connection to db01.minato.local:5432 refused）。start すると OK db=appdb user=app に戻る",
+   "ok": true,
+   "out": "[root@db01 ~]# systemctl stop postgresql[root@app01 ~]# curl -s http://localhost:8080/minato-order/health | grep -o \"Connection to db01.minato.local:5432 refused\" | head -1\nConnection to db01.minato.local:5432 refused[root@db01 ~]# systemctl start postgresql[root@app01 ~]# curl -s http://localhost:8080/minato-order/health\nOK db=appdb user=app node=app01",
+   "note": ""
+  },
+  {
+   "label": "AP サーバーの再起動",
+   "proc": "APP01 を reboot → systemctl is-active tomcat と health",
+   "expect": "tomcat は自動で起動し（enable）、OK db=appdb user=app",
+   "ok": true,
+   "out": "[root@app01 ~]# reboot\n\nBroadcast message from root@app01.minato.local on pts/0:\n\nThe system will reboot now!\n\n（再起動しました。有効化（enable）したサービスだけが起動しています）\n[root@app01 ~]# systemctl is-active tomcat\nactive\n[root@app01 ~]# curl -s http://localhost:8080/minato-order/health\nOK db=appdb user=app node=app01",
+   "note": ""
+  }
+ ],
+ "at": "2026-11-28 12:05"
+}

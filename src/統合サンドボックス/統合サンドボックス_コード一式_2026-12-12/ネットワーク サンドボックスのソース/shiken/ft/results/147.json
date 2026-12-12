@@ -1,0 +1,22 @@
+{
+ "no": 147,
+ "rows": [
+  {
+   "label": "Web サーバー 1 台の終了（HTTPS）",
+   "proc": "ADMIN で web-asg のインスタンスを 1 台 terminate-instances → すぐに curl https://www.minato-shop.jp/ を 4 回",
+   "expect": "HTTPS（ALB で終端）はそのまま 200 で、残りの 1 台だけが応答する。証明書は ALB にあるので、インスタンスが入れ替わっても設定し直さなくてよい",
+   "ok": true,
+   "out": "[root@admin ~]# aws ec2 terminate-instances --instance-ids i-0e0e932f8e1e9348b --query \"TerminatingInstances[0].CurrentState.Name\" --output text\nshutting-down\n[root@admin ~]# for i in 1 2 3 4; do curl -s https://www.minato-shop.jp/; done\ni-09d8b42fc9e8b448f ap-northeast-1c\ni-09d8b42fc9e8b448f ap-northeast-1c\ni-09d8b42fc9e8b448f ap-northeast-1c\ni-09d8b42fc9e8b448f ap-northeast-1c\n[root@admin ~]# curl -s -o /dev/null -w '%{http_code}\\n' https://www.minato-shop.jp/\n200",
+   "note": ""
+  },
+  {
+   "label": "使っている証明書の誤削除",
+   "proc": "ADMIN で aws acm delete-certificate --certificate-arn（ALB のリスナーが使っている証明書）",
+   "expect": "ResourceInUseException（is in use）で拒否され（rc=254）、証明書は ISSUED のまま。消すには先にリスナーから外す",
+   "ok": true,
+   "out": "[root@admin ~]# aws acm delete-certificate --certificate-arn $CERT; echo rc=$?\n\nAn error occurred (ResourceInUseException) when calling the DeleteCertificate operation: Certificate arn:aws:acm:ap-northeast-1:123456789012:certificate/583d8848-593d-89db-5a3d-8b6e5b3d8d01 in account 123456789012 is in use.\nrc=254\n[root@admin ~]# aws acm describe-certificate --certificate-arn $CERT --query Certificate.Status --output text\nISSUED",
+   "note": ""
+  }
+ ],
+ "at": "2026-11-28 12:38"
+}

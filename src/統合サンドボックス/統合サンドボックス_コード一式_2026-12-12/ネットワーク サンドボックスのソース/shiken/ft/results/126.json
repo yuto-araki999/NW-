@@ -1,0 +1,22 @@
+{
+ "no": 126,
+ "rows": [
+  {
+   "label": "所有ノードの電源断",
+   "proc": "FS-CL を持っているノード（NODE01）の電源を切る → もう一方で Get-ClusterNode・Get-ClusterGroup、PC01 で \\\\FS-CL\\Data\\report.txt を読む → 電源を戻す",
+   "expect": "NODE01 が Down、FS-CL が NODE02 で Online になり、PC01 から report.txt（Q3 report）が読める。電源を戻すと 2 台とも Up",
+   "ok": true,
+   "out": "PS C:\\Users\\Administrator> Get-ClusterGroup\n\nName              OwnerNode State\n----              --------- -----\nCluster Group     NODE01    Online\nAvailable Storage NODE01    Online\nFS-CL             NODE01    Online\n\nPS C:\\Users\\Administrator> Get-ClusterNode\n\nName   ID State\n----   -- -----\nNODE01 1  Down\nNODE02 2  Up\n\n\nPS C:\\Users\\Administrator> Get-ClusterGroup\n\nName              OwnerNode State\n----              --------- -----\nCluster Group     NODE02    Online\nAvailable Storage NODE02    Online\nFS-CL             NODE02    Online\n\nPS C:\\Users\\tanaka> Get-Content \\\\FS-CL\\Data\\report.txt\nQ3 reportPS C:\\Users\\Administrator> Get-ClusterNode\n\nName   ID State\n----   -- -----\nNODE01 1  Up\nNODE02 2  Up\n\n",
+   "note": ""
+  },
+  {
+   "label": "共有ディスク（iSCSI）の停止",
+   "proc": "STOR01 の電源を切る → Get-ClusterGroup と PC01 の \\\\FS-CL\\Data → STOR01 を戻す",
+   "expect": "ディスクがなくなり FS-CL が Failed、PC01 から使えない（ストレージは 1 台なので単一障害点）。戻すと FS-CL が Online に戻り、report.txt が読める",
+   "ok": true,
+   "out": "PS C:\\Users\\Administrator> Get-ClusterGroup\n\nName              OwnerNode State\n----              --------- -----\nCluster Group     NODE02    Online\nAvailable Storage NODE02    Online\nFS-CL             NODE02    Failed\n\nPS C:\\Users\\tanaka> Test-Path \\\\FS-CL\\Data\\report.txt\nFalsePS C:\\Users\\Administrator> Get-ClusterGroup\n\nName              OwnerNode State\n----              --------- -----\nCluster Group     NODE02    Online\nAvailable Storage NODE02    Online\nFS-CL             NODE02    Online\n\nPS C:\\Users\\tanaka> Get-Content \\\\FS-CL\\Data\\report.txt\nQ3 report",
+   "note": ""
+  }
+ ],
+ "at": "2026-11-28 12:05"
+}

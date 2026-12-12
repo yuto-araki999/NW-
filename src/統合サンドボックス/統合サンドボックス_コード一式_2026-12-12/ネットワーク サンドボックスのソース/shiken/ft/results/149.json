@@ -1,0 +1,14 @@
+{
+ "no": 149,
+ "rows": [
+  {
+   "label": "更新の失敗（自動ロールバック）",
+   "proc": "ADMIN で app.yaml をコピーして WebSg の CidrIp を 0.0.0.0/33（不正な値）にし、update-stack → wait stack-update-complete → describe-stacks・describe-stack-events → curl（WebUrl）",
+   "expect": "待ちは Waiter … UPDATE_ROLLBACK_COMPLETE で失敗（rc=255）、状態は UPDATE_ROLLBACK_COMPLETE、イベントに WebSg の UPDATE_FAILED（Invalid IPv4 CIDR: 0.0.0.0/33）。前の状態に自動で戻るので、Web サーバーは 200 のまま",
+   "ok": true,
+   "out": "[root@admin ~]# cd /root\n[root@admin ~]# URL=$(aws cloudformation describe-stacks --stack-name minato-app --query \"Stacks[0].Outputs[?OutputKey=='WebUrl'].OutputValue\" --output text)\n[root@admin ~]# cp cfn/app.yaml cfn/app-bad.yaml\n[root@admin ~]# sed -i 's/          CidrIp: 0.0.0.0\\/0/          CidrIp: 0.0.0.0\\/33/' cfn/app-bad.yaml\n[root@admin ~]# aws cloudformation update-stack --stack-name minato-app --template-body file://cfn/app-bad.yaml --parameters ParameterKey=InstanceType,UsePreviousValue=true --capabilities CAPABILITY_IAM --query StackId --output text >/dev/null\n[root@admin ~]# aws cloudformation wait stack-update-complete --stack-name minato-app; echo rc=$?\n\nWaiter StackUpdateComplete failed: Waiter encountered a terminal failure state: For expression \"Stacks[].StackStatus\" we matched expected path: \"UPDATE_ROLLBACK_COMPLETE\" at least once\nrc=255\n[root@admin ~]# aws cloudformation describe-stacks --stack-name minato-app --query 'Stacks[0].StackStatus' --output text\nUPDATE_ROLLBACK_COMPLETE\n[root@admin ~]# aws cloudformation describe-stack-events --stack-name minato-app --query 'StackEvents[?ResourceStatus==`UPDATE_FAILED`].[LogicalResourceId,ResourceStatusReason]' --output text\nWebSg\tInvalid IPv4 CIDR: 0.0.0.0/33\n[root@admin ~]# curl -s -o /dev/null -w '%{http_code}\\n' $URL\n200",
+   "note": ""
+  }
+ ],
+ "at": "2026-11-28 12:45"
+}

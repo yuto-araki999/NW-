@@ -1,0 +1,14 @@
+{
+ "no": 166,
+ "rows": [
+  {
+   "label": "WEB01 の停止",
+   "proc": "WEB01 の電源を切る → ajsentry -n /MINATO/REPORT → ajsagtshow -a WEB01・WEB02 → WEB01 を戻す",
+   "expect": "WEB01 は CONNECT Uc（接続できない）で飛ばされ、R1〜R3 の 3 つとも WEB02 で実行中（WEB02 の同時実行数 5）。REPORT は正常終了",
+   "ok": true,
+   "out": "[root@ajs01 ~]# ajsentry -F AJSROOT1 -n /MINATO/REPORT[root@ajs01 ~]# ajsagtshow -a WEB01\nAGENT       WEB01\nHOST        web01\nJOBLMT      00:00-00:00=1\nSTATUS      Ef\nCONNECT     Uc（相手に届きません（web01:20242/tcp））\nJOB         0（実行中）\n[root@ajs01 ~]# ajsagtshow -a WEB02\nAGENT       WEB02\nHOST        web02\nJOBLMT      00:00-00:00=5\nSTATUS      Ef\nCONNECT     Co\nJOB         3（実行中）[root@ajs01 ~]# ajsshow -F AJSROOT1 -R /MINATO/REPORT\nユニット名                              実行ID   開始日時            終了日時            状態          戻り値\n/MINATO/REPORT                          @A105    2026/11/29 10:38:00 2026/11/29 10:38:30 正常終了          \n/MINATO/REPORT/R1                       @A105    2026/11/29 10:38:00 2026/11/29 10:38:30 正常終了          0\n/MINATO/REPORT/R2                       @A105    2026/11/29 10:38:00 2026/11/29 10:38:30 正常終了          0\n/MINATO/REPORT/R3                       @A105    2026/11/29 10:38:00 2026/11/29 10:38:30 正常終了          0",
+   "note": ""
+  }
+ ],
+ "at": "2026-11-29 10:38"
+}

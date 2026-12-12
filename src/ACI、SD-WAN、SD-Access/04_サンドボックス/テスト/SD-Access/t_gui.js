@@ -1,0 +1,11 @@
+const L=require('./lib'); const E=(p,s)=>p.evaluate(s=>window.__E(s),s); const D='/tmp/claude-0/-home-claude/92b2ee40-74b2-5476-8413-05db94e7631b/scratchpad/';
+(async()=>{ const {b,p,errs}=await L.start('/home/claude/sda/test/sda_test.html');
+  await E(p,`openTemplate("sdalabnew")`); await p.waitForTimeout(600);
+  await p.screenshot({path:D+'sda_canvas.png'});
+  await E(p,`(function(){ App.sel="cc"; renderDevPane(); })()`); await p.waitForTimeout(300);
+  await p.screenshot({path:D+'sda_pane.png'});
+  await E(p,`(function(){ const N=App.net, P=N.dev("cc").sda.cc; P.pw="Lab#Admin2026"; N.sdaSite("cc","JAPAN","TOKYO-HQ"); N.sdaCreds("cc",{user:"admin",pw:"x",en:"x",snmpUser:"dnac",snmpAuth:"Lab#Snmp2026",snmpPriv:"Lab#Priv2026"}); N.sdaPoolAdd("cc",{name:"LAN_POOL",cidr:"10.10.240.0/24",type:"lan"}); ccOpen("cc",{auth:true,top:"design",sub:"pools"}); })()`); await p.waitForTimeout(400);
+  await p.screenshot({path:D+'sda_pools.png'});
+  await E(p,`(function(){ Object.assign(App.cc,{top:"provision",sub:"lan"}); ccRender(); })()`); await p.waitForTimeout(400);
+  await p.screenshot({path:D+'sda_lan.png'});
+  console.log('errors',errs.slice(0,6)); await b.close(); })();

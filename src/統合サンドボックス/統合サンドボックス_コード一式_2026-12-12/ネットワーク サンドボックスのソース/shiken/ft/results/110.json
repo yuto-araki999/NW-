@@ -1,0 +1,14 @@
+{
+ "no": 110,
+ "rows": [
+  {
+   "label": "DB のコンテナの停止",
+   "proc": "DK01 で docker stop blog-db-1 → CL01 で curl http://10.110.10.10/ → docker start blog-db-1 → もう一度 curl",
+   "expect": "止めている間は WordPress が Error establishing a database connection を返す（Web は生きていて DB だけ落ちた状態）。start すると DK01 Blog に戻り、記事も消えていない（ボリューム blog_dbdata）",
+   "ok": true,
+   "out": "root@dk01:~# docker stop blog-db-1\nblog-db-1[root@cl01 ~]# curl -s http://10.110.10.10/ | head -5\n<!DOCTYPE html>\n<html dir='ltr'>\n<head><title>WordPress &rsaquo; Error</title></head>\n<body id=\"error-page\">\n<div class=\"wp-die-message\"><h1>Error establishing a database connection</h1></div></body>root@dk01:~# docker start blog-db-1\nblog-db-1\nroot@dk01:~# sleep 2[root@cl01 ~]# curl -s http://10.110.10.10/ | grep -o \"DK01 Blog\" | head -1\nDK01 Blog",
+   "note": ""
+  }
+ ],
+ "at": "2026-11-28 12:11"
+}

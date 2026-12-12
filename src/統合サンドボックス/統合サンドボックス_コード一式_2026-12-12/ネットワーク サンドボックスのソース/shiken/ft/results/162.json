@@ -1,0 +1,30 @@
+{
+ "no": 162,
+ "rows": [
+  {
+   "label": "WEB01 の再起動",
+   "proc": "WEB01 で reboot → jevlogstat → app.log に ERROR の行を足す → JP1IM1 の jcoevtreport",
+   "expect": "jevlog_start.conf で APPLOG が自動で始まり、再起動のあとの ERROR が 00000111 Error で届く",
+   "ok": true,
+   "out": "[root@web01 ~]# reboot\n\nBroadcast message from root@web01 on pts/0:\n\nThe system will reboot now!\n\n（再起動しました。有効化（enable）したサービスだけが起動しています）\n[root@web01 ~]# jevlogstat\nID   監視名          動作定義ファイル                         間隔  監視ファイル\n3    APPLOG          /etc/opt/jp1base/conf/event/applog.conf  10s   /opt/minato/logs/app.log\n[root@web01 ~]# echo '2026-11-29 11:00:01 ERROR payment api timeout after reboot' >> /opt/minato/logs/app.log[root@jp1im1 ~]# jcoevtreport | grep -v ^通番 | grep -E 'after reboot'\n5,00000111,Error,,2026-11-29 10:35:54,2026-11-29 10:35:54,web01,未対処,,\"2026-11-29 11:00:01 ERROR payment api timeout after reboot\"",
+   "note": ""
+  },
+  {
+   "label": "JP1/Base の再起動（DB01）",
+   "proc": "DB01 で /etc/opt/jp1base/jbs_stop → jbs_start → jevlogstat → logger -t minato-db 'ERROR …'",
+   "expect": "JP1/Base の起動で DBLOG が始まり（jevlogstat）、DB のエラーが 00000121 Error で届く",
+   "ok": true,
+   "out": "[root@db01 ~]# /etc/opt/jp1base/jbs_stop\nJP1/Base を停止しました。\n[root@db01 ~]# /etc/opt/jp1base/jbs_start\nJP1/Base を起動しました。\nログファイルトラップを 1 個開始しました（jevlog_start.conf）。\n[root@db01 ~]# jevlogstat\nID   監視名          動作定義ファイル                         間隔  監視ファイル\n2    DBLOG           /etc/opt/jp1base/conf/event/dblog.conf   10s   /var/log/messages[root@db01 ~]# logger -t minato-db 'ERROR checkpoint failed after restart'[root@jp1im1 ~]# jcoevtreport | grep -v ^通番 | grep -E 'after restart'\n6,00000121,Error,,2026-11-29 10:36:07,2026-11-29 10:36:07,db01,未対処,,\"Nov 29 10:36:05 db01 minato-db: ERROR checkpoint failed after restart\"",
+   "note": ""
+  },
+  {
+   "label": "AP01 の再起動",
+   "proc": "AP01 で Restart-Computer -Force → Get-Service JP1_Base_Evtrap → eventcreate /t ERROR /so MinatoApp …",
+   "expect": "JP1/Base EventlogTrap は自動で Running になり、MinatoApp のエラーが 00000131 で届く",
+   "ok": true,
+   "out": "PS C:\\Users\\Administrator> Restart-Computer -Force\n\n（シミュレーター：再起動しました。Administrator でサインインし直しました）\nPS C:\\Users\\Administrator> Get-Service JP1_Base_Evtrap\n\nStatus  Name            DisplayName\n------  ----            -----------\nRunning JP1_Base_Evtrap JP1/Base EventlogTrap\n\n\nPS C:\\Users\\Administrator> eventcreate /t ERROR /id 500 /so MinatoApp /l APPLICATION /d 'OrderExport failed after restart'\nSUCCESS: An event of type 'ERROR' was created in the 'Application' log with 'MinatoApp' as the source.[root@jp1im1 ~]# jcoevtreport | grep -v ^通番 | grep -E 'after restart'\n6,00000121,Error,,2026-11-29 10:36:07,2026-11-29 10:36:07,db01,未対処,,\"Nov 29 10:36:05 db01 minato-db: ERROR checkpoint failed after restart\"\n7,00000131,Error,,2026-11-29 10:36:20,2026-11-29 10:36:20,ap01,未対処,,\"OrderExport failed after restart\"",
+   "note": ""
+  }
+ ],
+ "at": "2026-11-29 10:36"
+}

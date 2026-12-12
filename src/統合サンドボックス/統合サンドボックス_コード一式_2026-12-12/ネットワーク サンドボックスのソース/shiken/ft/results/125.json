@@ -1,0 +1,22 @@
+{
+ "no": 125,
+ "rows": [
+  {
+   "label": "CA の停止",
+   "proc": "CA01 の電源を切る → PC01 で Invoke-WebRequest https://www.minato.local/、LNX01 で curl https://www.minato.local/",
+   "expect": "発行済みの証明書で HTTPS は続く（PC01 は 200、LNX01 は 401 で証明書のエラーなし）。CA が止まって困るのは、新しい発行と更新",
+   "ok": true,
+   "out": "PS C:\\Users\\tanaka> (Invoke-WebRequest -Uri https://www.minato.local/ -UseBasicParsing -UseDefaultCredentials).StatusCode\n200[root@lnx01 ~]# curl -s -o /dev/null -w '%{http_code}\\n' https://www.minato.local/\n401",
+   "note": ""
+  },
+  {
+   "label": "Web サイトの停止",
+   "proc": "WEB01 で Stop-Website -Name intranet → LNX01 で curl → Start-Website -Name intranet → もう一度 curl",
+   "expect": "止めている間は接続できない（curl の rc=7）。開始すると 401（認証の要求）に戻る",
+   "ok": true,
+   "out": "PS C:\\Users\\Administrator> Stop-Website -Name intranet[root@lnx01 ~]# curl -s -m 5 -o /dev/null -w '%{http_code}\\n' https://www.minato.local/; echo rc=$?\n000\nrc=7PS C:\\Users\\Administrator> Start-Website -Name intranet[root@lnx01 ~]# curl -s -o /dev/null -w '%{http_code}\\n' https://www.minato.local/\n401",
+   "note": ""
+  }
+ ],
+ "at": "2026-11-28 12:05"
+}

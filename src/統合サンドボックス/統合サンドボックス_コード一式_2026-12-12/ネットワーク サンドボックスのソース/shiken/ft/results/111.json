@@ -1,0 +1,14 @@
+{
+ "no": 111,
+ "rows": [
+  {
+   "label": "2 つのサービスが同時に落ちる",
+   "proc": "WEB01 で systemctl stop sshd crond → svc-check.sh を手で実行 → tail /var/log/svc-check.log → systemctl is-active sshd crond",
+   "expect": "終了コード 1、ログに NG sshd -> start と NG crond -> start の 2 行。どちらも active に戻る（for の中で 1 つずつ起動する）",
+   "ok": true,
+   "out": "[root@web01 ~]# systemctl stop sshd crond\n[root@web01 ~]# /usr/local/bin/svc-check.sh; echo rc=$?\nrc=1\n[root@web01 ~]# tail -2 /var/log/svc-check.log\n2026-11-28 12:11:13 NG sshd -> start\n2026-11-28 12:11:13 NG crond -> start\n[root@web01 ~]# systemctl is-active sshd crond\nactive\nactive",
+   "note": ""
+  }
+ ],
+ "at": "2026-11-28 12:11"
+}

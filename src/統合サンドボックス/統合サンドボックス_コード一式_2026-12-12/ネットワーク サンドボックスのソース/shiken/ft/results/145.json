@@ -1,0 +1,22 @@
+{
+ "no": 145,
+ "rows": [
+  {
+   "label": "SSM エージェントの停止",
+   "proc": "web1 で systemctl stop amazon-ssm-agent → ADMIN で describe-instance-information（PingStatus）と start-session --target（web1）→ エージェントを start",
+   "expect": "止めると ConnectionLost になり、start-session は TargetNotConnected（Run Command も届かない）。start すると Online に戻る",
+   "ok": true,
+   "out": "[root@ip-10-139-11-10 ~]# systemctl stop amazon-ssm-agent[root@admin ~]# aws ssm describe-instance-information --filters Key=InstanceIds,Values=i-04d8942154c894082 --query 'InstanceInformationList[0].PingStatus' --output text\nConnectionLost\n[root@admin ~]# aws ssm start-session --target i-04d8942154c894082\n\nAn error occurred (TargetNotConnected) when calling the StartSession operation: i-04d8942154c894082 is not connected.[root@ip-10-139-11-10 ~]# systemctl start amazon-ssm-agent[root@admin ~]# aws ssm describe-instance-information --filters Key=InstanceIds,Values=i-04d8942154c894082 --query 'InstanceInformationList[0].PingStatus' --output text\nOnline",
+   "note": ""
+  },
+  {
+   "label": "インターフェイス エンドポイント（ssm）の削除",
+   "proc": "ADMIN で ssm のエンドポイントを delete-vpc-endpoints → batch1 の PingStatus → batch1 で getent hosts ssm.ap-northeast-1.amazonaws.com と curl、エージェントのログ → エンドポイントを作り直す",
+   "expect": "batch1 が ConnectionLost になる。名前がパブリックの IP（54.239.x.x）に戻り、NAT のないサブネットからは届かない（curl の rc=28、ログに dial tcp …:443: i/o timeout）。作り直すと Online に戻る（ssmmessages・ec2messages も 1 つでも欠けると使えない）",
+   "ok": true,
+   "out": "[root@admin ~]# EP=$(aws ec2 describe-vpc-endpoints --filters Name=service-name,Values=com.amazonaws.ap-northeast-1.ssm --query 'VpcEndpoints[0].VpcEndpointId' --output text)\n[root@admin ~]# aws ec2 delete-vpc-endpoints --vpc-endpoint-ids $EP --output text\n\n[root@admin ~]# aws ssm describe-instance-information --filters Key=InstanceIds,Values=i-02d04fb442e04fcd7 --query 'InstanceInformationList[0].PingStatus' --output text\nConnectionLost[root@ip-10-139-21-10 ~]# getent hosts ssm.ap-northeast-1.amazonaws.com\n54.239.96.12    ssm.ap-northeast-1.amazonaws.com\n[root@ip-10-139-21-10 ~]# curl -s -m 3 -o /dev/null https://ssm.ap-northeast-1.amazonaws.com/; echo rc=$?\nrc=28\n[root@ip-10-139-21-10 ~]# tail -1 /var/log/amazon/ssm/amazon-ssm-agent.log\ncaused by: Post \"https://ssm.ap-northeast-1.amazonaws.com/\": dial tcp 54.239.96.12:443: i/o timeout[root@admin ~]# aws ec2 create-vpc-endpoint --vpc-id $VPC --vpc-endpoint-type Interface --service-name com.amazonaws.ap-northeast-1.ssm --subnet-ids $ISO --security-group-ids $ESG --private-dns-enabled --query VpcEndpoint.State --output text\navailable\n[root@admin ~]# aws ssm describe-instance-information --filters Key=InstanceIds,Values=i-02d04fb442e04fcd7 --query 'InstanceInformationList[0].PingStatus' --output text\nOnline",
+   "note": ""
+  }
+ ],
+ "at": "2026-11-28 12:38"
+}

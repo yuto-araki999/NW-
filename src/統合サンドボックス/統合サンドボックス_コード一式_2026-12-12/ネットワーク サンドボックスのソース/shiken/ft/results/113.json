@@ -1,0 +1,14 @@
+{
+ "no": 113,
+ "rows": [
+  {
+   "label": "対象サーバーの 1 台が停止",
+   "proc": "WEB02 の電源を切る → OPS01 で ansible-playbook site.yml → WEB02 を戻してもう一度",
+   "expect": "web02 は UNREACHABLE（PLAY RECAP で unreachable=1）、web01 は ok で最後まで進む（1 台の失敗でほかは止まらない）。戻して流すと 2 台とも failed=0・unreachable=0",
+   "ok": true,
+   "out": "[root@ops01 ansible]# ansible-playbook site.yml | tail -6\nok: [web01]\n\nPLAY RECAP ********************************************************************\nweb01                      : ok=6    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \nweb02                      : ok=0    changed=0    unreachable=1    failed=0    skipped=0    rescued=0    ignored=0   \n[root@ops01 ansible]# ansible-playbook site.yml | tail -4\nPLAY RECAP ********************************************************************\nweb01                      : ok=6    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \nweb02                      : ok=6    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   \n",
+   "note": ""
+  }
+ ],
+ "at": "2026-12-06 18:21"
+}

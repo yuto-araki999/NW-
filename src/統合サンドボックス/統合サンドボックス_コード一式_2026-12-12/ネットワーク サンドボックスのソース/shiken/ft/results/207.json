@@ -1,0 +1,22 @@
+{
+ "no": 207,
+ "rows": [
+  {
+   "label": "社内の DNS を受信エンドポイントから外す",
+   "proc": "ADMIN の DNS を 8.8.8.8 に戻す → nslookup・az storage blob list → 10.206.3.4 に戻す",
+   "expect": "公開の DNS ではパブリック IP（20.60.172.4）になり、パブリック ネットワーク アクセス無効で AuthorizationFailure。戻すとプライベート エンドポイント経由で hello.txt が見える",
+   "ok": true,
+   "out": "[root@admin ~]# nmcli connection modify eth0 ipv4.dns 8.8.8.8\n[root@admin ~]# nmcli connection up eth0\nConnection successfully activated (D-Bus active path: /org/freedesktop/NetworkManager/ActiveConnection/5)\n[root@admin ~]# nslookup stminato207lab.blob.core.windows.net | tail -2\nAddress: 20.60.172.4\n\n[root@admin ~]# az storage blob list --account-name stminato207lab -c docs --auth-mode key -o table\nERROR: This request is not authorized to perform this operation.\nRequestId:8f4b06b1-8e4b-451e-9d4b-038b8c4b01f8\nTime:2026-12-12T04:59:36.991Z\nErrorCode:AuthorizationFailure[root@admin ~]# nmcli connection modify eth0 ipv4.dns 10.206.3.4\n[root@admin ~]# nmcli connection up eth0\nConnection successfully activated (D-Bus active path: /org/freedesktop/NetworkManager/ActiveConnection/11)\n[root@admin ~]# az storage blob list --account-name stminato207lab -c docs --auth-mode key -o table\nName       Blob Type  Blob Tier  Length  Content Type  Last Modified              Snapshot\n---------  ---------  ---------  ------  ------------  -------------------------  --------\nhello.txt  BlockBlob  Hot        19      text/plain    2026-12-12T04:59:36+00:00",
+   "note": ""
+  },
+  {
+   "label": "VM の再起動と自動登録（vm-app1）",
+   "proc": "vm-app1 を再起動 → ADMIN から nslookup vm-app1.minato.internal・レコードの一覧",
+   "expect": "自動登録のレコード（vm-app1 10.206.1.4、自動登録 True）は残り、社内からも引ける",
+   "ok": true,
+   "out": "[root@admin ~]# az vm restart -g rg-odai206 -n vm-app1\n[root@admin ~]# nslookup vm-app1.minato.internal | tail -2\nAddress: 10.206.1.4\n\n[root@admin ~]# az network private-dns record-set a list -g rg-odai207 -z minato.internal --query \"[].{n:name,ip:aRecords[0].ipv4Address,auto:isAutoRegistered}\" -o tsv\nvm-app1\t10.206.1.4\tTrue",
+   "note": ""
+  }
+ ],
+ "at": "2026-12-12 13:59"
+}

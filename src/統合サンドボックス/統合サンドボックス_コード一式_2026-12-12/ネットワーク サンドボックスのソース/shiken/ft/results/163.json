@@ -1,0 +1,22 @@
+{
+ "no": 163,
+ "rows": [
+  {
+   "label": "JP1/IM3 の再起動",
+   "proc": "JP1IM1 で jco_stop → jco_start → jcastatus・jcoimdef → AP01 で OrderExport の失敗のイベント",
+   "expect": "再起動しても自動アクションは稼働中（2 件）、重大度変更（-chsev）は ON のまま。OrderExport の失敗は Critical（変更前 Error）",
+   "ok": true,
+   "out": "[root@jp1im1 ~]# /etc/opt/jp1cons/jco_stop\nJP1/IM - Manager を停止しました。\n[root@jp1im1 ~]# /etc/opt/jp1cons/jco_start\nJP1/IM - Manager を起動しました。\n[root@jp1im1 ~]# jcastatus\n自動アクション機能の状態 : 稼働中\nアクション定義          : 2 件（有効 2 件）\n[root@jp1im1 ~]# jcoimdef\n重大度変更機能（-chsev）          : ON\n繰り返しイベントの抑止（-storm）  : ONPS C:\\Users\\Administrator> eventcreate /t ERROR /id 500 /so MinatoApp /l APPLICATION /d 'OrderExport failed after im restart'\nSUCCESS: An event of type 'ERROR' was created in the 'Application' log with 'MinatoApp' as the source.[root@jp1im1 ~]# jcoevtreport | grep -v ^通番 | grep -E 'im restart'\n9,00000131,Critical,Error,2026-11-29 10:36:25,2026-11-29 10:36:25,ap01,未対処,,\"OrderExport failed after im restart\"",
+   "note": ""
+  },
+  {
+   "label": "Web サーバー 2 台の httpd が続けて止まる",
+   "proc": "WEB01 と WEB02 で続けて systemctl stop httpd と 00000141 → 両方の systemctl is-active httpd → jcashowa",
+   "expect": "WEB01 は自動で再起動されるが、WEB02 の分は RESTART-HTTPD の抑止（det 300 秒。アクションの定義ごと）に当たって動かない（jcashowa に「抑止」）。2 台目は手で起動する（同時の障害に備えるなら、ホストごとにアクションを分ける）",
+   "ok": true,
+   "out": "[root@web01 ~]# systemctl stop httpd\n[root@web01 ~]# jevsend -i 141 -m 'httpd stopped (web01)' -e SEVERITY=Error[root@web02 ~]# systemctl stop httpd\n[root@web02 ~]# jevsend -i 141 -m 'httpd stopped (web02)' -e SEVERITY=Error[root@web01 ~]# systemctl is-active httpd\nactive[root@web02 ~]# systemctl is-active httpd\ninactive[root@jp1im1 ~]# jcashowa | grep -A1 RESTART-HTTPD | tail -4\n  実行ホスト: web01（JP1 ユーザー jp1admin）\n--\n  アクション: RESTART-HTTPD（aid 1）\n  実行ホスト: web02（JP1 ユーザー jp1admin）\n[root@jp1im1 ~]# jcashowa | grep -c 抑止\n1[root@web02 ~]# systemctl start httpd\n[root@web02 ~]# systemctl is-active httpd\nactive",
+   "note": ""
+  }
+ ],
+ "at": "2026-11-29 10:36"
+}

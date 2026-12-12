@@ -1,0 +1,22 @@
+{
+ "no": 183,
+ "rows": [
+  {
+   "label": "真ん中の AP の停止",
+   "proc": "AP-2F-02 の電源を切る → NOTE2 で ping SRV1・netsh wlan show interfaces → 戻す",
+   "expect": "NOTE2 は隣の AP（電波が弱め）につなぎ直し、アドレスはそのまま SRV1 へ届く",
+   "ok": true,
+   "out": "C:\\>ping 10.183.100.10\n\nPinging 10.183.100.10 with 32 bytes of data:\n\nRequest timed out.\nReply from 10.183.100.10: bytes=32 time=4ms TTL=127\nReply from 10.183.100.10: bytes=32 time=3ms TTL=127\nReply from 10.183.100.10: bytes=32 time=2ms TTL=127\n\nPing statistics for 10.183.100.10:\n    Packets: Sent = 4, Received = 3, Lost = 1 (25% loss),\nApproximate round trip times in milli-seconds:\n    Minimum = 3ms, Maximum = 5ms, Average = 4ms\n\nC:\\>netsh wlan show interfaces\n\nThere is 1 interface on the system: \n\n    Name                   : Wi-Fi\n    Description            : Intel(R) Wi-Fi 6 AX201 160MHz\n    GUID                   : 75fbc1aa-c017-be84-bcf1-71fbbb5eb9cb\n    Physical address       : 8c:8d:28:9a:8c:d4\n    Interface type         : Primary\n    State                  : connected\n    SSID                   : MINATO-STAFF\n    AP BSSID               : 00:a2:ee:99:14:10\n    Band                   : 5 GHz\n    Channel                : 52\n    Network type           : Infrastructure\n    Radio type             : 802.11ax\n    Authentication         : WPA2-Personal\n    Cipher                 : CCMP\n    Connection mode        : Profile\n    Receive rate (Mbps)    : 216.2\n    Transmit rate (Mbps)   : 216.2\n    Signal                 : 50% \n    Profile                : MINATO-STAFF\n\n    Hosted network status  : Not available\n",
+   "note": ""
+  },
+  {
+   "label": "電波の届かない場所へ移動",
+   "proc": "NOTE2 を AP から遠く（下のほう）へドラッグ → netsh wlan show interfaces・show networks → 元の場所へ戻す",
+   "expect": "電波が届かず切れる（State: disconnected、見えるネットワーク 0）。戻すと自動でつなぎ直す（同じアドレス）",
+   "ok": true,
+   "out": "C:\\>netsh wlan show interfaces\n\nThere is 1 interface on the system: \n\n    Name                   : Wi-Fi\n    Description            : Intel(R) Wi-Fi 6 AX201 160MHz\n    GUID                   : 75fbc1aa-c017-be84-bcf1-71fbbb5eb9cb\n    Physical address       : 8c:8d:28:9a:8c:d4\n    Interface type         : Primary\n    State                  : disconnected\n\n    Hosted network status  : Not available\n\nC:\\>netsh wlan show networks\n\nInterface name : Wi-Fi \nThere are 0 networks currently visible. \n",
+   "note": ""
+  }
+ ],
+ "at": "2026-12-05 22:38"
+}

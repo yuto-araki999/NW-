@@ -1,0 +1,14 @@
+{
+ "no": 102,
+ "rows": [
+  {
+   "label": "FTD の停止と再起動",
+   "proc": "FTD1 の電源を切る → ATTACKER で curl http://203.0.113.80/ → 電源を戻して curl と attack（Bash の RCE・SQL インジェクション）",
+   "expect": "止めている間は公開サーバーに届かない（rc=28）。戻すと WEB01 のページが出て、攻撃は 2 つとも blocked by IPS（Prevention のまま）",
+   "ok": true,
+   "out": "[root@attacker ~]# curl -s -m 5 -o /dev/null http://203.0.113.80/; echo rc=$?\nrc=28[root@attacker ~]# curl -s -m 5 http://203.0.113.80/ | head -1\n<h1>WEB01 - Minato Shoji</h1>\n[root@attacker ~]# attack Bash.Function.Remote.Code.Execution 203.0.113.80 80\nsending \"Bash.Function.Remote.Code.Execution\" to 203.0.113.80 ...\n  >> blocked by IPS (connection reset)\n[root@attacker ~]# attack HTTP.URI.SQL.Injection 203.0.113.80 80\nsending \"HTTP.URI.SQL.Injection\" to 203.0.113.80 ...\n  >> blocked by IPS (connection reset)",
+   "note": ""
+  }
+ ],
+ "at": "2026-11-28 12:14"
+}
