@@ -142,7 +142,7 @@ def main():
         snaps[str(n)] = strip(json.load(open(os.path.join(SNAP, "odai%d.json" % n))))
     out.append("const SV3_SNAP=%s;" % json.dumps(snaps, ensure_ascii=False, separators=(",", ":")))
     out.append(r"""function tsSv3Base(B,k){ const S=JSON.parse(JSON.stringify(SV3_SNAP[k])), D=B.net.data;
-  S.devs.forEach(function(d){ D.devs.push(d); }); S.links.forEach(function(l){ D.links.push(l); });
+  S.devs.forEach(function(d){ const L=d.cfg&&d.cfg.lx; if(L&&L.apps) Object.keys(L.apps).forEach(function(s){ const f=L.apps[s].fd; if(f) f.t=Date.now(); }); /* ログを書き続けるアプリの時計は開いた時刻から（完成形を作った日からの分を一度に書かない） */ D.devs.push(d); }); S.links.forEach(function(l){ D.links.push(l); });
   Object.keys(S).forEach(function(x){ if(x==="devs"||x==="links") return; if(x==="seq") D.seq=Math.max(D.seq||0,S.seq||0); else D[x]=S[x]; });
   B.net.recompute(); }
 /* 障害を入れる手順は順番に（コマンドが非同期でも次を待つ）。cron やタイマーの追いつきは止めておく */

@@ -117,6 +117,32 @@ PATCHES = [  # (old, new)
     # curl -b / --cookie and Cookie: headers reach the server (BIG-IP cookie persistence)
     ('"output":1,"header":1,"request":1,"data":1,"user":1,"cacert":1};', '"output":1,"header":1,"request":1,"data":1,"user":1,"cacert":1,"b":1,"cookie":1,"c":1,"cookie-jar":1};'),
     ('ua:svCurlUa(o,pc),hdrs:o.H,body:o.d!=null?String(o.d):null});', 'ua:svCurlUa(o,pc),hdrs:o.H,body:o.d!=null?String(o.d):null,cookie:svCurlCookie(o)});'),
+    # 12/13: curl の古い経路（Web サーバーとして作っていない宛先）でつながらないとき、-w の %{http_code} は 000 を出す。タイムアウトの終了コードは 28
+    (r'''Couldn't connect to server"; })()); return f.why==="acl"||f.why==="refused"?7:28; }''',
+     r'''Couldn't connect to server"; })()); { const ow=typeof svCurlArgs==="function"?svCurlArgs(a).w:null; if(ow) io.out(String(ow).replace(/\\n/g,"\n").replace(/%\{http_code\}/g,"000").replace(/\n$/,"").split("\n")); } return f.why==="acl"||f.why==="refused"?7:28; }'''),
+    # 12/13: kubectl get pods / deployments -o name（pod/NAME・deployment.apps/NAME だけを出す）
+    ('''          if(fmt==="yaml"&&nm2){ const p=ps[0]; lines=lines.concat(lxText(ansToYaml({apiVersion:"v1",kind:"Pod",''',
+     '''          if(fmt==="name"){ ps.forEach(function(p){ lines.push("pod/"+p.name); }); continue; }
+          if(fmt==="yaml"&&nm2){ const p=ps[0]; lines=lines.concat(lxText(ansToYaml({apiVersion:"v1",kind:"Pod",'''),
+    ('''          if(fmt==="yaml"&&nm2){ const d=ds[0]; lines=lines.concat(lxText(ansToYaml({apiVersion:"apps/v1",kind:"Deployment",''',
+     '''          if(fmt==="name"){ ds.forEach(function(d){ lines.push("deployment.apps/"+d.metadata.name); }); continue; }
+          if(fmt==="yaml"&&nm2){ const d=ds[0]; lines=lines.concat(lxText(ansToYaml({apiVersion:"apps/v1",kind:"Deployment",'''),
+    # 12/13: kubectl exec pod/NAME（TYPE/NAME の形。get -o name の出力をそのまま渡せる）
+    ('case "exec": { const di=a.indexOf("--"), name=w[1], cmd=',
+     'case "exec": { const di=a.indexOf("--"), name=String(w[1]||"").replace(/^pods?\\//,""), cmd='),
+    # 12/13: Pod の環境変数は起動したときの ConfigMap・Secret の値（あとで ConfigMap を変えても、動いている Pod の printenv は古いまま。rollout restart で新しい値）
+    ('function k8sReconcile(net,dv){ const L=lxOf(dv), K=L.k8s; if(!K) return; const now=Date.now();',
+     'function k8sReconcile(net,dv){ const L=lxOf(dv), K=L.k8s; if(!K) return; const now=Date.now(); (K.pods||[]).forEach(function(p){ if(!p.env0&&p.st==="Running"&&p.tmpl&&K.objs[p.ns]){ try{ p.env0=k8sEnv(K,p.ns,k8sCtrs(p.tmpl)[0]); }catch(e){} } });'),
+    ('  /* Service */ Object.keys(K.objs).forEach(function(ns){ Object.keys(K.objs[ns].Service).forEach(function(n){ const S=K.objs[ns].Service[n]; S._ep=',
+     '  (K.pods||[]).forEach(function(p){ if(!p.env0&&p.st==="Running"&&p.tmpl&&K.objs[p.ns]){ try{ p.env0=k8sEnv(K,p.ns,k8sCtrs(p.tmpl)[0]); }catch(e){} } });\n  /* Service */ Object.keys(K.objs).forEach(function(ns){ Object.keys(K.objs[ns].Service).forEach(function(n){ const S=K.objs[ns].Service[n]; S._ep='),
+    ('KUBERNETES_SERVICE_PORT:"443"},k8sEnv(K,p.ns,c));',
+     'KUBERNETES_SERVICE_PORT:"443"},(p.env0||k8sEnv(K,p.ns,c)));'),
+    # 12/13: ip -br addr show eth0 は eth0 の行だけ。-4 なら lo の ::1 を出さない
+    ('if(o.br){ io.out([padR("lo",17)+padR("UNKNOWN",15)+"127.0.0.1/8 ::1/128",padR("eth0",17)+padR(up?"UP":"DOWN",15)+(c.ip?c.ip+"/"+len+" ":"")]); return 0; }',
+     'if(o.br){ const lo=padR("lo",17)+padR("UNKNOWN",15)+(f6?"::1/128":f4?"127.0.0.1/8 ":"127.0.0.1/8 ::1/128"), e0=padR("eth0",17)+padR(up?"UP":"DOWN",15)+(c.ip&&!f6?c.ip+"/"+len+" ":""); io.out(devF==="lo"?[lo]:devF?[e0]:[lo,e0]); return 0; }'),
+    # 12/13: docker ps --filter name=X（名前に X を含むコンテナだけ）
+    ('return all||args.indexOf("-aq")>=0||args.indexOf("-qa")>=0||c.state==="running"; }).sort(function(x,y){ return y.created-x.created; });',
+     'return all||args.indexOf("-aq")>=0||args.indexOf("-qa")>=0||c.state==="running"; }).sort(function(x,y){ return y.created-x.created; }); { const fl=[]; args.forEach(function(x,i){ if((x==="--filter"||x==="-f")&&args[i+1]) fl.push(args[i+1]); else if(/^--filter=/.test(x)) fl.push(x.slice(9)); }); fl.forEach(function(f){ const m=/^name=(.*)$/.exec(f); if(!m) return; let re=null; try{ re=new RegExp(m[1]); }catch(e){} for(let i=cs.length-1;i>=0;i--){ if(!(re?re.test(cs[i].name):cs[i].name.indexOf(m[1])>=0)) cs.splice(i,1); } }); }'),
 ]
 
 ENG_MARK = "/* =====================================================================\n   CCNP Lab — guided labs"
