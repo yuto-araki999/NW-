@@ -44,7 +44,7 @@ function axJVol(V){ return {Attachments:V.att?[{AttachTime:axIso(V.t),Device:V.a
 function axJKey(K){ return {KeyPairId:K.id,KeyFingerprint:K.fp,KeyName:K.name,KeyType:K.type||"rsa",Tags:axJTags(K.tags),CreateTime:axIso(K.t)}; }
 
 /* ---------- フィルター（--filters Name=…,Values=…） ---------- */
-function axFilters(c){ const F=c.shortList("filters"); if(F&&F.__err){ c.fail(null,F.__err); return null; } return (F||[]).map(function(f){ return {n:f.Name,v:axArr(f.Values)}; }); }
+function axFilters(c,nm){ const F=c.shortList(nm||"filters"); if(F&&F.__err){ c.fail(null,F.__err); return null; } return (F||[]).map(function(f){ return {n:f.Name,v:axArr(f.Values)}; }); }
 function axFHit(F,get){ return F.every(function(f){ const have=axArr(get(f.n)); if(!have.length) return false; return f.v.some(function(w){ return have.some(function(h){ return axGlob(w,String(h)); }); }); }); }
 function axTagGet(tags,n){ const m=/^tag:(.+)$/.exec(n); if(m) return tags&&tags[m[1]]!=null?tags[m[1]]:null; if(n==="tag-key") return Object.keys(tags||{}); return undefined; }
 function axVpcAll(c){ return axVpcs(c.net).map(function(v){ axVpcInit(c.net,v); return v; }); }
@@ -97,7 +97,7 @@ AXCLI.ec2={
   "create-nat-gateway":function(c){ if(!c.need("subnet-id")||!c.authz("ec2:CreateNatGateway","*")) return false; const T=axTagSpec(c,"natgateway"); const r=AXOP.createNat(c.net,{subnet:c.one("subnet-id"),alloc:c.one("allocation-id"),type:c.one("connectivity-type")||"public",name:T.Name||"",tags:T}); if(r.err) return c.fail(r.err,r.msg);
     const j=axJNat(c.net,r.nat); j.State="pending"; return c.ok({ClientToken:axHex(c.net,8,"ct"),NatGateway:j}); },
   "delete-nat-gateway":function(c){ if(!c.need("nat-gateway-id")||!c.authz("ec2:DeleteNatGateway","*")) return false; const r=AXOP.deleteNat(c.net,c.one("nat-gateway-id")); if(r.err) return c.fail(r.err,r.msg); return c.ok({NatGatewayId:r.id}); },
-  "describe-nat-gateways":function(c){ if(!c.authz("ec2:DescribeNatGateways","*")) return false; const F=axFilters(c); if(!F) return false; const ids=c.list("nat-gateway-ids");
+  "describe-nat-gateways":function(c){ if(!c.authz("ec2:DescribeNatGateways","*")) return false; const F=axFilters(c,"filter");   /* describe-nat-gateways の絞り込みは --filter（単数形） */ if(!F) return false; const ids=c.list("nat-gateway-ids");
     return c.ok({NatGateways:c.net.data.devs.filter(function(d){ return awsOf(d)==="nat"&&(!ids||ids.indexOf(d.aws.id)>=0); }).map(function(d){ return axJNat(c.net,d); }).filter(function(j){ return axFHit(F,function(n){ return {"vpc-id":j.VpcId,"subnet-id":j.SubnetId,state:j.State,"nat-gateway-id":j.NatGatewayId}[n]||axTagGet(axArr(j.Tags).reduce(function(o,t){ o[t.Key]=t.Value; return o; },{}),n); }); })}); },
   "describe-security-groups":function(c){ if(!c.authz("ec2:DescribeSecurityGroups","*")) return false; const F=axFilters(c); if(!F) return false; const ids=c.list("group-ids"), names=c.list("group-names"), out=[];
     axVpcAll(c).forEach(function(v){ v.aws.sgs.forEach(function(g){ if(ids&&ids.indexOf(g.gid)<0) return; if(names&&names.indexOf(g.name)<0) return; if(!axFHit(F,function(n){ const t=axTagGet(g.tags,n); if(t!==undefined) return t; return {"vpc-id":v.aws.id,"group-id":g.gid,"group-name":g.name,description:g.desc}[n]; })) return; out.push(axJSg(c.net,v,g)); }); });

@@ -133,6 +133,8 @@ ADMIN に入っているアクセスキーや、お題で作る IAM ユーザー
 
 AWS アカウントは 123456789012、リージョンは東京（ap-northeast-1、AZ は 1a・1c）です。コンソールには minato-admin（パスワード Minato#2026）でサインイン済みです。会社（R1 の外側）のグローバル IP は 198.51.100.2 で、ADMIN（192.168.1.10）からインターネットや AWS へ出るときは、この IP になります。VPC は 10.139.0.0/16（お題 146 の dev-vpc は 10.146.0.0/16、shared-vpc は 10.200.0.0/16）です。
 
+構築のお題（139〜149）の最後に、「考えてみよう」（なぜその設定・その順番にするのか）と「変更課題」（要件が変わったときに自分で設定を直す）があります。答えは解答例タブの各お題の最後です。
+
 ### AWS の考え方
 
 | 言葉 | 意味 |
@@ -206,6 +208,21 @@ AWS アカウントに、2 つの AZ にまたがる VPC minato-vpc を作りま
 - 鍵ファイルは 400 にしないと ssh が使わない（UNPROTECTED PRIVATE KEY FILE）
 - IMDSv2 だけにしたインスタンスでは、トークンなしの curl http://169.254.169.254/… は 401
 
+### 考えてみよう
+
+答えは「解答例」タブのお題 139 の最後にあります。
+
+1. NAT ゲートウェイを AZ ごとに 1 つずつ（nat-a・nat-c）置き、プライベートのルートテーブルも AZ ごとに分けたのはなぜですか。
+2. web1・web2 をプライベートサブネットに置き、入るときは bastion を通すのはなぜですか。
+3. S3 のゲートウェイ型エンドポイント（s3-gw）がないと、web1 から S3 への通信はどこを通りますか。あると何がよいですか。
+
+### 変更課題
+
+検証用の環境なので費用を下げることになりました。NAT ゲートウェイを nat-a の 1 つにまとめ、private-rt-c の既定ルートも nat-a に向けてから、nat-c を消してください。nat-c の Elastic IP も解放します。
+
+- 確かめ方：private-rt-a・private-rt-c の 0.0.0.0/0 がどちらも nat-a の ID。動いている NAT ゲートウェイは nat-a だけ。web2（private-c）から `aws sts get-caller-identity` が通る
+- ヒント：先にルートを付け替え（replace-route）、そのあとで消します。順番を逆にすると、そのあいだ web2 はインターネットに出られません。`describe-nat-gateways` の絞り込みは `--filter`（単数形）です
+
 ### 確かめる項目
 
 確認項目・セキュリティ試験・故障試験は「試験項目一覧\_AWS.xlsx」の「お題 139」シートにあります。
@@ -257,6 +274,21 @@ AWS アカウントに、2 つの AZ にまたがる VPC minato-vpc を作りま
 - 起動テンプレートのユーザーデータは base64 にして入れる（CLI の JSON の UserData）
 - ターゲット追跡は、平均が目標を超えた状態が続いてから増やす（すぐには増えない）。減らすのはもっとゆっくり
 
+### 考えてみよう
+
+答えは「解答例」タブのお題 140 の最後にあります。
+
+1. web-sg の 80 番を「VPC 全体から」ではなく「alb-sg から」にしたのはなぜですか。
+2. ターゲットグループのヘルスチェックを / ではなく /health にしたのはなぜですか。
+3. Auto Scaling グループのヘルスチェックを EC2 ではなく ELB にしたのはなぜですか。
+
+### 変更課題
+
+/admin/\* は ALB が 403 を返していますが、会社（198.51.100.2/32）からだけは管理画面を使えるようにしてください。リスナーに、パス /admin/\* かつ送信元 198.51.100.2/32 のときは web-tg に転送するルール（優先度 5）を足します。
+
+- 確かめ方：describe-rules で 5（/admin/*・forward）が 10（/admin/*・fixed-response）より先。ADMIN から http://ALB の DNS 名/admin/ は Web サーバーの応答（このラボでは管理画面が無いので 404）、bastion から（送信元は bastion の Elastic IP）は 403 のまま
+- ヒント：`create-rule` の `--conditions` に `Field=path-pattern` と `Field=source-ip,SourceIpConfig={Values=…}` を並べると、両方に合うとき（AND）だけ当たります
+
 ### 確かめる項目
 
 確認項目・セキュリティ試験・故障試験は「試験項目一覧\_AWS.xlsx」の「お題 140」シートにあります。
@@ -305,6 +337,21 @@ AWS アカウントに、2 つの AZ にまたがる VPC minato-vpc を作りま
 - ERROR 2002 / 2003 は届いていない（SG・ルート）、ERROR 1045 は届いたがユーザーかパスワードが違う
 - Multi-AZ のスタンバイは読めない。読み取りを分けたいときはリードレプリカ（非同期でコピー、書き込みは拒否）
 - 削除保護が付いている DB は、modify-db-instance --no-deletion-protection にしてからでないと消せない
+
+### 考えてみよう
+
+答えは「解答例」タブのお題 141 の最後にあります。
+
+1. RDS を Multi-AZ にすると、何がよくなりますか。リードレプリカとはどう違いますか。
+2. rds-sg の 3306 を「web-sg から」にしたのはなぜですか。アドレス（10.139.11.0/24 など）で書くのと比べてください。
+3. アプリが RDS につなぐとき、IP アドレスではなくエンドポイント（名前）を使うのはなぜですか。
+
+### 変更課題
+
+アクセスが増えたので、minato-db のインスタンスクラスを db.t3.small に上げてください（すぐ反映する）。データは残ったままにします。
+
+- 確かめ方：describe-db-instances で db.t3.small・MultiAZ True・available。web1 から orders を SELECT できる
+- ヒント：`aws rds modify-db-instance … --db-instance-class db.t3.small --apply-immediately`。`--apply-immediately` を付けないと、次のメンテナンスウィンドウまで待ちます
 
 ### 確かめる項目
 
@@ -355,6 +402,21 @@ AWS アカウントに、2 つの AZ にまたがる VPC minato-vpc を作りま
 - s3:ListBucket の Resource はバケット（arn:aws:s3:::名前）、GetObject はオブジェクト（arn:aws:s3:::名前/\*）
 - 署名付き URL は、作った人の権限で読める URL。期限を過ぎると使えない
 
+### 考えてみよう
+
+答えは「解答例」タブのお題 142 の最後にあります。
+
+1. バケットの「パブリックアクセスをすべてブロック」を有効にしたまま、署名付き URL で外から report.txt を開けたのはなぜですか。
+2. web-role の権限を AmazonS3ReadOnlyAccess から web-s3-read（web/ の一覧と読み取りだけ）に絞ったのはなぜですか。
+3. バージョニングを有効にすると、何がよいですか。気をつけることは何ですか。
+
+### 変更課題
+
+share/ は一時的な受け渡し用なので、置いてから 30 日たったファイルは自動で消すことにします。また、バージョニングで残る古いバージョンは 90 日で消します。ライフサイクルルールを設定してください。
+
+- 確かめ方：`aws s3api get-bucket-lifecycle-configuration` に、share/ の Expiration 30 日と、古いバージョン（NoncurrentVersionExpiration）90 日の 2 つのルール
+- ヒント：`put-bucket-lifecycle-configuration` に JSON のファイルで渡します。ルールごとに ID・Filter（Prefix）・Status を書きます
+
 ### 確かめる項目
 
 確認項目・セキュリティ試験・故障試験は「試験項目一覧\_AWS.xlsx」の「お題 142」シートにあります。
@@ -402,6 +464,21 @@ Route 53 で登録済みのドメイン minato-shop.jp の DNS を作ります�
 - フェイルオーバーのプライマリに、ヘルスチェックか EvaluateTargetHealth のどちらもないと、ALB が全部 503 でも切り替わらない
 - Route 53 のヘルスチェッカーはインターネットから来る。ALB の SG（alb-sg）が 0.0.0.0/0 の 80 を許していないと異常になる
 - プライベートホストゾーンは関連付けた VPC の中（VPC の DNS 10.139.0.2）からだけ見える。ADMIN からは引けない
+
+### 考えてみよう
+
+答えは「解答例」タブのお題 143 の最後にあります。
+
+1. www のプライマリを ALB への「エイリアス」にしたのはなぜですか。CNAME と比べてください。
+2. 頂点（minato-shop.jp）に CNAME を作れなかったのはなぜですか。
+3. セカンダリ（sorry）の TTL を 60 秒と短くしたのはなぜですか。
+
+### 変更課題
+
+スマートフォンのアプリが使う API の名前 api.minato-shop.jp を作ってください。ALB へのエイリアス（ターゲットのヘルスを評価）で、www とは違い、障害のときも sorry には切り替えません（API に HTML の sorry ページを返しても、アプリは読めないため）。
+
+- 確かめ方：list-resource-record-sets に api.minato-shop.jp. の A（エイリアス、ALB の DNS 名）。ADMIN から `dig +short api.minato-shop.jp` が ALB のアドレス、`curl http://api.minato-shop.jp/` がインスタンス ID と AZ
+- ヒント：エイリアスの HostedZoneId は、ALB（東京リージョン）のもの（www のレコードと同じ）を使います
 
 ### 確かめる項目
 
@@ -455,6 +532,21 @@ Route 53 で登録済みのドメイン minato-shop.jp の DNS を作ります�
 - CloudTrail の S3 への配信には、cloudtrail.amazonaws.com に書かせるバケットポリシーが要る。ないと create-trail が拒否される
 - フローログの 1 行は「version account eni src dst srcport dstport protocol packets bytes start end action status」。スペース区切りのパターンで絞れる
 
+### 考えてみよう
+
+答えは「解答例」タブのお題 144 の最後にあります。
+
+1. アラーム web1-cpu-high を「2 回中 2 回」にしたのはなぜですか。
+2. web-404 で「欠落は正常扱い」（notBreaching）にしたのはなぜですか。
+3. VPC フローログと CloudTrail は、それぞれ何を調べるときに使いますか。
+
+### 変更課題
+
+監査の求めで、httpd のログ（access・error）を 90 日残すことになりました。また web-404 の知らせが多すぎるので、5 分間に 5 回以上の 404 で知らせるように変えてください。
+
+- 確かめ方：describe-log-groups で /minato/web/httpd/access・error が 90。describe-alarms で web-404 のしきい値が 5、GreaterThanOrEqualToThreshold、notBreaching のまま
+- ヒント：`aws logs put-retention-policy`。アラームは同じ名前で `put-metric-alarm` を流すと上書きされます（ほかの値も全部書き直す）
+
 ### 確かめる項目
 
 確認項目・セキュリティ試験・故障試験は「試験項目一覧\_AWS.xlsx」の「お題 144」シートにあります。
@@ -505,6 +597,21 @@ SSH の鍵と踏み台に頼らずに、Systems Manager でサーバーを管理
 - SecureString は --with-decryption を付けないと暗号文のまま
 - インターフェイス型エンドポイントは「ENI＋SG」。プライベート DNS を有効にすると、ssm.ap-northeast-1.amazonaws.com がエンドポイントの IP になる。SG で 443 を許さないと届かない
 - 既定のパッチベースラインは、出てから 7 日たったパッチだけを承認する。新しすぎるものは Missing に数えない
+
+### 考えてみよう
+
+答えは「解答例」タブのお題 145 の最後にあります。
+
+1. Session Manager で入ると、SSH（22 番）より何がよいですか。
+2. /minato/db/password を SecureString にしたのはなぜですか。String と何が違いますか。
+3. isolated-a の batch1 をオンラインにするのに、インターフェイス型エンドポイントが 3 つ（ssm・ssmmessages・ec2messages）要ったのはなぜですか。
+
+### 変更課題
+
+年末のセールのお知らせを Web に出します。パラメータ /minato/web/message を「year-end sale until 12/31」に更新し、Run Command で web1・web2 の /var/www/html/message.txt にその値を書き出してください（サーバーに入らずに）。
+
+- 確かめ方：get-parameter-history で新しいバージョン。list-command-invocations で 2 台とも Success。bastion から `curl http://10.139.11.10/message.txt` と `http://10.139.12.10/message.txt` が新しい文
+- ヒント：put-parameter は同じ名前に書くとき `--overwrite` が要ります。Run Command のコマンドの中で `aws ssm get-parameter` を使えば、値をコマンドに書かずに済みます
 
 ### 確かめる項目
 
@@ -570,6 +677,21 @@ minato-vpc に加えて、開発用の dev-vpc と共有サービスの shared-v
 - インバウンドエンドポイントは 2 つ以上の IP（AZ）が要る。DNS1 から 53 番を許す SG も要る
 - Resolver のルールは関連付けた VPC だけに効く
 
+### 考えてみよう
+
+答えは「解答例」タブのお題 146 の最後にあります。
+
+1. ピアリングでは、dev1 から shared-vpc や本社へ行けないのはなぜですか（推移しない）。
+2. Transit Gateway で、既定の関連付けと伝播を無効にし、ルートテーブルを rt-prod と rt-shared に分けたのはなぜですか。
+3. 本社（192.168.1.0/24）へは VPN と Direct Connect の両方の経路がありますが、DX が使われるのはなぜですか。DX が切れるとどうなりますか。
+
+### 変更課題
+
+本社に新しいネットワーク 192.168.2.0/24 ができました（ここでは R1 の Loopback2 192.168.2.1 で代わりにします）。BGP で AWS に広告し、web1 から届くようにしてください。
+
+- 確かめ方：TGW のルートテーブル rt-prod に 192.168.2.0/24（direct-connect-gateway、active）。web1 から `ping -c 2 192.168.2.1` が 2 received
+- ヒント：AWS 側の設定（VPC のルートの 192.168.0.0/16、TGW の伝播）はそのままで足ります。直すのは R1 の BGP（network）だけです
+
 ### 確かめる項目
 
 確認項目・セキュリティ試験・故障試験は「試験項目一覧\_AWS.xlsx」の「お題 146」シートにあります。
@@ -623,6 +745,21 @@ minato-vpc に加えて、開発用の dev-vpc と共有サービスの shared-v
 - update-web-acl は全体の置き換えで、直前に get-web-acl で取った LockToken が要る。古いトークンは WAFOptimisticLockException
 - WAF のログの宛先のロググループ名は aws-waf-logs- で始める
 - レート制限は IP ごとの数。NAT の内側の社員は 1 つの IP に見える
+
+### 考えてみよう
+
+答えは「解答例」タブのお題 147 の最後にあります。
+
+1. SQLi のルールを、最初は「カウント」で入れてから「ブロック」に変えたのはなぜですか。
+2. Web ACL を変えるときにロックトークンが要るのはなぜですか。
+3. レート制限（1 IP 5 分 100 回）は、どんな攻撃を防ぎますか。会社や大きな組織からのアクセスで困ることはありますか。
+
+### 変更課題
+
+攻撃が続くので、rate-limit を 5 分 50 回に下げます。ただし会社（198.51.100.2）からは負荷試験などで多くつなぐので、IP セット office を作り、ルール office-allow（優先度 1、許可）で会社のアクセスを先に通してください。
+
+- 確かめ方：get-web-acl のルールが 0 block-ip → 1 office-allow → 10・20・30 → 40 rate-limit、rate-limit の Limit が 50。ADMIN から 60 回つないで、60 回とも 200
+- ヒント：rules.json の先頭（block-ip の次）に office-allow を足し、`update-web-acl` はロックトークン付きで。許可（Allow）に当たると、その後ろのルールは見ません
 
 ### 確かめる項目
 
@@ -678,6 +815,21 @@ Web サーバー 2 台（web1：1a、web2：1c）で同じファイルを使う�
 - ロールの信頼ポリシーが backup.amazonaws.com でないと、ジョブは FAILED
 - 項目単位の復元は、同じファイルシステムの aws-backup-restore\_＜時刻＞ に戻る
 
+### 考えてみよう
+
+答えは「解答例」タブのお題 148 の最後にあります。
+
+1. EFS を TLS でマウントし、ファイルシステムポリシーで「aws:SecureTransport が false なら拒否」にしたのはなぜですか。
+2. アクセスポイント app-ap で POSIX ユーザー 1000:1000 とルート /app を決めると、何がよいですか。
+3. AWS Backup で、バックアップの対象をタグ（backup=daily）で選ぶと何がよいですか。
+
+### 変更課題
+
+毎日のバックアップ（35 日）に加えて、月初の締めのあとのバックアップを 1 年（365 日）残すことになりました。バックアッププラン minato-daily に月次のルール monthly（毎月 2 日 3:00 JST）を足してください。
+
+- 確かめ方：get-backup-plan のルールが daily（cron(0 17 \* \* ? \*)・35）と monthly（cron(0 18 1 \* ? \*)・365）の 2 つ
+- ヒント：`update-backup-plan` には、既存の daily も含めたプラン全体を渡します。スケジュールの cron は UTC で書きます（2 日 3:00 JST は、UTC では 1 日 18:00）
+
 ### 確かめる項目
 
 確認項目・セキュリティ試験・故障試験は「試験項目一覧\_AWS.xlsx」の「お題 148」シートにあります。
@@ -729,6 +881,21 @@ Web サーバー 2 台（web1：1a、web2：1c）で同じファイルを使う�
 - スタックの外で（手で）変えた設定は、ドリフト検出で見つかる。次の更新で上書きされることがある
 - 他のスタックがインポートしているエクスポートは消せない。消す順番は「使う側（app）→ 使われる側（network）」
 - DeletionPolicy: Retain のリソースは、スタックを消しても残る（DELETE\_SKIPPED）
+
+### 考えてみよう
+
+答えは「解答例」タブのお題 149 の最後にあります。
+
+1. スタックを network と app に分け、エクスポートでつないだのはなぜですか。
+2. 変更セットを作ってから実行したのはなぜですか。いきなり update-stack するのと比べてください。
+3. ドリフトが出たとき（手で SG を変えた）、テンプレートに戻すのと、テンプレートを直すのは、どう使い分けますか。
+
+### 変更課題
+
+minato-network の VPC の CIDR を 10.151.0.0/16 に変えたら何が起きるかを、変更セットで確かめてください。中身を見て、置き換え（作り直し）が起きるなら実行せずに変更セットを消します。
+
+- 確かめ方：describe-change-set で VPC・サブネットなどの Replacement が True。delete-change-set のあと list-change-sets は空で、スタックは CREATE\_COMPLETE のまま
+- ヒント：`create-change-set --use-previous-template --parameters ParameterKey=VpcCidr,ParameterValue=… ParameterKey=EnvName,UsePreviousValue=true`。置き換えは「新しいものを作って古いものを消す」ことで、VPC なら中のサブネットやインスタンスも作り直しになります
 
 ### 確かめる項目
 
