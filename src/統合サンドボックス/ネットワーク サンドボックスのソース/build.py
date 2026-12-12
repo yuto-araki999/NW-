@@ -143,6 +143,9 @@ PATCHES = [  # (old, new)
     # 12/13: docker ps --filter name=X（名前に X を含むコンテナだけ）
     ('return all||args.indexOf("-aq")>=0||args.indexOf("-qa")>=0||c.state==="running"; }).sort(function(x,y){ return y.created-x.created; });',
      'return all||args.indexOf("-aq")>=0||args.indexOf("-qa")>=0||c.state==="running"; }).sort(function(x,y){ return y.created-x.created; }); { const fl=[]; args.forEach(function(x,i){ if((x==="--filter"||x==="-f")&&args[i+1]) fl.push(args[i+1]); else if(/^--filter=/.test(x)) fl.push(x.slice(9)); }); fl.forEach(function(f){ const m=/^name=(.*)$/.exec(f); if(!m) return; let re=null; try{ re=new RegExp(m[1]); }catch(e){} for(let i=cs.length-1;i>=0;i--){ if(!(re?re.test(cs[i].name):cs[i].name.indexOf(m[1])>=0)) cs.splice(i,1); } }); }'),
+    # 12/13: FortiGate の show system sdwan などは、その config のかたまりだけを出す（それまでは全部の設定を出していた）
+    ('  if(/^show( full-configuration)?$/.test(join)||/^show system/.test(join)||/^show firewall/.test(join)||/^show router/.test(join)) return fgtRunCfg(self.dev(d));',
+     '  if(/^show( full-configuration)?$/.test(join)) return fgtRunCfg(self.dev(d));\n  if(/^show (system|firewall|router)( |$)/.test(join)){ var all=fgtRunCfg(self.dev(d)), rest=join.replace(/^show\\s+/,"").trim(), want="config "+rest, one=rest.indexOf(" ")<0, out=[], on=false; all.forEach(function(l){ var t=String(l).toLowerCase(); if(!on&&(t===want||(one&&t.indexOf(want+" ")===0))) on=true; if(on){ out.push(l); if(l==="end") on=false; } }); return out; }'),
 ]
 
 ENG_MARK = "/* =====================================================================\n   CCNP Lab — guided labs"
