@@ -295,3 +295,10 @@
 - 回帰（12/12）：t_smoke（546 テンプレート 0 problems）・t_compat・test_tshoot_lb・t_aws_base・t_aws_gui・test_tshoot_aws。バックアップ Version 26（1797052273-c68c、変えたファイル 36 本）。届け物 out/deliver8/NW検証環境_更新分_1212.zip（パソコンはつながっていなかった）。
 - 公開：統合サンドボックス Version 8（1797052370-ad8d、index.html だけ。lab・srv・aws・jp1 はそのまま）。単体のネットワーク サンドボックスは V50 のまま。
 - 次：Azure（203〜210）まで終わり。次の分野はユーザーに聞く。
+
+## 2026-12-12 18:42 GitHub を更新先にする依頼
+- ユーザー：「GitHub の yuto-araki999/NW作業環境 に別チャットのサンドボックスの資料とコードを入れた。今後はそちらを自動で更新してほしい」。
+- このセッションから見えるリポジトリは yuto-araki999/intro_git と sampleproject だけ（どちらも最近の push なし）。リポジトリ名に日本語は使えないので、正確な名前（URL）とアクセス（Claude の GitHub アプリに対象リポジトリを許可）を確認中。見えたら、構成を見て、ソース・成果物を合わせて置き、以後の更新はそこへ commit／push する。
+- 18:46 つながった：リポジトリは yuto-araki999/nw-（GitHub では日本語が使えず「nw-」）。/home/claude/nw- に clone。並び：artifacts/（01_ACI〜06_JP1 は別チャット、07_お題系 がこのチャットの成果物）、docs/（資料 pptx は別チャット、docs/お題/ がお題集・手順書・機器ガイドの Markdown、docs/01_…txt がこのチャットのまとめ）、src/（ACI、SD-WAN、SD-Access と サーバー、AWS、JP1 は別チャット、src/統合サンドボックス/ がこのチャット）、kankyo/統合サンドボックス.url。
+- 日付つきのフォルダ（統合サンドボックス_コード一式_2026-12-12）をやめて src/統合サンドボックス/ の直下に「ネットワーク サンドボックスのソース」「統合サンドボックス（ビルド済みの HTML）」「README.md」。ルートの README（フォルダと受け持ち）と CLAUDE.md（決めごと）を追加。
+- 以後の手順：公開・確認のあと tools/sync_repo.py --msg "…" --built <Artifact read した 5 本> --deliver out/deliverN/NW検証環境 --md お題/お題集/NN_….md=<export> … --push。スクリプトは先に fetch して ff で取り込み、受け持ちの場所（src/統合サンドボックス・artifacts/07_お題系・docs）だけを add する。ソースはミラー、成果物は追加・上書きだけ。main に直接 push（ユーザーの希望：自動更新）。
