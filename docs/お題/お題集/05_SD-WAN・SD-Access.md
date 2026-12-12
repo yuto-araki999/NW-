@@ -6,6 +6,8 @@ Catalyst SD-WAN と SD-Access（Catalyst Center・ISE）のお題です。構築
 
 進め方・アドレス設計・共通の値・障害対応の進め方と報告書のひな形は はじめに タブ、設定の答えは 解答例 タブにあります。
 
+構築のお題 12 の最後に、「考えてみよう」（なぜその設定・その順番にするのか）と「変更課題」（要件が変わったときに自分で設定を直す）があります。答えは解答例タブのお題 12 の最後です。
+
 | お題 | 内容 | おもな機器・技術 | 難しさ | 目安 |
 | --- | --- | --- | --- | --- |
 | 12 SD-WAN で拠点 WAN を刷新 | Catalyst SD-WAN（コントローラー 4 台・エッジ 4 台）、MPLS とインターネットの 2 回線、ハブ＆スポーク、アプリケーション認識ルーティング、graceful restart | SD-WAN 一式・L3 スイッチ 1・ルーター 1 | ★★★ | 3〜4 時間 |
@@ -138,6 +140,21 @@ Manager（GUI）：
 - DC のエッジで advertise ospf がないと、DC-SRV1 の 10.10.10.0/24 が拠点に届かない。redistribute omp がないと、DC-CORE が拠点への戻り道を知らない
 - Controller が CLI モードのままだとポリシーを Activate できない。先に Controller にテンプレートを適用する（適用後は Controller の CLI から設定を変えられない）
 - DC-ED1 と DC-ED2 が、互いに OSPF へ再配布した経路を拾ってループしないのは、OMP から OSPF に入れた経路に DN ビットが付き、VRF の OSPF がそれを使わないため
+
+### 考えてみよう
+
+答えは「解答例」タブのお題 12 の最後にあります。
+
+1. エッジを WAN Edge リスト（シャーシ番号とシリアル）で登録し、Validator・Controller に送ってからでないとオーバーレイに入れないのはなぜですか。
+2. 業務の通信をサービス VPN 10 に分け、VPN 0 を回線（トランスポート）専用にするのはなぜですか。
+3. Controller を 2 台にし、エッジで graceful restart を有効にしておくと、Controller が 2 台とも止まったときに何が起きますか。
+
+### 変更課題
+
+Web 会議の通信（DSCP 34、AF41）も、音声と同じように MPLS のトンネルを優先して通すことになりました。Manager の GUI でポリシーを直して、Controller に反映してください。
+
+- 確かめ方：OSA-ED1 の show sdwan policy from-vsmart に dscp 34 の preferred-color mpls が出る。show sdwan policy service-path vpn 10 interface GigabitEthernet0/0/2 source-ip 10.2.10.11 dest-ip 10.10.10.10 protocol 17 dest-port 3478 dscp 34 の Local Color が mpls になる（同じ通信を dscp 0 にすると、今までどおり biz-internet のままのこともある）
+- ヒント：Configuration → Policies → Application Aware Routing で、VPN List 10・Match DSCP 34・Preferred Color mpls のルールを足して、もう一度 Activate します。保存しただけではエッジに届きません
 
 ### 確かめる項目
 
