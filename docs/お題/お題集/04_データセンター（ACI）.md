@@ -6,6 +6,8 @@
 
 進め方・アドレス設計・共通の値・障害対応の進め方と報告書のひな形は はじめに タブ、設定の答えは 解答例 タブにあります。
 
+構築のお題（21・22・79〜82）の最後に、「考えてみよう」（なぜその設定・その順番にするのか）と「変更課題」（要件が変わったときに自分で設定を直す）があります。答えは解答例タブの各お題の最後です。
+
 | お題 | 内容 | おもな機器・技術 | 難しさ | 目安 |
 | --- | --- | --- | --- | --- |
 | 10 データセンターの ACI | EPG とコントラクト、L3Out 2 か所、スパイン・リーフの冗長 | ACI 一式・サーバー 5・ルーター 1 | ★★★ | 3 時間 |
@@ -214,6 +216,21 @@ LEGACY-CORE（CLI。共通の値も入れる）：
 - L2 だけの BD は、ACI がまだ知らない既存側の MAC にも届くよう L2 Unknown Unicast を Flood、ARP Flooding を有効にする（実機の推奨。サンドボックスでは Hardware Proxy のままでも届く）
 - ゲートウェイを移すときは、既存側の SVI を止めてから BD にサブネットを入れる。両方が生きていると同じアドレスが 2 か所にあり、LEGACY-CORE に DUPADDR のログが出る
 
+### 考えてみよう
+
+答えは「解答例」タブのお題 21 の最後にあります。
+
+1. 第 1 段階で、BD を L2 だけ（ルーティングなし）にして、ゲートウェイを LEGACY-CORE に残したのはなぜですか。
+2. 移行中に VRF を unenforced（ポリシーを強制しない）にしたのはなぜですか。
+3. LEGACY-CORE とのつなぎを vPC（LACP）にしたのはなぜですか。
+
+### 変更課題
+
+第 3 段階として、VLAN 110（WEB）のゲートウェイ 10.11.110.1 も ACI に移してください。LEGACY-CORE の Vlan110 は止め、既存網とは L3Out（OSPF）で経路を交換します。
+
+- 確かめ方：LEGACY-CORE の `show ip route 10.11.110.0` が OSPF（10.11.255.1 と 10.11.255.5 経由）。USER1 から NEW-WEB1（10.11.110.21）と OLD-WEB1（10.11.110.11）に ping が通る。NEW-WEB2 から USER1 と NEW-DB1 にも通る
+- ヒント：LEGACY-CORE で interface Vlan110 → shutdown。APIC で BD-VLAN110 を Unicast Routing オン、サブネット 10.11.110.1/24（Advertised Externally）、Associated L3 Outs に L3OUT-LEGACY。第 2 段階の BD-VLAN120 と同じ形です
+
 ### 確かめる項目
 
 確認項目・セキュリティ試験・故障試験は「試験項目一覧\_データセンターACI.xlsx」の「お題 21」シートにあります。
@@ -349,6 +366,21 @@ ip route 10.0.0.0 255.0.0.0 203.0.113.2
 - BD のサブネットを外に出すには、Advertised Externally と BD への L3Out の関連付けの両方が要る
 - サーバーは 80 と 443 しか待ち受けない。curl http://10.12.99.10:53 がすぐに Couldn't connect to server なら「届いている」、Timed out なら「ファブリックで落ちた」
 
+### 考えてみよう
+
+答えは「解答例」タブのお題 22 の最後にあります。
+
+1. WAN からの経路の取り込みで、Import のルート制御を強制したのはなぜですか。
+2. 共有サービス（SHR1）を tenant common の VRF SHARED に置き、PROD と DEV の両方から使えるようにしたのはなぜですか。
+3. キャンパスのインターネット通信が ACI を通り抜ける（トランジット）とき、外部 EPG のサブネットの印（External Subnets for External EPG、Export Route Control Subnet）は、それぞれ何に使われますか。
+
+### 変更課題
+
+保守のため、キャンパスから APP1 の TCP 8443 に直接つなげるようにします。BD-APP のサブネット（10.12.41.0/24）をキャンパス（L3OUT-CAMPUS）にだけ出し、外部 EPG CAMPUS-USERS から APP の API を使えるようにしてください。WAN には出しません。
+
+- 確かめ方：CAMPUS-CORE の `show ip route 10.12.41.0` が OSPF。WAN-RTR の `show ip bgp` に 10.12.41.0/24 はない。CAMPUS-PC1 の `curl http://10.12.41.11:8443` が、変える前は Timed out（ACI が止める）、変えたあとは Couldn't connect（APP1 まで届き、APP1 がすぐに断る。サンドボックスの APP1 は 8443 のアプリを動かしていません）
+- ヒント：BD-APP のサブネットに Advertised Externally、BD-APP の Associated L3 Outs に L3OUT-CAMPUS、CAMPUS-USERS の Consumed Contracts に APP-API。どれか 1 つでも欠けると届きません
+
 ### 確かめる項目
 
 確認項目・セキュリティ試験・故障試験は「試験項目一覧\_データセンターACI.xlsx」の「お題 22」シートにあります。
@@ -452,6 +484,21 @@ EC サイトのテナント MINATO-EC は、EPG が増えるたびにコント�
 - ESG のメンバーになった端末は ESG のコントラクトだけで判定される。ESG と EPG の間にはコントラクトを結べないので、TEMP のように ESG に入らない端末は ESG と通信できない
 - 「届いている」と「ファブリックで止まった」の見分け：curl http://10.79.30.11:23 がすぐに Couldn't connect to server（7）なら届いて断られた、時間がかかって（28）なら途中で落ちた
 
+### 考えてみよう
+
+答えは「解答例」タブのお題 79 の最後にあります。
+
+1. ICMP を、EPG ごとのコントラクトではなく vzAny（VRF 全体）で許可したのはなぜですか。
+2. Taboo コントラクト（NO-TELNET）は、ふつうのコントラクトとどう違いますか。
+3. uSeg EPG（DB-QUARANTINE）に IP の属性を付けると、その IP のサーバーはどうなりますか。
+
+### 変更課題
+
+DB-OLD（10.79.30.66）の調査が終わり、問題がなかったので、隔離を解いて DB の EPG に戻してください。
+
+- 確かめ方：APP1 から `timeout 3 bash -c "</dev/tcp/10.79.30.66/3306"; echo rc=$?` が rc=0（変える前は rc=124 で時間切れ）。DB1（10.79.30.11）は今までどおり rc=0
+- ヒント：EPG DB-QUARANTINE の uSeg Attributes から 10.79.30.66/32 を消す。消すと DB-OLD は、つながっているポートの EPG（DB）に戻ります
+
 ### 確かめる項目
 
 確認項目・セキュリティ試験・故障試験は「試験項目一覧\_データセンターACI.xlsx」の「お題 79」シートにあります。
@@ -548,6 +595,21 @@ FW1（CLI）：
 - サービスグラフの通信も、FW1 の ACL で止められる。ACI のコントラクトと FW1 の ACL の両方で許可する
 - グラフのないコントラクト（MGMT-SSH）の通信はそのまま届く。同じ WEB と APP の間でも、どのコントラクトに当たるかで FW1 を通るかが決まる
 - L4-L7 デバイスの VLAN も、ドメインの VLAN プール（SG-VLANS）の範囲に入れる。範囲の外だと展開されず、フォルトになる
+
+### 考えてみよう
+
+答えは「解答例」タブのお題 80 の最後にあります。
+
+1. PBR（Policy-Based Redirect）を使うと、WEB と APP のアドレスやゲートウェイを変えずに FW を挟めるのはなぜですか。
+2. FW1 の outside・inside を、WEB や APP とは別の BD（SVC-CONS-BD・SVC-PROV-BD）に置いたのはなぜですか。
+3. MGMT-SSH のコントラクトにはサービスグラフを付けていません。MGMT からの SSH はどこを通りますか。
+
+### 変更課題
+
+APP1 で HTTPS も使うことになりました。WEB から APP への HTTPS（tcp 443）も、FW1 を通して通れるようにしてください。APP1 では mod\_ssl を入れて 443 で待ち受けます。
+
+- 確かめ方：WEB1 の `curl -s -k -o /dev/null -w "%{http_code}\n" https://10.80.20.11/` が 200。FW1 の `show conn` に 10.80.20.11:443 の接続、`show access-list OUTSIDE-IN` の 443 の行の hitcnt が増える
+- ヒント：通り道の 3 か所すべてで許可が要ります。コントラクト WEB-TO-APP にフィルター HTTPS（tcp 443）を足す → FW1 の OUTSIDE-IN に 443 → APP1 で dnf install -y mod\_ssl・systemctl restart httpd・firewall-cmd で https。1 か所ずつ足して、どこで止まるかも見てみてください
 
 ### 確かめる項目
 
@@ -647,6 +709,21 @@ interface GigabitEthernet0/1
 - Limit IP Learning To Subnet がオンだと、サブネットの外の IP（BAD1 の 10.81.11.20）は覚えない。MAC だけは覚えるので、show endpoint には MAC の行だけ出る
 - 端末を別のポートにつなぎ替えたら、そのポートにも EPG が展開されている（スタティックポートがある）必要がある。展開されていないポートでは、リンクが up でも何も学習しない
 - 同じ IP を 2 台の端末が使うと、エンドポイントが 2 つの MAC の間を行き来し、APIC にフォルト F3083 が出る。どちらの端末にも安定して届かない
+
+### 考えてみよう
+
+答えは「解答例」タブのお題 81 の最後にあります。
+
+1. APP-BD で L2 Unknown Unicast を Hardware Proxy にし、ARP Flooding をオフにできるのはなぜですか。LEGACY-BD ではなぜ Flood にしたのですか。
+2. Limit IP Learning To Subnet がオンだと、BD のサブネットにない IP を名乗る端末はどう扱われますか。
+3. APP2 を別のリーフにつなぎ替えても通信が続くのは、ACI が何をしているからですか。
+
+### 変更課題
+
+BAD1 は、本当は APP-BD のサーバーで、アドレスの設定を間違えていました（10.81.11.20）。正しいアドレス 10.81.10.20/24（ゲートウェイ 10.81.10.1）に直し、ACI がエンドポイントとして IP を学ぶことを確かめてください。
+
+- 確かめ方：LEAF102 の `show endpoint ip 10.81.10.20` に IP の行が出る（変える前の 10.81.11.20 は IP の行がない）。APP1 から 10.81.10.20 に ping が通る
+- ヒント：BAD1 のコンソールで nmcli（ACI の側は変えません）
 
 ### 確かめる項目
 
@@ -774,6 +851,21 @@ interface FastEthernet0/1
 - プリペンドするのは自分の AS（65082）。相手の AS 番号を入れると、相手のルーターは「自分の AS がパスにある」ためにその経路を捨てる（ループ防止）
 - L2Out の Encap は、外のスイッチのトランクで流している VLAN（160）と合わせる。違うと、リンクは up でも何も届かない
 - L2Out の外部 EPG もふつうの EPG と同じで、コントラクトがなければ BD のゲートウェイ（10.82.60.1）にしか届かない
+
+### 考えてみよう
+
+答えは「解答例」タブのお題 82 の最後にあります。
+
+1. BD のサブネットを外に出すには、Advertised Externally のほかに何が要りますか。
+2. 外への経路に AS パスのプリペンド（65082 65082）を付けたのはなぜですか。
+3. L2Out（OLD-L2OUT）は、ふつうの EPG のスタティックポートとどう違いますか。
+
+### 変更課題
+
+取引先のネットワーク 198.51.100.0/24 も、EXT-RTR 経由でファブリックに取り込むことになりました。WAN-L3OUT の取り込みを広げてください（ほかの経路は今までどおり取り込まない）。
+
+- 確かめ方：LEAF101 の `show ip route vrf MINATO-NET:PROD` に 198.51.100.0/24（via 10.82.255.2、bgp）が出る（変える前は出ない）
+- ヒント：外部 EPG WAN-ALL に 198.51.100.0/24 を足し、Import Route Control Subnet にだけチェック。WAN-L3OUT は Import のルート制御を強制しているので、ここに書いた経路だけが入ります
 
 ### 確かめる項目
 

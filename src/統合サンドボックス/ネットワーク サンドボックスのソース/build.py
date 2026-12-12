@@ -146,6 +146,12 @@ PATCHES = [  # (old, new)
     # 12/13: FortiGate の show system sdwan などは、その config のかたまりだけを出す（それまでは全部の設定を出していた）
     ('  if(/^show( full-configuration)?$/.test(join)||/^show system/.test(join)||/^show firewall/.test(join)||/^show router/.test(join)) return fgtRunCfg(self.dev(d));',
      '  if(/^show( full-configuration)?$/.test(join)) return fgtRunCfg(self.dev(d));\n  if(/^show (system|firewall|router)( |$)/.test(join)){ var all=fgtRunCfg(self.dev(d)), rest=join.replace(/^show\\s+/,"").trim(), want="config "+rest, one=rest.indexOf(" ")<0, out=[], on=false; all.forEach(function(l){ var t=String(l).toLowerCase(); if(!on&&(t===want||(one&&t.indexOf(want+" ")===0))) on=true; if(on){ out.push(l); if(l==="end") on=false; } }); return out; }'),
+    # 12/13: curl の古い経路（https など）でも -o /dev/null は本文を出さず、-w の %{http_code} は 200
+    ('    io.out(zbx?["<!DOCTYPE html>"',
+     '    (function(L){ const so=typeof svCurlArgs==="function"?svCurlArgs(a):{}; if(so.o!=="/dev/null") io.out(L); if(so.w) io.out(String(so.w).replace(/\\\\n/g,"\\n").replace(/%\\{http_code\\}/g,"200").replace(/\\n$/,"").split("\\n")); })(zbx?["<!DOCTYPE html>"'),
+    # 12/13: mod_ssl を入れた httpd は 443 でも待ち受ける（ss に出す。ssl.conf の Listen 443 https）
+    ('SV_TCP.httpd=function(dv){ const C=svHttpdRun(dv); return C?C.listen.filter(function(p){ return p!==443; }):[]; };',
+     'SV_TCP.httpd=function(dv){ const C=svHttpdRun(dv); return C?C.listen.filter(function(p){ return p!==443; }).concat(lxHas(lxOf(dv),"mod_ssl")?[443]:[]):[]; };'),
 ]
 
 ENG_MARK = "/* =====================================================================\n   CCNP Lab — guided labs"
