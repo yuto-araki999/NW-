@@ -30,7 +30,7 @@ for no in nos:
         o = R('ADMIN', [rc('rg-odai203', 'vm-web1', 'nslookup vm-db1 | tail -2; timeout 3 bash -c "</dev/tcp/10.203.2.4/22" && echo ssh-open')])
         t.add('VM の再起動（vm-db1）', 'vm-db1 を再起動 → vm-web1 から名前解決と 22 番への接続',
               '再起動後もプライベート IP は 10.203.2.4 のまま（NIC の IP は VM の再起動で変わらない）で、名前で引けて SSH の 22 番が開いている',
-              'Address: 10.203.2.4' in o and 'ssh-open' in o, o)
+              'Address: 10.203.2.4' in o and '\nssh-open' in o, o)
     if no == 204:
         R('ADMIN', ['LB=$(az network public-ip show -g rg-odai204 -n pip-lb --query ipAddress -o tsv)'])
         o = R('ADMIN', ['az vm deallocate -g rg-odai204 -n vm-web2', 'sleep 1', 'for i in 1 2 3 4; do curl -s http://$LB/; done | sort -u'])

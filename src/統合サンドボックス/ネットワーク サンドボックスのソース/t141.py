@@ -29,7 +29,7 @@ print(o)
 ip1 = re.search(r"(10\.139\.2[12]\.\d+)\s+" + re.escape(ep), o)
 h.ok("rc=0" in o and ip1 and ip1.group(1).startswith("10.139.21.") and "apple" in o and "Access denied for user 'admin'" in o, "web1 -> endpoint (primary in 1a), table, wrong password denied", o)
 o = h.run("bastion", ["timeout 3 bash -c 'echo > /dev/tcp/%s/3306' 2>&1; echo rc=$?" % ep])
-h.ok("rc=0" not in o, "bastion (bastion-sg) cannot reach 3306", o)
+h.ok("rc=124" in o, "bastion (bastion-sg) cannot reach 3306 (timeout 124)", o)
 # failover
 o = h.run("ADMIN", ["aws rds reboot-db-instance --db-instance-identifier minato-db --force-failover --query 'DBInstance.DBInstanceStatus' --output text",
   "aws rds describe-db-instances --db-instance-identifier minato-db --query 'DBInstances[0].[AvailabilityZone,SecondaryAvailabilityZone]' --output text",

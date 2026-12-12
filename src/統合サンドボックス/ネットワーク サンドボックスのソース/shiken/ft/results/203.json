@@ -22,9 +22,9 @@
    "proc": "vm-db1 を再起動 → vm-web1 から名前解決と 22 番への接続",
    "expect": "再起動後もプライベート IP は 10.203.2.4 のまま（NIC の IP は VM の再起動で変わらない）で、名前で引けて SSH の 22 番が開いている",
    "ok": true,
-   "out": "[root@admin ~]# az vm run-command invoke -g rg-odai203 -n vm-web1 --command-id RunShellScript --scripts 'nslookup vm-db1 | tail -2; timeout 3 bash -c \"</dev/tcp/10.203.2.4/22\" && echo ssh-open' --query 'value[0].message' -o tsv\nEnable succeeded: \n[stdout]\nAddress: 10.203.2.4\n\n\n[stderr]\n-bash: timeout: command not found\n",
+   "out": "[root@admin ~]# az vm run-command invoke -g rg-odai203 -n vm-web1 --command-id RunShellScript --scripts 'nslookup vm-db1 | tail -2; timeout 3 bash -c \"</dev/tcp/10.203.2.4/22\" && echo ssh-open' --query 'value[0].message' -o tsv\nEnable succeeded: \n[stdout]\nAddress: 10.203.2.4\n\nssh-open\n\n[stderr]\n",
    "note": ""
   }
  ],
- "at": "2026-12-12 10:09"
+ "at": "2026-12-12 19:59"
 }
