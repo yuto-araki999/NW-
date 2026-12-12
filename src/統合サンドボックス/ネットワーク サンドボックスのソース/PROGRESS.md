@@ -308,3 +308,9 @@
 - 解答例 PDF（mkpdf_md）：python-markdown はインラインコードの中の「</」で本文を切ってしまう → PDF 用の Markdown ではインラインコードに「</」を入れない。
 - 回帰：t_compat 0 errors、ft_az 203〜207 全部 OK、t141 OK。t_smoke は ts160_2 の minato-app-web（CloudFormation のロールバックで消えるインスタンス）を一覧に取ったあとに消えて 1 件だけ「no device」→ テンプレートを開き直すと最初から 6 台で、timeout の追加とは関係のないタイミングの揺れ。
 - 公開：統合サンドボックス Version 9（1797073789-60aa、公開前に V8 のまま・ほかの変更なしを確認）。GitHub に反映。
+
+## 2026-12-12 20:19 「考えてみよう」「変更課題」を全部の構築お題に（ユーザー：「必要ならもう全部追加でいい」）
+- 方針：構築のお題 111 問（障害対応には足さない）。分野ごとに：docs/henkou_<分野>/qNNN.md（お題集タブの「確かめる項目」の前）・aNNN.md（解答例タブの次のお題の見出しの前）→ shiken/ft/henkou_<分野>.py で完成形から変更課題を流して確かめる（出力 out/henkou/NNN.txt）→ Docs に流し込み（アセット → blob → update。1 回の update に blob は 1 つ。同じノードへの update は並べて投げても大丈夫）→ 分野の PDF（お題集タブは export、解答例は tools/merge_henkou.py で aNNN.md を差し込んで mkpdf_md）→ sync_repo。
+- 完成形の開き方：ftlib.open_json_snap(h, out/snap/odaiNNN.json)（run_answers*.py が書いたスナップショット）か、ftAzBase などの関数。
+- 順番：AZ 済み・AUTO 済み → LB（187〜191）→ WL（179〜183）→ JP1（161〜169）→ AWS（4・139〜149）→ SV（87〜92・107・121〜129）→ VIRT（9・108〜113）→ SEC → ACI → SDN → OPS → WAN → LAN → ALL（11）。
+- AUTO：195 unused.py（ports.csv から未使用ポート）、196 データだけで ACC2 Gi1/0/3 に PRINTER3、197 PATCH で Loopback0 の説明だけ、198 nc_vlan.py add 30 PRINTERS（edit_config の既定は merge）、199 ブランチで VLAN 99 の名前変更 → --check -v → マージ。シミュレーターの sed の「n」コマンドは本物と動きが違う（使わない）。

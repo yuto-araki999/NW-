@@ -59,3 +59,14 @@ class T:
 def bgp_hold_expire(h):
     """BGP のホールドタイムが過ぎたことにする（相手のリンクが落ちたのを知らない側が、180 秒待つところを飛ばす）"""
     return h.js("(function(){ const N=App.net; let n=0; N.data.devs.forEach(function(d){ const rt=N.r(d.id), L=rt&&rt.bgpLost; if(!L) return; Object.keys(L).forEach(function(ip){ if(!L[ip].expired){ clearTimeout(L[ip].tm); L[ip].expired=true; n++; } }); }); N.recompute(); if(N.onChange) N.onChange(); return n; })()")
+
+
+def open_json_snap(h, path, tid="snapx"):
+    """run_answers*.py が書いた out/snap/odaiNNN.json（完成形）をそのまま開く"""
+    import json as _j
+    S = open(path, encoding="utf8").read()
+    h.pg.evaluate("(s)=>{ window.__SNAPX = JSON.parse(s); }", S)
+    h.js("TEMPLATES.push({id:'%s',name:'%s',saved:true,build:function(B){ const S=JSON.parse(JSON.stringify(window.__SNAPX)), D=B.net.data; "
+         "S.devs.forEach(function(d){ D.devs.push(d); }); S.links.forEach(function(l){ D.links.push(l); }); "
+         "Object.keys(S).forEach(function(x){ if(x==='devs'||x==='links') return; if(x==='seq') D.seq=Math.max(D.seq||0,S.seq||0); else D[x]=S[x]; }); B.net.recompute(); }}),1" % (tid, tid))
+    h.tpl(tid)
