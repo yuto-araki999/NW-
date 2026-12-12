@@ -157,7 +157,7 @@ function unitKey(n){ n=String(n||""); return /\.(timer|service|socket|target|pat
       const p=perfProcs(net,dv,Date.now(),true).filter(function(x){ return x.svc===n; })[0]; if(p) perfSignal(net,dv,p,sig||"TERM"); }); return c; }
   tmrEnsure(net,dv);
   if(sub==="list-timers"){ const now=Date.now(), rows=[["NEXT","LEFT","LAST","PASSED","UNIT","ACTIVATES"]]; let n=0;
-    tmrAll(net,dv).forEach(function(nm2){ const T=tmrOf(L,nm2), U=unitLoad(net,dv,nm2), act=tmrIsActive(L,nm2); if(!U||(!act&&!o.all&&!o.a)) return; const nx=act?(T.next!=null?T.next:(T.next=tmrNext(net,dv,nm2,U,T))):null; n++;
+    tmrAll(net,dv).forEach(function(nm2){ const T=tmrOf(L,nm2), U=unitLoad(net,dv,nm2), act=tmrIsActive(L,nm2); if(!U||(!act&&!o.all&&!o.a)) return; if(names.length&&!names.some(function(pt){ const k=/\.[a-z]+$/.test(pt)||/[*?]/.test(pt)?pt:pt+".timer"; return new RegExp("^"+k.replace(/[.+^${}()|[\]\\]/g,"\\$&").replace(/\*/g,".*").replace(/\?/g,".")+"$").test(nm2); })) return;   /* list-timers に名前（パターン）を付けたら、それに合うタイマーだけ */ const nx=act?(T.next!=null?T.next:(T.next=tmrNext(net,dv,nm2,U,T))):null; n++;
       const row=[nx?lxSysd(L,nx):"-",nx?spanFmt(nx-now)+" left":"-",T.last?lxSysd(L,T.last):"-",T.last?spanFmt(now-T.last)+" ago":"-",nm2,U.unitOf]; row.nx=nx; rows.push(row); });
     const hd=rows.shift(); rows.sort(function(x,y){ return (x.nx||9e15)-(y.nx||9e15); }); rows.unshift(hd); const W=rows[0].map(function(h,i){ return Math.max.apply(null,rows.map(function(r){ return r[i].length; })); });
     io.out(rows.map(function(r){ return r.map(function(x,i){ return i===r.length-1?x:padR(x,W[i]); }).join(" "); }).concat(["",n+" timers listed."]).concat(o.all||o.a?[]:["Pass --all to see loaded but inactive timers, too."])); return 0; }

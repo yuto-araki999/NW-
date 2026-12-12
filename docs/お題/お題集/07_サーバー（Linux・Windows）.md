@@ -6,6 +6,8 @@
 
 進め方・アドレス設計・共通の値・障害対応の進め方と報告書のひな形は はじめに タブ、設定の答えは 解答例 タブにあります。
 
+構築のお題（87〜92・107・121〜129）の最後に、「考えてみよう」（なぜその設定・その順番にするのか）と「変更課題」（要件が変わったときに自分で設定を直す）があります。答えは解答例タブの各お題の最後です。
+
 | お題 | 内容 | おもな機器・技術 | 難しさ | 目安 |
 | --- | --- | --- | --- | --- |
 | 87 Linux サーバーの初期構築 | OS を入れた直後の 2 台を、運用できる状態に仕上げる | ユーザーと sudo、SSH 鍵、firewalld、SELinux、LVM、httpd、rsyslog | ★★ | 3〜4 時間 |
@@ -162,6 +164,21 @@ LOG01
 - mount しただけでは再起動で外れる。/etc/fstab に書き、findmnt --verify と mount -a で確かめてから再起動する。fstab を間違えたまま再起動すると emergency mode で止まる
 - systemctl start は今だけ、enable は次の起動から。両方まとめて enable --now
 
+### 考えてみよう
+
+答えは「解答例」タブのお題 87 の最後にあります。
+
+1. SSH の設定を sshd\_config 本体ではなく /etc/ssh/sshd\_config.d/10-hardening.conf に書いたのはなぜですか。
+2. SELinux を Enforcing のまま httpd を 8088 番で動かすのに、何が要りましたか。setenforce 0 で済ませると何が困りますか。
+3. /srv/www をパーティションに直接作らず LVM にしておくと、何がよいですか。
+
+### 変更課題
+
+Web のコンテンツが増え、/srv/www（lvweb、5 GB）が足りなくなりそうです。vgdata の空きを使って、止めずに 8 GB に広げてください。
+
+- 確かめ方：`df -h /srv/www` が 8.0G、`lvs vgdata` の lvweb が 8.00g。広げている間も Web（8088）は見えたまま
+- ヒント：`lvextend -r`（-r でファイルシステムも一緒に広げる）。先に `vgs` で空き（VFree）を見ます
+
 ### 確かめる項目
 
 確認項目・セキュリティ試験・故障試験は「試験項目一覧\_サーバー.xlsx」の「お題 87」シートにあります。
@@ -297,6 +314,21 @@ firewalld：それぞれのサーバーで、使うサービスだけを開け�
 - DHCP も DNS も、サーバーの firewalld を開け忘れると「設定は正しいのに届かない」になる。dig が timed out ならファイアウォールか経路、connection refused ならサービスが待ち受けていない、status: REFUSED なら allow-query で断られている
 - chrony は allow を書かないとクライアントに答えない（クライアントの chronyc sources が ^? のまま）
 - rsyslog の @ は UDP、@@ は TCP。受ける側の imudp・imtcp と合わせる
+
+### 考えてみよう
+
+答えは「解答例」タブのお題 88 の最後にあります。
+
+1. ゾーンファイルにレコードを足したのに、シリアルを増やし忘れると何が起きますか。
+2. INF02 のゾーンファイルを手で書かずに、INF01 から転送させるのはなぜですか。
+3. 再帰（ほかのドメインの名前の解決）を社内だけに許すのはなぜですか。だれにでも許すと何が困りますか。
+
+### 変更課題
+
+メールサーバー mail（10.88.10.25）を立てます。minato.example に MX（優先度 10、mail.minato.example）と mail の A レコードを足し、INF02 にも伝わるようにしてください。
+
+- 確かめ方：INF02（10.88.10.6）に dig すると MX が 10 mail.minato.example.、mail が 10.88.10.25。SOA のシリアルが上がっている。APP01 からも MX を引ける
+- ヒント：シリアルを増やす → named-checkzone → rndc reload。INF02 へは NOTIFY で伝わります
 
 ### 確かめる項目
 
@@ -444,6 +476,21 @@ echo '</ul>';
 - 自己署名証明書は、curl -k で「確かめずに」つなぐと見える。-k は確認用で、本番の確かめ方は信頼ストアに入れてから -k なしで通ること
 - 証明書の名前（CN・SAN）と URL のホスト名が違うと、信頼していても「no alternative certificate subject name matches」で止まる。アドレスで curl https://10.89.10.11/ としても通らないのはこのため
 - firewalld のリッチルールは送り元を絞れる。--add-service=mysql だとだれからでもつながってしまう
+
+### 考えてみよう
+
+答えは「解答例」タブのお題 89 の最後にあります。
+
+1. nginx で HTTPS を終わらせ、AP01 へは HTTP で中継したのはなぜですか。X-Forwarded-For と X-Forwarded-Proto を渡すのはなぜですか。
+2. shopapp を「AP01 のアドレスからだけ」「SELECT・INSERT・UPDATE だけ」にしたのはなぜですか。
+3. 3306 を firewalld のリッチルールでも AP01 だけにしました。MariaDB のユーザーのホスト制限があるのに、なぜ両方で絞るのですか。
+
+### 変更課題
+
+商品を削除する画面ができるので、shopapp に DELETE の権限を足してください。表を消す（DROP）などの権限は与えません。
+
+- 確かめ方：`SHOW GRANTS FOR 'shopapp'@'10.89.20.11'` に DELETE。AP01 から shopapp で DELETE ができ、DROP TABLE は「DROP command denied」
+- ヒント：`GRANT DELETE ON shopdb.* TO 'shopapp'@'10.89.20.11';`（権限は足すだけで、ほかは変わりません）
 
 ### 確かめる項目
 
@@ -614,6 +661,21 @@ vrrp_instance VI_1 {
 - read\_only は SUPER 権限を持つユーザー（root など）には効かない。レプリカで root のまま書き込むとデータがずれ、レプリケーションが止まる原因になる
 - Slave\_IO\_Running が Connecting のままなら、DB02 から DB01 につながっていない（パスワード、DB01 の firewalld、bind-address）。Last\_IO\_Error を読む。Slave\_SQL\_Running が No なら、流してきた変更を DB02 で実行できなかった（Last\_SQL\_Error）
 
+### 考えてみよう
+
+答えは「解答例」タブのお題 90 の最後にあります。
+
+1. LB01・LB02 で net.ipv4.ip\_nonlocal\_bind を 1 にしたのはなぜですか。
+2. vrrp\_script の weight -20 で、LB01 の haproxy が止まるとどうなりますか。haproxy が戻るとどうなりますか。
+3. HAProxy のヘルスチェック（/health.html）がないと、AP02 が止まったときにどうなりますか。
+
+### 変更課題
+
+切り替わるたびに通信が少し途切れるので、LB01 の haproxy が戻っても VIP を取り返さない（nopreempt）ようにしてください。nopreempt は state BACKUP で使うので LB01 も BACKUP にします。また nopreempt では「優先度を下げる」だけでは切り替わらないため、vrrp\_script の weight を外し、haproxy が止まったら FAULT になって VIP を手放すようにします。
+
+- 確かめ方：LB01 の haproxy を止めると LB01 は Entering FAULT STATE、VIP は LB02 へ。haproxy を戻すと LB01 は Entering BACKUP STATE で、VIP は LB02 のまま。CL01 から www は見え続ける
+- ヒント：2 台とも vrrp\_instance に nopreempt を足し、`weight -20` の行を消し、LB01 の state を BACKUP に。keepalived の再起動は LB02 から
+
 ### 確かめる項目
 
 確認項目・セキュリティ試験・故障試験は「試験項目一覧\_サーバー.xlsx」の「お題 90」シートにあります。
@@ -743,6 +805,21 @@ PC01・PC02
 - フォワーダーはサーバーごとの設定。DC02 に入れ忘れると、DC01 が止まったときにインターネットの名前だけ引けなくなる
 - Windows の既定のファイアウォールは ping（エコー要求）を受けない。DC は AD DS の規則で ping に応答するが、Windows 11 の PC は応答しない
 
+### 考えてみよう
+
+答えは「解答例」タブのお題 91 の最後にあります。
+
+1. DC の DNS クライアントの設定を「相手の DC を先、自分（127.0.0.1）を 2 番目」にしたのはなぜですか。
+2. DC を 2 台にすると何がよいですか。DC02 にも DNS とグローバルカタログを入れたのはなぜですか。
+3. ドメインに無い名前をプロバイダーの DNS に転送（フォワーダー）するのはなぜですか。PC の DNS にプロバイダーの DNS を直接書くと何が困りますか。
+
+### 変更課題
+
+人事異動です。営業部に suzuki（初期パスワード Minato#2026、OU=Staff、GG-Sales）が入社し、tanaka が退職します。tanaka のアカウントはすぐには消さず、無効にしてください。
+
+- 確かめ方：`Get-ADUser`（OU=Staff）で tanaka が Enabled False、suzuki が True。GG-Sales に suzuki
+- ヒント：New-ADUser・Add-ADGroupMember・Disable-ADAccount。消さずに無効にする理由も考えてください
+
 ### 確かめる項目
 
 確認項目・セキュリティ試験・故障試験は「試験項目一覧\_サーバー.xlsx」の「お題 91」シートにあります。
@@ -863,6 +940,21 @@ PC01・PC02
 - コンピューターの構成（HKLM）は起動時か gpupdate、ユーザーの構成（HKCU）はサインイン時か gpupdate で当たる。ログオン前の注意はコンピューターに当たってから、次のサインインで出る
 - 共有は既定で Windows ファイアウォールの「File and Printer Sharing (SMB-In)」（TCP 445）で受ける。止めるとクライアントは「System error 53 … The network path was not found.」
 
+### 考えてみよう
+
+答えは「解答例」タブのお題 92 の最後にあります。
+
+1. AGDLP で、ユーザーをフォルダーのアクセス許可に直接入れず、グローバルグループ → ドメインローカルグループの順に入れるのはなぜですか。
+2. 共有のアクセス許可（Authenticated Users に Change）と NTFS（部署の DL に変更）の両方があるとき、実際に使える権限はどう決まりますか。
+3. GPO を OU=PCs（コンピューター）と OU=Staff（ユーザー）に分けてリンクしたのはなぜですか。
+
+### 変更課題
+
+IT 部が営業部の資料を見られるようにします（読み取りだけ）。AGDLP どおりに、ドメインローカルグループ DL-FS01-Sales-R を作って GG-IT を入れ、Sales フォルダーに読み取りと実行（RX）を与えてください。
+
+- 確かめ方：PC02 の sato（IT）が S:（`\\FS01\Sales`）の report.txt を読めて、ファイルを作ろうとすると拒否される
+- ヒント：グループを変えても、sato のサインイン中の権限（トークン）は古いままです。サインインし直すか、`klist purge` してからつなぎ直します
+
 ### 確かめる項目
 
 確認項目・セキュリティ試験・故障試験は「試験項目一覧\_サーバー.xlsx」の「お題 92」シートにあります。
@@ -939,6 +1031,21 @@ PC01・PC02
 - /etc/cron.d のファイルは「分 時 日 月 曜日 ユーザー コマンド」でユーザーの欄がある（crontab -e にはない）
 - Ubuntu のログは /var/log/syslog と auth.log。cron の実行は grep CRON /var/log/syslog
 
+### 考えてみよう
+
+答えは「解答例」タブのお題 107 の最後にあります。
+
+1. /var/www/corp を root:webadmin・2775 にしました。最初の 2（setgid）は何のためですか。
+2. ufw で、既定を受信拒否にして、SSH は運用セグメントからだけにしたのはなぜですか。
+3. バックアップで「新しい 7 個だけ残す」のはなぜですか。残さず増やし続けると何が困りますか。
+
+### 変更課題
+
+制作会社の taro が加わります。webadmin に入れてサイトを更新できるようにし、sudo は使えないようにしてください（ログインは鍵の設定のあとなので、ここではアカウントと権限だけ）。
+
+- 確かめ方：`id taro` に webadmin。taro が作った /var/www/corp/news.html のグループが webadmin。`sudo -l -U taro` で許可なし。CL01 から news.html が見える
+- ヒント：`useradd -m -s /bin/bash -G webadmin taro`。sudo グループには入れません
+
 ### 確かめる項目
 
 確認項目・セキュリティ試験・故障試験は「試験項目一覧\_サーバー.xlsx」の「お題 107」シートにあります。
@@ -1011,6 +1118,21 @@ PC01・PC02
 - Samba で共有するディレクトリには samba\_share\_t のラベルが要る。ないと一覧（ls）が NT\_STATUS\_ACCESS\_DENIED
 - Windows は同じサーバーに別のユーザーで 2 つ目の接続をすると「システム エラー 1219」。net use \* /delete で切ってからつなぐ
 
+### 考えてみよう
+
+答えは「解答例」タブのお題 121 の最後にあります。
+
+1. NFS の backup で、書いたファイルをすべて nfsbackup（UID・GID 1500）の持ち物にした（all\_squash・anonuid）のはなぜですか。
+2. Samba の sales で、create mask 0660 とグループの setgid にしたのはなぜですか。
+3. SELinux を有効にしたまま Samba で共有するのに、何が要りましたか。
+
+### 変更課題
+
+IT 部（sato）用の共有 it を足してください。Linux のグループ it の人だけが読み書きでき、新しいファイルは 660 にします（/srv/samba/it）。
+
+- 確かめ方：WEB01 から `smbclient //10.121.10.10/it -U sato` でファイルを置ける。tanaka は NT\_STATUS\_ACCESS\_DENIED
+- ヒント：groupadd・usermod -aG、ディレクトリは 2770・グループ it、smb.conf に \[it\]（valid users = @it）、semanage fcontext で samba\_share\_t、restorecon、systemctl reload smb
+
 ### 確かめる項目
 
 確認項目・セキュリティ試験・故障試験は「試験項目一覧\_サーバー.xlsx」の「お題 121」シートにあります。
@@ -1067,6 +1189,21 @@ PC01・PC02
 - sudoers のグループ名は % を付け、AD のグループは小文字＋@ドメインで書く。書いたら visudo -c
 - realm permit で許可されていないユーザーは、パスワードが合っていても Connection closed（/var/log/secure に pam\_sss の Access denied）
 
+### 考えてみよう
+
+答えは「解答例」タブのお題 122 の最後にあります。
+
+1. realm permit でログインできるグループを絞らないと、どうなりますか。
+2. sudo を AD のグループ（Linux-Admins）で与えると、Linux のローカルユーザーで与えるのと比べて何がよいですか。
+3. APP01 の DNS を DC01 にしないと realm discover・join が失敗するのはなぜですか。
+
+### 変更課題
+
+運用を委託している suzuki のために、AD にグループ Linux-Ops を作って suzuki を入れ、APP01 にログインできるようにしてください（sudo は与えません）。
+
+- 確かめ方：APP01 の `realm list` の permitted-groups に Linux-Ops。`id suzuki@minato.local` に linux-ops@minato.local。OPS01 から suzuki で ssh すると入れる（ホームディレクトリができる）
+- ヒント：DC01 で New-ADGroup・Add-ADGroupMember、APP01 で `realm permit -g`
+
 ### 確かめる項目
 
 確認項目・セキュリティ試験・故障試験は「試験項目一覧\_サーバー.xlsx」の「お題 122」シートにあります。
@@ -1122,6 +1259,21 @@ PC01・PC02
 - スクリプトに実行権（+x）がないと、サービスは 203/EXEC で失敗する
 - タイマーに \[Install\] がないと enable できない。ユニットを書き換えたら daemon-reload
 - rm したログをアプリが開いたままだと、df は空かない（lsof +L1 で (deleted) が見える）。アプリを再起動すると空く
+
+### 考えてみよう
+
+答えは「解答例」タブのお題 123 の最後にあります。
+
+1. logrotate の copytruncate には、どんな欠点がありますか。
+2. journald を永続化しないと、何が困りますか。
+3. 10 分ごとの処理を cron ではなく systemd のタイマーで動かすと、何がよいですか。
+
+### 変更課題
+
+監査の求めで、/var/log/minato のログを 30 日残すことになりました。あわせて、容量の監視を 5 分ごとにしてください。
+
+- 確かめ方：/etc/logrotate.d/minato が rotate 30。check-disk.timer が OnCalendar=\*:0/5 で、`systemctl list-timers check-disk.timer` の次回が 5 分刻み
+- ヒント：タイマーのファイルを直したら `systemctl daemon-reload` と `systemctl restart check-disk.timer`
 
 ### 確かめる項目
 
@@ -1182,6 +1334,21 @@ PC01・PC02
 - WSUS はインストールしただけでは動かない。wsusutil postinstall でコンテンツの場所を決める
 - TargetingMode が Client のとき、グループは GPO の TargetGroup の名前で決まる。名前が WSUS のグループと違うと Unassigned Computers に入る
 - 累積更新は最新の 1 つだけが入る。インストールは再起動で完了する
+
+### 考えてみよう
+
+答えは「解答例」タブのお題 124 の最後にあります。
+
+1. 社内リポジトリを作り、サーバーには公開リポジトリを使わせないのはなぜですか。
+2. APP01 で先に更新し、ほかはそのあとにしたのはなぜですか。
+3. DB01 で mariadb の版を固定（versionlock）したのはなぜですか。
+
+### 変更課題
+
+アプリの動作確認が終わったので、DB01 の mariadb の固定を外して、新しい版に更新してください。
+
+- 確かめ方：`dnf versionlock list` が空。`rpm -q mariadb-server` が 10.5.27。mariadb が active
+- ヒント：`dnf versionlock delete`、更新のあと `systemctl restart mariadb`（実機では、その前にバックアップを取ります）
 
 ### 確かめる項目
 
@@ -1244,6 +1411,21 @@ PC01・PC02
 - Windows 認証で、サインインしていない（ローカルの）ユーザーは 401。ドメインのユーザーでサインインしてから開く
 - Linux は AD の GPO を受け取らないので、CA 証明書を自分で信頼ストアに入れる（curl は rc=60 が「信頼できない」）
 
+### 考えてみよう
+
+答えは「解答例」タブのお題 125 の最後にあります。
+
+1. エンタープライズ CA にして WebServer テンプレートで証明書を出すと、自己署名の証明書と比べて何がよいですか。
+2. 証明書の SAN に www.minato.local と web01.minato.local の両方を入れたのはなぜですか。
+3. 匿名をやめて Windows 認証にすると、ドメインの PC の利用者からはどう見えますか。
+
+### 変更課題
+
+intranet を https だけにしてください（http のバインドを外す）。外すと http://www.minato.local/ は既定の Web サイト（Default Web Site）の画面になってしまうので、Default Web Site も止めます。
+
+- 確かめ方：`Get-WebBinding -Name intranet` が https だけ。LNX01 から http はつながらない（curl の rc=7）、https は tanaka の Windows 認証で見える
+- ヒント：Remove-WebBinding、Stop-Website
+
 ### 確かめる項目
 
 確認項目・セキュリティ試験・故障試験は「試験項目一覧\_サーバー.xlsx」の「お題 125」シートにあります。
@@ -1302,6 +1484,21 @@ PC01・PC02
 - 監視なしの 2 ノードでは、票を持っているノードが急に落ちるとクォーラムを失ってクラスター全体が止まる
 - 共有は -ScopeName FS-CL で出す。\\NODE01 ではなく \\FS-CL で見える
 
+### 考えてみよう
+
+答えは「解答例」タブのお題 126 の最後にあります。
+
+1. クォーラムに監視ディスク（Witness）を使うのはなぜですか。2 ノードだけで多数決をすると何が困りますか。
+2. iSCSI ターゲットにつなげるのを NODE01・NODE02 だけにしたのはなぜですか。
+3. 共有を NODE01 の名前ではなく、FS-CL（クラスターの役割）の名前で出すのはなぜですか。
+
+### 変更課題
+
+過去の資料を置く共有 Archive（`E:\Shares\Archive`）を FS-CL に足してください。Domain Users は読み取りだけ、Domain Admins はフルです。
+
+- 確かめ方：PC01 の tanaka が `\\FS-CL\Archive` の資料を読めて、書き込みは拒否される。`\\FS-CL\Data` には今までどおり書ける
+- ヒント：New-SmbShare に -ScopeName FS-CL と -ReadAccess。フォルダーは E: を持っているノード（いまの所有者）で作ります
+
 ### 確かめる項目
 
 確認項目・セキュリティ試験・故障試験は「試験項目一覧\_サーバー.xlsx」の「お題 126」シートにあります。
@@ -1359,6 +1556,21 @@ PC01・PC02
 - mynetworks にホストのビットを立てて書く（10.127.10.1/24）と postfix check がエラー
 - Maildir/ の / を忘れると mbox（1 つのファイル）になる
 - null client は inet\_interfaces = loopback-only と mydestination を空に。relayhost の \[ \] は「MX を引かずにその名前へ」
+
+### 考えてみよう
+
+答えは「解答例」タブのお題 127 の最後にあります。
+
+1. メールの中継（relay）を、自分とサーバーのセグメントからだけにしないと、何が起きますか。
+2. APP01 を null client（受け取らず、全部 MAIL01 に渡す）にしたのはなぜですか。
+3. Squid の禁止先を .games.example と、先頭にドットを付けて書くのはなぜですか。
+
+### 変更課題
+
+運用担当が 2 人になりました。ops2 を作り、admin あてのメールを ops1 と ops2 の両方に配ってください。
+
+- 確かめ方：/etc/aliases の admin が ops1, ops2。APP01 から admin@minato.local に送ると、ops2 の Maildir にも届く
+- ヒント：/etc/aliases を直したら newaliases（直しただけでは使われません）
 
 ### 確かめる項目
 
@@ -1419,6 +1631,21 @@ PC01・PC02
 - pcs resource move は、移したあと制約（cli-prefer）を残すことがある。pcs constraint で確かめ、要らなければ pcs resource clear
 - resource-stickiness が 1 以上だと、戻ったノードに自動では戻らない（いまのノードに居続ける）
 
+### 考えてみよう
+
+答えは「解答例」タブのお題 128 の最後にあります。
+
+1. STONITH（フェンシング）を本番で必ず使うのはなぜですか。
+2. httpd を systemctl enable しないのはなぜですか。
+3. VIP と WEB を同じリソースグループにしたのはなぜですか。
+
+### 変更課題
+
+ふだんは NODE1 で動かしたいので、webgroup に「NODE1 を好む」場所の制約（スコア 100）を付けてください。NODE1 を保守（standby）して戻すと、NODE1 に戻ることを確かめます。
+
+- 確かめ方：`pcs constraint` に node1.minato.local・score=100。standby で node2 に移り、unstandby で node1 に戻る
+- ヒント：`pcs constraint location webgroup prefers node1.minato.local=100`。ノードの名前は pcs status に出る名前（node1.minato.local）で書きます
+
 ### 確かめる項目
 
 確認項目・セキュリティ試験・故障試験は「試験項目一覧\_サーバー.xlsx」の「お題 128」シートにあります。
@@ -1474,6 +1701,21 @@ PC01・PC02
 - sudo -u postgres psql は peer 認証（OS のユーザー名で入る）。root のまま psql すると role "root" does not exist
 - app.properties を 600 にすると tomcat ユーザーが読めず 500（Permission denied）
 - SELinux は httpd からほかのサーバーへの接続を止める（503、audit.log に name\_connect の denied）。httpd\_can\_network\_connect
+
+### 考えてみよう
+
+答えは「解答例」タブのお題 129 の最後にあります。
+
+1. pg\_hba.conf で、APP01 からだけ scram-sha-256 で接続できるようにしたのはなぜですか。
+2. app.properties を 640・root:tomcat にしたのはなぜですか。
+3. Apache から Tomcat（8080）に中継するとき、SELinux で何が要りましたか。
+
+### 変更課題
+
+定期のパスワード変更で、DB のユーザー app のパスワードを Minato#App2027 に変えてください。DB を変えたら、アプリの設定（app.properties）も直して Tomcat を再起動します。
+
+- 確かめ方：DB だけ変えた直後は /order/ が HTTP Status 500。app.properties を直して再起動すると注文の一覧が見える。app.properties は 640・root:tomcat のまま
+- ヒント：DB01 で `ALTER ROLE app PASSWORD '…'`。sed で 1 行だけ直すと、持ち主と権限は変わりません
 
 ### 確かめる項目
 
