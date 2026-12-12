@@ -314,3 +314,5 @@
 - 完成形の開き方：ftlib.open_json_snap(h, out/snap/odaiNNN.json)（run_answers*.py が書いたスナップショット）か、ftAzBase などの関数。
 - 順番：AZ 済み・AUTO 済み → LB（187〜191）→ WL（179〜183）→ JP1（161〜169）→ AWS（4・139〜149）→ SV（87〜92・107・121〜129）→ VIRT（9・108〜113）→ SEC → ACI → SDN → OPS → WAN → LAN → ALL（11）。
 - AUTO：195 unused.py（ports.csv から未使用ポート）、196 データだけで ACC2 Gi1/0/3 に PRINTER3、197 PATCH で Loopback0 の説明だけ、198 nc_vlan.py add 30 PRINTERS（edit_config の既定は merge）、199 ブランチで VLAN 99 の名前変更 → --check -v → マージ。シミュレーターの sed の「n」コマンドは本物と動きが違う（使わない）。
+- LB（12/12 20:5x）：187 WEB1 をメンテナンスで無効（session user-disabled）→ 全部 WEB2 → 戻す、188 vs_web_https のパーシステンスを source_addr に（persist-records）、189 CL1 だけ EXT-WEB へ ssh（アドレス ext-web・allow-ssh-ext、/dev/tcp で rc=0）、190 DMZ-WEB からインターネットの Web・DNS（allow-dmz-out・snat-dmz）、191 フェイルバックして BIGIP1 で least-connections-member → to-group 同期。shiken/ft/henkou_lb.py で 5 つとも OK。お題集タブ（確かめる項目の前・考え方の前に 1 行）と解答例タブ（次のお題の見出しの前、blob）に流し込み。PDF：お題集_13 22 ページ（export）・解答例 LB 17 ページ（mkpdf_md）。
+- 解答例タブの見出しの位置：read の payload {"kind":"search","text":"解答例 お題 1"} で全部の「## 解答例 お題 NNN」の id が出る（rev 112 時点で 100〜199）。blob の create は batch ではなく create を 1 つずつ（並べて投げてよい）。

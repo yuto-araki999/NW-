@@ -27,6 +27,8 @@ BIG-IP は、利用者からの通信を「仮想サーバー」（VIP、例：1
 
 アドレスは、お題 187 が 10.187.x.0/24、…、お題 191 が 10.191.x.0/24 です（お題の番号がそのまま第 2 オクテット）。インターネット側は、Palo Alto の外側が 203.0.113.0/28（PA1 が .2、ISP-RTR が .1）、インターネットのサーバーと利用者が 198.51.100.0/24（EXT-WEB .10、EXT-CL .50）です。BIG-IP のユーザーは admin／admin、Palo Alto は admin です。スイッチ・ルーターのコンソールはパスワードなしで開きます。
 
+構築のお題（187〜191）の最後に、「考えてみよう」（なぜその設定・その順番にするのか）と「変更課題」（要件が変わったときに自分で設定を直す）があります。答えは解答例タブの各お題の最後です。
+
 ### BIG-IP と Palo Alto の考え方
 
 | 言葉 | 意味 |
@@ -111,6 +113,21 @@ BIG-IP は、利用者からの通信を「仮想サーバー」（VIP、例：1
 - tmsh の変更は save sys config をしないと、再起動で消える
 - メンバーは「アドレス:ポート」。ポートを間違えるとモニターでそのメンバーだけ down になる
 
+### 考えてみよう
+
+答えは「解答例」タブのお題 187 の最後にあります。
+
+1. SNAT Auto Map を付けないと、WEB1・WEB2 のデフォルトゲートウェイが BIG-IP でないとき、CL1 の curl はどうなりますか。戻りの通信がどこを通るかで考えてください。
+2. ヘルスモニターがないと、WEB1 の httpd が止まったときにどうなりますか。モニターが / ではなく /health.html を見るのはなぜですか。
+3. 外側の Self IP（10.187.30.5）を Allow None にしたのはなぜですか。利用者が使う仮想サーバー（10.187.30.100:80）には影響しないのはなぜですか。
+
+### 変更課題
+
+WEB1 の OS 更新のため、WEB1 を新しい接続の振り分けから外し（無効にする）、すべて WEB2 に行くことを確かめてください。作業が終わったら WEB1 を戻し、保存します。
+
+- 確かめ方：`tmsh show ltm pool pool_web members` で WEB1（10.187.20.11:80）の Session Status が user-disabled。CL1 から 3 回 curl して全部 WEB2。戻したあとは WEB1 にも振られる
+- ヒント：プールのメンバーの session を user-disabled にします（画面ではプールのメンバーの「無効にする」）。「強制オフライン」との違いも考えてください
+
 ### 確かめる項目
 
 確認項目・セキュリティ試験・故障試験は「試験項目一覧\_BIG-IPとPaloAlto.xlsx」の「お題 187」シートにあります。
@@ -157,6 +174,21 @@ BIG-IP は、利用者からの通信を「仮想サーバー」（VIP、例：1
 - http（80）で来たものを https に転送するのは vs\_web 側（iRule）。vs\_web\_https に付けても意味がない
 - Cookie の名前は BIGipServer＜プール名＞。値はメンバーのアドレスとポートを数字にしたもの（10.188.20.11:80 なら 185908234.20480.0000）
 - X-Forwarded-For は BIG-IP が入れるだけ。サーバーのログに出すには LogFormat を変える（%{X-Forwarded-For}i）
+
+### 考えてみよう
+
+答えは「解答例」タブのお題 188 の最後にあります。
+
+1. Cookie パーシステンスは、BIG-IP が HTTPS を終端（SSL オフロード）していないと使えません。なぜですか。
+2. SSL オフロード（BIG-IP で HTTPS を終わらせ、サーバーへは HTTP）にすると、何がよいですか。気をつけることは何ですか。
+3. `curl` に -k を付けないと「curl: (60) SSL certificate problem: self-signed certificate」になったのはなぜですか。本番ではどうしますか。
+
+### 変更課題
+
+Cookie を受け付けないアプリ（社内のツールなど）からも使うことになりました。vs\_web\_https のパーシステンスを、送信元アドレス（source\_addr）に変えてください。
+
+- 確かめ方：応答に Set-Cookie が出なくなる。CL1 から何回つないでも同じサーバー。`tmsh show ltm persistence persist-records` に CL1（10.188.10.21）の記録がある
+- ヒント：`persist replace-all-with { source_addr }`。Cookie は記録を利用者のブラウザーに持たせますが、source\_addr は BIG-IP の中に「どの送信元をどのメンバーへ」という表を持ちます
 
 ### 確かめる項目
 
@@ -213,6 +245,21 @@ BIG-IP は、利用者からの通信を「仮想サーバー」（VIP、例：1
 - application-default は「そのアプリの標準のポート」だけ。web-browsing を 8080 で通したいなら、サービスを明示する
 - 送信元 NAT がないと、行きは出ていくが戻りが来ない（インターネット側は 10.189.x を知らない）
 
+### 考えてみよう
+
+答えは「解答例」タブのお題 189 の最後にあります。
+
+1. allow-out の service を application-default にしたのはなぜですか。any にすると何が変わりますか（たとえば web-browsing を 8080 番で使う通信）。
+2. allow-out を入れて Commit しても、snat-out を入れるまで curl がタイムアウトしたのはなぜですか。
+3. 設定しても Commit するまで動かないのはなぜですか。候補の設定（candidate）と動いている設定（running）が分かれていると、何がよいですか。
+
+### 変更課題
+
+インターネットの EXT-WEB（198.51.100.10）を保守するため、CL1（10.189.10.21）からだけ ssh を許可してください。アドレスオブジェクト ext-web（198.51.100.10/32）と、セキュリティポリシー allow-ssh-ext（trust → untrust、送信元 10.189.10.21、宛先 ext-web、アプリ ssh、サービス application-default、許可）を作ります。
+
+- 確かめ方：CL1 から `timeout 5 bash -c "</dev/tcp/198.51.100.10/22"; echo rc=$?` が rc=0（前は 5 秒待って rc=124）。`test security-policy-match` で 10.189.10.21 は allow-ssh-ext、10.189.10.22 は interzone-default で deny。show log traffic に allow-ssh-ext
+- ヒント：NAT は snat-out（送信元 10.189.10.0/24）がそのまま使えます。設定したら Commit
+
 ### 確かめる項目
 
 確認項目・セキュリティ試験・故障試験は「試験項目一覧\_BIG-IPとPaloAlto.xlsx」の「お題 189」シートにあります。
@@ -263,6 +310,21 @@ BIG-IP は、利用者からの通信を「仮想サーバー」（VIP、例：1
 - 公開用のアドレス 203.0.113.10 は PA1 のインターフェースにないが、PA1 が代わりに ARP に答える（NAT のアドレスが外側のサブネットの中にあるとき）
 - サービス service-http は tcp/80・8080。dnat-web を service-http にしたので、ssh（22）は変換されず届かない
 - deny-dmz-to-trust がなくても interzone-default で拒否されるが、明示したルールにするとログに残る（調べやすい）
+
+### 考えてみよう
+
+答えは「解答例」タブのお題 190 の最後にあります。
+
+1. 宛先 NAT dnat-web のゾーンが from untrust to untrust（to dmz ではない）なのはなぜですか。セキュリティポリシー allow-web-in は、宛先アドレスが web-public（変換前）なのに、宛先ゾーンが dmz（変換後）なのはなぜですか。
+2. deny-dmz-to-trust を書かなくても、最後の interzone-default で拒否されます。それでも書くのはなぜですか。
+3. 公開する Web サーバーを社内（trust）ではなく DMZ に置くのはなぜですか。
+
+### 変更課題
+
+DMZ-WEB が OS の更新をするため、インターネットの Web（HTTP・HTTPS）と DNS を使えるようにしてください。セキュリティポリシー allow-dmz-out（dmz → untrust、送信元 10.190.20.0/24、アプリ web-browsing・ssl・dns、サービス application-default、許可）と、送信元 NAT snat-dmz（dmz → untrust、10.190.20.0/24 を ethernet1/1 のアドレスに）を作ります。DMZ から社内へは今までどおり拒否します。
+
+- 確かめ方：DMZ-WEB から `curl http://198.51.100.10/` で EXT-WEB のページ（前は `curl -s -m 3 …; echo rc=$?` で rc=28）。PA1 の show session all で 10.190.20.10 が 203.0.113.2 に変わっている。DMZ-WEB から 10.190.10.21 への ping は 0 received のまま
+- ヒント：NAT ルールも上から順に見て、最初に合ったものを使います。snat-out は from trust なので、DMZ からの通信には合いません
 
 ### 確かめる項目
 
@@ -327,6 +389,21 @@ BIG-IP は、利用者からの通信を「仮想サーバー」（VIP、例：1
 - 同期されるのは LTM の設定と Floating Self IP。VLAN と Floating でない Self IP、ルート、ConfigSync のアドレスは機器ごと（両方に入れる）
 - 仮想アドレスと Floating Self IP は Active の機器だけが受ける。Standby の機器の Self IP（.12）に向けても公開サイトは見えない
 - PA1 のセキュリティポリシーの宛先は、変換前の 203.0.113.12（vip-public）。10.191.20.100 にすると一致しない
+
+### 考えてみよう
+
+答えは「解答例」タブのお題 191 の最後にあります。
+
+1. SNAT Auto Map の送信元が、BIGIP1 の 10.191.30.11 ではなく Floating Self IP の 10.191.30.1 になるのはなぜですか。各機器の Self IP を使うと、フェイルオーバーのときに何が困りますか。
+2. デバイスグループを auto-sync disabled（手で同期）にしたのはなぜですか。同期する向き（どちらの機器から to-group するか）を間違えると、どうなりますか。
+3. ConfigSync と Failover の通信に、専用の ha VLAN（1.3）を使うのはなぜですか。2 台の間の通信が切れると何が起きますか。
+
+### 変更課題
+
+お題の最後で BIGIP2 が Active になっています。BIGIP1 を Active に戻し（フェイルバック）、BIGIP1 で pool\_web の振り分け方を Least Connections（member）に変えて、BIGIP2 に同期してください。
+
+- 確かめ方：BIGIP1 の `tmsh show sys failover` が Failover active。変えた直後の `tmsh show cm sync-status` は Changes Pending、同期のあとは In Sync。BIGIP2 の `tmsh list ltm pool pool_web` に load-balancing-mode least-connections-member。EXT-CL から http://203.0.113.12/ が見える
+- ヒント：フェイルバックは、いま Active の BIGIP2 で `run sys failover standby`。設定は Active の機器で変え、変えた機器から to-group で同期します
 
 ### 確かめる項目
 
