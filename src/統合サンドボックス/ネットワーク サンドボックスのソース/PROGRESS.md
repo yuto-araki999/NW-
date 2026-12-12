@@ -306,3 +306,5 @@
 - 19:51 「考えてみよう」と「変更課題」を Azure（203〜207）で試行：お題集 Azure タブの各構築お題の「確かめる項目」の前に「考えてみよう」（3 問）と「変更課題」（1 つ）、Azure タブの冒頭に案内、解答例タブの各お題の最後に答え（元は docs/henkou_az/q20N.md・a20N.md）。変更課題は shiken/ft/henkou_az.py で完成形から流して確かめた（out/henkou/20N.txt）：203 nsg-db の Allow-SSH-Web を 10.203.1.4/32 に、204 セッション永続化 SourceIP、205 vm-spoke1 の nginx を spoke2 からだけ（ネットワーク規則）、206 R1 Loopback2 192.168.2.0/24 を BGP で広告、207 privatelink のゾーンを vnet-odai206-spoke にリンク。
 - シミュレーターに timeout（coreutils）と bash -c の /dev/tcp/ホスト/ポート を追加（add_lx_timeout.js、ENGINE の最後）。それまで timeout がなく、ft_az 203 の「VM の再起動」と t141 の「bastion から 3306 に届かない」は、コマンドの文字列に合っただけで通っていた → 出力だけを見るように直して再確認（rc=124）。機器ガイドの Linux の表に 1 行。
 - 解答例 PDF（mkpdf_md）：python-markdown はインラインコードの中の「</」で本文を切ってしまう → PDF 用の Markdown ではインラインコードに「</」を入れない。
+- 回帰：t_compat 0 errors、ft_az 203〜207 全部 OK、t141 OK。t_smoke は ts160_2 の minato-app-web（CloudFormation のロールバックで消えるインスタンス）を一覧に取ったあとに消えて 1 件だけ「no device」→ テンプレートを開き直すと最初から 6 台で、timeout の追加とは関係のないタイミングの揺れ。
+- 公開：統合サンドボックス Version 9（1797073789-60aa、公開前に V8 のまま・ほかの変更なしを確認）。GitHub に反映。
