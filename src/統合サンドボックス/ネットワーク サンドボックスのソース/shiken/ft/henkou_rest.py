@@ -102,5 +102,22 @@ if no == 11:
     log += ['（変える前）\n' + o0, '（HQ-FW だけ直した段階）\n' + o1, o2, o3, o4]
     ok = '<h1>' not in o0 and '<h1>' not in o1 and '<h1>WEB1' in o3 and '<h1>WEB2' in o3 and 'HTTPS' in o3 and '80/tcp' in o2
 
+if no == 13:
+    for d in ['PC1', 'PC2']: R(d, ['ipconfig /renew'])
+    R('CAM1', ['ping 10.5.11.1'])
+    o0 = R('PC1', ['ping 10.5.11.10', 'curl -k https://10.5.11.10'])
+    r1 = h.js("""(function(){ const N=App.net, o=[];
+      o.push(JSON.stringify(N.sdaContractSet('cc',{name:'HTTPS_PING',dflt:'deny',rules:[{act:'permit',proto:'tcp',port:443,dir:'dst'},{act:'permit',proto:'icmp'}]})));
+      o.push(JSON.stringify(N.sdaMatrixSet('cc','Employees','IoT_Cameras','HTTPS_PING'))); o.push(JSON.stringify(N.sdaPolicyDeploy('cc'))); N.recompute(); return o.join(' '); })()""")
+    o1 = R('PC1', ['ping 10.5.11.10'])
+    r2 = h.js("""(function(){ const N=App.net, o=[];
+      o.push(JSON.stringify(N.sdaContractSet('cc',{name:'HTTPS_PING_REPLY',dflt:'deny',rules:[{act:'permit',proto:'tcp',port:443,dir:'src'},{act:'permit',proto:'icmp'}]})));
+      o.push(JSON.stringify(N.sdaMatrixSet('cc','IoT_Cameras','Employees','HTTPS_PING_REPLY'))); o.push(JSON.stringify(N.sdaPolicyDeploy('cc'))); N.recompute(); return o.join(' '); })()""")
+    o2 = R('PC1', ['ping 10.5.11.10', 'curl -k https://10.5.11.10'])
+    o3 = R('PC2', ['ping 10.5.11.10'])
+    o4 = R('EDGE2', ['', 'enable', 'show cts role-based permissions'])
+    log += ['（変える前）\n' + o0, 'Employees → IoT_Cameras だけ HTTPS_PING にした：' + str(r1) + '\n' + o1, 'IoT_Cameras → Employees も HTTPS_PING_REPLY に：' + str(r2) + '\n' + o2, o3, o4]
+    ok = 'Reply from 10.5.11.10' not in o0 and '<h1>CAM1' in o0 and 'Reply from 10.5.11.10' not in o1 and 'Reply from 10.5.11.10' in o2 and '<h1>CAM1' in o2 and 'Reply from 10.5.11.10' in o3
+
 print(no, 'OK' if ok else 'NG')
 open(os.path.join(OUTD, '%d.txt' % no), 'w', encoding='utf8').write('\n\n=====\n\n'.join(log))
