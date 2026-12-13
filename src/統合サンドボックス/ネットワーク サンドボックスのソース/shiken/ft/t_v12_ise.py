@@ -1,0 +1,16 @@
+"""V12：ISE の pxGrid（Deployment）と Catalyst Center の連携の状態を確かめる（お題 13 の完成形）"""
+import sys, json; sys.path.insert(0, '.')
+from ftlib import *
+h = H(); open_json_snap(h, '/home/claude/lab/out/snap/odai13.json', 'v12ise')
+st = lambda: h.js("JSON.stringify((function(){ const r=App.net.sdaIseStatus(App.net.sdaCcDev().id); return {st:r.st,msg:r.msg||''}; })())")
+s0 = json.loads(st()); print('before', s0); h.ok(s0['st'] == 'ACTIVE', '保存した完成形はそのまま ACTIVE（pxOff が無いデータは有効あつかい）')
+html = h.js("(function(){ const I=App.net.data.devs.find(function(d){ return d.sda&&d.sda.k==='ise'; }); return iseSystem(I.sda.ise); })()")
+h.ok('data-c="pxOn"' in html and 'checked' in html.split('data-c="pxOn"')[1][:20], 'Deployment に pxGrid のチェック（入っている）')
+h.ok('External Services' in h.js("(function(){ const C=App.net.sdaCcDev(); return ccIse(C,C.sda.cc); })()"), 'Catalyst Center の画面の場所に External Services')
+h.js("(function(){ const I=App.net.data.devs.find(function(d){ return d.sda&&d.sda.k==='ise'; }); I.sda.ise.pxOff=true; App.net.recompute(); return 1; })()")
+s1 = json.loads(st()); print('pxOff', s1); h.ok(s1['st'] == 'FAILED' and '8910' in s1['msg'], 'pxGrid を無効にすると FAILED（TCP 8910）')
+lis = h.js("(function(){ const I=App.net.data.devs.find(function(d){ return d.sda&&d.sda.k==='ise'; }); return [8910,5222,9060,443].map(function(p){ return p+':'+App.net.listens(I.id,p); }).join(' '); })()")
+print(lis); h.ok('8910:refused' in lis and '5222:refused' in lis, '無効なら 8910・5222 を待ち受けない')
+h.js("(function(){ const I=App.net.data.devs.find(function(d){ return d.sda&&d.sda.k==='ise'; }); delete I.sda.ise.pxOff; App.net.recompute(); return 1; })()")
+lis = h.js("(function(){ const I=App.net.data.devs.find(function(d){ return d.sda&&d.sda.k==='ise'; }); return [8910,5222].map(function(p){ return p+':'+App.net.listens(I.id,p); }).join(' '); })()")
+s2 = json.loads(st()); print('pxOn', s2, lis); h.ok(s2['st'] == 'ACTIVE' and '5222:ok' in lis, '有効に戻すと ACTIVE、5222 も待ち受ける')

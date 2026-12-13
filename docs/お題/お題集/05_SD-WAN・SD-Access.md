@@ -124,12 +124,12 @@ Manager（GUI）：
 1. コントローラー 4 台：コンソールで admin / admin でログイン → パスワードを変える → config → system・vpn 0 → commit and-quit
 2. Manager の GUI（MANAGER を選んで「Manager の GUI を開く」）：Settings → Controllers（Validator → Controller 2 台）→ WAN Edge List（同期 → Send to Controllers）
 3. MPLS-PE・DC-CORE・端末のアドレス
-4. エッジ 4 台：enable → config-transaction → 全機器共通 → system → インターフェースと Tunnel → 既定ルート → sdwan → vrf definition 10 と LAN（DC は OSPF も）→ commit
+4. エッジ 4 台：enable → config-transaction → 全機器共通 → system → WAN 側のインターフェース → 既定ルート → commit → Tunnel と sdwan → commit → vrf definition 10 と LAN（DC は OSPF も）→ commit
 5. ポリシー以外の確認項目を確かめる → Controller 2 台にテンプレートを適用 → Policies で作って Activate
 
 ### つまずきやすい点
 
-- エッジは configure terminal が使えない。config-transaction で入り、最後に commit する。commit せずに end すると確認が出て、no と答えると入れた設定が消える
+- エッジは configure terminal が使えない。config-transaction で入り、commit で反映する（WAN 側と既定ルート → Tunnel と sdwan → LAN 側の 3 回に分ける。interface Tunnel と sdwan の tunnel-interface は組で、片方だけでは commit できない）。commit せずに end すると確認が出て、no と答えると入れた設定が消える
 - コントローラーは最初に admin / admin でログインし、パスワードを変えるまで何もできない。Manager でコントローラーを追加するときは、変えたあとのパスワードを使う
 - 組織名は大文字・小文字まで同じにする。1 文字でも違うと証明書が合わず（CTORGNMMIS）、Validator に入れない
 - WAN Edge リストは追加・変更しただけではコントローラーに届かない。Send to Controllers を押すまで、エッジは SERNTPRES で断られる
@@ -201,7 +201,7 @@ Web 会議の通信（DSCP 34、AF41）も、音声と同じように MPLS の�
 3. マクロセグメンテーション：社員と IoT カメラは VN CORP、来客は VN GUEST。来客は社内にも共有サービスにも届かない（DHCP だけ）
 4. マイクロセグメンテーション：社員 → IoT カメラは HTTPS だけ、IoT カメラ → 社員は HTTPS の戻りだけ（SGACL）
 5. 全機器共通の値（お題 1）に加えて ACL-VTY に Catalyst Center（10.5.100.10）を足す。Catalyst Center からの管理は SSH と SNMPv3（authPriv）
-6. ISE と Catalyst Center の admin のパスワードは初期設定で決める。Catalyst Center と ISE は ERS と pxGrid（承認制）でつなぐ
+6. ISE と Catalyst Center の admin のパスワードは初期設定で決める。Catalyst Center と ISE は ERS と pxGrid（承認制）でつなぐ（登録に使う ISE の管理者は Super Admin のグループ。実機ではこのほか ISE の FQDN と証明書、TCP 443・5222・8910・9060 が通ることも要る）
 
 運用
 
@@ -247,7 +247,7 @@ ISE（GUI）：
 
 | 画面 | 値 |
 | --- | --- |
-| Administration → System | ERS（Read/Write）を有効にする |
+| Administration → System | Deployment でノードの pxGrid が有効か確かめ、API Settings で ERS（Read/Write）を有効にする |
 | Identity Management → Groups | ユーザーの ID グループ EMPLOYEES・GUESTS、エンドポイントの ID グループ IOT\_CAMERAS |
 | Identity Management → Users | emp01 / Minato#Emp01・emp02 / Minato#Emp02（EMPLOYEES）、guest01 / Minato#Gst01（GUESTS） |
 | Identity Management → Endpoints | CAM1 の MAC アドレス（CAM1 のコンソールで ipconfig /all の Physical Address）を IOT\_CAMERAS に |
@@ -259,7 +259,7 @@ Catalyst Center（GUI）：
 
 | 画面 | 値 |
 | --- | --- |
-| System → Authentication and Policy Servers | ISE 10.5.100.20、共有シークレット Minato#Rad1us、admin / Minato#Ise1 |
+| System → Settings → External Services → Authentication and Policy Servers | ISE 10.5.100.20、共有シークレット Minato#Rad1us、admin / Minato#Ise1 |
 | Design → Network Hierarchy | Area Tokyo、Building HQ-ANNEX（Global/Tokyo/HQ-ANNEX） |
 | Design → Network Settings | AAA（Client/Endpoint）は ISE 10.5.100.20、DHCP 10.5.100.1、DNS 10.5.100.30 |
 | Design → Device Credentials | CLI netadmin / Minato#Adm1n、enable Minato#En4ble、SNMPv3 dnac-snmp（Minato#Snmp1・Minato#Snmp2） |
@@ -293,7 +293,7 @@ Catalyst Center が決める値（確認用）：
 
 - Catalyst Center は SSH でスイッチにつなぐ。ACL-VTY に 10.5.100.10 がないと、Discovery で「SSH が line vty の access-class で拒否されました」
 - SNMPv3 の認証・暗号化のパスワードが 1 文字でも違うと Wrong Credentials（SNMP）になる
-- ISE で ERS を有効にしないと連携が FAILED（ERS API の TCP 9060 に届かない）。pxGrid のクライアントを Approve するまでは INPROGRESS で、グループベースのアクセス制御が使えない
+- ISE で ERS を有効にしないと連携が FAILED（ERS API の TCP 9060 に届かない）。Deployment でノードの pxGrid が無効でも FAILED（TCP 8910 に届かない）。pxGrid のクライアントを Approve するまでは INPROGRESS で、グループベースのアクセス制御が使えない
 - ISE が ACTIVE になる前にプロビジョニングしたスイッチは ISE のネットワークデバイスに入らず、RADIUS が捨てられる（Live Logs に 11007）。ISE を連携してから Re-provision する
 - 認可プロファイルの VLAN はプール名（CORP\_USERS など）と同じ綴りにする。違うと %DOT1X\_SWITCH-5-ERR\_VLAN\_NOT\_FOUND で認証が通らない
 - SGACL はステートレス。IoT\_Cameras → Employees を deny にすると、社員から IoT カメラへの HTTPS の戻りも落ちる（送信元ポート 443 を許すコントラクトにする）

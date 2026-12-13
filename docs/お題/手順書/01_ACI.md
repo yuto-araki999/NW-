@@ -2,6 +2,35 @@
 
 ACI の設定は、APIC の GUI だけで入れます。どのお題も「ファブリック → アクセスポリシー → テナント（VRF・BD・コントラクト・EPG）→ 外との接続（L3Out・L2Out）」の順です。手順の中の「1 行＝…」は、そのシートの表の 1 行で画面に 1 回作るという意味です。
 
+## 先に読む：ACI の部品の役割
+
+ACI は部品を組み合わせて設定します。部品の名前が多くて迷いやすいので、役割を先に押さえておきます。
+
+**アクセスポリシー（ポートで「使ってよい」ものを決める部品）**
+
+| 部品 | 役割 | たとえると |
+| --- | --- | --- |
+| VLAN プール | 使ってよい VLAN 番号の範囲 | 使える番号の一覧 |
+| ドメイン（Physical／L3） | VLAN プールを「サーバー用」「L3Out 用」などの使い道でまとめたもの。テナント側の EPG や L3Out は、ドメインを選んで VLAN を使う | 番号の一覧の使い道 |
+| AAEP | ドメインを、ポートの設定（ポリシーグループ）につなぐ部品 | 「このポートでは、この使い道の番号を使ってよい」という許可証 |
+| ポリシーグループ | ポートの設定のまとまり（LACP などと AAEP） | ポートの設定の型 |
+| インターフェースセレクター（リーフのプロファイル） | どのリーフのどのポートに、そのポリシーグループを使うか | 型を当てはめる場所 |
+
+- アクセスポリシーは「使ってよい」を決めるだけです。これだけでは、リーフのポートに VLAN は出ません。VLAN が実際にポートに出るのは、テナント側で EPG に Static Port（ノード・ポート・VLAN）を入れたときです（実機では、AAEP に EPG を関連付けて、その AAEP を使うポート全部に出す方法もあります）。
+- EPG に付けたドメインと Static Port の VLAN が、ドメイン → VLAN プール、ポート → ポリシーグループ → AAEP → ドメイン、とつながっていないとフォルトになります（「ドメインの VLAN プールにない VLAN」など）。
+
+**テナント（通信のルールを決める部品）**
+
+| 部品 | 役割 |
+| --- | --- |
+| テナント・VRF | 経路表のまとまり（VRF ごとに経路が分かれる） |
+| ブリッジドメイン（BD） | L2 の範囲とゲートウェイ（サブネット） |
+| EPG | 同じルールで扱う端末のグループ（サーバーの役割ごとなど） |
+| フィルター・コントラクト | EPG と EPG のあいだで許す通信 |
+
+- 同じ EPG の中の端末どうしは、既定で通信できます（止めたいときは EPG の Intra EPG Isolation）。
+- EPG と EPG のあいだは、VRF が enforced なら、コントラクトで許可した通信だけが通ります。コントラクトは、サーバー側の EPG が提供（Provided）し、クライアント側の EPG が利用（Consumed）します。
+
 ## お題 10 データセンターの ACI
 
 対象のパラシ：「お題10\_データセンターのACI\_CiscoACI」。APIC1 をダブルクリックして開く画面（APIC の GUI）で、上から順に入れます。DC-EDGE と EXT（IOS）は対象外です。DC-EDGE は L3Out の相手なので、先に入れておくと L3Out をすぐ確かめられます。
@@ -34,7 +63,7 @@ ACI の設定は、APIC の GUI だけで入れます。どのお題も「ファ
 5. **テナントと VRF**（「可変\_テナント・VRF」）
    - 画面：Tenants → Add Tenant
    - 入れ方：1 行＝1 つの VRF。Name にテナント、「VRF も作る」に VRF を入れて Submit。テナントの Networking → VRFs → VRF の画面で Policy Control Enforcement を「ポリシー強制」に合わせる。同じテナントの 2 つ目の VRF は Networking → VRFs で追加。テナントが common の行は、最初からある common を開いて VRF を足す
-   - ポイント：enforced（コントラクトで許可した通信だけ通る）が基本。unenforced（VRF の中は全部通る）は移行中など一時的な使い方
+   - ポイント：enforced（EPG と EPG のあいだは、コントラクトで許可した通信だけ通る。同じ EPG の中は既定で通る）が基本。unenforced（VRF の中は全部通る）は移行中など一時的な使い方
 6. **ブリッジドメイン（BD）とゲートウェイ**（「可変\_ブリッジドメイン」）
    - 画面：Tenants → テナント → Networking → Bridge Domains
    - 入れ方：1 行＝1 つの BD。Name と VRF で作り、BD の画面で Unicast Routing・L2 Unknown Unicast（Hardware Proxy／Flood）・ARP Flooding を列のとおりにして Submit。「サブネット（ゲートウェイ）」があれば Subnets に Gateway IP として追加し、「サブネットの設定」にある Advertised Externally・Shared between VRFs にチェック（Private はチェックなし）。「関連付ける L3Out」は L3Out を作ったあとの手順で入れる
@@ -109,7 +138,7 @@ ACI の設定は、APIC の GUI だけで入れます。どのお題も「ファ
 5. **テナントと VRF**（「可変\_テナント・VRF」）
    - 画面：Tenants → Add Tenant
    - 入れ方：1 行＝1 つの VRF。Name にテナント、「VRF も作る」に VRF を入れて Submit。テナントの Networking → VRFs → VRF の画面で Policy Control Enforcement を「ポリシー強制」に合わせる。同じテナントの 2 つ目の VRF は Networking → VRFs で追加。テナントが common の行は、最初からある common を開いて VRF を足す
-   - ポイント：enforced（コントラクトで許可した通信だけ通る）が基本。unenforced（VRF の中は全部通る）は移行中など一時的な使い方
+   - ポイント：enforced（EPG と EPG のあいだは、コントラクトで許可した通信だけ通る。同じ EPG の中は既定で通る）が基本。unenforced（VRF の中は全部通る）は移行中など一時的な使い方
 6. **ブリッジドメイン（BD）とゲートウェイ**（「可変\_ブリッジドメイン」）
    - 画面：Tenants → テナント → Networking → Bridge Domains
    - 入れ方：1 行＝1 つの BD。Name と VRF で作り、BD の画面で Unicast Routing・L2 Unknown Unicast（Hardware Proxy／Flood）・ARP Flooding を列のとおりにして Submit。「サブネット（ゲートウェイ）」があれば Subnets に Gateway IP として追加し、「サブネットの設定」にある Advertised Externally・Shared between VRFs にチェック（Private はチェックなし）。「関連付ける L3Out」は L3Out を作ったあとの手順で入れる
@@ -176,7 +205,7 @@ ACI の設定は、APIC の GUI だけで入れます。どのお題も「ファ
 5. **テナントと VRF**（「可変\_テナント・VRF」）
    - 画面：Tenants → Add Tenant
    - 入れ方：1 行＝1 つの VRF。Name にテナント、「VRF も作る」に VRF を入れて Submit。テナントの Networking → VRFs → VRF の画面で Policy Control Enforcement を「ポリシー強制」に合わせる。同じテナントの 2 つ目の VRF は Networking → VRFs で追加。テナントが common の行は、最初からある common を開いて VRF を足す
-   - ポイント：enforced（コントラクトで許可した通信だけ通る）が基本。unenforced（VRF の中は全部通る）は移行中など一時的な使い方
+   - ポイント：enforced（EPG と EPG のあいだは、コントラクトで許可した通信だけ通る。同じ EPG の中は既定で通る）が基本。unenforced（VRF の中は全部通る）は移行中など一時的な使い方
 6. **ブリッジドメイン（BD）とゲートウェイ**（「可変\_ブリッジドメイン」）
    - 画面：Tenants → テナント → Networking → Bridge Domains
    - 入れ方：1 行＝1 つの BD。Name と VRF で作り、BD の画面で Unicast Routing・L2 Unknown Unicast（Hardware Proxy／Flood）・ARP Flooding を列のとおりにして Submit。「サブネット（ゲートウェイ）」があれば Subnets に Gateway IP として追加し、「サブネットの設定」にある Advertised Externally・Shared between VRFs にチェック（Private はチェックなし）。「関連付ける L3Out」は L3Out を作ったあとの手順で入れる
@@ -252,7 +281,7 @@ ACI の設定は、APIC の GUI だけで入れます。どのお題も「ファ
 5. **テナントと VRF**（「可変\_テナント・VRF」）
    - 画面：Tenants → Add Tenant
    - 入れ方：1 行＝1 つの VRF。Name にテナント、「VRF も作る」に VRF を入れて Submit。テナントの Networking → VRFs → VRF の画面で Policy Control Enforcement を「ポリシー強制」に合わせる。同じテナントの 2 つ目の VRF は Networking → VRFs で追加。テナントが common の行は、最初からある common を開いて VRF を足す
-   - ポイント：enforced（コントラクトで許可した通信だけ通る）が基本。unenforced（VRF の中は全部通る）は移行中など一時的な使い方
+   - ポイント：enforced（EPG と EPG のあいだは、コントラクトで許可した通信だけ通る。同じ EPG の中は既定で通る）が基本。unenforced（VRF の中は全部通る）は移行中など一時的な使い方
 6. **ブリッジドメイン（BD）とゲートウェイ**（「可変\_ブリッジドメイン」）
    - 画面：Tenants → テナント → Networking → Bridge Domains
    - 入れ方：1 行＝1 つの BD。Name と VRF で作り、BD の画面で Unicast Routing・L2 Unknown Unicast（Hardware Proxy／Flood）・ARP Flooding を列のとおりにして Submit。「サブネット（ゲートウェイ）」があれば Subnets に Gateway IP として追加し、「サブネットの設定」にある Advertised Externally・Shared between VRFs にチェック（Private はチェックなし）。「関連付ける L3Out」は L3Out を作ったあとの手順で入れる
@@ -329,7 +358,7 @@ ACI の設定は、APIC の GUI だけで入れます。どのお題も「ファ
 5. **テナントと VRF**（「可変\_テナント・VRF」）
    - 画面：Tenants → Add Tenant
    - 入れ方：1 行＝1 つの VRF。Name にテナント、「VRF も作る」に VRF を入れて Submit。テナントの Networking → VRFs → VRF の画面で Policy Control Enforcement を「ポリシー強制」に合わせる。同じテナントの 2 つ目の VRF は Networking → VRFs で追加。テナントが common の行は、最初からある common を開いて VRF を足す
-   - ポイント：enforced（コントラクトで許可した通信だけ通る）が基本。unenforced（VRF の中は全部通る）は移行中など一時的な使い方
+   - ポイント：enforced（EPG と EPG のあいだは、コントラクトで許可した通信だけ通る。同じ EPG の中は既定で通る）が基本。unenforced（VRF の中は全部通る）は移行中など一時的な使い方
 6. **ブリッジドメイン（BD）とゲートウェイ**（「可変\_ブリッジドメイン」）
    - 画面：Tenants → テナント → Networking → Bridge Domains
    - 入れ方：1 行＝1 つの BD。Name と VRF で作り、BD の画面で Unicast Routing・L2 Unknown Unicast（Hardware Proxy／Flood）・ARP Flooding を列のとおりにして Submit。「サブネット（ゲートウェイ）」があれば Subnets に Gateway IP として追加し、「サブネットの設定」にある Advertised Externally・Shared between VRFs にチェック（Private はチェックなし）。「関連付ける L3Out」は L3Out を作ったあとの手順で入れる
@@ -402,7 +431,7 @@ ACI の設定は、APIC の GUI だけで入れます。どのお題も「ファ
 5. **テナントと VRF**（「可変\_テナント・VRF」）
    - 画面：Tenants → Add Tenant
    - 入れ方：1 行＝1 つの VRF。Name にテナント、「VRF も作る」に VRF を入れて Submit。テナントの Networking → VRFs → VRF の画面で Policy Control Enforcement を「ポリシー強制」に合わせる。同じテナントの 2 つ目の VRF は Networking → VRFs で追加。テナントが common の行は、最初からある common を開いて VRF を足す
-   - ポイント：enforced（コントラクトで許可した通信だけ通る）が基本。unenforced（VRF の中は全部通る）は移行中など一時的な使い方
+   - ポイント：enforced（EPG と EPG のあいだは、コントラクトで許可した通信だけ通る。同じ EPG の中は既定で通る）が基本。unenforced（VRF の中は全部通る）は移行中など一時的な使い方
 6. **ブリッジドメイン（BD）とゲートウェイ**（「可変\_ブリッジドメイン」）
    - 画面：Tenants → テナント → Networking → Bridge Domains
    - 入れ方：1 行＝1 つの BD。Name と VRF で作り、BD の画面で Unicast Routing・L2 Unknown Unicast（Hardware Proxy／Flood）・ARP Flooding を列のとおりにして Submit。「サブネット（ゲートウェイ）」があれば Subnets に Gateway IP として追加し、「サブネットの設定」にある Advertised Externally・Shared between VRFs にチェック（Private はチェックなし）。「関連付ける L3Out」は L3Out を作ったあとの手順で入れる
@@ -462,7 +491,7 @@ ACI の設定は、APIC の GUI だけで入れます。どのお題も「ファ
 5. **テナントと VRF**（「可変\_テナント・VRF」）
    - 画面：Tenants → Add Tenant
    - 入れ方：1 行＝1 つの VRF。Name にテナント、「VRF も作る」に VRF を入れて Submit。テナントの Networking → VRFs → VRF の画面で Policy Control Enforcement を「ポリシー強制」に合わせる。同じテナントの 2 つ目の VRF は Networking → VRFs で追加。テナントが common の行は、最初からある common を開いて VRF を足す
-   - ポイント：enforced（コントラクトで許可した通信だけ通る）が基本。unenforced（VRF の中は全部通る）は移行中など一時的な使い方
+   - ポイント：enforced（EPG と EPG のあいだは、コントラクトで許可した通信だけ通る。同じ EPG の中は既定で通る）が基本。unenforced（VRF の中は全部通る）は移行中など一時的な使い方
 6. **ブリッジドメイン（BD）とゲートウェイ**（「可変\_ブリッジドメイン」）
    - 画面：Tenants → テナント → Networking → Bridge Domains
    - 入れ方：1 行＝1 つの BD。Name と VRF で作り、BD の画面で Unicast Routing・L2 Unknown Unicast（Hardware Proxy／Flood）・ARP Flooding を列のとおりにして Submit。「サブネット（ゲートウェイ）」があれば Subnets に Gateway IP として追加し、「サブネットの設定」にある Advertised Externally・Shared between VRFs にチェック（Private はチェックなし）。「関連付ける L3Out」は L3Out を作ったあとの手順で入れる

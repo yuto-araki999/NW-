@@ -152,6 +152,40 @@ PATCHES = [  # (old, new)
     # 12/13: mod_ssl を入れた httpd は 443 でも待ち受ける（ss に出す。ssl.conf の Listen 443 https）
     ('SV_TCP.httpd=function(dv){ const C=svHttpdRun(dv); return C?C.listen.filter(function(p){ return p!==443; }):[]; };',
      'SV_TCP.httpd=function(dv){ const C=svHttpdRun(dv); return C?C.listen.filter(function(p){ return p!==443; }).concat(lxHas(lxOf(dv),"mod_ssl")?[443]:[]):[]; };'),
+    # 12/13 V12: SD-WAN エッジの commit。interface Tunnel（tunnel mode sdwan）は、tunnel source の sdwan interface（tunnel-interface）と組でないと commit できない
+    #   （シスコの文書 218137 のメッセージ。物理 IF と既定ルートを先に commit し、Tunnel と sdwan を一緒に commit する順番）
+    ('function sdwCommit(s){ if(!s.tx) s.tx={base:clone(s.c)}; if(cfgSig(s.tx.base)===cfgSig(s.c)) return ["% No modifications to commit."];',
+     'function sdwTunPair(s){ const c=s.c, T=(c.sdw&&c.sdw.tifs)||{}; let bad=null; Object.keys(c.ifs||{}).sort(ifCmp).forEach(function(n){ const f=c.ifs[n]; if(bad||ifKind(n)!=="tun"||sdwPseudo(n)||!f||!f.tun||f.tun.mode!=="sdwan"||!f.tun.src||ip2n(f.tun.src)!=null) return;\n'
+     '    if(!(T[f.tun.src]&&T[f.tun.src].on)) bad="Tunnel interface doesn\'t have corresponding sdwan "+f.tun.src+" interface."; }); return bad; }\n'
+     'function sdwCommit(s){ if(!s.tx) s.tx={base:clone(s.c)}; if(cfgSig(s.tx.base)===cfgSig(s.c)) return ["% No modifications to commit."]; { const tp=sdwTunPair(s); if(tp) return [tp]; }'),
+    ('<li>エッジ（C8300）：<code>config-transaction</code> → <code>system</code>・<code>interface Tunnel</code>（tunnel mode sdwan）・<code>sdwan</code>（tunnel-interface・color）・<code>vrf definition</code> → <code>commit</code></li>',
+     '<li>エッジ（C8300）：<code>config-transaction</code> → <code>system</code>・WAN 側のインターフェースと既定ルート → <code>commit</code> → <code>interface Tunnel</code>（tunnel mode sdwan）と <code>sdwan</code>（tunnel-interface・color）を一緒に → <code>commit</code> → <code>vrf definition</code>・LAN 側 → <code>commit</code>（Tunnel と sdwan の tunnel-interface は組で、片方だけでは commit できません）</li>'),
+    ('③ エッジ：config-transaction\\n　system・Tunnel・sdwan・vrf 10\\n　→ commit',
+     '③ エッジ：config-transaction\\n　system・WAN の IF・既定ルート\\n　→ commit\\n　Tunnel と sdwan → commit\\n　vrf 10・LAN → commit'),
+    ('"③ エッジ 4 台：config-transaction","　→ commit"',
+     '"③ エッジ 4 台：config-transaction","　WAN の IF・既定ルート → commit","　Tunnel と sdwan → commit","　LAN・OSPF → commit"'),
+    ('エッジ（IOS XE コントローラーモード）：config-transaction → system（system-ip・site-id・organization-name・vbond）→ interface TunnelN',
+     'エッジ（IOS XE コントローラーモード）：config-transaction → system（system-ip・site-id・organization-name・vbond）→ WAN 側のインターフェースと既定ルート → commit → interface TunnelN'),
+    # 12/13 V12: ISE の pxGrid（Deployment のノードのペルソナ）。無効なら TCP 8910・5222 を待ち受けず、Catalyst Center との連携が FAILED。
+    #   保存データに pxOff は無いので、今までどおり有効のまま
+    ('if(port===443||port===22||port===8910) return "ok"; if(port===9060) return dv.sda.ise.ers?"ok":"refused"; return "refused"; }; })();',
+     'if(port===443||port===22) return "ok"; if(port===8910||port===5222) return dv.sda.ise.pxOff?"refused":"ok"; if(port===9060) return dv.sda.ise.ers?"ok":"refused"; return "refused"; }; })();'),
+    ('  const pn=sdaPxName(C); let px=(S.px||[]).find(function(p){ return p.name===pn; });',
+     '  const g=this.flow(cid,ip,8910,false); if(!g.ok) return {st:"FAILED",msg:"pxGrid（TCP 8910）に接続できません。ISE の Administration → System → Deployment でノードの pxGrid を有効にします"};\n'
+     '  const pn=sdaPxName(C); let px=(S.px||[]).find(function(p){ return p.name===pn; });'),
+    ('apHint("このノードで動かすサービス。機器ログインの TACACS+（TCP 49）は Device Admin Service を有効にしたときだけ待ち受けます。")+',
+     'apHint("このノードで動かすサービス（ペルソナ）。機器ログインの TACACS+（TCP 49）は Device Admin Service を、Catalyst Center などとの連携に使う pxGrid（TCP 8910・5222）は pxGrid を有効にしたときだけ待ち受けます。")+'
+     '\'<div class="ap-form"><label class="ap-chk"><input type="checkbox" data-c="pxOn"\'+(S.pxOff?"":" checked")+\'> pxGrid</label></div>\'+'),
+    ('if(t.dataset.c==="tacOn"){',
+     'if(t.dataset.c==="pxOn"){ const dv=iseDev(); dv.sda.ise.pxOff=!t.checked; scheduleSave(); App.net.recompute(); sdaRender(); renderDevPane(); toast(t.checked?"pxGrid を有効にしました（TCP 8910・5222）":"pxGrid を無効にしました"); return; } if(t.dataset.c==="tacOn"){'),
+    # 12/13 V12: Catalyst Center の ISE の登録画面のメニューの場所（System → Settings → External Services → Authentication and Policy Servers）と前提
+    ('["System","Settings","Authentication and Policy Servers"]', '["System","Settings","External Services","Authentication and Policy Servers"]'),
+    ('h+=apHint("ISE を登録します。共有シークレットは機器と ISE の RADIUS のキー、ユーザー名・パスワードは ISE の管理者（ERS API）。登録すると ISE の pxGrid に Catalyst Center のクライアントができるので、ISE 側で承認すると ACTIVE になります。");',
+     'h+=apHint("ISE を登録します。共有シークレットは機器と ISE の RADIUS のキー、ユーザー名・パスワードは ISE の管理者（Super Admin のグループのユーザー。ERS API で使います）。先に ISE で ERS と pxGrid を有効にしておきます。Catalyst Center と ISE のあいだは TCP 443（HTTPS）・9060（ERS）・8910 と 5222（pxGrid）を通します。登録すると ISE の pxGrid に Catalyst Center のクライアントができるので、ISE 側で承認すると ACTIVE になります。実機ではさらに、ISE の証明書（SAN に ISE の IP アドレスか FQDN）と ISE の FQDN の入力が要ります（サンドボックスでは省略）。");'),
+    ('は System → Settings → Authentication and Policy Servers に登録されていません', 'は System → Settings → External Services → Authentication and Policy Servers に登録されていません'),
+    ('ISE は先に System → Authentication and Policy Servers で登録します。', 'ISE は先に System → Settings → External Services → Authentication and Policy Servers で登録します。'),
+    ('（System → Authentication and Policy Servers：', '（System → Settings → External Services → Authentication and Policy Servers：'),
+    ('ISE：Administration → System（ERS を有効）', 'ISE：Administration → System（Deployment で pxGrid が有効か確かめ、ERS を有効）'),
 ]
 
 ENG_MARK = "/* =====================================================================\n   CCNP Lab — guided labs"

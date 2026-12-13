@@ -32,13 +32,14 @@ SD-WAN は「コントローラーを CLI で立ち上げる → Manager（GUI�
    - ポイント：このリストに載って Controller に送られたエッジだけが参加できる（知らない機器をつながせない仕組み）
 6. **エッジ（C8300）の設定（CLI）**（「お題12\_…\_SDWANエッジ\_C8300」の全シート）
    - 対象：DC-ED1・DC-ED2・OSA-ED1・NGY-ED1
-   - 入れ方：`enable` → `config-transaction` で入り、次の順に入れて最後に `commit`（write memory は要らない）
+   - 入れ方：`enable` → `config-transaction` で入り、次の順に入れる。commit は 3 回（ⓐ・ⓑ・ⓒ）。write memory は要らない
    - ① 共通設定の分類「基本」：ACL・line・ユーザーなど（IOS の全機器共通と同じ。「コマンド・設定箇所」がそのままコマンド）。ホスト名は「可変\_基本」
    - ② `system` の下：共通設定の organization-name・vbond と、「可変\_SD-WAN」の system-ip・site-id
-   - ③「可変\_インターフェース」：WAN 側（説明が INET・MPLS）の IP。WAN ごとに `interface Tunnel＜n＞`（`ip unnumbered ＜WAN の IF＞`・`tunnel source ＜WAN の IF＞`・`tunnel mode sdwan`）を作る
-   - ④「可変\_ルーティング」のスタティックルート（WAN ごとの既定ルート）
-   - ⑤ `sdwan` の下：「可変\_SD-WANトンネル」の行ごとに `interface ＜インターフェース＞` → `tunnel-interface` → カプセル化・`color ＜カラー＞`（restrict が「あり」なら `color ＜カラー＞ restrict`）・max-control-connections。続けて「可変\_SD-WAN」の OMP（`omp` の下に値の行）
-   - ⑥ LAN 側：共通設定の VRF（`vrf definition`）→「可変\_インターフェース」の LAN の IP（その他の設定の vrf forwarding も）→「可変\_ルーティング」の OSPF
+   - ③「可変\_インターフェース」：WAN 側（説明が INET・MPLS）の IP と `no shutdown`
+   - ④「可変\_ルーティング」のスタティックルート（WAN ごとの既定ルート）→ ⓐ `commit`
+   - ⑤ WAN ごとに `interface Tunnel＜n＞`（`ip unnumbered ＜WAN の IF＞`・`tunnel source ＜WAN の IF＞`・`tunnel mode sdwan`）。続けて `sdwan` の下：「可変\_SD-WANトンネル」の行ごとに `interface ＜インターフェース＞` → `tunnel-interface` → カプセル化・`color ＜カラー＞`（restrict が「あり」なら `color ＜カラー＞ restrict`）・max-control-connections。続けて「可変\_SD-WAN」の OMP（`omp` の下に値の行）→ ⓑ `commit`
+   - ⑥ LAN 側：共通設定の VRF（`vrf definition`）→「可変\_インターフェース」の LAN の IP（その他の設定の vrf forwarding も）→「可変\_ルーティング」の OSPF → ⓒ `commit`
+   - commit を分ける理由：シスコの手順では、WAN 側のインターフェースと既定ルートを先に commit してから、トンネルを入れる。`interface Tunnel`（tunnel mode sdwan）と `sdwan` の `tunnel-interface` は組で使うもので、片方だけでは commit できない（Tunnel だけを commit すると「Tunnel interface doesn't have corresponding sdwan GigabitEthernet0/0/0 interface.」で止まる）。LAN 側を分けておくと、つながらないときに WAN・トンネルの問題か LAN 側の問題かを切り分けやすい
    - 確認：`show sdwan control connections`（vsmart 2 本と vmanage）、`show sdwan bfd sessions`、`show sdwan omp routes`
    - ポイント：つながらないときは `show sdwan control connection-history` のエラーを見る（SERNTPRES は WAN Edge リストの Send 忘れ、CTORGNMMIS は組織名の違い）。実機ではエッジを Manager に参加させたあと、設定は Manager のテンプレート（構成グループ）で配るのが基本
 7. **Controller を Manager の管理にする（GUI）**（Controller の共通設定：設定の管理）

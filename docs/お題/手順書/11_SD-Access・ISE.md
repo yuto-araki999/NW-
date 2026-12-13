@@ -13,7 +13,9 @@ Catalyst Center と ISE は GUI で入れます。どちらも「初期設定（
    - 入れ方：IP アドレス／マスク・デフォルトゲートウェイ・admin のパスワードを入れて「設定する」。実機では初回起動のセットアップ（コンソールの対話）で入れる値
 2. **ISE の Administration（GUI）**（共通設定：分類「Administration」）
    - 画面：ISE を選んで「ISE の GUI を開く」→ admin でログイン
-   - ERS：Administration → System で ERS（Read/Write）を有効にする（Catalyst Center が API で ISE を操作するため）
+   - pxGrid：Administration → System → Deployment で、ノードの pxGrid にチェックが入っているか確かめる（入っていなければ入れる）。Catalyst Center との連携（グループや端末の情報のやり取り）に使う（TCP 8910・5222）
+   - ERS：Administration → System → Settings → API Settings で ERS（Read/Write）を有効にする（Catalyst Center が API（TCP 9060）で ISE にネットワークデバイスやグループを作るため）
+   - ポイント：Catalyst Center に登録する ISE の管理者は、Super Admin のグループのユーザーにする（このお題では admin）。実機ではこのほか、ISE の証明書の SAN（別名の欄）に ISE の IP アドレスか FQDN が入っていることも要る（サンドボックスでは証明書は省略）
 3. **ID グループ**（「可変\_ユーザーIDグループ」・「可変\_エンドポイントIDグループ」）
    - 画面：Administration → Identity Management → Groups
    - 入れ方：1 行＝1 つ。ユーザーのグループは User Identity Groups、エンドポイント（端末）のグループは Endpoint Identity Groups に作る
@@ -30,9 +32,10 @@ Catalyst Center と ISE は GUI で入れます。どちらも「初期設定（
    - 画面：CATC を選び、右の機器のパネル
    - 入れ方：IP アドレス／マスク・デフォルトゲートウェイ・admin のパスワードを入れて「設定する」
 7. **ISE を登録する**（共通設定：分類「System（ISE の登録）」）
-   - 画面：CATC を選んで「Catalyst Center の GUI を開く」→ System → Authentication and Policy Servers
+   - 画面：CATC を選んで「Catalyst Center の GUI を開く」→ System → Settings → External Services → Authentication and Policy Servers（実機では System 360 の画面の Configure からも開ける）
    - 入れ方：ISE のアドレス・RADIUS の共有シークレット・ISE の管理者を入れて Add（状態が INPROGRESS になる）→ ISE の GUI の Administration → pxGrid Services で Catalyst Center のクライアントを Approve → Catalyst Center に戻ると ACTIVE
    - ポイント：ISE を先に登録しておくと、このあとのグループ（SGT）やポリシーが ISE と同じものになる
+   - ACTIVE にならないとき：状態の横に理由が出る。ERS（TCP 9060）に届かない → ISE で ERS を有効にする。pxGrid（TCP 8910）に届かない → ISE の Deployment で pxGrid を有効にする。INPROGRESS のまま → ISE の pxGrid Services で Approve。実機ではこのほか、Catalyst Center と ISE のあいだで TCP 443・5222・8910・9060 を通すこと、ISE の FQDN と証明書（SAN）も確かめる
 8. **Design（サイトと共通の設定）**（共通設定：分類「Design」）
    - 画面：Design → Network Hierarchy、Design → Network Settings（Device Credentials・Network）
    - 入れ方：Network Hierarchy にサイト（エリア → ビルディング）を作る。Device Credentials に CLI と SNMPv3 の認証情報、Network に AAA（ISE）・DHCP・DNS サーバー
@@ -40,6 +43,12 @@ Catalyst Center と ISE は GUI で入れます。どちらも「初期設定（
 9. **IP アドレスプール**（「可変\_IPプール」）
    - 画面：Design → IP Address Pools
    - 入れ方：1 行＝1 つ。プール名・ネットワーク・ゲートウェイ・DHCP サーバー（「ネットワーク設定の …」なら空欄でよい）。種類が Transit のものは Type を Transit（L3 ハンドオフ用）
+   - ポイント（DHCP と DNS の届き方。このお題の値で）
+     - ゲートウェイ：プールのゲートウェイ（10.5.10.1 など）は、エッジのスイッチ全部に同じアドレスで作られる（エニーキャストゲートウェイ）。端末がどのエッジにつながっても同じゲートウェイを使える
+     - DHCP リレー：端末の DHCP の要求は、エッジのゲートウェイが DHCP サーバーへ中継する（Catalyst Center が `ip helper-address` を入れる）。返事はボーダーを通って戻り、どのエッジの端末かは中継のときに付けた情報（option 82）で見分ける
+     - CORP（VN）：DHCP は FUSION（10.5.100.1）、DNS は SRV1（10.5.100.30）。どちらも共有サービスの 10.5.100.0/24 にあり、FUSION がボーダーへ BGP で広告しているので CORP から届く
+     - GUEST（VN）：社内（10.5.100.0/24）には届かない。そのため DHCP は FUSION の VRF GUEST の中の Loopback1（10.5.99.1）にし、DNS は社外の 8.8.8.8 を配る
+     - 実機で決めること：DHCP と DNS のサーバーを VN ごとにどこに置き、どう届かせるか（共有サービスへの経路を VN に漏らす（ルートリーク）か、VN ごとに別のサーバーを置くか）
 10. **仮想ネットワーク（VN）**（「可変\_仮想ネットワーク」）
     - 画面：Policy → Virtual Networks
     - 入れ方：1 行＝1 つ。VN の名前で作る
