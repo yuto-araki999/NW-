@@ -226,7 +226,7 @@ module.exports = async (D) => {
     ["EST（External Switch Tagging）", "物理スイッチ", "0（なし）", "アクセスポート"],
     ["VGT（Virtual Guest Tagging）", "ゲストOS", "4095（標準スイッチ）", "トランク"],
   ], { x: 0.6, y: 1.85, w: 12.13, colW: [3.5, 2.4, 3.0, 3.23], size: 14, rowH: 0.55, boldFirst: true });
-  D.code(s, "interface GigabitEthernet1/0/11\n description esx01-vmnic0\n switchport mode trunk\n switchport trunk allowed vlan 10,20,98,99\n spanning-tree portfast edge trunk   ! 旧IOSは portfast trunk\n!\ninterface GigabitEthernet1/0/12\n description esx01-vmnic1\n switchport mode trunk\n switchport trunk allowed vlan 10,20,98,99\n spanning-tree portfast edge trunk", { x: 0.6, y: 4.2, w: 6.8, h: 2.65, size: 12, title: "物理スイッチ（Cisco Catalyst）側の設定例" });
+  D.code(s, "interface GigabitEthernet1/0/11\n description esx01-vmnic0\n switchport mode trunk\n switchport trunk allowed vlan 10,20,98,99\n spanning-tree portfast edge trunk ! 旧IOSは portfast trunk\n! Gi1/0/12（esx01-vmnic1）も同じ設定にする", { x: 0.6, y: 4.2, w: 6.8, h: 2.65, size: 12, title: "物理スイッチ（Cisco Catalyst）側の設定例" });
   await D.cards(s, [
     { title: "allowed vlan を絞る", body: "VMが使うVLANだけを流す。全部許可にすると不要なブロードキャストも届く", color: "accent1" },
     { title: "ESXiはSTPを話さない", body: "ホストの先はループしない前提。ポートは portfast（edge）にして、すぐ通信できるようにする", color: "accent2" },
@@ -290,7 +290,7 @@ module.exports = async (D) => {
     const x = 0.6 + i * 3.08, y = 1.9 + i * 0.2;
     D.rect(s, x, y, 2.85, 2.95 - i * 0.2, { fill: c, fillT: c === "accent6" ? 30 : 0, round: true });
     D.text(s, String(i + 1), { x: x + 0.15, y: y + 0.1, w: 0.6, h: 0.5, size: 24, bold: true, color: c === "accent6" ? "text1" : "bg1", margin: 0 });
-    D.text(s, t, { x: x + 0.15, y: y + 0.65, w: 2.6, h: 0.45, size: 15, bold: true, color: c === "accent6" ? "text1" : "bg1", margin: 0 });
+    D.text(s, t, { x: x + 0.1, y: y + 0.65, w: 2.72, h: 0.45, size: 15, bold: true, color: c === "accent6" ? "text1" : "bg1", margin: 0 });
     D.text(s, d, { x: x + 0.15, y: y + 1.1, w: 2.6, h: 0.65, size: 12, color: c === "accent6" ? "text1" : "bg1", margin: 0 });
     D.text(s, "影響：" + imp, { x: x + 0.15, y: y + 1.75, w: 2.6, h: 0.5, size: 12, bold: true, color: c === "accent6" ? "text1" : "bg1", margin: 0 });
   });
@@ -320,9 +320,9 @@ module.exports = async (D) => {
     "時刻は、ゲストOSの chrony でNTPサーバーと同期させるのが基本。ゲストツールによるホストとの時刻同期と二重にかけると、時刻が行ったり来たりすることがあるので、どちらか一方にする。ディスクやNICの名前はコントローラの種類で変わるため、テンプレートを作るときに統一しておく。");
   D.code(s, "$ systemd-detect-virt\nvmware                      # kvm / microsoft なども\n\n$ lscpu | grep -i hypervisor\nHypervisor vendor:  VMware\n\n$ lsblk -d -o NAME,SIZE,MODEL\nsda   40G  Virtual disk    # VMware PVSCSI / LSI\n\n$ ip -br link\nens192  UP  00:50:56:xx:xx:xx   # VMXNET3\n\n$ systemctl status vmtoolsd   # open-vm-tools\n$ systemctl status qemu-guest-agent   # KVMの場合", { x: 0.6, y: 1.85, w: 6.8, h: 5.0, size: 12, title: "ゲストOS（Rocky Linux）で確認" });
   await D.cards(s, [
-    { title: "物理と同じこと", body: "FHS・権限・systemd・LVM・firewalld・SELinux・DBの設定。物理編②③の手順がそのまま使える", color: "accent1" },
-    { title: "時刻同期は片方だけ", body: "ゲストの chrony でNTPと同期。ゲストツールのホスト時刻同期と二重にしない", color: "accent4" },
-    { title: "名前がコントローラで変わる", body: "ディスク：sda / vda / nvme0n1、NIC：ens192 / enp1s0 / eth0。テンプレートで統一", color: "accent5" },
+    { title: "物理と同じこと", body: "FHS・権限・LVM・SELinux などは物理編のまま", color: "accent1" },
+    { title: "時刻同期は片方だけ", body: "chrony で NTP と同期。ゲストツールと二重にしない", color: "accent4" },
+    { title: "名前がコントローラで変わる", body: "sda / vda、ens192 / enp1s0 など。テンプレートで統一", color: "accent5" },
     { title: "ゲストツール", body: "open-vm-tools / qemu-guest-agent を入れて自動起動", color: "accent2" },
   ], { x: 7.7, y: 1.85, w: 5.03, h: 5.0, cols: 1, size: 12, titleSize: 14, gapY: 0.12 });
 
@@ -382,15 +382,15 @@ module.exports = async (D) => {
     { t: "層：dnf install httpd", fill: "accent3", fillT: 20 },
     { t: "層：COPY index.html", fill: "accent3", fillT: 35 },
     { t: "書き込み層（コンテナごと・消える）", fill: "accent1" },
-  ], { x: 0.6, y: 1.9, w: 5.6, h: 2.4, size: 13, gap: 0.08 });
-  D.box(s, 0.6, 4.4, 5.6, 0.55, "ボリューム（コンテナの外に保存・消えない）", { fill: "accent2", color: "bg1", bold: true, size: 13 });
+  ], { x: 0.6, y: 1.9, w: 5.6, h: 2.1, size: 13, gap: 0.08 });
+  D.box(s, 0.6, 4.08, 5.6, 0.5, "ボリューム（コンテナの外に保存・消えない）", { fill: "accent2", color: "bg1", bold: true, size: 13 });
   D.table(s, [
     ["仕組み", "役割"],
-    ["イメージ層（overlayfs）", "共通部分を複数のコンテナで共有して省容量"],
-    ["namespace", "プロセス・NW・ファイルの見え方を分ける"],
+    ["イメージ層（overlayfs）", "共通部分を複数コンテナで共有"],
+    ["namespace", "プロセス・NW・ファイルを分ける"],
     ["cgroups", "CPU・メモリの上限を決める"],
     ["ボリューム", "消えてはいけないデータの置き場"],
-  ], { x: 0.6, y: 5.1, w: 5.6, colW: [2.45, 3.15], size: 12, rowH: 0.34, boldFirst: true });
+  ], { x: 0.6, y: 4.68, w: 5.6, colW: [2.55, 3.05], size: 12, rowH: [0.42, 0.42, 0.42, 0.42, 0.42], boldFirst: true });
   D.code(s, "# DBをコンテナで動かす（データはボリュームへ）\ndocker volume create dbdata\ndocker run -d --name db \\\n  -e MARIADB_ROOT_PASSWORD=******** \\\n  -v dbdata:/var/lib/mysql \\\n  -p 3306:3306 mariadb:10.11\n\ndocker ps                      # 動いているコンテナ\ndocker exec -it db mariadb -u root -p\ndocker volume inspect dbdata   # 実体の場所\n\n# 置き場所\n/var/lib/docker/overlay2/       # イメージ・書き込み層\n/var/lib/docker/volumes/dbdata/ # ボリューム\n/var/lib/containers/storage/    # Podman の場合", { x: 6.5, y: 1.85, w: 6.23, h: 5.0, size: 12, title: "Docker の例" });
 
   s = D.slide("まとめ", "次の **仮想編③** では、これらを使って**仮想化基盤とVMを設計・構築・テスト・運用**する手順を見る");

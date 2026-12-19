@@ -10,6 +10,10 @@ const fs = require("fs");
 const { applyTheme } = require("./vendor/apply_theme.js");
 
 const W = 13.333, H = 7.5;
+const { measure, charW } = require("./fit");
+// スマホでも読めるように、本文の文字はこの大きさより小さくしない（pt）
+const MIN_FONT = parseFloat(process.env.MIN_FONT || "14");
+const fz = (n) => Math.max(n, MIN_FONT);
 const MONO = "Consolas";
 const JFONT = "Meiryo";
 
@@ -183,7 +187,7 @@ function makeDeck(kind, meta) {
       { placeholder: { options: { name: "num", type: "body", x: 0.8, y: 1.7, w: 4, h: 1.2, fontSize: 60, bold: true, color: C.accent6, valign: "bottom", align: "left", margin: 0 }, text: "" } },
       { placeholder: { options: { name: "title", type: "title", x: 0.8, y: 3.0, w: 11.7, h: 1.1, fontSize: 38, bold: true, color: C.background1, valign: "middle", align: "left", margin: 0 }, text: "" } },
       { placeholder: { options: { name: "lead", type: "body", x: 0.8, y: 4.3, w: 11.0, h: 1.5, fontSize: 18, color: C.background1, valign: "top", align: "left", margin: 0 }, text: "" } },
-      { text: { text: meta.footer, options: { x: 0.8, y: 6.85, w: 8, h: 0.35, fontSize: 11, color: C.accent6, margin: 0 } } },
+      { text: { text: meta.footer, options: { x: 0.8, y: 6.85, w: 8, h: 0.35, fontSize: 12, color: C.accent6, margin: 0 } } },
     ],
   });
   pres.defineSlideMaster({
@@ -192,18 +196,53 @@ function makeDeck(kind, meta) {
     margin: [0.5, 0.6, 0.6, 0.6],
     objects: [
       { placeholder: { options: { name: "title", type: "title", x: 0.6, y: 0.32, w: 12.1, h: 0.72, fontSize: 30, bold: true, color: C.text1, valign: "middle", align: "left", margin: 0 }, text: "" } },
-      { placeholder: { options: { name: "lead", type: "body", x: 0.6, y: 1.06, w: 12.1, h: 0.48, fontSize: 16, color: C.accent3, valign: "middle", align: "left", margin: 0 }, text: "" } },
-      { text: { text: meta.footer, options: { x: 0.6, y: 7.02, w: 9, h: 0.3, fontSize: 10, color: C.accent3, margin: 0 } } },
+      { placeholder: { options: { name: "lead", type: "body", x: 0.6, y: 1.06, w: 12.1, h: 0.62, fontSize: 18, color: C.accent3, valign: "middle", align: "left", margin: 0 }, text: "" } },
+      { text: { text: meta.footer, options: { x: 0.6, y: 7.0, w: 9, h: 0.34, fontSize: 12, color: C.accent3, margin: 0 } } },
     ],
-    slideNumber: { x: 12.1, y: 7.02, w: 0.6, h: 0.3, fontSize: 10, color: C.accent3, align: "right", margin: 0 },
+    slideNumber: { x: 11.9, y: 7.0, w: 0.8, h: 0.34, fontSize: 12, color: C.accent3, align: "right", margin: 0 },
   });
 
   let curSection = null;
+  let pendingQuiz = null; // 章末の確認問題（次の章に入る前・まとめの前に出す）
+  let nSlide = 0, curTitle = "";
+  const report = [];
+  const plain = (str) => String(str).replace(/\*\*|`|\{\{|\}\}/g, "");
+  // スライドごとの部品の位置（はみ出したときに、ほかの部品や枠とぶつかるかを調べる）
+  const slidesEl = [];
+  let els = null;
+  const reg = (e) => { if (els) els.push(e); return e; };
+  const over = (kind, text, need, have, size, box) => {
+    reg({ ...(box || { x: 0, y: 0, w: 0, h: have }), need, kind, size, valign: (box && box.valign) || "top", filled: !!(box && box.filled), txt: plain(text).replace(/\n/g, " ").slice(0, 46) });
+  };
+  const newSlide = () => { els = []; slidesEl.push({ n: nSlide, title: curTitle, els }); };
+  function check() {
+    const T = 0.03;
+    const inside = (a, b) => a.x >= b.x - T && a.y >= b.y - T && a.x + a.w <= b.x + b.w + T && a.y + a.h <= b.y + b.h + T;
+    const hit = (a, b) => a.x < b.x + b.w - T && b.x < a.x + a.w - T && a.y < b.y + b.h - T && b.y < a.y + a.h - T;
+    for (const sl of slidesEl) {
+      for (const e of sl.els) {
+        if (e.need == null || e.need <= e.h + T) continue;
+        const ext = { x: e.x, w: e.w, h: e.need, y: e.valign === "middle" ? e.y + e.h / 2 - e.need / 2 : e.valign === "bottom" ? e.y + e.h - e.need : e.y };
+        const why = [];
+        if (e.filled) why.push("枠からはみ出す");
+        const conts = sl.els.filter((o) => o !== e && o.filled && o.w * o.h > e.w * e.h && inside(e, o));
+        const c = conts.sort((a, b) => a.w * a.h - b.w * b.h)[0];
+        if (c && (ext.y < c.y - T || ext.y + ext.h > c.y + c.h + T)) why.push("入れ物からはみ出す");
+        for (const o of sl.els) {
+          if (o === e || conts.includes(o) || inside(o, e)) continue;
+          if (hit(ext, o) && !hit(e, o)) { why.push("ぶつかる:" + (o.txt || o.kind).slice(0, 14)); break; }
+        }
+        if (ext.y + ext.h > 6.97 && e.y + e.h <= 6.97 + T) why.push("下にはみ出す");
+        if (why.length) report.push({ slide: sl.n, title: sl.title, kind: e.kind, size: e.size, need: +e.need.toFixed(2), have: +e.h.toFixed(2), text: e.txt, why: why.join("・") });
+      }
+    }
+  }
   const D = {
-    pres, C, T, col, hexKey, W, H,
+    pres, C, T, col, hexKey, W, H, report, MIN_FONT,
     section_(name) { curSection = name; pres.addSection({ title: name }); },
     titleSlide({ series, title, subtitle }) {
       this.section_("表紙");
+      nSlide++; curTitle = title; newSlide();
       const s = pres.addSlide({ masterName: "TITLE", sectionTitle: curSection });
       s.addText(series, { placeholder: "series" });
       s.addText(title, { placeholder: "title" });
@@ -211,7 +250,10 @@ function makeDeck(kind, meta) {
       return s;
     },
     section(num, title, lead) {
+      this.quizFlush();
+      pendingQuiz = { key: num, title };
       this.section_(num + " " + title);
+      nSlide++; curTitle = num + " " + title; newSlide();
       const s = pres.addSlide({ masterName: "SECTION", sectionTitle: curSection });
       s.addText(num, { placeholder: "num" });
       s.addText(title, { placeholder: "title" });
@@ -219,16 +261,20 @@ function makeDeck(kind, meta) {
       return s;
     },
     slide(title, lead, notes) {
+      if (title === "まとめ") this.quizFlush();
       if (!curSection) this.section_("はじめに");
+      nSlide++; curTitle = title; newSlide();
       const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: curSection });
       s.addText(title, { placeholder: "title" });
+      over("title", title, measure([{ text: title, size: 30, bold: true }], 12.1), 0.72, 30, { x: 0.6, y: 0.32, w: 12.1, h: 0.72, valign: "middle" });
+      if (lead) over("lead", lead, measure([{ text: plain(lead), size: 18 }], 12.1), 0.74, 18, { x: 0.6, y: 1.08, w: 12.1, h: 0.74, valign: "middle" });
       if (lead) s.addText(parseRuns(lead, { color: C.accent3 }, D), { placeholder: "lead" });
       if (notes) s.addNotes(notes);
       return s;
     },
     // ----- primitives -----
     text(s, content, o = {}) {
-      const size = o.size || 15;
+      const size = fz(o.size || 15);
       const base = { fontSize: size, color: o.color ? col(o.color) : C.text1, bold: !!o.bold };
       if (o.hiColor) base.hiColor = col(o.hiColor);
       if (o.codeColor) base.codeColor = col(o.codeColor);
@@ -239,7 +285,7 @@ function makeDeck(kind, meta) {
           let lvl = 0, txt = line, bullet = o.bullet !== false;
           if (typeof line === "string" && line.startsWith("- ")) { lvl = 1; txt = line.slice(2); }
           if (typeof line === "string" && line.startsWith("# ")) { bullet = false; txt = line.slice(2); }
-          const rr = parseRuns(txt, { ...base, fontSize: lvl ? size - 1 : size }, D);
+          const rr = parseRuns(txt, { ...base, fontSize: lvl ? fz(size - 1) : size }, D);
           if (!rr.length) rr.push({ text: " ", options: { ...base } });
           rr[0].options.bullet = bullet ? (lvl ? { indent: 14 } : { indent: 16 }) : false;
           if (lvl) rr[0].options.indentLevel = 1;
@@ -258,6 +304,21 @@ function makeDeck(kind, meta) {
         });
       }
       const opts = { x: o.x, y: o.y, w: o.w, h: o.h, valign: o.valign || "top", align: o.align || "left", margin: mIn(o.margin != null ? o.margin : 0.05), isTextBox: true, fontSize: size, lineSpacingMultiple: o.lsm || 1.0 };
+      if (o.h) {
+        const mg = o.margin != null ? o.margin : 0.05;
+        const [mt, mr, mb, ml] = typeof mg === "number" ? [mg, mg, mg, mg] : mg;
+        const paras = Array.isArray(content)
+          ? content.map((line) => { const sub = typeof line === "string" && line.startsWith("- "); const hd = typeof line === "string" && line.startsWith("# "); const t = sub || hd ? line.slice(2) : line; const bul = o.bullet !== false && !hd; return { text: plain(t), size: sub ? fz(size - 1) : size, indentPt: bul ? (sub ? 30 : 16) : 0, gapPt: o.gap != null ? o.gap : 5, bold: !!o.bold }; })
+          : String(content).split("\n").map((t) => ({ text: plain(t), size, gapPt: o.gap || 0, bold: !!o.bold }));
+        // 収まらないときは行の間隔を少しだけ詰める（文字は小さくしない）
+        let lsm = o.lsm || 1.0, need = measure(paras, o.w - ml - mr, lsm) + mt + mb;
+        for (const k of [0.92, 0.85]) {
+          if (need <= o.h + 0.02 || o.lsm) break;
+          lsm = k; need = measure(paras, o.w - ml - mr, lsm) + mt + mb;
+        }
+        opts.lineSpacingMultiple = lsm;
+        over("text", Array.isArray(content) ? content.join(" / ") : content, need, o.h, size, { x: o.x, y: o.y, w: o.w, h: o.h, valign: o.valign || "top", filled: !!(o.fill || o.line) });
+      }
       if (o.fill) opts.fill = { color: col(o.fill), transparency: o.fillT || 0 };
       if (o.line) opts.line = { color: col(o.line), width: o.lineW || 1 };
       if (o.shape === "round") { opts.shape = pres.shapes.ROUNDED_RECTANGLE; opts.rectRadius = o.radius || 0.08; }
@@ -270,6 +331,7 @@ function makeDeck(kind, meta) {
       opts.line = o.line ? { color: col(o.line), width: o.lineW || 1, dashType: o.dash || "solid" } : { type: "none" };
       if (o.round) opts.rectRadius = o.radius || 0.08;
       s.addShape(shape, opts);
+      reg({ x, y, w, h, kind: "shape", filled: !!(o.fill || o.line) && !(o.fillT >= 95 && !o.line) });
     },
     // テキスト入りの箱
     box(s, x, y, w, h, content, o = {}) {
@@ -285,6 +347,7 @@ function makeDeck(kind, meta) {
       s.addShape(pres.shapes.LINE, opts);
     },
     async icon(s, name, x, y, size, colorKey = "accent1", o = {}) {
+      if (o.circle === false) reg({ x, y, w: size, h: size, kind: "icon", filled: true });
       if (o.circle !== false) {
         this.rect(s, x, y, size, size, { fill: o.circleFill || colorKey, fillT: o.circleT != null ? o.circleT : 0, ellipse: true });
         const pad = size * 0.24;
@@ -331,7 +394,7 @@ function makeDeck(kind, meta) {
       if (o.body) this.text(s, o.body, { x: o.x + pad, y: ty, w: o.w - 2 * pad, h: o.y + o.h - ty - pad, size: o.size || 14, color: "text1", margin: 0, gap: o.gapP, bullet: o.bullet });
     },
     table(s, rows, o) {
-      const size = o.size || 13;
+      const size = fz(o.size || 13);
       const hdrFill = col(o.hdrFill || "text2");
       const data = rows.map((r, ri) => r.map((cell, ci) => {
         const isHdr = ri === 0 && o.header !== false;
@@ -339,7 +402,7 @@ function makeDeck(kind, meta) {
         const base = { fontSize: size, color: isHdr ? C.background1 : (c.color ? col(c.color) : C.text1), bold: isHdr || !!c.b || (o.boldFirst && ci === 0) };
         const lines = String(c.t).split("\n");
         const runs = [];
-        lines.forEach((ln, li) => { const rr = parseRuns(ln, base, D); if (!rr.length) rr.push({ text: "", options: { ...base } }); if (li < lines.length - 1) rr[rr.length - 1].options.breakLine = true; runs.push(...rr); });
+        lines.forEach((ln, li) => { const rr = c.url ? [{ text: ln, options: { ...base, color: C.accent5, hyperlink: { url: c.url } } }] : parseRuns(ln, base, D); if (!rr.length) rr.push({ text: "", options: { ...base } }); if (li < lines.length - 1) rr[rr.length - 1].options.breakLine = true; runs.push(...rr); });
         let fill = isHdr ? hdrFill : (c.fill ? col(c.fill) : (ri % 2 === 0 ? C.background2 : C.background1));
         const opt = { fill: { color: fill }, valign: "middle", align: c.align || (o.align && o.align[ci]) || "left", margin: o.cellMargin || [0.04, 0.08, 0.04, 0.08] };
         if (c.fillT) opt.fill.transparency = c.fillT;
@@ -348,16 +411,58 @@ function makeDeck(kind, meta) {
         return { text: runs, options: opt };
       }));
       const opts = { x: o.x, y: o.y, w: o.w, colW: o.colW, border: { type: "solid", pt: 0.75, color: hexKey("bg2") === "F2F1F9" ? "D9D7E8" : "D5DAE1" }, fontSize: size, autoPage: false };
-      if (o.rowH) opts.rowH = o.rowH;
-      if (o.h) opts.h = o.h;
+      // 行の高さの見積もり（文字が大きくなると行が伸び、表の下がはみ出す）→ 余白のある行を詰めて、表全体の高さを保つ
+      const cm = o.cellMargin || [0.04, 0.08, 0.04, 0.08];
+      const colW = o.colW || rows[0].map(() => o.w / rows[0].length);
+      const rowHs = Array.isArray(o.rowH) ? o.rowH : rows.map(() => o.rowH || (o.h ? o.h / rows.length : 0.3));
+      let need = 0, have = 0;
+      const rowNeed = [];
+      const tLsm = { v: 1.0 };
+      const measureRows = () => { need = 0; have = 0; rowNeed.length = 0; rows.forEach((r, ri) => {
+        let ci = 0, mx = 0;
+        r.forEach((cell) => {
+          const c = typeof cell === "object" && cell !== null && !Array.isArray(cell) ? cell : { t: cell };
+          const span = c.colspan || 1;
+          const w = colW.slice(ci, ci + span).reduce((a, b) => a + b, 0);
+          ci += span;
+          const bold = (ri === 0 && o.header !== false) || !!c.b || (o.boldFirst && ci === span);
+          const hh = measure(String(c.t).split("\n").map((t) => ({ text: plain(t), size, bold })), w - cm[1] - cm[3], tLsm.v) + cm[0] + cm[2] + 0.03;
+          mx = Math.max(mx, hh);
+        });
+        rowNeed.push(mx);
+        need += Math.max(mx, rowHs[ri] || 0); have += rowHs[ri] || 0;
+      }); };
+      measureRows();
+      const th = Math.max(have, o.h || 0);
+      let rowH = o.rowH;
+      if (need > th + 0.02) {
+        if (rowNeed.reduce((a, b) => a + b, 0) > th) { tLsm.v = 0.9; measureRows(); data.forEach((r) => r.forEach((c) => c.text.forEach((run) => { run.options.lineSpacingMultiple = 0.9; }))); }
+        const sumN = rowNeed.reduce((a, b) => a + b, 0);
+        if (sumN <= th) {
+          // 足りない行を伸ばし、その分を余裕のある行から詰める
+          const extra = rowHs.map((h, i) => Math.max(0, h - rowNeed[i]));
+          const totalExtra = extra.reduce((a, b) => a + b, 0) || 1;
+          const slack = th - sumN;
+          rowH = rowNeed.map((n, i) => +(n + slack * extra[i] / totalExtra).toFixed(3));
+        } else rowH = rowNeed.map((n) => +n.toFixed(3));
+        need = rowH.reduce((a, b) => a + b, 0);
+      }
+      if (rowH) opts.rowH = rowH;
+      if (o.h && !Array.isArray(rowH)) opts.h = o.h;
+      // 表の枠の高さを行の高さの合計にそろえる（指定がないと 1 インチになり、LibreOffice やスマホのアプリで行が詰められて文字が隠れる）
+      if (!opts.h) {
+        const rh = Array.isArray(opts.rowH) ? opts.rowH : rows.map(() => opts.rowH || 0.3);
+        opts.h = +rh.reduce((a, b) => a + b, 0).toFixed(3);
+      }
       s.addTable(data, opts);
+      over("table", rows[0].map((c) => (typeof c === "object" && c ? c.t : c)).join("|"), need, th, size, { x: o.x, y: o.y, w: o.w, h: th, filled: true });
     },
     code(s, text, o) {
-      const size = o.size || 13;
+      const size = fz(o.size || 13);
       let y = o.y, h = o.h;
       if (o.title) {
-        this.text(s, o.title, { x: o.x, y: o.y, w: o.w, h: 0.36, size: 12, bold: true, color: "bg1", fill: "accent3", shape: "round", radius: 0.05, margin: [0, 0.12, 0, 0.12], valign: "middle" });
-        y += 0.36; h -= 0.36;
+        this.text(s, o.title, { x: o.x, y: o.y, w: o.w, h: 0.4, size: 14, bold: true, color: "bg1", fill: "accent3", shape: "round", radius: 0.05, margin: [0, 0.12, 0, 0.12], valign: "middle" });
+        y += 0.4; h -= 0.4;
       }
       const lines = text.replace(/\n$/, "").split("\n");
       const runs = [];
@@ -373,7 +478,11 @@ function makeDeck(kind, meta) {
           runs.push({ text: ln || " ", options: { fontFace: MONO, color: C.background1, fontSize: size, breakLine: br } });
         }
       });
-      s.addText(runs, { x: o.x, y, w: o.w, h, fill: { color: C.text2 }, valign: "top", margin: mIn([0.1, 0.16, 0.1, 0.16]), isTextBox: true, fontSize: size, lineSpacingMultiple: 1.0, objectName: o.name || "code" });
+      const mParas = lines.map((t) => ({ text: t || " ", size, mono: true }));
+      let lsm = 1.0, need = measure(mParas, o.w - 0.32) + 0.2;
+      if (need > h + 0.02) { lsm = 0.9; need = measure(mParas, o.w - 0.32, lsm) + 0.2; }
+      s.addText(runs, { x: o.x, y, w: o.w, h, fill: { color: C.text2 }, valign: "top", margin: mIn([0.1, 0.16, 0.1, 0.16]), isTextBox: true, fontSize: size, lineSpacingMultiple: lsm, objectName: o.name || "code" });
+      over("code", lines[0], need, h, size, { x: o.x, y, w: o.w, h, filled: true });
     },
     async flow(s, steps, o) {
       const { x, y, w, h } = o;
@@ -433,7 +542,90 @@ function makeDeck(kind, meta) {
         if (it.d) this.text(s, it.d, { x: x + 0.12 + nsz + 0.15 + tw + 0.1, y: ry, w: w - (0.12 + nsz + 0.15 + tw + 0.1) - 0.12, h: rh, size: o.size || 14, valign: "middle", margin: 0 });
       });
     },
+    // ----- 章末の確認問題 -----
+    useQuiz(map) { this._quiz = map || {}; },
+    quizFlush() {
+      if (!pendingQuiz || !this._quiz) return;
+      const { key, title } = pendingQuiz;
+      pendingQuiz = null;
+      const qs = this._quiz[key];
+      if (qs && qs.length) this.quizSlides(title, qs);
+    },
+    quizSlides(chTitle, qs) {
+      // 正解の位置は問題文から決める（毎回同じ並びになるように）
+      const hash = (t) => [...t].reduce((h, ch) => (h * 31 + ch.codePointAt(0)) >>> 0, 7);
+      const items = qs.map((q) => {
+        const pos = hash(q.q) % 3;
+        const ch = [...q.ng];
+        ch.splice(pos, 0, q.ok);
+        return { ...q, ch, pos };
+      });
+      const L = ["A", "B", "C"];
+      const x = 0.6, w = 12.13, bh = 1.5, gap = 0.12, y0 = 1.95;
+      let s = this.slide("確認問題：" + chTitle, "答えは次のページ。**自分で選んでから**めくって確かめる");
+      items.forEach((it, i) => {
+        const y = y0 + i * (bh + gap);
+        this.rect(s, x, y, w, bh, { fill: "bg2", round: true, radius: 0.08 });
+        this.rect(s, x + 0.18, y + 0.16, 0.5, 0.5, { fill: "accent1", ellipse: true });
+        this.text(s, "Q" + (i + 1), { x: x + 0.18, y: y + 0.16, w: 0.5, h: 0.5, size: 15, bold: true, color: "bg1", align: "center", valign: "middle", margin: 0 });
+        this.text(s, it.q, { x: x + 0.85, y: y + 0.1, w: w - 1.05, h: 0.62, size: 17, bold: true, valign: "middle", margin: 0 });
+        const cw = (w - 1.05 - 0.3) / 3;
+        it.ch.forEach((c, k) => {
+          const cx = x + 0.85 + k * (cw + 0.15), cy = y + 0.8;
+          this.rect(s, cx, cy, cw, 0.6, { fill: "bg1", round: true, radius: 0.06 });
+          this.text(s, L[k], { x: cx + 0.08, y: cy + 0.14, w: 0.32, h: 0.32, size: 14, bold: true, color: "bg1", fill: "accent3", shape: "round", radius: 0.16, align: "center", valign: "middle", margin: 0 });
+          this.text(s, c, { x: cx + 0.48, y: cy + 0.02, w: cw - 0.56, h: 0.56, size: 15, valign: "middle", margin: 0 });
+        });
+      });
+      s = this.slide("答え：" + chTitle, "まちがえた問題は、この章のページに戻って読み直す");
+      items.forEach((it, i) => {
+        const y = y0 + i * (bh + gap);
+        this.rect(s, x, y, w, bh, { fill: "bg2", round: true, radius: 0.08 });
+        this.rect(s, x + 0.18, y + 0.16, 0.5, 0.5, { fill: "accent2", ellipse: true });
+        this.text(s, "Q" + (i + 1), { x: x + 0.18, y: y + 0.16, w: 0.5, h: 0.5, size: 15, bold: true, color: "bg1", align: "center", valign: "middle", margin: 0 });
+        this.text(s, `{{正解 ${L[it.pos]}}}　${it.ok}`, { x: x + 0.85, y: y + 0.1, w: w - 1.05, h: 0.6, size: 17, bold: true, valign: "middle", margin: 0, hiColor: "accent2" });
+        this.text(s, it.e || "", { x: x + 0.85, y: y + 0.72, w: w - 1.05, h: 0.7, size: 15, valign: "top", margin: 0 });
+      });
+    },
+    // ----- 出典の一覧 -----
+    sourcesSlides(list) {
+      if (!list || !list.length) return;
+      // 行ごとに必要な高さを見積もり、入るだけ 1 ページに詰める（URL は長いので折り返す）
+      const colW = [3.5, 5.6, 1.75, 1.28], size = fz(14), cm = [0.04, 0.08, 0.04, 0.08];
+      // URL は「/」などの区切りで自分で改行しておく（長い URL を 1 語とみなして行の高さを低く見積もるアプリがあるため）
+      const show = (u) => {
+        const t = u.replace(/^https?:\/\//, ""), maxPt = (colW[1] - cm[1] - cm[3]) * 72 - 4;
+        const parts = t.match(/[^/\-_.]*[/\-_.]?/g).filter(Boolean);
+        const lines = [""];
+        const wpt = (x) => [...x].reduce((a, ch) => a + charW(ch, false, false) * size, 0);
+        for (const p of parts) {
+          if (lines[lines.length - 1] && wpt(lines[lines.length - 1] + p) > maxPt) lines.push("");
+          lines[lines.length - 1] += p;
+        }
+        return lines.join("\n");
+      };
+      const rowNeed = (r) => Math.max(...[r.t, show(r.url), r.v || "－", r.d || "2026-12-19"].map((t, i) => measure(String(t).split("\n").map((x) => ({ text: x, size })), colW[i] - cm[1] - cm[3], 1.0) + cm[0] + cm[2] + 0.05));
+      const top = 1.95, bottom = 6.85, hdr = 0.42;
+      const pages = [];
+      let cur = [], used = 0;
+      for (const r of list) {
+        const n = Math.max(0.5, rowNeed(r));
+        if (cur.length && used + n > bottom - top - hdr) { pages.push(cur); cur = []; used = 0; }
+        cur.push({ r, n }); used += n;
+      }
+      if (cur.length) pages.push(cur);
+      pages.forEach((part, p) => {
+        const s = this.slide("出典・参考資料" + (pages.length > 1 ? `（${p + 1}/${pages.length}）` : ""), "確認した日に公式サイトで内容を確かめた。**情報は変わる**ので、使うときは最新を確かめる");
+        const rows = [["資料", "URL（押すと開く）", "対象の版", "確認した日"]].concat(part.map(({ r }) => [r.t, { t: show(r.url), url: r.url }, r.v || "－", r.d || "2026-12-19"]));
+        this.table(s, rows, { x: 0.6, y: top, w: 12.13, colW, size, rowH: [hdr].concat(part.map(({ n }) => +n.toFixed(3))) });
+      });
+    },
+    finish(sources) {
+      this.quizFlush();
+      this.sourcesSlides(sources);
+    },
     async save(file) {
+      check();
       await pres.writeFile({ fileName: file });
       await applyTheme(file, T);
       // 日本語フォント（東アジア文字）をテーマに設定

@@ -60,7 +60,7 @@ module.exports = async (D) => {
 
   s = D.slide("IaaS・PaaS・SaaS", "クラウドは**どこまで事業者に任せるか**で3つに分かれる。任せるほど楽になり、自由度は下がる",
     "IaaS（Infrastructure as a Service）はサーバーやネットワークといったインフラを借りる形で、OS から上は利用者が管理する。PaaS（Platform as a Service）は OS やミドルウェアまで事業者が管理し、利用者はアプリとデータに集中する。SaaS（Software as a Service）は完成したソフトをそのまま使う形。AWS は主に IaaS と PaaS を提供している。");
-  const layersT = ["物理サーバー・NW", "仮想化", "OS", "ミドルウェア", "アプリケーション", "データ"];
+  const layersT = ["ハードウェア", "仮想化", "OS", "ミドルウェア", "アプリケーション", "データ"];
   const colsT = [["オンプレミス", 0], ["IaaS", 2], ["PaaS", 4], ["SaaS", 5]];
   colsT.forEach(([name, managed], ci) => {
     const x = 0.6 + ci * 1.95;
@@ -77,11 +77,11 @@ module.exports = async (D) => {
   D.text(s, "事業者が管理", { x: 2.95, y: 6.45, w: 1.6, h: 0.32, size: 11, margin: 0, valign: "middle" });
   D.table(s, [
     ["種類", "AWS での例"],
-    ["IaaS", "Amazon EC2（仮想サーバー）、Amazon VPC（ネットワーク）、Amazon EBS（ディスク）"],
-    ["PaaS", "Amazon RDS（データベース）、AWS Lambda（プログラムを動かすだけ）、AWS Elastic Beanstalk"],
-    ["SaaS", "Amazon Connect（コールセンター）、Amazon WorkSpaces（仮想デスクトップ）"],
-  ], { x: 8.5, y: 1.85, w: 4.23, colW: [0.9, 3.33], size: 12, rowH: 0.95, boldFirst: true });
-  D.text(s, "SaaS でも**データと利用者の権限**は利用者の責任。AWS は IaaS と PaaS が中心で、同じ「DB を使う」でも、EC2 に自分で入れる（IaaS）か、RDS を借りる（PaaS）かを選べる", { x: 8.5, y: 5.95, w: 4.23, h: 0.95, size: 12, color: "accent3", margin: 0 });
+    ["IaaS", "EC2（仮想サーバー）\nVPC（ネットワーク）\nEBS（ディスク）"],
+    ["PaaS", "RDS（データベース）\nLambda（プログラム実行）"],
+    ["SaaS", "Amazon Connect（コールセンター）\nWorkSpaces（仮想デスクトップ）"],
+  ], { x: 8.5, y: 1.85, w: 4.23, colW: [0.9, 3.33], size: 14, rowH: [0.42, 1.1, 0.8, 0.95], boldFirst: true });
+  D.text(s, "SaaS でも**データと権限**は利用者の責任。同じ DB でも、EC2 に入れる（IaaS）か RDS を借りる（PaaS）かを選べる", { x: 8.5, y: 5.45, w: 4.23, h: 1.4, size: 14, color: "accent3", margin: 0 });
 
   s = D.slide("クラウドの5つの特徴", "米国 NIST の定義。**「自分で・すぐに・必要な分だけ・測って払う」**のがクラウド",
     "NIST（米国国立標準技術研究所）が定めたクラウドの定義（SP 800-145）で挙げられている5つの特徴。オンプレミスの仮想化基盤との一番の違いは、申請や調達を待たずに利用者自身が画面から作れること、そして使った量が計測されてその分だけ支払うこと。");
@@ -136,12 +136,12 @@ module.exports = async (D) => {
   frame(D, s, 0.6, 1.9, 5.6, 3.6, "リージョン：東京（ap-northeast-1）", "region", { size: 13 });
   ["1a", "1c", "1d"].forEach((az, i) => {
     const x = 0.85 + i * 1.78;
-    frame(D, s, x, 2.4, 1.6, 2.2, "AZ " + az, "az", { size: 12 });
+    frame(D, s, x, 2.4, 1.6, 2.05, "AZ " + az, "az", { size: 12 });
     for (let k = 0; k < 2; k++) D.box(s, x + 0.2, 2.85 + k * 0.85, 1.2, 0.65, "データ\nセンター", { fill: "accent3", color: "bg1", size: 10, bold: true });
   });
   D.line(s, 2.45, 3.55, 2.63, 3.55, { color: "accent1", width: 2, both: true });
   D.line(s, 4.23, 3.55, 4.41, 3.55, { color: "accent1", width: 2, both: true });
-  D.text(s, "AZ 間は離れた場所にあり、低遅延の専用回線で接続。1つの AZ が止まっても、ほかの AZ で動き続けられるように設計する", { x: 0.85, y: 4.7, w: 5.2, h: 0.7, size: 12, color: "accent3", margin: 0 });
+  D.text(s, "AZ 間は離れた場所にあり、低遅延の専用回線で接続。1つの AZ が止まっても、ほかの AZ で動き続けられるように設計する", { x: 0.85, y: 4.55, w: 5.2, h: 0.9, size: 14, color: "accent3", margin: 0 });
   D.table(s, [
     ["拠点", "数（2026年11月）", "使いどころ"],
     ["リージョン", "世界 39（サウジアラビア・チリなど計画中）", "データを置く国・地域を選ぶ"],
@@ -151,8 +151,8 @@ module.exports = async (D) => {
   await D.cards(s, [
     { title: "東京リージョン", body: "ap-northeast-1。日本の本番環境の多くはここ。サービスがそろう", color: "accent1" },
     { title: "大阪リージョン", body: "ap-northeast-3。東京の災害対策（DR）先として使われることが多い", color: "accent2" },
-    { title: "米国東部（バージニア北部）", body: "us-east-1。新サービスが最初に出る。CloudFront 用の証明書などはここで作る", color: "accent5" },
-  ], { x: 0.6, y: 5.7, w: 12.13, h: 1.15, cols: 3, size: 12, titleSize: 14, titleH: 0.32 });
+    { title: "米国東部（バージニア北部）", body: "us-east-1。新サービスが最初に出る。CloudFront の証明書もここ", color: "accent5" },
+  ], { x: 0.6, y: 5.55, w: 12.13, h: 1.3, cols: 3, size: 12, titleSize: 14, titleH: 0.32 });
 
   s = D.slide("クラウド市場のシェア", "AWS・Microsoft Azure・Google Cloud の**3社で約6割**。AWS は先行者として長く1位を保っている",
     "Synergy Research Group の調査による、2026年第1四半期のクラウドインフラサービス（IaaS・PaaS・ホスティング型プライベートクラウド）の世界シェア。市場全体は1四半期で1,290億ドル規模、前年同期比35%増と、生成 AI の需要もあって伸び続けている。");
@@ -337,12 +337,12 @@ module.exports = async (D) => {
   D.text(s, "単価は目安。最新は AWS Pricing Calculator（calculator.aws）で見積もる", { x: 0.6, y: 6.5, w: 12.13, h: 0.3, size: 11, color: "accent3", margin: 0 });
 
   s = D.slide("無料で始める：無料プラン", "2025年7月15日以降に作ったアカウントは**最大 $200 のクレジット**で、6か月間お金をかけずに試せる",
-    "2025年7月に AWS の無料利用枠が新しくなり、新規アカウントは「無料プラン」と「有料プラン」から選ぶ形になった。無料プランでは登録時に $100 のクレジットがもらえ、EC2 の起動や予算の設定などの所定の操作をすると最大 $100 が追加される。期間は6か月またはクレジットを使い切るまでで、その後も使い続けるには有料プランへの切り替えが必要。それ以前に作ったアカウントは従来の「12か月無料枠」が続く。Lambda の月100万リクエストなど、ずっと無料の枠もある。");
+    "2025年7月に AWS の無料利用枠が新しくなり、新規アカウントは「無料プラン」と「有料プラン」から選ぶ形になった。無料プランでも有料プランでも、登録時に $100 のクレジットがもらえる。さらに EC2・RDS・Lambda・Bedrock・Budgets の 5 つの操作を試すと、1 つにつき $20、合わせて最大 $100 が追加される。無料プランの期間は6か月またはクレジットを使い切るまでで、その後も使い続けるには有料プランへの切り替えが必要。それ以前に作ったアカウントは従来の「12か月無料枠」が続く。Lambda の月100万リクエストなど、ずっと無料の枠もある。");
   await D.flow(s, [
-    { t: "アカウント作成", d: "メールアドレス・クレジットカード・電話番号で登録", icon: "FaIdCard", color: "accent1" },
-    { t: "$100 のクレジット", d: "無料プランを選ぶと、登録時にもらえる", icon: "FaCoins", color: "accent2" },
-    { t: "最大 +$100", d: "EC2・Budgets・RDS などの操作を試すと追加される", icon: "FaListCheck", color: "accent5" },
-    { t: "6か月で終了", d: "またはクレジットを使い切るまで。続けるなら有料プランへ", icon: "FaHourglassHalf", color: "accent4" },
+    { t: "アカウント作成", d: "メールアドレス・電話番号・支払い方法などを登録", icon: "FaIdCard", color: "accent1" },
+    { t: "$100 のクレジット", d: "無料プランでも有料プランでも、登録時にもらえる", icon: "FaCoins", color: "accent2" },
+    { t: "最大 +$100", d: "EC2・RDS・Lambda・Bedrock・Budgets の 5 つを試すと $20 ずつ", icon: "FaListCheck", color: "accent5" },
+    { t: "無料プランは6か月", d: "またはクレジットを使い切るまで。続けるなら有料プランへ", icon: "FaHourglassHalf", color: "accent4" },
   ], { x: 0.6, y: 1.9, w: 12.13, h: 2.4, size: 13 });
   await D.cards(s, [
     { icon: "FaCircleCheck", title: "無料プランで安心な点", body: ["クレジットの範囲を超えて請求されない", "使い切る・期限が近づくとメールで通知"], color: "accent2" },
@@ -355,7 +355,7 @@ module.exports = async (D) => {
   await D.cards(s, [
     { icon: "FaBell", title: "AWS Budgets", body: "月の予算を決め、80%・100% などでメール通知。最初に必ず設定", color: "accent1" },
     { icon: "FaChartColumn", title: "Cost Explorer", body: "サービス別・日別に何にいくらかかったかをグラフで確認", color: "accent2" },
-    { icon: "FaMagnifyingGlass", title: "Cost Anomaly Detection", body: "いつもと違う急な課金の増加を自動で見つけて知らせる", color: "accent5" },
+    { icon: "FaMagnifyingGlass", title: "コストの異常検出", body: "Cost Anomaly Detection。いつもと違う急な課金の増加を見つけて知らせる", color: "accent5" },
     { icon: "FaCalendarDays", title: "Pricing Calculator", body: "作る前に月額を見積もる。構成ごとに保存・共有できる", color: "accent4" },
   ], { x: 0.6, y: 1.85, w: 12.13, h: 2.45, cols: 4, size: 13, titleSize: 15 });
   D.text(s, "止めても（使っていなくても）お金がかかる代表", { x: 0.6, y: 4.5, w: 8, h: 0.4, size: 16, bold: true, color: "accent4", margin: 0 });
@@ -412,14 +412,14 @@ module.exports = async (D) => {
     { icon: "FaRss", title: "What's New", body: ["すべての新機能・変更の一覧", "使っているサービスだけ追う"], color: "accent2" },
     { icon: "FaBook", title: "ドキュメント", body: ["各サービスのユーザーガイド", "制限値（クォータ）・料金ページ"], color: "accent5" },
     { icon: "FaChalkboardUser", title: "学習コンテンツ", body: ["AWS Skill Builder（無料コースあり）", "AWS Black Belt Online Seminar", "ハンズオン（初心者向けの動画と手順）"], color: "accent4" },
-  ], { x: 0.6, y: 1.85, w: 12.13, h: 3.0, cols: 4, size: 13, titleSize: 15, gapP: 5 });
-  D.text(s, "最近の主な動き（2025〜2026年）", { x: 0.6, y: 5.0, w: 8, h: 0.4, size: 16, bold: true, margin: 0 });
+  ], { x: 0.6, y: 1.85, w: 12.13, h: 2.85, cols: 4, size: 13, titleSize: 15, gapP: 5 });
+  D.text(s, "最近の主な動き（2025〜2026年）", { x: 0.6, y: 4.82, w: 8, h: 0.4, size: 16, bold: true, margin: 0 });
   D.table(s, [
     ["時期", "内容", "影響"],
     ["2025年7月", "無料プラン（最大 $200 クレジット）が始まる", "新しく始める人の試し方が変わった"],
     ["2025年11月", "リージョン単位の NAT ゲートウェイ（Regional NAT Gateway）", "AZ ごとに置かなくてよい選択肢が増えた"],
     ["2026年6月", "Amazon Linux 2 のサポート終了", "EC2 の OS は Amazon Linux 2023 を使う"],
-  ], { x: 0.6, y: 5.45, w: 12.13, colW: [1.6, 5.8, 4.73], size: 12, rowH: 0.36, boldFirst: true });
+  ], { x: 0.6, y: 5.24, w: 12.13, colW: [1.6, 5.8, 4.73], size: 14, rowH: 0.4, boldFirst: true });
 
   s = D.slide("学び方のロードマップ", "読むだけでは身につかない。**安全な環境で手を動かし → 実アカウントで試し → 資格で整理**する",
     "AWS 認定資格は、入門の「クラウドプラクティショナー」、設計の基礎を問う「ソリューションアーキテクト – アソシエイト」が最初の目標として定番。資格の勉強は、サービスの全体像と「なぜその構成にするか」を整理するのに役立つ。実アカウントで試すときは、最初に予算アラートを設定し、終わったらすぐ削除する。");

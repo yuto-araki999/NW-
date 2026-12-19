@@ -70,6 +70,15 @@ node decks/build.js p1 p2 p3     # 作りたい資料の ID を並べる
 
 出力先は `out/` です。変えるときは環境変数 `OUT_DIR` を指定します。
 
+各資料には、章の終わりに**確認問題**（3 問・3 択）と答えのページが、最後に**出典・参考資料**（URL・対象の版・確認した日）のページが自動で入ります。
+
+- 文字の大きさはスマホでも読めるように **14pt 以上**にそろえています（`MIN_FONT=14`。環境変数で変えられます）。
+- `REPORT=1` を付けると、文字が枠からはみ出しそうな場所を一覧にし、`out/fit-report.json` にも書き出します。
+
+```bash
+REPORT=1 node decks/build.js a1     # はみ出しの見込みを確かめる
+```
+
 ### 2-3. 構築手順書・パラメータシート（Excel）
 
 ```bash
@@ -146,7 +155,10 @@ python3 test/ui1.py                      # 画面を操作して確かめ、test
 │                       14-gui-web（ブラウザの画面）、15-app
 ├─ decks/               解説資料（PowerPoint）
 │   ├─ build.js         資料の ID → ファイル名・タイトルの対応と、作成の入口
-│   ├─ lib.js           共通のスライド部品（表紙・章扉・カード・表・図・コードなど）
+│   ├─ lib.js           共通のスライド部品（表紙・章扉・カード・表・図・コード・確認問題・出典など）
+│   ├─ fit.js           文字が枠に入るかの見積もり（英数字の幅は Noto Sans CJK JP の実測値）
+│   ├─ quiz/<ID>.js     章末の確認問題（章ごとに 3 問。正解・ほかの選択肢・解説）
+│   ├─ sources.js       出典・参考資料の一覧（資料ごと。URL・対象の版・確認した日）
 │   ├─ common.js        サーバー編の共通スライド（シリーズの一覧など）
 │   ├─ aws-common.js・aws-draw.js   AWS 編の共通スライドと構成図の部品
 │   ├─ jp1-common.js・jp1-draw.js   JP1 編の共通スライドと構成図の部品
@@ -171,6 +183,8 @@ python3 test/ui1.py                      # 画面を操作して確かめ、test
 | サンドボックスのミッション | `sandbox-*/js/*-missions.js` | `node build.js` → `node test/core.js` |
 | サンドボックスの画面の見た目 | `sandbox-*/src/*.css` | `node build.js` |
 | 資料の中身 | `decks/<ID>.js` | `node decks/build.js <ID>` |
+| 章末の確認問題 | `decks/quiz/<ID>.js` | `node decks/build.js <ID>` |
+| 出典・参考資料 | `decks/sources.js` | `node decks/build.js <ID>` |
 | 手順書の手順・パラメータの値 | `excel/*_spec.py` | `python3 excel/gen.py <jp1/aws/srv>` |
 | Excel の書式・列 | `excel/xlgen.py` | 3 つとも作り直す |
 

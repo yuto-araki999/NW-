@@ -177,12 +177,12 @@ module.exports = async (D) => {
   s = D.slide("KVM（Rocky Linux）で作る", "Rocky Linux に**パッケージを入れるだけ**でハイパーバイザーになる。VMは virt-install で作り virsh で操作する",
     "virt-install の --os-variant はゲストOSに合わせた既定値（ディスクやNICの種類）を選ぶための指定。--graphics none と --extra-args 'console=ttyS0' を付けると、シリアルコンソールで文字だけのインストールができる。Proxmox VE は、この KVM を Web 画面（8006番ポート）や qm コマンドで扱えるようにしたもの。");
   D.code(s, "# 準備（CPUの仮想化支援を確認）\ngrep -E -c 'vmx|svm' /proc/cpuinfo\ndnf -y install qemu-kvm libvirt virt-install\nsystemctl enable --now libvirtd\n\n# ブリッジ br0（VMをLANに直接つなぐ）\nnmcli con add type bridge con-name br0 ifname br0 \\\n  ipv4.method manual ipv4.addresses 192.168.10.5/24 \\\n  ipv4.gateway 192.168.10.1 ipv4.dns 192.168.10.53\nnmcli con add type ethernet con-name br0-p1 ifname eno1 master br0\nnmcli con up br0\n\n# VMの作成\nvirt-install --name web01 --vcpus 2 --memory 4096 \\\n  --disk size=40,bus=virtio \\\n  --network bridge=br0,model=virtio \\\n  --os-variant rocky9 \\\n  --location /var/lib/libvirt/images/Rocky-9-x86_64-dvd.iso \\\n  --graphics none --extra-args 'console=ttyS0,115200n8'", { x: 0.6, y: 1.85, w: 7.4, h: 5.0, size: 11, title: "ホストの準備とVM作成" });
-  D.code(s, "virsh list --all          # VM一覧\nvirsh start web01\nvirsh shutdown web01      # 正常終了\nvirsh destroy web01       # 強制停止\nvirsh console web01       # Ctrl+] で抜ける\nvirsh autostart web01     # ホスト起動時に自動起動\nvirsh dominfo web01\nvirsh setvcpus web01 4 --config\n\n# スナップショット\nvirsh snapshot-create-as web01 before-patch\nvirsh snapshot-list web01\nvirsh snapshot-revert web01 before-patch", { x: 8.3, y: 1.85, w: 4.43, h: 3.85, size: 11, title: "virsh でよく使う操作" });
+  D.code(s, "virsh list --all      # VM 一覧\nvirsh start web01\nvirsh shutdown web01  # 正常終了\nvirsh destroy web01   # 強制停止\nvirsh console web01   # Ctrl+] で抜ける\nvirsh autostart web01 # 自動起動\nvirsh setvcpus web01 4 --config\n# スナップショット\nvirsh snapshot-create-as \\\n  web01 before-patch\nvirsh snapshot-revert \\\n  web01 before-patch", { x: 8.3, y: 1.85, w: 4.43, h: 3.85, size: 11, title: "virsh でよく使う操作" });
   await D.callout(s, "**Proxmox VE** なら同じことを Web 画面か `qm create` / `qm start` で行える", { x: 8.3, y: 5.85, w: 4.43, h: 1.0, kind: "info", size: 12 });
 
   s = D.slide("Hyper-V で作る", "Windows Server に**役割を追加するだけ**でハイパーバイザーになる。PowerShell でVMの作成から操作までできる",
     "第2世代のVMはUEFIで起動し、セキュアブートが既定で有効になる。LinuxをゲストにするときはセキュアブートのテンプレートをMicrosoft UEFI Certificate Authorityに変更する。複数台をまとめるときはフェールオーバークラスタリングの機能を追加し、Test-Clusterで検証してからクラスタを作る。");
-  D.code(s, "# 役割の追加（再起動あり）\nInstall-WindowsFeature -Name Hyper-V -IncludeManagementTools -Restart\n\n# 仮想スイッチ（2本のNICで SET チーミング）\nNew-VMSwitch -Name \"vSW-Ext\" -NetAdapterName \"NIC1\",\"NIC2\" `\n  -EnableEmbeddedTeaming $true -AllowManagementOS $true\n\n# VMの作成（第2世代 = UEFI）\nNew-VM -Name web01 -Generation 2 -MemoryStartupBytes 4GB -Path \"D:\\VMs\" `\n  -NewVHDPath \"D:\\VMs\\web01\\web01.vhdx\" -NewVHDSizeBytes 40GB -SwitchName \"vSW-Ext\"\nSet-VMProcessor -VMName web01 -Count 2\nSet-VMNetworkAdapterVlan -VMName web01 -Access -VlanId 10\nSet-VMFirmware -VMName web01 -SecureBootTemplate \"MicrosoftUEFICertificateAuthority\"  # Linuxの場合\nAdd-VMDvdDrive -VMName web01 -Path \"D:\\ISO\\Rocky-9-x86_64-dvd.iso\"\nSet-VMFirmware -VMName web01 -FirstBootDevice (Get-VMDvdDrive -VMName web01)\nStart-VM -Name web01\n\n# チェックポイント（スナップショット）\nCheckpoint-VM -Name web01 -SnapshotName \"before-patch\"\n\n# クラスタ化\nInstall-WindowsFeature -Name Failover-Clustering -IncludeManagementTools\nTest-Cluster -Node hv01,hv02\nNew-Cluster -Name HVCL01 -Node hv01,hv02 -StaticAddress 192.168.99.30", { x: 0.6, y: 1.85, w: 12.13, h: 5.0, size: 11, title: "PowerShell（管理者）" });
+  D.code(s, "# 役割の追加（再起動あり）\nInstall-WindowsFeature -Name Hyper-V -IncludeManagementTools -Restart\n# 仮想スイッチ（2本のNICで SET チーミング）\nNew-VMSwitch -Name \"vSW-Ext\" -NetAdapterName \"NIC1\",\"NIC2\" `\n  -EnableEmbeddedTeaming $true -AllowManagementOS $true\n# VMの作成（第2世代 = UEFI）\nNew-VM -Name web01 -Generation 2 -MemoryStartupBytes 4GB -Path \"D:\\VMs\" `\n  -NewVHDPath \"D:\\VMs\\web01\\web01.vhdx\" -NewVHDSizeBytes 40GB -SwitchName \"vSW-Ext\"\nSet-VMProcessor -VMName web01 -Count 2\nSet-VMNetworkAdapterVlan -VMName web01 -Access -VlanId 10\nSet-VMFirmware -VMName web01 -SecureBootTemplate \"MicrosoftUEFICertificateAuthority\"  # Linuxの場合\nAdd-VMDvdDrive -VMName web01 -Path \"D:\\ISO\\Rocky-9-x86_64-dvd.iso\"\nSet-VMFirmware -VMName web01 -FirstBootDevice (Get-VMDvdDrive -VMName web01)\nStart-VM -Name web01\n# チェックポイント（スナップショット）\nCheckpoint-VM -Name web01 -SnapshotName \"before-patch\"\n# クラスタ化\nInstall-WindowsFeature -Name Failover-Clustering -IncludeManagementTools\nTest-Cluster -Node hv01,hv02\nNew-Cluster -Name HVCL01 -Node hv01,hv02 -StaticAddress 192.168.99.30", { x: 0.6, y: 1.85, w: 12.13, h: 5.0, size: 11, title: "PowerShell（管理者）" });
 
   // ========== 3 ==========
   D.section("3", "VMの作成と量産", "1台目は丁寧に作ってテンプレートにし、2台目からはひな形から展開する");
@@ -206,7 +206,7 @@ module.exports = async (D) => {
   await D.flow(s, [
     { t: "ISOを置く", d: "データストアにISOをアップロード", color: "accent3" },
     { t: "VM作成", d: "ウィザードでパラメータシートどおりに", color: "accent1" },
-    { t: "ISOをマウント", d: "CD/DVDに接続し、電源ON", color: "accent1" },
+    { t: "ISO 接続", d: "CD/DVD に ISO をつなぎ、電源 ON", color: "accent1" },
     { t: "OS導入", d: "Webコンソールで物理編③と同じ手順", color: "accent2" },
     { t: "ゲストツール", d: "open-vm-tools 等の動作を確認", color: "accent2" },
     { t: "初期設定", d: "物理編③の14項目", color: "accent5" },
@@ -253,10 +253,26 @@ module.exports = async (D) => {
     ["監視・ロードバランサー", "CloudWatch・ELB", "DBは RDS（PaaS）も選べる"],
   ], { x: 0.6, y: 1.85, w: 12.13, colW: [3.6, 3.8, 4.73], size: 13, rowH: 0.5, boldFirst: true });
 
-  s = D.slide("コンテナでサーバーを作る", "コンテナは**手順書の代わりにファイル（Dockerfile・compose）**でサーバーの中身を書き、同じものを何度でも作る",
-    "Dockerfileは「どのイメージをもとに、何を入れて、どう起動するか」を書いたもの。docker compose は複数のコンテナ（WebとDBなど）をまとめて定義し、一度に起動・停止できる。Rocky Linuxでは Podman（dnf install podman）が標準で、ほぼ同じコマンドで使える。DBのデータはボリュームに置く（仮想編②）。");
-  D.code(s, "# Dockerfile（Webサーバーのイメージ）\nFROM rockylinux/rockylinux:9\nRUN dnf -y install httpd && dnf clean all\nCOPY index.html /var/www/html/\nEXPOSE 80\nCMD [\"/usr/sbin/httpd\", \"-DFOREGROUND\"]\n\n# ビルドと起動\ndocker build -t myweb:1.0 .\ndocker run -d --name web -p 8080:80 myweb:1.0\ncurl http://localhost:8080/", { x: 0.6, y: 1.85, w: 6.0, h: 5.0, size: 12, title: "1つのコンテナ" });
-  D.code(s, "# compose.yaml（Web＋DBをまとめて）\nservices:\n  web:\n    image: myweb:1.0\n    ports: [\"8080:80\"]\n    depends_on: [db]\n  db:\n    image: mariadb:10.11\n    environment:\n      MARIADB_ROOT_PASSWORD: example\n      MARIADB_DATABASE: shop\n    volumes: [\"dbdata:/var/lib/mysql\"]\nvolumes:\n  dbdata:\n\n# 起動・停止\ndocker compose up -d\ndocker compose ps\ndocker compose down", { x: 6.85, y: 1.85, w: 5.88, h: 5.0, size: 12, title: "複数のコンテナ（docker compose）" });
+  s = D.slide("コンテナでサーバーを作る（Dockerfile）", "コンテナは**手順書の代わりにファイル（Dockerfile）**でサーバーの中身を書き、同じものを何度でも作る",
+    "Dockerfileは「どのイメージをもとに、何を入れて、どう起動するか」を書いたもの。docker build でイメージを作り、docker run でコンテナとして起動する。Rocky Linuxでは Podman（dnf install podman）が標準で、ほぼ同じコマンドで使える。DBのデータはボリュームに置く（仮想編②）。");
+  D.code(s, "FROM rockylinux/rockylinux:9\nRUN dnf -y install httpd && dnf clean all\nCOPY index.html /var/www/html/\nEXPOSE 80\nCMD [\"/usr/sbin/httpd\", \"-DFOREGROUND\"]\n\n# ビルドと起動\ndocker build -t myweb:1.0 .\ndocker run -d --name web -p 8080:80 myweb:1.0\ncurl http://localhost:8080/", { x: 0.6, y: 1.85, w: 6.6, h: 5.0, size: 14, title: "Dockerfile（Web サーバーのイメージ）" });
+  D.table(s, [
+    ["命令", "意味"],
+    ["FROM", "もとにするイメージ"],
+    ["RUN", "イメージを作るときに実行するコマンド"],
+    ["COPY", "ファイルをイメージに入れる"],
+    ["EXPOSE", "使うポートの目印"],
+    ["CMD", "コンテナを起動したときに動かすコマンド"],
+  ], { x: 7.45, y: 1.85, w: 5.28, colW: [1.35, 3.93], size: 14, rowH: 0.5, boldFirst: true });
+  await D.callout(s, "Rocky Linux では **Podman** が標準。`dnf install podman` で入り、`podman build` ・ `podman run` と、ほぼ同じコマンドで使える", { x: 7.45, y: 5.1, w: 5.28, h: 1.75, kind: "info", size: 14 });
+
+  s = D.slide("複数のコンテナをまとめる（docker compose）", "compose は Web と DB などを**1 つのファイルで定義**し、まとめて起動・停止する。**DB の準備ができるまで待つ**設定も入れる",
+    "docker compose は複数のコンテナ（WebとDBなど）をまとめて定義し、一度に起動・停止できる。depends_on は起動の順番を決めるだけで、DB が接続を受け付けられる状態になるまでは待たない（Docker の公式資料）。そこで DB に healthcheck を書き、web 側の depends_on に condition: service_healthy を付けて、DB が healthy になってから web を起動する。MariaDB の公式イメージには healthcheck.sh が入っている。それでも DB が一時的に止まることはあるので、アプリ側も接続に失敗したら再接続する作りにしておく。MARIADB_ROOT_PASSWORD: example はデモ専用の値で、本番ではパスワードを直書きせず、secrets や .env ファイル（Git には入れない）を使う。");
+  D.code(s, "services:\n  web:\n    image: myweb:1.0\n    ports: [\"8080:80\"]\n    depends_on:\n      db:\n        condition: service_healthy  # 準備完了まで待つ\n  db:\n    image: mariadb:10.11\n    environment:\n      MARIADB_ROOT_PASSWORD: example  # デモ専用\n      MARIADB_DATABASE: shop\n    healthcheck:\n      test: [\"CMD\", \"healthcheck.sh\", \"--connect\",\n             \"--innodb_initialized\"]\n      interval: 10s\n    volumes: [\"dbdata:/var/lib/mysql\"]\nvolumes:\n  dbdata:", { x: 0.6, y: 1.85, w: 7.0, h: 5.0, size: 14, title: "compose.yaml（Web＋DB）" });
+  await D.callout(s, "**depends_on は起動の順番だけ**。DB が接続を受け付けるまでは待たない", { x: 7.85, y: 1.85, w: 4.88, h: 0.95, kind: "warn", size: 14 });
+  await D.callout(s, "**healthcheck** と **condition: service_healthy** で、DB の準備ができてから Web を起動する。アプリ側の再接続も用意する", { x: 7.85, y: 2.9, w: 4.88, h: 1.4, kind: "tip", size: 14 });
+  await D.callout(s, "**パスワードはデモ専用**。本番では直書きせず、secrets や .env を使い、Git に入れない", { x: 7.85, y: 4.4, w: 4.88, h: 1.15, kind: "warn", size: 14 });
+  D.code(s, "docker compose up -d\ndocker compose ps    # healthy を確認\ndocker compose down", { x: 7.85, y: 5.65, w: 4.88, h: 1.2, size: 14 });
 
   // ========== 4 ==========
   D.section("4", "テストと運用", "仮想化基盤のテストは「止めずに動かせるか」「壊れても立て直せるか」を本番前に確かめること");

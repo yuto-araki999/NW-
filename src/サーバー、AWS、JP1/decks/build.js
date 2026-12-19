@@ -19,14 +19,20 @@ const DECKS = {
   v3: { kind: 'virtual', file: '仮想サーバー③_作り方_基盤設計・VM構築・運用.pptx', title: '仮想サーバー編③ 作り方（基盤設計・VM構築・運用）', footer: '仮想サーバー編 ③  作り方（基盤設計・VM構築・運用）' },
 };
 (async () => {
-  const ids = process.argv.slice(2);
+  const ids = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(DECKS);
+  const allReport = {};
   for (const id of ids) {
     const m = DECKS[id];
     const D = makeDeck(m.kind, m);
+    D.useQuiz(require('./quiz/' + id));
     await require('./' + id)(D);
+    D.finish(require('./sources')[id]);
     fs.mkdirSync(OUT, { recursive: true });
     const out = path.join(OUT, m.file);
     await D.save(out);
-    console.log('built', out);
+    console.log('built', out, D.report.length ? `（はみ出しの見込み ${D.report.length} か所）` : '');
+    if (process.env.REPORT) for (const r of D.report) console.log(`  ${id} p${r.slide} [${r.kind} ${r.size}pt] need ${r.need} > ${r.have} ${r.why} | ${r.title.slice(0, 16)} | ${r.text}`);
+    allReport[id] = D.report;
   }
+  if (process.env.REPORT) fs.writeFileSync(path.join(OUT, 'fit-report.json'), JSON.stringify(allReport, null, 1));
 })().catch(e => { console.error(e); process.exit(1); });

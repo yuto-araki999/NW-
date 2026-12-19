@@ -60,7 +60,7 @@ module.exports = async (D) => {
     D.box(s, 2.65, y, 1.9, 0.65, proc, { fill: "bg1", line: c, bold: true, size: 15 });
   });
   D.text(s, ["**IP**＝建物の住所", "**ポート**＝部屋番号", "**プロセス**＝担当者"], { x: 4.75, y: 2.5, w: 2.0, h: 2.4, size: 13, bullet: false, gap: 16, margin: 0 });
-  D.code(s, "$ ss -tlnp\nState  Local Address:Port  Process\nLISTEN 0.0.0.0:22          sshd\nLISTEN 0.0.0.0:80          httpd\nLISTEN 0.0.0.0:3306        mariadbd", { x: 0.6, y: 5.35, w: 6.2, h: 1.5, size: 12, title: "待ち受けポートの確認" });
+  D.code(s, "$ ss -tlnp\nLISTEN 0.0.0.0:22     sshd\nLISTEN 0.0.0.0:80     httpd\nLISTEN 0.0.0.0:3306   mariadbd", { x: 0.6, y: 5.3, w: 6.2, h: 1.55, size: 12, title: "待ち受けポートの確認" });
   D.table(s, [
     ["ポート", "プロトコル", "用途"],
     ["22/tcp", "SSH", "Linuxのリモート操作"],
@@ -116,7 +116,7 @@ module.exports = async (D) => {
   D.box(s, 5.4, 2.85, 1.65, 0.5, "NIC 25GbE", { fill: "accent5", color: "bg1", size: 12, bold: true, radius: 0.03 });
   D.box(s, 5.4, 3.45, 1.65, 0.5, "HBA / GPU", { fill: "accent5", color: "bg1", size: 12, bold: true, radius: 0.03 });
   D.text(s, "PCIeスロット", { x: 5.4, y: 3.98, w: 1.65, h: 0.3, size: 11, bold: true, color: "accent5", align: "center", margin: 0 });
-  D.box(s, 5.4, 4.55, 1.65, 0.7, "BMC\n（管理用チップ）", { fill: "accent4", color: "bg1", size: 12, bold: true, radius: 0.03 });
+  D.box(s, 5.4, 4.55, 1.65, 0.7, "BMC\n管理用チップ", { fill: "accent4", color: "bg1", size: 12, bold: true, radius: 0.03 });
   D.box(s, 7.2, 2.25, 0.95, 2.35, "NIC\n管理\nUSB\nVGA", { fill: "bg1", line: "accent3", size: 12, bold: true, radius: 0.03 });
   D.box(s, 7.2, 4.75, 0.95, 0.9, "電源\n1", { fill: "text2", color: "bg1", size: 12, bold: true, radius: 0.03 });
   D.box(s, 7.2, 5.75, 0.95, 0.9, "電源\n2", { fill: "text2", color: "bg1", size: 12, bold: true, radius: 0.03 });
@@ -162,7 +162,7 @@ module.exports = async (D) => {
     { icon: "FaGripLines", title: "チャネルに均等に挿す", body: "CPUごとのメモリチャネルに同じ枚数・容量で挿すと帯域が最大になる。偏ると遅くなる", color: "accent5" },
     { icon: "FaCalculator", title: "容量の見積もり", body: "OS ＋ ミドルウェア ＋ DBのキャッシュ ＋ 余裕（3割程度）。DBはメモリが多いほど速い", color: "accent4" },
   ], { x: 0.6, y: 1.85, w: 7.3, h: 4.95, cols: 2, size: 13, titleSize: 15 });
-  D.code(s, "$ free -h\n       total  used  free  buff/cache  available\nMem:    62Gi  18Gi  4Gi      40Gi        43Gi\nSwap:  4.0Gi    0B 4Gi", { x: 8.2, y: 1.85, w: 4.53, h: 1.6, size: 11, title: "メモリ使用量の確認" });
+  D.code(s, "$ free -h\n      total used buff/cache available\nMem:   62Gi 18Gi       40Gi      43Gi\nSwap: 4.0Gi   0B", { x: 8.2, y: 1.85, w: 4.53, h: 1.6, size: 11, title: "メモリ使用量の確認" });
   D.table(s, [
     ["項目", "読み方"],
     ["total", "搭載量"],
@@ -191,7 +191,7 @@ module.exports = async (D) => {
   s = D.slide("拡張カード・電源・ファン", "サーバーの「止まらない」は、**部品を2つ以上載せておく**ことで実現している");
   await D.cards(s, [
     { icon: "FaLayerGroup", title: "RAIDコントローラ", body: ["複数ディスクを1つに束ね、故障に備える", "書き込みキャッシュ＋バッテリー（フラッシュ）保護で高速化", "例：Dell PERC、HPE Smart Array"], color: "accent1" },
-    { icon: "FaNetworkWired", title: "NIC（ネットワークカード）", body: ["1 / 10 / 25 / 100GbE", "端子：RJ45（銅線）、SFP+ / SFP28（光・DAC）", "2ポート以上を別スイッチにつなぎ冗長化"], color: "accent2" },
+    { icon: "FaNetworkWired", title: "NIC", body: ["ネットワークカード。1 / 10 / 25 / 100GbE", "端子：RJ45（銅線）、SFP+ / SFP28（光・DAC）", "2ポート以上を別スイッチにつなぎ冗長化"], color: "accent2" },
     { icon: "FaPlug", title: "電源ユニット（PSU）", body: ["2台搭載の **1+1冗長** が基本", "それぞれ別系統の電源（A系・B系）につなぐ", "ホットスワップで交換できる"], color: "accent5" },
     { icon: "FaFan", title: "ファン", body: ["1台壊れても冷やせる数を載せる（N+1）", "温度上昇はCPU性能低下や停止の原因", "BMCで回転数と温度を監視"], color: "accent4" },
   ], { x: 0.6, y: 1.85, w: 12.13, h: 4.1, cols: 4, size: 13, titleSize: 15, gapP: 6 });
@@ -206,7 +206,7 @@ module.exports = async (D) => {
   D.rect(s, 2.65, 1.9, 4.2, 2.3, { fill: "bg2", round: true });
   D.box(s, 2.85, 2.1, 1.6, 1.9, "BMC\n（iLO / iDRAC）", { fill: "accent4", color: "bg1", bold: true, size: 14 });
   D.box(s, 4.85, 2.1, 1.8, 1.9, "サーバー本体\nOSが停止中でも\nBMCは動く", { fill: "bg1", line: "accent3", size: 13, bold: true });
-  const feats = [["電源操作", "電源ON/OFF・強制再起動"], ["リモートコンソール", "画面とキーボードを遠隔操作"], ["仮想メディア", "手元のISOをDVDとしてマウント"], ["センサー監視", "温度・電源・ファン・ディスク"], ["ハードウェアログ", "故障の記録（SEL）"], ["アラート通知", "メール・SNMPトラップ"]];
+  const feats = [["電源操作", "電源ON/OFF・強制再起動"], ["リモートコンソール", "画面とキーボードを遠隔で"], ["仮想メディア", "ISO を DVD としてつなぐ"], ["センサー監視", "温度・電源・ファンなど"], ["ハードウェアログ", "故障の記録（SEL）"], ["アラート通知", "メール・SNMPトラップ"]];
   feats.forEach(([t, d], i) => {
     const x = 7.1 + (i % 2) * 2.85, y = 1.9 + Math.floor(i / 2) * 0.8;
     D.box(s, x, y, 2.7, 0.68, `**${t}**\n${d}`, { fill: "bg2", size: 12, align: "left", margin: [0.04, 0.12, 0.04, 0.12] });
@@ -405,7 +405,7 @@ module.exports = async (D) => {
     "サーバーは前面から吸気して背面へ排気するので、ラック列の前面同士を向かい合わせて冷気の通路（コールドアイル）、背面同士で排気の通路（ホットアイル）を作る。重い機器はラックの下に置くと転倒しにくい。");
   D.rect(s, 0.6, 1.85, 3.2, 5.0, { fill: "text2", round: true, radius: 0.04 });
   D.rect(s, 0.72, 1.95, 0.18, 4.8, { fill: "accent4" }); D.rect(s, 3.5, 1.95, 0.18, 4.8, { fill: "accent5" });
-  const rackItems = [["パッチパネル", "accent3", 0.3], ["スイッチ（ToR）×2", "accent2", 0.5], ["1U サーバー", "accent1", 0.32], ["1U サーバー", "accent1", 0.32], ["2U サーバー", "accent1", 0.62], ["2U サーバー", "accent1", 0.62], ["ストレージ", "accent5", 0.8], ["UPS（重いので下）", "accent3", 0.75]];
+  const rackItems = [["パッチパネル", "accent3", 0.34], ["スイッチ（ToR）×2", "accent2", 0.5], ["1U サーバー", "accent1", 0.32], ["1U サーバー", "accent1", 0.32], ["2U サーバー", "accent1", 0.62], ["2U サーバー", "accent1", 0.62], ["ストレージ", "accent5", 0.8], ["UPS（重いので下）", "accent3", 0.75]];
   let ry2 = 2.05;
   rackItems.forEach(([t, c, h]) => { D.box(s, 1.0, ry2, 2.4, h, t, { fill: c, color: "bg1", size: 11, bold: true, radius: 0.02 }); ry2 += h + 0.07; });
   

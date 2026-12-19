@@ -209,7 +209,7 @@ module.exports = async (D) => {
     { t: "VD0 作成", d: "ディスク0・1 で RAID1（OS用）" },
     { t: "VD1 作成", d: "ディスク2〜4 で RAID5（データ用）" },
     { t: "ホットスペア", d: "ディスク5 をグローバルホットスペアに" },
-    { t: "キャッシュ・初期化", d: "ライトバック（保護あり）・初期化" },
+    { t: "キャッシュ設定", d: "ライトバック（保護あり）・初期化" },
     { t: "起動ディスク", d: "VD0 を起動デバイスに設定" },
   ], { x: 0.6, y: 1.85, w: 12.13, h: 2.3, size: 13, gap: 0.24, titleH: 0.45 });
   // ディスク図
@@ -327,9 +327,9 @@ module.exports = async (D) => {
 
   s = D.slide("Windows Server の初期構築", "GUI（サーバーマネージャー）でも、**PowerShell** でも同じことができる。手順書にはコマンドで残すと再現しやすい",
     "Server Core（GUIなし）では sconfig というメニューでホスト名・IP・更新・リモートデスクトップなどを設定できる。表示名で指定するコマンドは日本語版ではグループ名が日本語になる（例：リモート デスクトップ）。");
-  D.code(s, "# ホスト名（再起動が必要）\nRename-Computer -NewName \"tky-ad01\" -Restart\n\n# IPアドレス・DNS\nNew-NetIPAddress -InterfaceAlias \"Ethernet\" -IPAddress 192.168.10.50 `\n  -PrefixLength 24 -DefaultGateway 192.168.10.1\nSet-DnsClientServerAddress -InterfaceAlias \"Ethernet\" -ServerAddresses 192.168.10.53\n\n# タイムゾーン・時刻同期\nSet-TimeZone -Id \"Tokyo Standard Time\"\nw32tm /query /status\n\n# 役割の追加（例：Web、AD）\nInstall-WindowsFeature -Name Web-Server -IncludeManagementTools\nInstall-WindowsFeature -Name AD-Domain-Services -IncludeManagementTools\nInstall-ADDSForest -DomainName \"corp.example.local\" -InstallDns\n\n# リモートデスクトップを許可\nSet-ItemProperty 'HKLM:\\System\\CurrentControlSet\\Control\\Terminal Server' `\n  -Name fDenyTSConnections -Value 0\nEnable-NetFirewallRule -DisplayGroup \"Remote Desktop\"", { x: 0.6, y: 1.85, w: 8.3, h: 5.0, size: 11, title: "PowerShell（管理者）" });
+  D.code(s, "# ホスト名（再起動が必要）\nRename-Computer -NewName \"tky-ad01\" -Restart\n# IPアドレス・DNS\nNew-NetIPAddress -InterfaceAlias \"Ethernet\" -IPAddress 192.168.10.50 `\n  -PrefixLength 24 -DefaultGateway 192.168.10.1\nSet-DnsClientServerAddress -InterfaceAlias \"Ethernet\" `\n  -ServerAddresses 192.168.10.53\n# タイムゾーン・時刻同期\nSet-TimeZone -Id \"Tokyo Standard Time\"\nw32tm /query /status\n# 役割の追加（例：Web、AD）\nInstall-WindowsFeature -Name Web-Server -IncludeManagementTools\nInstall-WindowsFeature -Name AD-Domain-Services -IncludeManagementTools\nInstall-ADDSForest -DomainName \"corp.example.local\" -InstallDns\n# リモートデスクトップを許可\n$ts = 'HKLM:\\System\\CurrentControlSet\\Control\\Terminal Server'\nSet-ItemProperty $ts -Name fDenyTSConnections -Value 0\nEnable-NetFirewallRule -DisplayGroup \"Remote Desktop\"", { x: 0.6, y: 1.85, w: 8.3, h: 5.0, size: 11, title: "PowerShell（管理者）" });
   D.table(s, [
-    ["Linuxでいうと", "Windows"],
+    ["Linux", "Windows"],
     ["hostnamectl", "Rename-Computer"],
     ["nmcli", "New-NetIPAddress"],
     ["timedatectl", "Set-TimeZone"],
@@ -337,7 +337,7 @@ module.exports = async (D) => {
     ["systemctl", "Get-Service / Set-Service"],
     ["firewall-cmd", "New-NetFirewallRule"],
     ["dnf update", "Windows Update（WSUS）"],
-  ], { x: 9.2, y: 1.85, w: 3.53, colW: [1.55, 1.98], size: 12, rowH: 0.47 });
+  ], { x: 9.2, y: 1.85, w: 3.53, colW: [1.35, 2.18], size: 12, rowH: 0.47 });
   await D.callout(s, "Server Core なら `sconfig` のメニューで初期設定できる", { x: 9.2, y: 5.85, w: 3.53, h: 1.0, kind: "info", size: 12 });
 
   s = D.slide("冗長化の構築：VIPの切り替え", "2台のWebで1つの**VIP（仮想IP）**を持ち合い、片方が止まったらもう片方が引き継ぐ",
@@ -345,7 +345,7 @@ module.exports = async (D) => {
   D.code(s, "dnf -y install keepalived\nvi /etc/keepalived/keepalived.conf\n\nvrrp_instance WEB_VIP {\n    state MASTER            # web02 は BACKUP\n    interface bond0\n    virtual_router_id 51\n    priority 100            # web02 は 90\n    advert_int 1\n    virtual_ipaddress {\n        192.168.10.10/24\n    }\n}\n\nfirewall-cmd --permanent --add-rich-rule='rule protocol value=\"vrrp\" accept'\nfirewall-cmd --reload\nsystemctl enable --now keepalived", { x: 0.6, y: 1.85, w: 7.0, h: 5.0, size: 12, title: "keepalived（web01）" });
   await D.flow(s, [
     { t: "通常", d: "web01 が VIP .10 を持つ", color: "accent1" },
-    { t: "web01 停止", d: "VRRPの通知が途絶える", color: "accent4" },
+    { t: "停止", d: "web01 が止まり、VRRP の通知が途絶える", color: "accent4" },
     { t: "切り替え", d: "web02 が数秒で VIP を引き継ぐ", color: "accent2" },
   ], { x: 7.9, y: 1.85, w: 4.83, h: 2.6, size: 13, gap: 0.22, titleH: 0.45 });
   D.code(s, "# 確認：どちらがVIPを持っているか\nip -br addr show bond0\n# 試験：web01で\nsystemctl stop keepalived\n# → web02 に .10 が移る", { x: 7.9, y: 4.65, w: 4.83, h: 2.2, size: 12, title: "切り替え試験" });

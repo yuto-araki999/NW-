@@ -46,13 +46,13 @@ module.exports = async (D) => {
   host(D, s, 4.0, 3.7, 3.1, 0.95, "ap01（エージェント）", "認証サーバ = jp1mgr01", ["Base"], { perRow: 1, chipW: 1.2 });
   arrow(D, s, 5.55, 3.65, 5.55, 3.1, { dash: "dash" });
   label(D, s, 5.6, 3.25, 1.5, "20240/tcp で問い合わせ", { align: "left" });
-  D.code(s, "# 認証サーバ（jp1mgr01）で\njbssetusrsrv jp1mgr01          # 自分を認証サーバに\njbsadduser jp1admin            # JP1 ユーザーを登録\nvi /etc/opt/jp1base/conf/user_acl/JP1_UserLevel\n  jp1admin:*=JP1_AJS_Admin,JP1_Console_Admin\njbsaclreload                   # 権限を反映\n\n# ほかのサーバーで\njbssetusrsrv jp1mgr01          # 認証サーバを指す", { x: 7.5, y: 1.9, w: 5.23, h: 2.9, size: 11.5, title: "設定の流れ（Linux）" });
+  D.code(s, "# 認証サーバ（jp1mgr01）で\njbssetusrsrv jp1mgr01  # 自分を認証サーバに\njbsadduser jp1admin    # JP1 ユーザーを登録\nvi /etc/opt/jp1base/conf/user_acl/JP1_UserLevel\n  jp1admin:*=JP1_AJS_Admin,JP1_Console_Admin\njbsaclreload           # 権限を反映\n# ほかのサーバーで\njbssetusrsrv jp1mgr01  # 認証サーバを指す", { x: 7.3, y: 1.9, w: 5.43, h: 2.9, size: 11.5, title: "設定の流れ（Linux）" });
   D.table(s, [
     ["権限レベルの例", "できること"],
     ["JP1_AJS_Admin / JP1_AJS_Manager", "ジョブの定義・操作をすべて（管理者）"],
     ["JP1_AJS_User / JP1_AJS_Operator / JP1_AJS_Guest", "定義と操作 ／ 操作だけ ／ 参照だけ"],
     ["JP1_Console_Admin / Operator / User", "IM の設定 ／ イベントの対処 ／ 参照"],
-  ], { x: 0.6, y: 5.0, w: 12.13, colW: [5.0, 7.13], size: 13, rowH: 0.42 });
+  ], { x: 0.6, y: 5.0, w: 12.13, colW: [5.5, 6.63], size: 13, rowH: 0.42 });
 
   s = D.slide("ユーザーマッピング", "「jp1mgr01 から来た **JP1 ユーザー jp1admin** は、ここでは **OS ユーザー batch** で動かす」という対応表",
     "ジョブや自動アクションは、最終的には実行先のサーバーの OS ユーザーの権限で動く。そこで、実行先の各サーバーで「どの JP1 ユーザーが、どのホストから要求してきたら、どの OS ユーザーにするか」を jp1BsUmap.conf に書き、jbsmkumap で登録する。マッピングがないとジョブは「起動失敗」になる。AJS3 - View でログインするときも、マネージャー上でのマッピングが必要。");
@@ -117,7 +117,7 @@ module.exports = async (D) => {
     ["JP1/AJS3", "jajs_spmd", "jajs_spmd_stop", "jajs_spmd_status"],
     ["JP1/IM3 - Manager", "/etc/opt/jp1cons/jco_start", "jco_spmd_stop", "jco_spmd_status"],
     ["JP1/PFM", "jpcspm start -key all", "jpcspm stop -key all", "jpctool service list"],
-  ], { x: 5.4, y: 1.95, w: 7.33, colW: [1.7, 2.5, 1.55, 1.58], size: 11.5, rowH: 0.5 });
+  ], { x: 5.4, y: 1.95, w: 7.33, colW: [1.7, 2.5, 1.55, 1.58], size: 11.5, rowH: [0.42, 0.57, 0.57, 0.57, 0.57] });
   await D.callout(s, "停止の順番を間違えると、Base の停止が断られたり、ジョブが「強制終了」になったりする。**停止・起動の手順書に順番を書いておく**", { x: 0.6, y: 4.75, w: 12.13, h: 0.9, kind: "warn" });
   D.text(s, "状態確認コマンドの最後の行（例：KAVB3690-I 稼働状態の通知処理が終了しました）でも、動いているかを判断できる", { x: 0.6, y: 5.85, w: 12.13, h: 0.4, size: 12.5, color: "accent3", margin: 0 });
 
@@ -126,22 +126,22 @@ module.exports = async (D) => {
 
   s = D.slide("JP1/AJS3 の構成", "マネージャーに**定義と予定**、エージェントに**実行**、View と Web Console に**操作**を任せる",
     "JP1/AJS3 - Manager はジョブの定義・スケジュール・実行状況をデータベース（組み込み DB）に持ち、スケジューラーサービス（標準は AJSROOT1）が予定どおりにジョブを投入する。JP1/AJS3 - Agent は投入されたジョブをそのサーバーで実行し、結果をマネージャーに返す。マネージャー自身もジョブを実行できる。操作は Windows の JP1/AJS3 - View か、ブラウザの JP1/AJS3 - Web Console で行う。");
-  host(D, s, 0.6, 1.95, 3.1, 1.0, "運用 PC", "View（Windows）・Web Console", ["AJS3-View"], { perRow: 1, chipW: 1.3 });
-  host(D, s, 4.6, 1.85, 3.9, 1.6, "マネージャー（jp1mgr01）", "スケジューラーサービス AJSROOT1・組み込み DB", ["Base", "AJS3-M"]);
+  host(D, s, 0.6, 1.95, 3.1, 1.0, "運用 PC", "View・Web Console", ["AJS3-View"], { perRow: 1, chipW: 1.3 });
+  host(D, s, 4.6, 1.85, 3.9, 1.6, "マネージャー（jp1mgr01）", "AJSROOT1・組み込み DB", ["Base", "AJS3-M"]);
   arrow(D, s, 3.75, 2.45, 4.55, 2.45, { both: true });
   label(D, s, 3.65, 2.08, 1.0, "20244");
   ["ap01", "ap02", "db01"].forEach((h, i) => {
     const x = 3.7 + i * 1.95;
-    host(D, s, x, 4.25, 1.75, 1.05, h, "実行エージェント", ["Base", "AJS3-A"], { perRow: 2, chipW: 0.72, size: 12 });
+    host(D, s, x, 4.25, 1.8, 1.05, h, "エージェント", ["Base", "AJS3-A"], { perRow: 2, chipW: 0.75, size: 12 });
     arrow(D, s, x + 0.88, 3.5, x + 0.88, 4.2, { both: true });
   });
-  label(D, s, 9.55, 4.4, 3.1, "20242：ジョブの投入（→ エージェント）\n20243：終了の通知（→ マネージャー）", { h: 0.6, align: "left" });
+  label(D, s, 9.55, 4.4, 3.1, "20242：投入（→ エージェント）\n20243：終了通知（→ マネージャー）", { h: 0.6, align: "left" });
   D.table(s, [
     ["部品", "役割"],
-    ["Manager", "定義・予定・状態を管理し、ジョブを投入する"],
+    ["Manager", "定義・予定・状態を管理し、ジョブを投入"],
     ["Agent", "ジョブを実行して結果を返す"],
-    ["View / Web Console", "定義の作成・実行登録・監視・再実行"],
-  ], { x: 9.2, y: 1.85, w: 3.53, colW: [1.35, 2.18], size: 11.5, rowH: 0.42 });
+    ["View・Web Console", "定義・実行登録・監視・再実行"],
+  ], { x: 9.2, y: 1.85, w: 3.53, colW: [1.35, 2.18], size: 11.5, rowH: [0.42, 0.68, 0.68, 0.68] });
   await D.callout(s, "1 台のマネージャーで多数のエージェントを管理できる（V11.5 で 2048 台に拡張）。**業務を増やすときはエージェントを足す**のが基本", { x: 0.6, y: 5.65, w: 12.13, h: 0.85, kind: "info" });
 
   s = D.slide("ユニットの階層", "フォルダーにあたる**ジョブグループ**の中に**ジョブネット**を作り、その中に**ジョブ**を並べる",
@@ -356,8 +356,8 @@ module.exports = async (D) => {
     ["22286", "View Server（画面との通信）"],
     ["22350", "Status Server"],
     ["20358", "PFM - Web Console（ブラウザ）"],
-  ], { x: 8.2, y: 1.9, w: 4.53, colW: [1.8, 2.73], size: 12.5, rowH: 0.5 });
-  D.text(s, "PFM のポートは環境によって固定するかを設計で決める。ファイアウォールを通すなら、使うポートを固定して開ける", { x: 8.2, y: 4.6, w: 4.53, h: 1.3, size: 12.5, color: "accent3", margin: 0 });
+  ], { x: 8.2, y: 1.9, w: 4.53, colW: [1.8, 2.73], size: 12.5, rowH: [0.42, 0.57, 0.57, 0.57, 0.57] });
+  D.text(s, "PFM のポートは環境によって固定するかを設計で決める。ファイアウォールを通すなら、使うポートを固定して開ける", { x: 8.2, y: 4.7, w: 4.53, h: 1.2, size: 12.5, color: "accent3", margin: 0 });
 
   // ========== 05 NNMi ==========
   D.section("05", "JP1/NNMi（ネットワーク監視）", "SNMP でネットワーク機器を見つけ、つながりと状態を監視する");

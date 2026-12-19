@@ -57,8 +57,8 @@ module.exports = async (D) => {
     "Linuxでは「すべてはファイル」という考え方があり、ディスクは /dev/sda、CPU情報は /proc/cpuinfo のようにファイルとして見える。この性質のおかげで、cat や ls のような同じ道具でさまざまな情報を調べられる。");
   D.rect(s, 0.6, 1.85, 6.4, 5.0, { fill: "bg2", round: true });
   D.text(s, "ユーザー空間", { x: 0.8, y: 1.95, w: 3, h: 0.35, size: 14, bold: true, color: "accent1", margin: 0 });
-  ["bash（シェル）", "sshd", "httpd", "mariadbd"].forEach((t, i) => D.box(s, 0.85 + i * 1.52, 2.4, 1.4, 0.75, t, { fill: "accent1", color: "bg1", bold: true, size: 13 }));
-  D.box(s, 0.85, 3.4, 5.9, 0.55, "システムコール（ファイルを開く・通信する・メモリをください）", { fill: "bg1", line: "accent3", size: 13, bold: true });
+  ["bash", "sshd", "httpd", "mariadbd"].forEach((t, i) => D.box(s, 0.85 + i * 1.52, 2.4, 1.4, 0.75, t, { fill: "accent1", color: "bg1", bold: true, size: 13 }));
+  D.box(s, 0.85, 3.4, 5.9, 0.55, "システムコール（ファイル・通信・メモリをお願いする）", { fill: "bg1", line: "accent3", size: 13, bold: true });
   D.text(s, "カーネル空間", { x: 0.8, y: 4.1, w: 3, h: 0.35, size: 14, bold: true, color: "accent5", margin: 0 });
   ["プロセス管理", "メモリ管理", "ファイルシステム", "ネットワーク", "デバイスドライバ"].forEach((t, i) => D.box(s, 0.85 + (i % 3) * 1.98, 4.5 + Math.floor(i / 3) * 0.7, 1.85, 0.6, t, { fill: "accent5", color: "bg1", bold: true, size: 13 }));
   D.box(s, 0.85, 5.95, 5.9, 0.7, "ハードウェア", { fill: "accent3", color: "bg1", bold: true, size: 14 });
@@ -155,9 +155,9 @@ module.exports = async (D) => {
   s = D.slide("ユーザー・グループ・権限", "Linuxの権限は **所有者・グループ・その他** × **読む・書く・実行** の組み合わせ",
     "ディレクトリの x（実行）権限は「中に入れる」という意味で、これがないと中のファイルを読めない。rootは何でもできるため普段は一般ユーザーで作業し、必要なときだけ sudo を使う。誰がいつ sudo を使ったかは /var/log/secure に残る。");
   D.text(s, "/etc/passwd の1行", { x: 0.6, y: 1.85, w: 6, h: 0.35, size: 15, bold: true, margin: 0 });
-  const pw = [["admin", "ユーザー名"], ["x", "パスワード\n（shadow）"], ["1000", "UID"], ["1000", "GID"], ["", "コメント"], ["/home/admin", "ホーム"], ["/bin/bash", "シェル"]];
+  const pw = [["admin", "ユーザー名"], ["x", "パスワード\n→ shadow"], ["1000", "UID"], ["1000", "GID"], ["", "コメント"], ["/home/admin", "ホーム"], ["/bin/bash", "シェル"]];
   let px = 0.6;
-  const pws = [0.85, 0.75, 0.65, 0.65, 0.7, 1.35, 1.1];
+  const pws = [0.85, 1.0, 0.6, 0.6, 0.82, 1.3, 1.05];
   pw.forEach(([t, lab], i) => {
     D.box(s, px, 2.25, pws[i], 0.55, t || "（空）", { fill: i % 2 ? "accent2" : "accent1", color: "bg1", bold: true, size: 12, radius: 0.02 });
     D.text(s, lab, { x: px, y: 2.85, w: pws[i], h: 0.6, size: 11, align: "center", margin: 0 });
@@ -183,10 +183,10 @@ module.exports = async (D) => {
   s = D.slide("SELinux と firewalld：OSの中の2つの門番", "権限は合っているのに見られない ── そんなときは**SELinux**を、外から届かないときは**firewalld**を疑う",
     "SELinuxはファイルやプロセスに「ラベル」を付け、ラベルの組み合わせで許可・拒否を決める仕組み。Webの公開ディレクトリを /var/www/html 以外に作ると、ラベルが合わずに拒否されることがある。無効化（disabled）は最後の手段で、まずはラベルを直す。");
   await D.cards(s, [
-    { icon: "FaUserShield", title: "SELinux（強制アクセス制御）", body: ["通常の権限（rwx）に加え、**ラベル**で許可を判断", "モード：Enforcing（拒否する）/ Permissive（記録だけ）/ Disabled", "Rocky Linux は Enforcing が標準", "拒否の記録：/var/log/audit/audit.log"], color: "accent4" },
-    { icon: "FaShieldHalved", title: "firewalld（ファイアウォール）", body: ["外から届く通信をポート・サービス単位で許可", "**ゾーン**ごとにルールを持つ（public が標準）", "`--permanent` を付けないと再起動で消える", "設定後は `--reload` で反映"], color: "accent1" },
+    { icon: "FaUserShield", title: "SELinux（強制アクセス制御）", body: ["権限（rwx）に加え、**ラベル**で許可を判断", "標準は Enforcing（拒否する）。Permissive は記録だけ", "拒否の記録：/var/log/audit/audit.log"], color: "accent4" },
+    { icon: "FaShieldHalved", title: "firewalld（ファイアウォール）", body: ["外から届く通信をサービス・ポート単位で許可", "**ゾーン**ごとにルール（public が標準）", "`--permanent` を付け、`--reload` で反映"], color: "accent1" },
   ], { x: 0.6, y: 1.85, w: 6.4, h: 5.0, cols: 1, size: 13, titleSize: 16, gapY: 0.25, gapP: 5 });
-  D.code(s, "$ getenforce\nEnforcing\n$ ls -Z /var/www/html/index.html\nunconfined_u:object_r:httpd_sys_content_t:s0 index.html\n$ restorecon -Rv /var/www/html   # ラベルを正しく戻す\n$ ausearch -m avc -ts recent     # 最近の拒否を確認", { x: 7.3, y: 1.85, w: 5.43, h: 2.45, size: 11, title: "SELinux" });
+  D.code(s, "$ getenforce\nEnforcing\n$ ls -Z /var/www/html/index.html\n…:object_r:httpd_sys_content_t:s0 index.html\n$ restorecon -Rv /var/www/html  # ラベルを戻す\n$ ausearch -m avc -ts recent    # 拒否を確認", { x: 7.3, y: 1.85, w: 5.43, h: 2.45, size: 11, title: "SELinux" });
   D.code(s, "$ firewall-cmd --list-all\npublic (active)\n  services: cockpit dhcpv6-client ssh\n$ firewall-cmd --permanent --add-service=http\n$ firewall-cmd --reload", { x: 7.3, y: 4.5, w: 5.43, h: 2.35, size: 11, title: "firewalld" });
 
   s = D.slide("プロセスとサービス（systemd）", "サービスは **systemd** が起動・停止・自動起動を管理する。操作は `systemctl` に集約されている",
@@ -377,7 +377,7 @@ module.exports = async (D) => {
 
   s = D.slide("容量とI/Oを確認するコマンド", "「ディスクがいっぱい」「遅い」はサーバー障害の定番。**確認の順番**を体で覚えておく");
   D.code(s, "$ lsblk\nNAME            SIZE TYPE MOUNTPOINT\nsda             480G disk\n├─sda1          600M part /boot/efi\n├─sda2            1G part /boot\n└─sda3        478G part\n  ├─rl-root      50G lvm  /\n  ├─rl-swap       8G lvm  [SWAP]\n  └─rl-var      100G lvm  /var\nsdb             5.8T disk\n└─datavg-datalv 5.8T lvm  /data", { x: 0.6, y: 1.85, w: 6.0, h: 3.6, size: 12, title: "ディスクの木構造を見る" });
-  D.code(s, "$ df -h\nFilesystem              Size  Used Avail Use% Mounted on\n/dev/mapper/rl-root      50G   12G   39G  24% /\n/dev/mapper/rl-var      100G   96G  4.0G  96% /var\n/dev/mapper/datavg-datalv 5.8T 1.2T 4.6T  21% /data", { x: 6.85, y: 1.85, w: 5.88, h: 1.75, size: 11, title: "使用率を見る" });
+  D.code(s, "$ df -h\nFilesystem                Size Used Avail Use%\n/dev/mapper/rl-root        50G  12G   39G  24% /\n/dev/mapper/rl-var        100G  96G  4.0G  96% /var\n/dev/mapper/datavg-datalv 5.8T 1.2T  4.6T  21% /data", { x: 6.75, y: 1.85, w: 5.98, h: 1.75, size: 11, title: "使用率を見る" });
   D.table(s, [
     ["調べたいこと", "コマンド"],
     ["どのディレクトリが大きいか", "du -sh /var/* | sort -h"],
@@ -520,7 +520,7 @@ module.exports = async (D) => {
   D.text(s, "db01", { x: 5.4, y: 1.95, w: 2.6, h: 0.35, size: 14, bold: true, align: "center", margin: 0 });
   ["① firewalld\n3306を許可？", "② bind-address\n外から受ける？", "③ GRANT\n'app'@'192.168.10.%'"].forEach((t, i) => D.box(s, 5.55, 2.4 + i * 0.92, 2.3, 0.8, t, { fill: ["accent1", "accent2", "accent5"][i], color: "bg1", bold: true, size: 11 }));
   D.text(s, "3つの関門をすべて通ると接続できる", { x: 0.6, y: 5.45, w: 7.4, h: 0.4, size: 14, bold: true, color: "accent1", margin: 0 });
-  D.code(s, "CREATE USER 'app'@'192.168.10.%' IDENTIFIED BY '********';\nGRANT SELECT, INSERT, UPDATE, DELETE ON shop.* TO 'app'@'192.168.10.%';\nSHOW GRANTS FOR 'app'@'192.168.10.%';", { x: 0.6, y: 5.9, w: 7.4, h: 0.95, size: 11 });
+  D.code(s, "CREATE USER 'app'@'192.168.10.%' IDENTIFIED BY '********';\nGRANT SELECT, INSERT, UPDATE, DELETE\n  ON shop.* TO 'app'@'192.168.10.%';", { x: 0.6, y: 5.9, w: 7.4, h: 0.95, size: 11 });
   await D.cards(s, [
     { title: "最小権限", body: "アプリ用ユーザーに DROP や GRANT は不要。表の読み書きだけを渡す", color: "accent1" },
     { title: "root はローカルだけ", body: "管理者ユーザーはサーバー内からのみ。リモートからの root ログインは禁止", color: "accent4" },

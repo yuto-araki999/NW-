@@ -124,7 +124,7 @@ module.exports = async (D) => {
   });
   svc(D, s, 2.55, 3.12, 6.2, 0.42, "Application Load Balancer（2つの AZ にまたがる）", "accent5", { size: 11 });
   arrow(D, s, 2.07, 3.35, 2.53, 3.35, { color: "accent3" });
-  D.text(s, "Auto Scaling\n（最小2・最大4）", { x: 4.1, y: 4.58, w: 1.3, h: 0.55, size: 9, bold: true, color: "accent1", margin: 0 });
+  D.text(s, "Auto Scaling\n2〜4 台", { x: 4.1, y: 4.55, w: 1.5, h: 0.6, size: 9, bold: true, color: "accent1", margin: 0 });
   D.text(s, "同期", { x: 4.65, y: 5.85, w: 0.6, h: 0.4, size: 10, bold: true, color: "accent5", margin: 0, align: "center" });
   await D.steps(s, [
     { n: "1", t: "ALB", d: "外からの入口。HTTPS 終端・ヘルスチェック", color: "accent5" },
@@ -158,7 +158,7 @@ module.exports = async (D) => {
   arrow(D, s, 4.95, 2.65, 7.25, 2.65, { color: "accent3", width: 2 });
   D.text(s, "それ以外（動的ページ）", { x: 5.2, y: 2.25, w: 2.0, h: 0.35, size: 11, bold: true, color: "accent3", margin: 0, align: "center" });
   svc(D, s, 3.75, 1.85, 1.6, 0.4, "AWS WAF", "accent4", { size: 11 });
-  svc(D, s, 2.05, 1.85, 1.6, 0.4, "ACM（us-east-1）", "accent3", { size: 10 });
+  svc(D, s, 2.05, 1.85, 1.6, 0.4, "ACM（証明書）", "accent3", { size: 10 });
   arrow(D, s, 4.55, 3.55, 4.55, 4.3, { color: "accent3", width: 2 });
   D.text(s, "/images/*", { x: 4.65, y: 3.7, w: 1.2, h: 0.35, size: 11, bold: true, color: "accent3", margin: 0 });
   await node(D, s, 3.9, 4.35, "S3（OAC）\n画像・CSS", "FaBucket", "accent2", { w: 1.3, isz: 0.6, size: 12 });
@@ -181,7 +181,7 @@ module.exports = async (D) => {
     await node(D, s, 0.7 + i * 2.15, 2.1, t, ic, c, { w: 1.6, isz: 0.65, size: 12, lh: 0.6 });
     if (i < st.length - 1) arrow(D, s, 1.95 + i * 2.15, 2.42, 2.75 + i * 2.15, 2.42, { color: "accent3", width: 2 });
   }
-  D.text(s, "S3 の URL へ直接 → 403 Forbidden", { x: 5.9, y: 3.4, w: 3.0, h: 0.35, size: 12, bold: true, color: "accent4", margin: 0 });
+  D.text(s, "S3 に直接 → 403 で拒否", { x: 5.9, y: 3.45, w: 3.0, h: 0.35, size: 12, bold: true, color: "accent4", margin: 0 });
   D.code(s, `{
   "Effect": "Allow",
   "Principal": { "Service": "cloudfront.amazonaws.com" },
@@ -210,7 +210,7 @@ module.exports = async (D) => {
   arrow(D, s, 6.35, 3.15, 7.35, 3.15, { color: "accent3", width: 2 });
   arrow(D, s, 8.45, 3.15, 9.45, 3.15, { color: "accent3", width: 2 });
   arrow(D, s, 8.3, 3.4, 9.6, 4.3, { color: "accent3" });
-  D.text(s, "トークンを付けて呼ぶ", { x: 3.3, y: 3.05, w: 1.7, h: 0.3, size: 10, color: "accent3", margin: 0 });
+  D.text(s, "トークン付き", { x: 3.3, y: 3.05, w: 1.7, h: 0.3, size: 10, color: "accent3", margin: 0 });
   await D.cards(s, [
     { icon: "FaCoins", title: "使った分だけ", body: "リクエスト数と実行時間で課金。待機中のサーバー代がない", color: "accent1" },
     { icon: "FaUpRightAndDownLeftFromCenter", title: "自動で伸びる", body: "台数の設計が不要。急なアクセス増にも追従", color: "accent2" },
@@ -359,7 +359,7 @@ module.exports = async (D) => {
     });
     arrow(D, s, 4.4, 2.67, x + 1.2, 2.93, { color: "accent3", width: 1.25 });
   });
-  D.box(s, 0.6, 6.4, 7.6, 0.45, "SCP（ガードレール）：東京・大阪以外のリージョン禁止、CloudTrail の停止禁止 など", { fill: "accent4", fillT: 82, bold: true, size: 12 });
+  D.box(s, 0.6, 6.4, 7.6, 0.45, "SCP（ガードレール）：東京・大阪以外を禁止、CloudTrail の停止を禁止", { fill: "accent4", fillT: 82, bold: true, size: 12 });
   await D.cards(s, [
     { title: "なぜ分けるのか", body: ["本番を開発者の操作ミスから守る", "請求をシステム・部署ごとに分ける", "権限の範囲をアカウント単位で区切れる"], color: "accent1", titleColor: "accent1" },
     { title: "最初にそろえるもの", body: ["全アカウントの CloudTrail と Config", "GuardDuty・Security Hub の一括有効化", "Budgets とタグのルール", "ネットワーク（Transit Gateway）の共有"], color: "accent2", titleColor: "accent2" },
@@ -386,7 +386,7 @@ module.exports = async (D) => {
 
   s = D.slide("監視と運用の定番構成", "**集める（メトリクス・ログ）→ 判定する（アラーム）→ 知らせる（SNS）→ 直す（自動復旧）**の流れを作る",
     "EC2 には CloudWatch エージェントを入れてメモリ・ディスクとアプリのログを集め、ALB・RDS は標準のメトリクスを使う。アラームは SNS トピックに通知し、メールやチャット（Slack・Teams 連携）に流す。外から定期的にサイトを確認する CloudWatch Synthetics（Canary）を加えると、利用者目線の死活監視になる。パッチは Systems Manager の Patch Manager、バックアップは AWS Backup で計画的に自動化する。");
-  const mon = [["集める", ["CloudWatch エージェント（メモリ・ディスク・ログ）", "ALB・RDS の標準メトリクス", "CloudWatch Logs（保持期間を決める）"], "FaChartLine", "accent2"], ["判定する", ["CloudWatch アラーム（しきい値・期間）", "複合アラーム（複数条件）", "Synthetics で外形監視"], "FaBell", "accent4"], ["知らせる", ["SNS トピック（ops-alerts）", "メール・Slack・Teams", "重要度で宛先を分ける"], "FaEnvelope", "accent5"], ["直す", ["Auto Scaling の入れ替え", "EC2 の自動復旧アクション", "Systems Manager の自動化"], "FaWrench", "accent1"]];
+  const mon = [["集める", ["CloudWatch エージェント（メモリ・ログ）", "ALB・RDS の標準メトリクス", "ログの保持期間を決める"], "FaChartLine", "accent2"], ["判定する", ["アラーム（しきい値・期間）", "複合アラーム（複数条件）", "Synthetics で外形監視"], "FaBell", "accent4"], ["知らせる", ["SNS トピック（ops-alerts）", "メール・Slack・Teams", "重要度で宛先を分ける"], "FaEnvelope", "accent5"], ["直す", ["Auto Scaling の入れ替え", "EC2 の自動復旧", "Systems Manager の自動化"], "FaWrench", "accent1"]];
   await D.flow(s, mon.map(([t, d, ic, c]) => ({ t, d, icon: ic, color: c })), { x: 0.6, y: 1.9, w: 12.13, h: 2.7, size: 12, bullet: true, titleH: 0.45 });
   D.table(s, [
     ["定期的な運用", "使うサービス", "頻度の例"],
@@ -449,8 +449,8 @@ module.exports = async (D) => {
     D.box(s, 7.0, y, 5.73, 0.82, a, { fill: c, color: "bg1", bold: true, size: 15 });
     if (i < q.length - 1) { arrow(D, s, 3.4, y + 0.84, 3.4, y + 1.06, { color: "accent3" }); D.text(s, "いいえ", { x: 3.5, y: y + 0.82, w: 0.8, h: 0.26, size: 10, bold: true, color: "accent3", margin: 0 }); }
   });
-  D.text(s, "＋ 要件で足す", { x: 0.6, y: 6.25, w: 2.0, h: 0.5, size: 15, bold: true, valign: "middle", margin: 0 });
-  [["公開 → CloudFront・WAF", "accent5"], ["社内だけ → 閉域・VPN", "accent3"], ["止められない → DR", "accent4"], ["会社で使う → マルチアカウント", "accent2"]].forEach(([t, c], i) => D.chip(s, 2.55 + i * 2.56, 6.27, 2.46, 0.46, t, c, { size: 11 }));
+  D.text(s, "＋ 要件で足す", { x: 0.6, y: 6.25, w: 1.6, h: 0.5, size: 15, bold: true, valign: "middle", margin: 0 });
+  [["公開→CloudFront・WAF", "accent5"], ["社内だけ → 閉域・VPN", "accent3"], ["止められない → DR", "accent4"], ["組織 → 複数アカウント", "accent2"]].forEach(([t, c], i) => D.chip(s, 2.2 + i * 2.64, 6.27, 2.54, 0.46, t, c, { size: 11 }));
 
   s = D.slide("費用の効き方", "構成ごとに**お金がかかるポイントが違う**。見積もりでは「常時動くもの」と「量に比例するもの」を分けて考える",
     "常時動くもの（EC2・RDS・NAT ゲートウェイ・ALB・パブリック IPv4）は、使っていなくても時間で課金される。量に比例するもの（データ転送・Lambda のリクエスト・S3 の容量・Athena の読み取り量）は、アクセスやデータが増えると増える。本番では Savings Plans・リザーブドインスタンスで常時動くものを割り引き、検証環境は夜間・休日に止める（またはその都度作って消す）と効果が大きい。");

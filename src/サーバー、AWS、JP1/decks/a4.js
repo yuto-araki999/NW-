@@ -37,14 +37,14 @@ module.exports = async (D) => {
     frame(D, s, ax + 0.1, 4.3, 3.25, 1.12, "prod-app-" + z, "priv", { size: 9 });
     frame(D, s, ax + 0.1, 5.5, 3.25, 1.12, "prod-db-" + z, "db", { size: 9 });
     if (!a) svc(D, s, ax + 0.25, 3.72, 1.1, 0.4, "NAT GW", "accent2", { size: 10 });
-    svc(D, s, ax + 0.3, 4.7, 1.7, 0.5, "EC2（web-asg）", "accent1", { size: 10 });
-    svc(D, s, ax + 0.3, 5.9, 1.95, 0.5, "shop-db " + (a ? "スタンバイ" : "プライマリ"), "accent5", { size: 10, fillT: a ? 40 : 0 });
+    svc(D, s, ax + 0.3, 4.7, 1.7, 0.5, "EC2 web-asg", "accent1", { size: 10 });
+    svc(D, s, ax + 0.3, 5.9, 1.95, 0.5, "DB " + (a ? "スタンバイ" : "プライマリ"), "accent5", { size: 10, fillT: a ? 40 : 0 });
   });
   svc(D, s, 3.4, 3.28, 5.35, 0.38, "web-alb（alb-sg）→ web-tg", "accent5", { size: 11 });
   arrow(D, s, 1.87, 3.45, 3.38, 3.45, { color: "accent3" });
   D.text(s, "web-sg", { x: 4.15, y: 4.75, w: 1.2, h: 0.4, size: 11, bold: true, color: "accent1", margin: 0, valign: "middle" });
   D.text(s, "db-sg", { x: 4.35, y: 5.95, w: 1.0, h: 0.4, size: 11, bold: true, color: "accent5", margin: 0, valign: "middle" });
-  const side = [["FaIdCard", "IAM ロール ec2-web-role", "SSM・S3 の権限", "accent5"], ["FaTerminal", "Session Manager", "22番を開けずにログイン", "accent1"], ["FaBucket", "S3＋CloudFront（OAC）", "静的サイト・ファイル置き場", "accent2"], ["FaBell", "CloudWatch → SNS ops-alerts", "CPU 80% でメール", "accent4"], ["FaBoxArchive", "AWS Backup daily-backup", "毎日・35日保持", "accent5"], ["FaCode", "CloudFormation stg-network", "同じ構成を検証環境に", "accent1"]];
+  const side = [["FaIdCard", "IAM ロール ec2-web-role", "SSM・S3 の権限", "accent5"], ["FaTerminal", "Session Manager", "22番を開けずにログイン", "accent1"], ["FaBucket", "S3＋CloudFront（OAC）", "静的サイト・ファイル置き場", "accent2"], ["FaBell", "CloudWatch → SNS", "CPU 80% でメール通知", "accent4"], ["FaBoxArchive", "AWS Backup", "毎日・35日保持", "accent5"], ["FaCode", "CloudFormation", "同じ構成を検証環境に", "accent1"]];
   for (let i = 0; i < side.length; i++) {
     const [ic, t, d, c] = side[i];
     const y = 2.5 + i * 0.73;
@@ -205,10 +205,7 @@ aws ec2 attach-internet-gateway --internet-gateway-id $IGW --vpc-id $VPC
 RT=$(aws ec2 create-route-table --vpc-id $VPC --query RouteTable.RouteTableId --output text)
 aws ec2 create-route --route-table-id $RT --destination-cidr-block 0.0.0.0/0 --gateway-id $IGW
 aws ec2 associate-route-table --route-table-id $RT --subnet-id $PUB1A
-
-# NAT ゲートウェイ（Elastic IP を割り当ててから）
-EIP=$(aws ec2 allocate-address --domain vpc --query AllocationId --output text)
-aws ec2 create-nat-gateway --subnet-id $PUB1A --allocation-id $EIP`, { x: 0.6, y: 1.85, w: 12.13, h: 5.0, size: 12, title: "AWS CLI（CloudShell で実行）" });
+# NAT ゲートウェイ（Elastic IP を割り当ててから）も同じようにコマンドで作る`, { x: 0.6, y: 1.85, w: 12.13, h: 5.0, size: 12, title: "AWS CLI（CloudShell で実行）" });
 
   s = D.slide("セキュリティグループの設計", "**alb-sg → web-sg → db-sg** の順に、送信元を SG で指定して必要なポートだけ開ける",
     "セキュリティグループはステートフルなので、アウトバウンドは既定（すべて許可）のままでよい（厳しくする場合は宛先を絞る）。Session Manager を使うので SSH（22）は開けない。HTTPS で公開する場合は alb-sg に 443 を追加し、ALB に ACM の証明書を付ける。ルールには説明（Description）を書いておくと、後から見た人が目的を理解できる。");
@@ -458,7 +455,6 @@ Resources:
     Type: AWS::EC2::VPC
     Properties:
       CidrBlock: !Ref VpcCidr
-      EnableDnsHostnames: true
       Tags: [{ Key: Name, Value: !Sub "\${EnvName}-vpc" }]
   PublicSubnet1a:
     Type: AWS::EC2::Subnet
@@ -466,7 +462,6 @@ Resources:
       VpcId: !Ref Vpc
       CidrBlock: !Select [0, !Cidr [!Ref VpcCidr, 256, 8]]   # 10.1.0.0/24
       AvailabilityZone: !Select [0, !GetAZs ""]
-      Tags: [{ Key: Name, Value: !Sub "\${EnvName}-public-1a" }]
   # ……ほかのサブネット・IGW・ルートテーブルも同じように書く
 Outputs:
   VpcId: { Value: !Ref Vpc }`, { x: 0.6, y: 1.85, w: 8.2, h: 5.0, size: 11, title: "network.yaml（抜粋）" });
@@ -541,8 +536,8 @@ Outputs:
     { icon: "FaClipboardList", title: "要件の数字から設計", body: "可用性・性能・費用を決め、パラメータシートに全部の値を書く", color: "accent1" },
     { icon: "FaShieldHalved", title: "Day 0 を最初に", body: "ルート MFA・Budgets・管理者ユーザー・CloudTrail・GuardDuty", color: "accent4" },
     { icon: "FaNetworkWired", title: "ネットワークは規則で", body: "/16 と /24、層と AZ がわかる番号。ルートと SG は3層で", color: "accent2" },
-    { icon: "FaServer", title: "サーバーは使い捨て", body: "ユーザーデータ・起動テンプレート・Auto Scaling。入るのは Session Manager", color: "accent5" },
-    { icon: "FaBell", title: "運用は仕組みにする", body: "アラーム → SNS、AWS Backup、Patch Manager。鳴らして・戻して確かめる", color: "accent1" },
+    { icon: "FaServer", title: "サーバーは使い捨て", body: "起動テンプレートと Auto Scaling。入るのは Session Manager", color: "accent5" },
+    { icon: "FaBell", title: "運用は仕組みにする", body: "アラーム → SNS、Backup、Patch Manager。鳴らして確かめる", color: "accent1" },
     { icon: "FaCode", title: "最後はコードと片付け", body: "IaC で再現・削除。依存の順に消し、翌日に費用を確認", color: "accent2" },
   ], { x: 0.6, y: 1.85, w: 12.13, h: 4.1, cols: 3, size: 13, titleSize: 15 });
   await D.callout(s, "次の一歩：**AWS 構築サンドボックス**で A-1 から F-1 まで通してから、無料プランの実アカウントで同じ構成を作り、その日のうちに片付ける", { x: 0.6, y: 6.1, w: 12.13, h: 0.75, kind: "tip", icon: "FaTerminal" });

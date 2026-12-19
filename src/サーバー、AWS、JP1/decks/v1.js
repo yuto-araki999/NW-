@@ -288,7 +288,7 @@ module.exports = async (D) => {
 
   s = D.slide("IaaS・PaaS・SaaS と責任の分担", "上に行くほど**お任せ**になる。自分たちが管理するのはどこまでかを、まず確認する",
     "IaaSでは仮想マシンまでを事業者が用意し、OSのパッチやミドルウェアの設定、データは利用者の責任になる。PaaSではOSやミドルウェアも事業者が管理し、利用者はアプリとデータに集中できる。SaaSは完成したソフトウェアを使うだけ。どのモデルでも、データとアカウントの管理は利用者の責任として残る。");
-  const layersR = ["データ", "アプリ", "ミドルウェア", "OS", "仮想化", "サーバー・ストレージ・NW", "設備（建物・電源）"];
+  const layersR = ["データ", "アプリ", "ミドルウェア", "OS", "仮想化", "ハードウェア", "設備（建物）"];
   const models = [["オンプレ", 7], ["IaaS", 4], ["PaaS", 2], ["SaaS", 1]];
   D.rect(s, 0.6, 2.4, 0.3, 0.3, { fill: "accent1", round: true, radius: 0.04 }); D.text(s, "自分たちで管理", { x: 1.0, y: 2.35, w: 1.7, h: 0.4, size: 13, bold: true, valign: "middle", margin: 0 });
   D.rect(s, 0.6, 2.9, 0.3, 0.3, { fill: "accent3", fillT: 40, round: true, radius: 0.04 }); D.text(s, "事業者が管理", { x: 1.0, y: 2.85, w: 1.7, h: 0.4, size: 13, bold: true, valign: "middle", margin: 0 });
@@ -315,11 +315,11 @@ module.exports = async (D) => {
     const x = 6.85 + i * 1.98;
     D.rect(s, x, 2.35, 1.85, 1.9, { fill: "bg2", line: "accent1", round: true });
     D.box(s, x + 0.1, 2.45, 1.65, 0.5, "VM・計算", { fill: "accent1", color: "bg1", bold: true, size: 12 });
-    D.box(s, x + 0.1, 3.02, 1.65, 0.48, "ハイパーバイザー", { fill: "accent6", color: "text1", bold: true, size: 11 });
+    D.box(s, x + 0.04, 3.02, 1.77, 0.48, "ハイパーバイザー", { fill: "accent6", color: "text1", bold: true, size: 11, margin: 0.01 });
     D.box(s, x + 0.1, 3.57, 1.65, 0.55, "内蔵SSD", { fill: "accent3", color: "bg1", bold: true, size: 12 });
     D.line(s, x + 0.92, 4.25, x + 0.92, 4.4, { color: "accent2", width: 2, arrow: false });
   });
-  D.box(s, 6.85, 4.4, 5.81, 0.45, "ソフトウェアで束ねた共有ストレージ（vSAN・Nutanix など）", { fill: "accent2", color: "bg1", bold: true, size: 12 });
+  D.box(s, 6.85, 4.4, 5.81, 0.45, "ソフトウェアで束ねた共有ストレージ（vSAN など）", { fill: "accent2", color: "bg1", bold: true, size: 12 });
   D.text(s, "◎ 同じサーバーを足すだけで計算も容量も増える　△ 計算と容量を別々に増やしにくい", { x: 6.85, y: 4.95, w: 5.88, h: 0.6, size: 12, margin: 0 });
   D.table(s, [
     ["代表的な製品", "Nutanix（AHV / ESXi）、VMware vSAN、Azure Local（旧 Azure Stack HCI）、Proxmox VE ＋ Ceph"],

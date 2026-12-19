@@ -36,16 +36,16 @@ module.exports = async (D) => {
     for (let k = 0; k < 2; k++) D.box(s, x + 0.15, 3.5 + k * 1.05, 1.15, 0.85, "DC", { fill: "accent3", color: "bg1", bold: true, size: 13 });
   });
   D.text(s, "AZ 間は低遅延の専用線（同期レプリケーションができる距離）", { x: 1.05, y: 5.9, w: 4.7, h: 0.55, size: 11, color: "accent3", margin: 0 });
-  frame(D, s, 6.05, 2.35, 1.95, 1.9, "大阪 ap-northeast-3", "region", { size: 10 });
-  D.text(s, "AZ × 3\nDR 先として使う", { x: 6.15, y: 2.8, w: 1.75, h: 1.3, size: 12, align: "center", valign: "middle", margin: 0 });
-  frame(D, s, 6.05, 4.45, 1.95, 2.15, "エッジロケーション", "plain", { size: 10 });
-  D.text(s, "世界の主要都市に多数\nCloudFront・Route 53", { x: 6.15, y: 4.9, w: 1.75, h: 1.5, size: 12, align: "center", valign: "middle", margin: 0 });
+  frame(D, s, 6.05, 2.35, 1.95, 1.9, "大阪", "region", { size: 10 });
+  D.text(s, "ap-northeast-3\nAZ × 3\nDR 先に使う", { x: 6.1, y: 2.7, w: 1.85, h: 1.45, size: 12, align: "center", valign: "middle", margin: 0 });
+  frame(D, s, 6.05, 4.45, 1.95, 2.15, "エッジ", "plain", { size: 10 });
+  D.text(s, "主要都市に多数\nCloudFront\nRoute 53", { x: 6.1, y: 4.85, w: 1.85, h: 1.6, size: 12, align: "center", valign: "middle", margin: 0 });
   D.table(s, [
     ["単位", "例", "障害への備え"],
-    ["リージョン", "ap-northeast-1", "広域災害 → 別リージョンへ（DR）"],
-    ["AZ", "ap-northeast-1a", "DC 障害 → 2つ以上の AZ に分散（基本）"],
+    ["リージョン", "ap-northeast-1", "広域災害 → 別リージョン"],
+    ["AZ", "ap-northeast-1a", "DC 障害 → 複数 AZ に分散"],
     ["DC", "見えない", "AWS が管理"],
-  ], { x: 8.45, y: 1.9, w: 4.28, colW: [1.2, 1.5, 1.58], size: 12, rowH: 0.75, boldFirst: true });
+  ], { x: 8.45, y: 1.9, w: 4.28, colW: [1.2, 1.72, 1.36], size: 12, rowH: 0.75, boldFirst: true });
   await D.callout(s, "AZ の名前（1a・1c）は**アカウントごとに対応する実際の場所が違う**ことがある。アカウントをまたいで揃えるときは AZ ID（apne1-az1 など）で確認", { x: 8.45, y: 5.1, w: 4.28, h: 1.7, kind: "info", size: 12 });
 
   s = D.slide("リージョンの選び方とグローバルサービス", "日本の業務システムはまず**東京**。法令・遅延・サービスの有無・料金で決め、DR は**大阪**が定番",
@@ -118,7 +118,7 @@ module.exports = async (D) => {
     "EC2 に IAM ロールを付ける（インスタンスプロファイル）と、EC2 の中のプログラムや AWS CLI は、インスタンスメタデータ（IMDS）から数時間で期限切れになる一時的な認証情報を自動で取得して使う。アクセスキーをファイルに書かなくてよいので、漏えいの心配がない。IMDS は必ずトークンが必要な IMDSv2 を使う設定にする。人の場合も、IAM Identity Center でログインすれば一時的な認証情報で作業できる。");
   await node(D, s, 0.7, 2.2, "EC2\n（web-1a）", "FaServer", "accent1", { w: 1.5 });
   D.box(s, 3.0, 2.0, 3.0, 0.9, "IAM ロール\nec2-web-role", { fill: "accent5", color: "bg1", bold: true, size: 14 });
-  D.box(s, 3.0, 3.15, 3.0, 0.9, "ポリシー\nAmazonSSMManagedInstanceCore\nS3 読み取り", { fill: "bg2", bold: true, size: 10 });
+  D.box(s, 3.0, 3.15, 3.0, 0.9, "ポリシー\nSSM で接続・S3 を読む", { fill: "bg2", bold: true, size: 10 });
   arrow(D, s, 4.5, 2.9, 4.5, 3.15, { color: "accent3" });
   arrow(D, s, 2.25, 2.45, 2.95, 2.45, { color: "accent5", width: 2 });
   D.text(s, "付ける", { x: 2.25, y: 2.05, w: 0.7, h: 0.3, size: 11, color: "accent5", bold: true, margin: 0, align: "center" });
@@ -161,7 +161,7 @@ module.exports = async (D) => {
   D.text(s, "インターネット", { x: 0.6, y: 1.8, w: 1.6, h: 0.32, size: 11, bold: true, color: "accent3", margin: 0 });
   frame(D, s, 0.6, 2.2, 9.0, 4.65, "VPC：prod-vpc（10.0.0.0/16）", "vpc", { size: 12 });
   const azs = ["AZ：ap-northeast-1a", "AZ：ap-northeast-1c"];
-  const tiers = [["パブリック", "pub", "10.0.1.0/24", "10.0.2.0/24"], ["プライベート（アプリ）", "priv", "10.0.11.0/24", "10.0.12.0/24"], ["プライベート（DB）", "db", "10.0.21.0/24", "10.0.22.0/24"]];
+  const tiers = [["パブリック", "pub", "10.0.1.0/24", "10.0.2.0/24"], ["プライベート", "priv", "10.0.11.0/24", "10.0.12.0/24"], ["プライベート", "db", "10.0.21.0/24", "10.0.22.0/24"]];
   for (let a = 0; a < 2; a++) {
     const ax = 1.75 + a * 3.9;
     frame(D, s, ax, 2.55, 3.75, 4.2, azs[a], "az", { size: 11 });
@@ -285,14 +285,14 @@ module.exports = async (D) => {
 
   s = D.slide("インスタンスタイプの読み方", "名前は**ファミリー・世代・特徴・サイズ**の組み合わせ。迷ったら汎用（m）か、小さければバースト（t）",
     "t 系（t3・t4g など）はバーストパフォーマンスインスタンスで、普段は低い CPU で動き、貯めた CPU クレジットを使って一時的に性能を上げる。検証や小さな Web サーバー向きだが、ずっと高負荷だとクレジットが尽きて遅くなる（unlimited モードでは追加料金で回避）。g が付く Graviton（AWS 製の Arm CPU）は同じ性能で安いことが多いが、Arm 版のソフトが必要。");
-  const parts = [["m", "ファミリー", "用途", "accent1"], ["7", "世代", "大きいほど新しい", "accent2"], ["i", "特徴", "i=Intel・a=AMD\ng=Graviton", "accent5"], [".", "", "", ""], ["large", "サイズ", "nano〜48xlarge", "accent4"]];
+  const parts = [["m", "ファミリー", "用途", "accent1"], ["7", "世代", "大きいほど新しい", "accent2"], ["i", "特徴", "i=Intel\na=AMD\ng=Graviton", "accent5"], [".", "", "", ""], ["large", "サイズ", "nano〜48xlarge", "accent4"]];
   let px = 0.6;
   parts.forEach(([t, l, d, c]) => {
     if (t === ".") { D.text(s, ".", { x: px, y: 1.9, w: 0.35, h: 1.1, size: 54, bold: true, align: "center", margin: 0 }); px += 0.5; return; }
     const w = t.length > 2 ? 1.95 : 1.1;
     D.box(s, px, 1.95, w, 1.0, t, { fill: c, color: "bg1", bold: true, size: 40 });
     D.text(s, l, { x: px - 0.2, y: 3.05, w: w + 0.4, h: 0.35, size: 14, bold: true, align: "center", margin: 0 });
-    D.text(s, d, { x: px - 0.2, y: 3.4, w: w + 0.4, h: 0.6, size: 11, color: "accent3", align: "center", margin: 0 });
+    D.text(s, d, { x: px - 0.1, y: 3.4, w: w + 0.2, h: 0.85, size: 11, color: "accent3", align: "center", margin: 0 });
     px += w + 0.25;
   });
   D.table(s, [
@@ -503,9 +503,9 @@ module.exports = async (D) => {
   D.table(s, [
     ["道具", "書き方・使い方", "向いている場面"],
     ["マネジメントコンソール", "ブラウザの画面で操作", "学習・確認・一度きりの作業"],
-    ["AWS CLI・CloudShell", "aws ec2 describe-instances のようなコマンド", "手順書・調査・小さな自動化"],
+    ["AWS CLI・CloudShell", "aws ec2 describe-instances など", "手順書・調査・小さな自動化"],
     ["AWS CloudFormation", "YAML / JSON のテンプレート → スタック", "AWS だけの環境をコードで管理"],
-    ["AWS CDK", "TypeScript・Python などで書く → CloudFormation に変換", "アプリ開発者が多いチーム"],
+    ["AWS CDK", "TypeScript・Python で書く → CloudFormation に変換", "アプリ開発者が多いチーム"],
     ["Terraform", "HCL という言語。plan で差分を確認して apply", "複数のクラウドや SaaS もまとめて管理"],
   ], { x: 0.6, y: 1.85, w: 6.9, colW: [2.2, 2.6, 2.1], size: 12, rowH: 0.62, boldFirst: true });
   D.code(s, `AWSTemplateFormatVersion: "2010-09-09"
