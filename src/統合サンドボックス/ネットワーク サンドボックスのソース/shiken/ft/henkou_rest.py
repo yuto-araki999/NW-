@@ -36,7 +36,7 @@ if no == 9:
             nb.append(l.replace('snmp_server', 'snmp_server2'))
     o0 = R('HQ-CORE1', ['', 'enable', 'show ip access-lists ACL-SNMP'])
     o1 = R('ANS1', ['cd /root/netauto', "echo 'snmp_server2: 10.1.100.35' >> group_vars/ios/vars.yml", "cat > baseline.yml <<'EOF'"] + nb + ['EOF', 'grep -n snmp_server baseline.yml group_vars/ios/vars.yml'])
-    o2 = R('ANS1', ['ansible-playbook baseline.yml --check --diff --limit HQ-CORE1 --ask-vault-pass'], [V])
+    o2 = R('ANS1', ['ansible-playbook baseline.yml --check -v --limit HQ-CORE1 --ask-vault-pass'], [V])
     o3 = R('ANS1', ['ansible-playbook baseline.yml --ask-vault-pass | tail -8'], [V])
     o4 = R('ANS1', ['ansible-playbook baseline.yml --ask-vault-pass | tail -8'], [V])
     o5 = R('HQ-CORE1', ['show ip access-lists ACL-SNMP'])

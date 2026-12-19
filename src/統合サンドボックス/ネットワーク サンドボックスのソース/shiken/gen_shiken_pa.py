@@ -86,7 +86,7 @@ data = [('お題 211', T211, '構築', 7, 0, 1, 0), ('お題 212', T212, '障害
 for i, d in enumerate(data):
     r = 5 + i
     for k in range(1, 15): L.cell(row=r, column=k)._style = copy.copy(st[0][k - 1])
-    for k, v in enumerate(d, 1): L.cell(row=r, column=k).value = str(v) if k >= 4 else v
+    for k, v in enumerate(d, 1): L.cell(row=r, column=k).value = v
     L.cell(row=r, column=8).value = '=SUM(D%d:G%d)' % (r, r)
     for k, w in zip(range(9, 13), ['OK', 'NG', '保留', '対象外']): L.cell(row=r, column=k).value = "=COUNTIF('%s'!$F$5:$F$300,\"%s\")" % (d[0], w)
     L.cell(row=r, column=13).value = '=H%d-SUM(I%d:L%d)' % (r, r, r); L.cell(row=r, column=14).value = '=IF(H%d=0,0,(H%d-M%d)/H%d)' % (r, r, r, r)

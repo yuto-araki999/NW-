@@ -23,7 +23,7 @@ while theirs and theirs[-1].strip() in ("", "</body></html>"):
     theirs.pop()
 
 base = set()
-for f in [os.path.join(HERE, "base_v38.html")] + glob.glob(os.path.join(HERE, "add_*.js")):
+for f in [os.path.join(HERE, "base_v38.html")] + glob.glob(os.path.join(HERE, "add_*.js")) + glob.glob(os.path.join(HERE, "old_src", "*.js")):  # old_src＝直す前の add_*.js（相手のページに残る古い行を「こちらの古い行」と見分ける）
     for l in open(f, encoding="utf-8", errors="replace"):
         base.add(l.rstrip("\n").strip())
 ours_set = set(l.strip() for l in ours)

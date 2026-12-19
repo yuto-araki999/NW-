@@ -10,7 +10,7 @@ import os, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ENGINE = ["add_sv6.js", "add_sv7.js", "add_sv8.js", "add_sv8b.js", "add_sv8c.js", "add_sv9.js", "add_win3.js", "add_win4.js", "add_win5.js", "add_sv10.js", "add_sv11.js", "add_sv12.js", "add_sv13.js", "add_aws1.js", "add_aws2.js", "add_aws3.js", "add_aws4.js", "add_aws_cli.js", "add_aws_cli_ec2.js", "add_aws_elb.js", "add_aws_asg.js", "add_aws_cli_elb.js", "add_aws_rds.js", "add_aws_cli_rds.js", "add_aws_s3.js", "add_aws_cli_s3.js", "add_aws_r53.js", "add_aws_cw.js", "add_aws_cw2.js", "add_aws_cli_cw.js", "add_aws_ssm.js", "add_aws_cli_ssm.js", "add_aws_net.js", "add_aws_cli_net.js", "add_aws_acm.js", "add_aws_cli_acm.js", "add_aws_efs.js", "add_aws_cli_efs.js", "add_aws_cfn.js", "add_aws_cli_cfn.js", "add_jp1_base.js", "add_jp1_im.js", "add_jp1_ajs.js", "add_jp1_pfm.js", "add_wlc.js", "add_wlc_eng.js", "add_wlc_show.js", "add_f5.js", "add_f5_cli.js", "add_pan.js", "add_py.js", "add_py_rt.js", "add_py_ev.js", "add_py_bi.js", "add_py_lib.js", "add_py_sh.js", "add_py_net.js", "add_yang.js", "add_py_nc.js", "add_c9k_ver.js", "add_ans_res.js", "add_git.js", "add_az.js", "add_az_ops.js", "add_az_vm.js", "add_az_dns.js", "add_az_net.js", "add_az_pe.js", "add_az_cli.js","add_az_cli2.js", "add_lx_timeout.js"]
-GUI = ["add_sv6_gui.js", "add_odai_tpl_p46.js", "add_tshoot_sv3.js", "add_p46_gui.js", "add_aws_gui.js", "add_aws_gui2.js", "add_aws_gui_elb.js", "add_aws_gui_rds.js", "add_aws_gui_s3.js", "add_aws_gui_r53.js", "add_aws_gui_cw.js", "add_aws_gui_ssm.js", "add_aws_gui_net.js", "add_aws_gui_acm.js", "add_aws_gui_efs.js", "add_aws_gui_cfn.js", "add_odai_tpl_aws.js", "add_tshoot_aws.js", "add_jp1_gui.js", "add_jp1_ajs_gui.js", "add_jp1_pfm_gui.js", "add_jp1_nnm2.js", "add_odai_tpl_jp1.js", "add_tshoot_jp1.js", "add_wlc_gui.js", "add_odai_tpl_wl.js", "add_tshoot_wl.js", "add_f5_gui.js", "add_pan_gui.js", "add_odai_tpl_lb.js", "add_tshoot_lb.js", "add_odai_tpl_auto.js", "add_tshoot_auto.js", "add_az_gui.js", "add_az_gui2.js", "add_odai_tpl_az.js", "add_tshoot_az.js", "add_v12_gui.js", "add_pcap2.js", "add_pa.js"]
+GUI = ["add_sv6_gui.js", "add_odai_tpl_p46.js", "add_tshoot_sv3.js", "add_p46_gui.js", "add_aws_gui.js", "add_aws_gui2.js", "add_aws_gui_elb.js", "add_aws_gui_rds.js", "add_aws_gui_s3.js", "add_aws_gui_r53.js", "add_aws_gui_cw.js", "add_aws_gui_ssm.js", "add_aws_gui_net.js", "add_aws_gui_acm.js", "add_aws_gui_efs.js", "add_aws_gui_cfn.js", "add_odai_tpl_aws.js", "add_tshoot_aws.js", "add_jp1_gui.js", "add_jp1_ajs_gui.js", "add_jp1_pfm_gui.js", "add_jp1_nnm2.js", "add_odai_tpl_jp1.js", "add_tshoot_jp1.js", "add_wlc_gui.js", "add_odai_tpl_wl.js", "add_tshoot_wl.js", "add_f5_gui.js", "add_pan_gui.js", "add_odai_tpl_lb.js", "add_tshoot_lb.js", "add_odai_tpl_auto.js", "add_tshoot_auto.js", "add_az_gui.js", "add_az_gui2.js", "add_odai_tpl_az.js", "add_tshoot_az.js", "add_v12_gui.js", "add_pcap2.js", "add_pa.js", "add_sa.js"]
 PATCHES = [  # (old, new)
     # 12/13: setgid（g+s）のディレクトリの中に作ったファイルは、ディレクトリのグループになる（中に作ったディレクトリにも g+s が付く）
     ('function svNewMeta(sh,p,mode){ const u=sh?svEff(sh):"root", L=sh?sh.L:null; if(!L) return; const U=svUser(L,u); svSetMeta(L,p,{o:u,g:U?svGidName(L,U.gid):"root",m:mode}); }',
@@ -193,6 +193,75 @@ PATCHES = [  # (old, new)
     # 12/19 V14: PC の arp -d（arp -d *）で ARP の表を消す（Windows と同じく何も表示しない）
     ('  if(cmd==="arp"){\n    const rt=net.r(this.id), ks=Object.keys(rt.arp);',
      '  if(cmd==="arp"){\n    if(/^-d$/i.test(t[1]||"")){ net.r(this.id).arp={}; this.print([""]); return; }\n    const rt=net.r(this.id), ks=Object.keys(rt.arp);'),
+    # 12/19 V15: Ansible の画面表示を本物（ansible-core 2.14 の default コールバック）に合わせる
+    #  -v は 1 行の JSON（-vvv と debug・assert は字下げ）、結果から failed・skipped を出さない、no_log の伏せ字は changed を残す
+    ('function ansPretty(r){ const o={}; Object.keys(r).forEach(function(k){ if(k[0]!=="_"&&!(r._show&&k==="changed")) o[k]=r[k]; });',
+     'function ansPretty(r){ const o={}; Object.keys(r).forEach(function(k){ if(k[0]!=="_"&&k!=="failed"&&k!=="skipped"&&!(r._show&&k==="changed")) o[k]=r[k]; });'),
+    ('function ansOneLine(r){ const o={}; Object.keys(r).forEach(function(k){ if(k[0]!=="_") o[k]=r[k]; });',
+     'function ansOneLine(r){ const o={}; Object.keys(r).forEach(function(k){ if(k[0]!=="_"&&k!=="failed"&&k!=="skipped") o[k]=r[k]; });'),
+    ('      if(r.failed){ ctx.out((items?"failed: ["+h+"]"+lbl+" => ":"fatal: ["+h+"]: FAILED! => ")+ansOneLine(NL?{censored:CEN}:r));',
+     '      const DJ=function(x){ return (x._show||x._vb||o.verbose>2)?ansPretty(x):ansOneLine(x); };\n      if(r.failed){ ctx.out((items?"failed: ["+h+"]"+lbl+" => ":"fatal: ["+h+"]: FAILED! => ")+(NL?ansOneLine({censored:CEN,changed:!!r.changed}):DJ(r)));'),
+    ('      const st=r.changed?"changed":"ok", show=r._show||o.verbose>0||(o.diff&&r.changed&&r.updates);\n      if(show) ctx.out(st+": ["+h+"]"+lbl+" => "+(NL?ansPretty({censored:CEN,changed:r.changed}):o.verbose>0||r._show?ansPretty(r):ansPretty({changed:r.changed,updates:r.updates})));',
+     '      const st=r.changed?"changed":"ok", show=r._show||r._vb||o.verbose>0||(o.diff&&r.diff);\n      if(show) ctx.out(st+": ["+h+"]"+lbl+" => "+(NL?DJ({censored:CEN,changed:r.changed}):DJ(r)));'),
+    ('    if(fin.skipped){ if(!items) ctx.out("skipping: ["+h+"]"); R[h].skipped++; continue; }',
+     '    if(fin.skipped){ if(!items) ctx.out("skipping: ["+h+"]"+(o.verbose>0?" => "+(o.verbose>2?ansPretty:ansOneLine)({changed:false,skip_reason:fin.skip_reason||"Conditional result was False"}):"")); R[h].skipped++; continue; }'),
+    #  assert は quiet でなければいつも結果を表示する（成功は All assertions passed、失敗は字下げした JSON）
+    ('if(!ok) return {failed:true,changed:false,assertion:that[i],evaluated_to:false,msg:A.fail_msg||A.msg||"Assertion failed"}; } return {changed:false,msg:A.success_msg||"All assertions passed",_show:!!A.success_msg}; }',
+     'if(!ok) return {failed:true,changed:false,assertion:that[i],evaluated_to:false,msg:A.fail_msg||A.msg||"Assertion failed",_vb:!ansTruthy(A.quiet)}; } return {changed:false,msg:A.success_msg||"All assertions passed",_vb:!ansTruthy(A.quiet)}; }'),
+    #  PLAY RECAP は流れたホストだけを名前の順に（serial で止まって流れなかったホストは出ない）
+    ('Object.keys(R).forEach(function(h){ io.out(ansRecapLine(h,R[h])); if(R[h].failed) code=code||2; if(R[h].unreachable) code=code||4; });',
+     'Object.keys(R).filter(function(h){ const x=R[h]; return x.ok+x.failed+x.unreachable+x.skipped+x.ignored>0; }).sort().forEach(function(h){ io.out(ansRecapLine(h,R[h])); if(R[h].failed) code=code||2; if(R[h].unreachable) code=code||4; });'),
+    #  ios_config の backup のファイル名は <ホスト>_config.<年-月-日@時:分:秒>（ansible.netcommon と同じ）
+    ('if(A&&A.backup&&!check){ const d=lxIsoTs(ctx.L).replace(/[-:]/g,"").replace(" ","@"), p=ansPath(ctx,"backup/"+h+"_config."+d.slice(0,8)+"@"+d.slice(9)); lxWrite(net,ctx.sh.dv,p,ansRunCfg(net,td,td.cfg).join("\\n")+"\\n"); r.backup_path=p; }',
+     'if(A&&A.backup){ const ts=lxIsoTs(ctx.L), sn=ansPath(ctx,"backup/"+h+"_config"), p=sn+"."+ts.replace(" ","@"); lxWrite(net,ctx.sh.dv,p,ansRunCfg(net,td,td.cfg).join("\\n")+"\\n"); r.backup_path=p; r.filename=h+"_config."+ts.replace(" ","@"); r.shortname=sn; r.date=ts.slice(0,10); r.time=ts.slice(11); r.changed=true; }'),
+    #  （バックアップは --check でも書き、書いたら changed になる：ansible.netcommon の network アクションと同じ）
+    #  -v を付けると最初に使う ansible.cfg を表示する
+    ('lxCmd("ansible-playbook",function(sh,a,io){ if(!ansNeed(sh,io,"ansible-playbook")) return 127; const o=ansParseOpts(a); if(!o.rest.length){',
+     'function ansUsing(sh,o,io){ if(o.verbose>0){ const c=ansCfg(sh); io.out(c.path?"Using "+c.path+" as config file":"No config file found; using defaults"); } }\nlxCmd("ansible-playbook",function(sh,a,io){ if(!ansNeed(sh,io,"ansible-playbook")) return 127; const o=ansParseOpts(a); if(o.rest.length) ansUsing(sh,o,io); if(!o.rest.length){'),
+    ('  const o=ansParseOpts(a); return ansAsk(sh,o,function(){ return ansAdhoc(sh,o,io); }); });',
+     '  const o=ansParseOpts(a); if(o.rest.length) ansUsing(sh,o,io); return ansAsk(sh,o,function(){ return ansAdhoc(sh,o,io); }); });'),
+    #  Jinja のフィルター：min・max・difference・intersect・union、select・reject・selectattr・rejectattr の比べ方（gt・ge・lt・le など）
+    ('    case "selectattr": return v.filter(function(x){ return a.length<3?ansTruthy(x[a[0]]):a[1]==="equalto"||a[1]==="=="?x[a[0]]===a[2]:x[a[0]]!==a[2]; });',
+     '    case "select": case "reject": case "selectattr": case "rejectattr": { const at=f.slice(-4)==="attr", t=at?a[1]:a[0], arg=at?a[2]:a[1], neg=f[0]==="r"; return v.filter(function(x){ const y=at?x[a[0]]:x; const ok=t==null?ansTruthy(y):ansJTest(y,t,arg); return neg?!ok:ok; }); }\n'
+     '    case "min": case "max": { if(!v.length) return ANS_UNDEF; return v.reduce(function(m,x){ return (f==="max"?x>m:x<m)?x:m; }); }\n'
+     '    case "difference": return v.filter(function(x,i){ return !ansHas(a[0],x)&&ansIdx(v,x)===i; }); case "intersect": return v.filter(function(x,i){ return ansHas(a[0],x)&&ansIdx(v,x)===i; });\n'
+     '    case "union": return v.concat(a[0]||[]).filter(function(x,i,all){ return ansIdx(all,x)===i; });'),
+    ('function ansFilter(f,v,a,nm){ const U=v===ANS_UNDEF;',
+     'function ansEq(x,y){ return x===y||(x!=null&&y!=null&&typeof x==="object"&&typeof y==="object"&&JSON.stringify(arSortX(x))===JSON.stringify(arSortX(y))); }\n'
+     'function arSortX(x){ if(Array.isArray(x)) return x.map(arSortX); if(x&&typeof x==="object"){ const o={}; Object.keys(x).sort().forEach(function(k){ o[k]=arSortX(x[k]); }); return o; } return x; }\n'
+     'function ansIdx(l,x){ for(let i=0;i<(l||[]).length;i++){ if(ansEq(l[i],x)) return i; } return -1; }\n'
+     'function ansHas(l,x){ return ansIdx(l,x)>=0; }\n'
+     'function ansJTest(y,t,arg){ switch(t){ case "equalto": case "eq": case "==": case "sameas": return ansEq(y,arg); case "ne": case "!=": return !ansEq(y,arg);\n'
+     '  case "gt": case ">": return y>arg; case "ge": case ">=": return y>=arg; case "lt": case "<": return y<arg; case "le": case "<=": return y<=arg;\n'
+     '  case "in": return Array.isArray(arg)?ansHas(arg,y):typeof arg==="string"?arg.indexOf(y)>=0:!!(arg&&Object.prototype.hasOwnProperty.call(arg,y));\n'
+     '  case "defined": return y!==ANS_UNDEF&&y!==undefined; case "undefined": return y===ANS_UNDEF||y===undefined; case "none": return y==null; case "number": return typeof y==="number"; case "string": return typeof y==="string";\n'
+     '  case "even": return y%2===0; case "odd": return y%2===1; case "divisibleby": return y%arg===0; }\n'
+     '  throw AnsErr("template error: no test named \'"+t+"\'"); }\n'
+     'function ansFilter(f,v,a,nm){ const U=v===ANS_UNDEF;'),
+    #  ansible-vault edit・create：vi で開き、保存すると暗号化して書く（edit は同じパスワードで暗号化し直す）
+    ('  if(sub==="create"||sub==="edit"||sub==="encrypt_string"){ io.err("ERROR! このシミュレーターでは ansible-vault "+sub+" を省略しています（vi で平文のファイルを書いてから ansible-vault encrypt します）"); return 1; }',
+     '  if(sub==="encrypt_string"){ io.err("ERROR! このシミュレーターでは ansible-vault encrypt_string を省略しています（ファイルごと暗号化します）"); return 1; }\n'
+     '  if((sub==="edit"||sub==="create")&&files.length){ const p0=lxNorm(files[0],sh.cwd), t0=lxRead(sh.net,sh.dv,p0), tmp="/root/.ansible/tmp/ansible-local-"+(1000+(h32(p0)%9000))+"a"+hex(h32(p0+"t"),6)+"/tmp"+hex(h32(p0+"f"),8).slice(0,8)+(/\\.ya?ml$/.test(p0)?p0.slice(p0.lastIndexOf(".")):"");\n'
+     '    if(sub==="create"&&t0!=null){ io.err("ERROR! "+files[0]+" exists, please use \'edit\' instead"); return 1; }\n'
+     '    if(sub==="edit"&&t0==null){ io.err("ERROR! [Errno 2] No such file or directory: \'"+files[0]+"\'"); return 1; }\n'
+     '    if(sub==="edit"&&!vaultIs(t0)){ io.err("ERROR! input is not vault encrypted data. "+files[0]+" is not a vault encrypted file for "+files[0]); return 1; }\n'
+     '    return new Promise(function(res){ const fin=function(c){ if(sh.net.onChange) sh.net.onChange(sh.id); res(c); };\n'
+     '      const open=function(pw,text){ lxEdit(sh,tmp,text,function(saved){ if(saved!=null&&(sub==="create"||saved!==text)) lxWrite(sh.net,sh.dv,p0,vaultEnc(saved,pw)); fin(0); }); };\n'
+     '      const getPw=function(fn){ if(pwFile){ const t=lxRead(sh.net,sh.dv,lxNorm(pwFile,sh.cwd)); if(t==null){ sh.print("ERROR! The vault password file "+lxNorm(pwFile,sh.cwd)+" was not found"); fin(1); return; } fn(String(t).split("\\n")[0].trim()); return; }\n'
+     '        if(sub==="create"){ sh.ask("New Vault password: ",function(p1){ sh.ask("Confirm New Vault password: ",function(p2){ if(p1!==p2){ sh.print("ERROR! Passwords do not match"); fin(1); return; } if(!p1){ sh.print("ERROR! A password is required to use Ansible\'s Vault"); fin(1); return; } fn(p1); },true); sh.pend.cancel=function(){ fin(130); }; },true); sh.pend.cancel=function(){ fin(130); }; return; }\n'
+     '        sh.ask("Vault password: ",function(p){ fn(p); },true); sh.pend.cancel=function(){ fin(130); }; };\n'
+     '      getPw(function(pw){ if(sub==="create"){ open(pw,""); return; } const d=vaultDec(t0,pw); if(d==null){ sh.print("ERROR! Decryption failed (no vault secrets were found that could decrypt) on "+files[0]+" for "+files[0]); fin(1); return; } open(pw,d); }); }); }'),
+    #  変数の中の {{ }} は使うときに展開する（タスクの vars: want: "{{ ... }}" など。Ansible の遅延評価）
+    ('lastName=t.v; return Object.prototype.hasOwnProperty.call(V,t.v)?V[t.v]:ANS_UNDEF; }',
+     'lastName=t.v; return Object.prototype.hasOwnProperty.call(V,t.v)?ansLazy(V[t.v],V):ANS_UNDEF; }'),
+    ('function ansFilter(f,v,a,nm){ const U=v===ANS_UNDEF;',
+     'function ansLazy(x,V){ const need=typeof x==="string"?x.indexOf("{{")>=0:(x&&typeof x==="object"&&JSON.stringify(x).indexOf("{{")>=0); if(!need) return x; ansLazy.d=(ansLazy.d||0)+1; try{ return ansLazy.d>20?x:ansT(x,V); } finally{ ansLazy.d--; } }\n'
+     'function ansFilter(f,v,a,nm){ const U=v===ANS_UNDEF;'),
+    #  ios_config の結果に saved のキーはない。banners は送るコマンドがあるときだけ（変わらないときは changed だけ）
+    ('const r={changed:changed,banners:{}}; if(cmds.length){ r.commands=cmds; r.updates=cmds; } if(saved) r.saved=true;', 'const r={changed:changed}; if(cmds.length){ r.banners={}; r.commands=cmds; r.updates=cmds; }'),
+    #  テンプレートを作るときの B.lx では cron を回さない（cron の見回りでシェルが待ちになり、git add・git commit が流れないことがあった：お題 202-2）
+    ('Builder.prototype.lx=function(id,lines){ const s=new LxShell(this.net,id,{remote:true}); s.silent=true; s.noHist=true; lines.forEach(function(l){ s.submit(l); let g=0; while(s.pend&&g++<3) s.submit("y"); }); };',
+     'Builder.prototype.lx=function(id,lines){ const s=new LxShell(this.net,id,{remote:true}); s.silent=true; s.noHist=true; const ct=lxCronTick; lxCronTick=function(){ return []; }; try{ lines.forEach(function(l){ s.submit(l); let g=0; while(s.pend&&g++<3) s.submit("y"); }); } finally{ lxCronTick=ct; } };'),
 ]
 
 ENG_MARK = "/* =====================================================================\n   CCNP Lab — guided labs"

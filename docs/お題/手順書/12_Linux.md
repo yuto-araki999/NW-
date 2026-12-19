@@ -36,7 +36,7 @@ Linux（Rocky Linux 9）は GUI を使わず、コマンドと設定ファイル
 5. **流す（本番の変更の手順）**（お題集の要件）
    - `ansible-inventory --graph` で機器が並ぶ
    - `ansible-playbook backup.yml --ask-vault-pass`（変更の前にバックアップ）
-   - `ansible-playbook baseline.yml --ask-vault-pass --check --diff`（何が変わるかを先に見る。機器は変わらない）
+   - `ansible-playbook baseline.yml --ask-vault-pass --check -v`（何が変わるかを先に見る。-v で送るコマンドが見える。機器は変わらない）
    - `ansible-playbook baseline.yml --ask-vault-pass --limit ＜1 台＞` → 確かめてから全台へ
    - 確認：2 回目に流して PLAY RECAP が全台 changed=0（何度流しても同じ結果になる＝冪等）
 
