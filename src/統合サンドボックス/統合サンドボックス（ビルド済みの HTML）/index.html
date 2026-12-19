@@ -6869,6 +6869,7 @@ PcShell.prototype.submit=function(raw){
       H&&H.dh6?["   DHCPv6 Server...................: "+(H.dh6.stateless?"stateless (other-config)":"stateful (managed-config)")+" "+net.dev(H.dh6.srv).cfg.host+(H.dh6.relay?" via relay "+net.dev(H.dh6.relay).cfg.host:""),"   DNS Servers.....................: "+((H.dns6||[]).join(", ").toLowerCase()||"::")].concat(H.dom6?["   Connection-specific DNS Suffix..: "+H.dom6]:[]):H&&H.flagM&&H.dh6fail?["   DHCPv6 Server...................: (no reply)"]:[],[""])); return;
   }
   if(cmd==="arp"){
+    if(/^-d$/i.test(t[1]||"")){ net.r(this.id).arp={}; this.print([""]); return; }
     const rt=net.r(this.id), ks=Object.keys(rt.arp);
     if(!ks.length){ this.print(["No ARP Entries Found",""]); return; }
     const L=["  Internet Address      Physical Address      Type"];
@@ -21299,10 +21300,11 @@ function tdFilter(txt){ const T=String(txt||"").replace(/\(/g," ( ").replace(/\)
       return function(f){ return dir==="src"?inN(f.src):dir==="dst"?inN(f.dst):(inN(f.src)||inN(f.dst)); }; }
     if(k==="port"){ i++; const n=+T[i++]; return function(f){ const p=f.pkt||{}; if(p.proto!=="tcp"&&p.proto!=="udp") return false; return dir==="src"?p.sport===n:dir==="dst"?p.dport===n:(p.sport===n||p.dport===n); }; }
     if(ip2n(k)!=null){ i++; return function(f){ return f.src===k||f.dst===k; }; }
+    if(k==="arp"){ i++; return function(f){ return !!f.arp; }; }
     if(k==="icmp"||k==="tcp"||k==="udp"){ i++; return function(f){ return (f.pkt||{}).proto===k; }; }
     if(k==="gre"){ i++; return function(f){ return !!f.er||(f.pkt||{}).proto==="gre"; }; }
     if(k==="proto"){ i++; const v=(T[i++]||"").toLowerCase(); return function(f){ const p=f.er?"gre":(f.pkt||{}).proto; return p===v||String(PROTN[p])===v||(v==="\\gre"&&p==="gre"); }; }
-    if(k==="ip"){ i++; if((T[i]||"").toLowerCase()==="proto"){ i++; const v=(T[i++]||"").toLowerCase(); return function(f){ const p=f.er?"gre":(f.pkt||{}).proto; return p===v||String(PROTN[p])===v; }; } return function(){ return true; }; }
+    if(k==="ip"){ i++; if((T[i]||"").toLowerCase()==="proto"){ i++; const v=(T[i++]||"").toLowerCase(); return function(f){ const p=f.er?"gre":(f.pkt||{}).proto; return p===v||String(PROTN[p])===v; }; } return function(f){ return !f.arp; }; }
     if(k==="vlan"){ i++; const v=/^\d+$/.test(T[i]||"")?+T[i++]:null; return function(f){ return f.vlan!=null&&(v==null||f.vlan===v); }; }
     throw new Error("syntax"); };
   const andE=function(){ let e=prim(); while(i<T.length&&(T[i]||"").toLowerCase()==="and"){ i++; const a=e, b=prim(); e=function(f){ return a(f)&&b(f); }; } return e; };
@@ -57436,6 +57438,206 @@ TS_TPL.push.apply(TS_TPL,AZ_TS); TEMPLATES.push.apply(TEMPLATES,AZ_TS);
       toast("配線なしで開きました。お題集の配線表どおりにつなぎます"); return; }
     return o0.apply(this,arguments); };
 })();
+
+/* =====================================================================
+   Sandbox V14 — パケット解析：tcpdump と SPAN のコピーに ARP・DHCP・DNS・TCP（RST と再送）を出す
+   ・ARP：端末（PC・サーバー）が通信を始めるとき、ARP の表（PC の arp -a。arp -d で消える）になければ Request と、持ち主ぜんぶの Reply。
+          持ち主がいなければ Request を 3 回（返事なし）。持ち主が Linux なら、その tcpdump にも出る
+   ・DHCP：DHCP の取り直し（ipconfig /renew など）で Discover → Offer（答えたサーバーぜんぶ）→ Request → ACK。
+          どこからも返事がなければ Discover を 3 回
+   ・DNS：問い合わせ（id+ A? 名前.）と答え（id* 1/0/0 A アドレス・id NXDomain* 0/1/0）。DNS が動いていなければ ICMP port unreachable
+   ・TCP：待ち受けていないポートへの SYN には [R.]（今までは [S.] になっていた）。返事がなければ SYN の再送（1 秒後・3 秒後）
+   書式は tcpdump（print-arp.c・print-bootp.c・print-domain.c・print-tcp.c）に合わせる。保存データには何も足さない（キャプチャは実行中だけ）
+   ===================================================================== */
+(function(){
+  function hmac(d){ return pmac(macOf(d,"Ethernet0")); }
+  function mk(o){ return {src:o.src,dst:o.dst,pkt:o.pkt||null,td:o.td||null,arp:o.arp||null,len:o.len||60,
+    layers:[["Ethernet II",[["宛先 MAC",o.md||"ff:ff:ff:ff:ff:ff"],["送信元 MAC",o.ms||"00:00:00:00:00:00"]]]],role:o.rep?"rep":"req",h:0,info:o.info||"",notes:[],vlan:null,v14:true}; }
+  /* one frame on host h's link: on the host itself (tcpdump) and on SPAN copies of the switch port */
+  function emit(net,h,f,out,t){ const dv=net.dev(h); if(!dv||!isHost(dv.type)||dv.off) return;
+    if(!spanDstOfHost(net,h)) net.capPush(h,Object.assign({},f,{rxd:!out}),t,1);
+    const l=net.linkAt(h,"Ethernet0"); if(!l) return; const far=l.a.d===h?l.b:l.a;
+    let mir=[]; try{ mir=net.spanMirror([Object.assign({},f,{a:out?h:far.d,b:out?far.d:h,l:l.id})])||[]; }catch(e){ mir=[]; }
+    mir.forEach(function(m){ if(m.capTo) net.capPush(m.capTo,Object.assign({},m,{rxd:true}),t,1); }); }
+  function later(ms,fn){ setTimeout(function(){ try{ fn(Date.now()); }catch(e){ if(typeof console!=="undefined") console.error(e); } },ms); }
+  function ipS(x){ return typeof x==="number"?n2ip(x):String(x||""); }
+
+  /* ---------- ARP ---------- */
+  function hostEp(net,h){ const V=net.view||net.recompute(); return V.epBy[h]&&V.epBy[h].Ethernet0; }
+  function owners(net,seg,ip,self){ const V=net.view, out=[], seen={};
+    (V.eps||[]).forEach(function(e){ if(e.seg===seg&&e.ip===ip&&e.up&&e.d!==self){ const m=pmac(macOf(e.d,e.n)); if(!seen[m]){ seen[m]=1; out.push({d:e.d,n:e.n,mac:m}); } } });
+    (V.alias||[]).forEach(function(a){ if(a.seg===seg&&a.ip===ip&&a.up!==false&&a.d!==self){ const m=pmac(a.mac||macOf(a.d,a.n)); if(!seen[m]){ seen[m]=1; out.push({d:a.d,n:a.n,mac:m}); } } });
+    return out; }
+  function arpFor(net,h,dst){ const dv=net.dev(h); if(!dv||!isHost(dv.type)||dv.off||dst==null) return; const me=hostEp(net,h); if(!me||!me.up||me.ip==null) return;
+    let nh=null; if(me.len!=null&&inNet(dst,me.ip,me.len)) nh=dst; else { const g=ip2n(dv.cfg.gw||""); if(g==null) return; nh=g; }
+    if(nh===me.ip) return;
+    /* the host's own ARP table (filled by the first packet, emptied by arp -d): only a miss sends ARP */
+    const rt=net.r(h), t=Date.now(); if(rt.arp&&rt.arp["Ethernet0|"+n2ip(nh)]) return;
+    const mm=hmac(h), spa=n2ip(me.ip), tpa=n2ip(nh);
+    const req=mk({src:spa,dst:tpa,arp:{op:"req",spa:spa,tpa:tpa},ms:mm,md:"ff:ff:ff:ff:ff:ff",len:42});
+    const O=owners(net,me.seg,nh,h);
+    emit(net,h,req,true,t-1);
+    if(!O.length){ later(1000,function(t2){ emit(net,h,req,true,t2); }); later(2000,function(t2){ emit(net,h,req,true,t2); }); return; }
+    O.forEach(function(o,i){ const rep=mk({src:tpa,dst:spa,arp:{op:"rep",spa:tpa,sha:o.mac},ms:o.mac,md:mm,len:42,rep:true});
+      emit(net,h,rep,false,t-0.6+i*0.1);
+      const od=net.dev(o.d); if(od&&isHost(od.type)){ emit(net,o.d,req,false,t-0.9); emit(net,o.d,rep,true,t-0.8+i*0.1); } }); }
+
+  /* ---------- DHCP ---------- */
+  function dhcpCap(net,h,r){ const dv=net.dev(h); if(!dv||!isHost(dv.type)) return; const mm=hmac(h), t=Date.now();
+    const req=function(){ return mk({src:"0.0.0.0",dst:"255.255.255.255",pkt:{proto:"udp",sport:68,dport:67},ms:mm,md:"ff:ff:ff:ff:ff:ff",len:342,
+      td:function(o){ return "IP 0.0.0.0."+tdPort(68,o)+" > 255.255.255.255."+tdPort(67,o)+": BOOTP/DHCP, Request from "+mm+", length 300"; }}); };
+    const rep=function(sip,smac,yip){ return mk({src:sip,dst:yip,pkt:{proto:"udp",sport:67,dport:68},ms:smac,md:mm,len:342,rep:true,
+      td:function(o){ return "IP "+sip+"."+tdPort(67,o)+" > "+yip+"."+tdPort(68,o)+": BOOTP/DHCP, Reply, length 300"; }}); };
+    emit(net,h,req(),true,t-3);
+    if(!r||!r.ok){ later(4000,function(t2){ emit(net,h,req(),true,t2); }); later(8000,function(t2){ emit(net,h,req(),true,t2); }); return; }
+    const A=r.agent, me=hostEp(net,h), seg=me?me.seg:null, offers=[{d:A.d,n:A.n,ip:n2ip(A.ip),yip:ipS(r.offer.ip)}];
+    /* other DHCP servers on the same segment answer the broadcast too (a rogue one shows up here) */
+    try{ const V=net.view; (V.eps||[]).forEach(function(e){ if(e.seg!==seg||!e.up||e.ip==null||(e.d===A.d&&e.n===A.n)||e.d===h) return; const ed=net.dev(e.d); if(!ed||!net.isRouter(ed)) return;
+        const D=ed.cfg.dhcp; if(D&&D.off) return; const l2=net.l2path(h,"Ethernet0",e.d,e.n,seg)||[]; const sn=net.snoopCheck?net.snoopCheck(h,l2,e.d,false,e.n):{ok:true}; if(!sn.ok) return;
+        let o=D?net.dhcpServe(e.d,e.ip,h,false):null;
+        /* a relay agent (ip helper-address) answers with the offer of the server behind it */
+        if(!(o&&o.ip!=null)){ const H=((ed.cfg.ifs[e.n]||{}).helper)||[]; for(let j=0;j<H.length&&!(o&&o.ip!=null);j++){ const hip=ip2n(H[j]); const S=(V.eps||[]).find(function(x){ return x.ip===hip&&x.up; }); const sd=S&&net.dev(S.d);
+            if(sd&&net.isRouter(sd)&&sd.cfg.dhcp&&!sd.cfg.dhcp.off){ const w=net.walk(e.d,{proto:"udp",src:e.ip,dst:hip,sport:67,dport:67},{learn:false}); if(w&&w.ok) o=net.dhcpServe(S.d,e.ip,h,false); } } }
+        if(o&&o.ip!=null) offers.push({d:e.d,n:e.n,ip:n2ip(e.ip),yip:ipS(o.ip)}); }); }catch(e){}
+    offers.forEach(function(x,i){ emit(net,h,rep(x.ip,pmac(macOf(x.d,x.n)),x.yip),false,t-2.5+i*0.1); });
+    emit(net,h,req(),true,t-2); emit(net,h,rep(offers[0].ip,pmac(macOf(A.d,A.n)),offers[0].yip),false,t-1.5); }
+
+  /* ---------- operations remembered for the capture of the next mirrored flow ---------- */
+  function remember(net,op){ const L=net._v14ops||(net._v14ops=[]); L.push(op); if(L.length>30) L.splice(0,L.length-30); }
+  const fl0=Net.prototype.flow; Net.prototype.flow=function(src,dst,dport,learn){ if(learn) try{ arpFor(this,src,dst); }catch(e){}
+    const r=fl0.apply(this,arguments);
+    if(learn&&r&&r.fw) try{ remember(this,{fw:r.fw,kind:"tcp",why:r.ok?"ok":r.why,reason:r.reason,at:r.fw.at,src:src,dport:dport});
+      /* the server got the SYN but its answer cannot leave: it asks for its next hop (wrong gateway and the like) */
+      if(!r.ok&&r.why==="timeout"&&r.fw.ok&&r.fw.end&&r.fw.pkt) arpFor(this,r.fw.end,r.fw.pkt.src); }catch(e){}
+    return r; };
+  const pg0=Net.prototype.ping; Net.prototype.ping=function(src,dst,srcIp,learn){ if(learn) try{ arpFor(this,src,dst); }catch(e){}
+    const r=pg0.apply(this,arguments);
+    if(learn&&r&&!r.ok&&r.fw&&r.fw.ok&&r.fw.end&&r.fw.pkt) try{ arpFor(this,r.fw.end,r.fw.pkt.src); }catch(e){}
+    return r; };
+  const dq0=Net.prototype.dnsQuery; Net.prototype.dnsQuery=function(from,serverIp,name){ try{ arpFor(this,from,serverIp); }catch(e){}
+    const r=dq0.apply(this,arguments);
+    if(r&&r.fw) try{ remember(this,{fw:r.fw,kind:"dns",name:String(r.fqdn||name),ok:!!r.ok,ip:r.ip,why:r.why,id:1+(h32(String(name)+Date.now())%65534)}); }catch(e){}
+    return r; };
+  const dh0=Net.prototype.dhcpRequest; Net.prototype.dhcpRequest=function(h,learn){ const r=dh0.apply(this,arguments); if(learn) try{ dhcpCap(this,h,r); }catch(e){ if(typeof console!=="undefined") console.error(e); } return r; };
+
+  /* ---------- the mirrored frames of a flow: mark them, and resend unanswered SYNs ---------- */
+  const mf0=Net.prototype.mirrorFlow; Net.prototype.mirrorFlow=function(r){ const L=this._v14ops||[]; let ctx=null;
+    if(r&&r.fw) for(let i=L.length-1;i>=0;i--){ if(L[i].fw===r.fw){ ctx=L[i]; break; } }
+    this._v14ctx=ctx; try{ return mf0.apply(this,arguments); } finally{ this._v14ctx=null; } };
+  const cf0=Net.prototype.capFrames; Net.prototype.capFrames=function(frames,mirrors,n){ const ctx=this._v14ctx, self=this;
+    if(ctx){ const mark=function(f){ if(!f) return; if(ctx.kind==="dns") f.dns=ctx; if(ctx.kind==="tcp"&&ctx.why==="refused"&&f.role==="rep") f.rst=true; };
+      (frames||[]).forEach(mark); (mirrors||[]).forEach(mark); }
+    const res=cf0.apply(this,arguments);
+    if(ctx&&ctx.kind==="tcp"&&(ctx.why==="timeout"||ctx.why==="acl")){
+      const list=[]; (frames||[]).forEach(function(f){ if(!f||f.drop||!f.l||f.role!=="req") return; [f.a,f.b].forEach(function(d){ const dv=self.dev(d); if(dv&&isHost(dv.type)&&!dv.off&&!spanDstOfHost(self,d)) list.push([d,Object.assign({},f,{rxd:d===f.b})]); }); });
+      (mirrors||[]).forEach(function(m){ if(m.capTo&&m.role==="req") list.push([m.capTo,Object.assign({},m,{rxd:true})]); });
+      [1000,3000].forEach(function(ms){ later(ms,function(t){ list.forEach(function(x,j){ self.capPush(x[0],x[1],t+j*0.01,1); }); if(ctx.icmp) ctx.icmp(t+0.5); }); }); }
+    if(ctx&&ctx.kind==="tcp") try{ tcpExtra(self,ctx,frames||[]); }catch(e){ if(typeof console!=="undefined") console.error(e); }
+    return res; };
+  /* MACs of a frame turned around (the answer on the same link) */
+  function rev(f,o){ const m=tdMacs(f); return Object.assign(o,{layers:[["Ethernet II",[["宛先 MAC",m.s],["送信元 MAC",m.d]]]]}); }
+  function iosRouter(dv){ return !!dv&&(dv.type==="router"||dv.type==="l3switch")&&!dv.fw&&!dv.aci&&!dv.sdw&&!dv.aws&&!dv.lx&&!dv.nfv&&!!dv.cfg&&!!dv.cfg.ifs; }
+  function tcpExtra(net,ctx,frames){ const syn=frames.filter(function(f){ return f&&f.pkt&&f.pkt.proto==="tcp"&&f.role==="req"&&!f.mirror; }); if(!syn.length) return;
+    const P=syn[0].pkt, cli=ctx.src, cliF=syn.find(function(f){ return f.a===cli; })||syn[0];
+    /* refused, but no answer frames (the server just is not listening): an RST on both ends */
+    if(ctx.why==="refused"&&!frames.some(function(f){ return f&&f.role==="rep"; })){ const end=syn[syn.length-1].b, endF=syn[syn.length-1], now=Date.now();
+      const base={src:syn[0].dst,dst:syn[0].src,pkt:{proto:"tcp",sport:P.dport,dport:P.sport},role:"rep",h:0,len:54,notes:[],vlan:null,rst:true,info:""};
+      const dv=net.dev(end); if(dv&&isHost(dv.type)) emit(net,end,rev(endF,Object.assign({},base)),true,now+2);
+      emit(net,cli,rev(cliF,Object.assign({},base)),false,now+2.02); }
+    /* denied by an access list on an IOS router: ICMP administratively prohibited back to the sender (unless no ip unreachables) */
+    if(ctx.why==="acl"&&ctx.at){ const at=net.dev(ctx.at); if(!iosRouter(at)) return; const cip=ip2n(syn[0].src); const from=net.srcIpFor(ctx.at,cip); if(from==null) return;
+      const ifn=Object.keys(at.cfg.ifs).find(function(n){ return ip2n(at.cfg.ifs[n].ip||"")===from; }); if(ifn&&at.cfg.ifs[ifn].noUnreach) return;
+      const fs=n2ip(from), dst=syn[0].dst;
+      const mkI=function(){ return rev(cliF,{src:fs,dst:syn[0].src,pkt:{proto:"icmp",itype:3},role:"rep",h:0,len:70,notes:[],vlan:null,info:"",
+        td:"IP "+fs+" > "+syn[0].src+": ICMP host "+dst+" unreachable - admin prohibited filter, length 36"}); };
+      ctx.icmp=function(t){ emit(net,cli,mkI(),false,t); }; ctx.icmp(Date.now()+3); } }
+
+  /* ---------- printing ---------- */
+  function dnsQlen(name){ return 12+String(name).replace(/\.$/,"").length+2+4; }
+  const tb0=tdBody; tdBody=function(f,o,seq){
+    if(f.td) return typeof f.td==="function"?f.td(o):f.td;
+    if(f.arp) return "ARP, "+(f.arp.op==="req"?"Request who-has "+f.arp.tpa+" tell "+f.arp.spa+", length 28":"Reply "+f.arp.spa+" is-at "+f.arp.sha+", length 28");
+    const p=f.pkt||{};
+    if(f.rst&&p.proto==="tcp") return "IP "+f.src+"."+tdPort(p.sport,o)+" > "+f.dst+"."+tdPort(p.dport,o)+": Flags [R.], seq 0, ack "+(1001+(h32(f.dst+f.src)%9000))+", win 0, length 0";
+    if(f.dns&&p.proto==="udp"){ const D=f.dns, nm=String(D.name).replace(/\.$/,"")+".", q=dnsQlen(D.name);
+      if(f.role!=="rep") return "IP "+f.src+"."+tdPort(p.sport,o)+" > "+f.dst+"."+tdPort(p.dport,o)+": "+D.id+"+ A? "+nm+" ("+q+")";
+      if(D.ok) return "IP "+f.src+"."+tdPort(p.sport,o)+" > "+f.dst+"."+tdPort(p.dport,o)+": "+D.id+"* 1/0/0 A "+ipS(D.ip)+" ("+(q+16)+")";
+      if(D.why==="nxdomain") return "IP "+f.src+"."+tdPort(p.sport,o)+" > "+f.dst+"."+tdPort(p.dport,o)+": "+D.id+" NXDomain* 0/1/0 ("+(q+50)+")";
+      if(D.why==="refused") return "IP "+f.src+" > "+f.dst+": ICMP "+f.src+" udp port "+tdPort(53,o)+" unreachable, length "+(q+36); }
+    return tb0.apply(this,arguments); };
+  const tl0=tdLine; tdLine=function(L,e,o){ const f=e.f;
+    if(f&&f.arp&&!f.er&&o.e){ const s=tl0.call(this,L,{t:e.t,seq:e.seq,f:Object.assign({},f,{arp:null,td:"X"})},Object.assign({},o,{e:false})), ts=s.split(" ")[0], m=tdMacs(f);
+      return ts+" "+m.s+" > "+m.d+", ethertype ARP (0x0806), length 42: "+tdBody(f,o,e.seq).replace(/^ARP, /,""); }
+    return tl0.apply(this,arguments); };
+})();
+
+/* =====================================================================
+   パケット解析と切り分け：お題 211（キャプチャの取り方と読み方）・お題 212（障害対応 212-1〜212-6）の共通部品
+   アドレスは 10.211.x.0/24：10＝利用者（DHCP、ゲートウェイ HQ-CORE の .1）、100＝サーバー
+   ACC1 の Fa0/8 に解析用の ANA1（tcpdump）。PC1 のポート（Fa0/1）を SPAN で ANA1 に写す
+   ===================================================================== */
+const PA_CFG={
+core:"hostname HQ-CORE\nip routing\nno ip domain lookup\nvlan 10\n name USER\nvlan 100\n name SERVER\n"+
+ "interface GigabitEthernet1/0/1\n description ACC1\n switchport mode trunk\n switchport trunk allowed vlan 10\n"+
+ "interface GigabitEthernet1/0/2\n description WEB1\n switchport mode access\n switchport access vlan 100\n spanning-tree portfast\n"+
+ "interface GigabitEthernet1/0/3\n description DNS1\n switchport mode access\n switchport access vlan 100\n spanning-tree portfast\n"+
+ "interface GigabitEthernet1/0/4\n description DNS2\n switchport mode access\n switchport access vlan 100\n spanning-tree portfast\n"+
+ "interface GigabitEthernet1/0/5\n description ADM-PC\n switchport mode access\n switchport access vlan 100\n spanning-tree portfast\n"+
+ "interface GigabitEthernet1/0/6\n description DHCP1\n switchport mode access\n switchport access vlan 100\n spanning-tree portfast\n"+
+ "interface Vlan10\n ip address 10.211.10.1 255.255.255.0\n ip helper-address 10.211.100.67\n no shutdown\ninterface Vlan100\n ip address 10.211.100.1 255.255.255.0\n no shutdown\n"+
+ "",
+dhcp:"hostname DHCP1\nno ip domain lookup\ninterface GigabitEthernet0/0\n description HQ-CORE\n ip address 10.211.100.67 255.255.255.0\n no shutdown\nip route 0.0.0.0 0.0.0.0 10.211.100.1\n"+
+ "ip dhcp excluded-address 10.211.10.1 10.211.10.10\nip dhcp pool USER\n network 10.211.10.0 255.255.255.0\n default-router 10.211.10.1\n dns-server 10.211.100.53\n domain-name minato.local\n",
+acc:"hostname ACC1\nno ip domain lookup\nvlan 10\n name USER\n"+
+ "interface GigabitEthernet0/1\n description HQ-CORE\n switchport mode trunk\n switchport trunk allowed vlan 10\n"+
+ "interface range FastEthernet0/1 - 4\n switchport mode access\n switchport access vlan 10\n spanning-tree portfast\n"+
+ "interface FastEthernet0/8\n description ANA1 (SPAN)\n",
+span:"monitor session 1 source interface FastEthernet0/1 both\nmonitor session 1 destination interface FastEthernet0/8\n"};
+function tsBase_pa(B,o){ const N=B.net; o=o||{};
+  B.dev("l3switch","core","HQ-CORE",560,300); B.dev("switch","acc","ACC1",260,300);
+  B.dev("pc","pc1","PC1",80,200); B.dev("pc","pc2","PC2",80,380); B.linux("ana1","ANA1",260,520,null,null,null);
+  B.linux("web1","WEB1",860,160,"10.211.100.80","255.255.255.0","10.211.100.1");
+  B.dev("server","dns1","DNS1",880,300); B.dev("server","dns2","DNS2",880,440); B.dev("pc","adm","ADM-PC",660,540); B.dev("router","dhcp","DHCP1",560,80);
+  B.link("acc","GigabitEthernet0/1","core","GigabitEthernet1/0/1"); B.link("acc","FastEthernet0/1","pc1","Ethernet0"); B.link("acc","FastEthernet0/2","pc2","Ethernet0");
+  B.link("acc","FastEthernet0/8","ana1","Ethernet0"); B.link("core","GigabitEthernet1/0/2","web1","Ethernet0"); B.link("core","GigabitEthernet1/0/3","dns1","Ethernet0");
+  B.link("core","GigabitEthernet1/0/4","dns2","Ethernet0"); B.link("core","GigabitEthernet1/0/5","adm","Ethernet0"); B.link("core","GigabitEthernet1/0/6","dhcp","GigabitEthernet0/0");
+  if(o.bare){ N.recompute(); return; }
+  B.pc("dns1","10.211.100.53","255.255.255.0","10.211.100.1"); B.pc("dns2","10.211.100.54","255.255.255.0","10.211.100.1");
+  B.dnsSrv("dns1",[{name:"www.minato.local",ip:"10.211.100.80"},{name:"web1.minato.local",ip:"10.211.100.80"}]);
+  B.dnsSrv("dns2",[{name:"www.minato.local",ip:"10.211.100.80"},{name:"web1.minato.local",ip:"10.211.100.80"}]);
+  B.pc("adm","10.211.100.10","255.255.255.0","10.211.100.1"); N.dev("adm").cfg.dns="10.211.100.53";
+  B.conf("core",PA_CFG.core+(o.core||"")); B.conf("dhcp",PA_CFG.dhcp+(o.dhcp||"")); B.conf("acc",PA_CFG.acc+(o.span===false?"":PA_CFG.span)+(o.acc||""));
+  N.recompute();
+  B.lxPkgs("ana1",["tcpdump"]); B.lxPkgs("web1",["httpd","tcpdump"]);
+  B.lx("web1",["systemctl enable --now httpd","firewall-cmd --add-service=http --permanent","firewall-cmd --reload"].concat(o.web1||[]));
+  ["pc1","pc2"].forEach(function(id){ N.dev(id).cfg.dhcp={on:true}; });
+  N.recompute(); (o.before||[]).forEach(function(id){ N.dhcpRenew(id); });
+  if(o.pre) o.pre(B); N.recompute(); ["pc1","pc2"].filter(function(id){ return (o.before||[]).indexOf(id)<0; }).forEach(function(id){ N.dhcpRenew(id); }); N.recompute(); }
+const PA_PRN=function(B){ B.dev("pc","prn","PRN1",80,560); B.link("acc","FastEthernet0/3","prn","Ethernet0"); B.pc("prn","10.211.10.1","255.255.255.0","10.211.10.254"); };
+const PA_ROGUE=function(B){ B.dev("router","rogue","ROGUE",220,600); B.link("acc","FastEthernet0/4","rogue","GigabitEthernet0/0");
+  B.conf("rogue","hostname ROGUE\ninterface GigabitEthernet0/0\n ip address 192.168.1.1 255.255.255.0\n no shutdown\nip dhcp pool LAN\n network 192.168.1.0 255.255.255.0\n default-router 192.168.1.1\n dns-server 192.168.1.1\n"); };
+const PA_ACL="ip access-list extended ACL-TO-SERVER\n 10 permit icmp any any\n 20 permit udp any host 10.211.100.53 eq domain\n 30 permit udp any host 10.211.100.54 eq domain\n 40 permit tcp 10.211.100.0 0.0.0.255 any\n 100 deny ip any any\ninterface Vlan100\n ip access-group ACL-TO-SERVER out\n";
+const PA_TS=[
+["1","新しい複合機をつないだ朝から、1 階の PC1 がサーバーに届かない","1 階の PC1 から、WEB1（10.211.100.80）にも DNS1 にも ping が通らない。昨日の夕方まではつながっていた。作業記録：昨日の夕方、ACC1 の Fa0/3 に新しい複合機（PRN1）をつないで、アドレスを手で入れた。",
+ function(B){ tsBase_pa(B,{pre:PA_PRN}); },["PC1 → WEB1 に ping が通らない","","ANA1 で tcpdump -nn -e","→ PC1 で arp -d と ping","→ ARP の Reply はいくつ？"]],
+["2","PC1 を再起動したら、どこにもつながらない","1 階の PC1 を再起動したら、社内のサーバーにもつながらなくなった。ipconfig を見ると 192.168.1.2 になっている。2 階の PC2 は問題ない。作業記録：きのう、来客用に持ち込まれた無線ルーター（ROGUE）を、空いていた ACC1 の Fa0/4 につないだらしい。",
+ function(B){ tsBase_pa(B,{pre:PA_ROGUE,before:["pc2"]}); },["PC1 のアドレスが 192.168.1.2","","ANA1 で tcpdump -nn port 67 or port 68","→ PC1 で ipconfig /renew","→ Offer はどこから？"]],
+["3","PC から www.minato.local が開けない","PC1・PC2 から www.minato.local に ping が通らず、Web も開けない。サーバー室の ADM-PC からは開ける。WEB1（10.211.100.80）にアドレスで ping すると通る。作業記録：先週、DNS を 2 台にした（DNS2 を追加し、DHCP で配る DNS を DNS2 に変えた）。",
+ function(B){ tsBase_pa(B,{dhcp:"ip dhcp pool USER\n no dns-server 10.211.100.53\n dns-server 10.211.100.54\n",pre:function(B){ B.dnsSrv("dns2",[{name:"www.minato.local",ip:"10.211.100.81"},{name:"web1.minato.local",ip:"10.211.100.81"}]); }}); },["PC から www.minato.local が開けない","（アドレスなら通る）","","ANA1 で tcpdump -nn port 53","→ PC1 で ping www.minato.local","→ 誰が、何と答えている？"]],
+["4","夜間に WEB1 を再起動してから、Web が開けない","利用者の PC から http://10.211.100.80 を開くと、すぐにエラーになる（curl: (7) … Couldn't connect to server）。ping は通る。作業記録：昨夜、パッチを当てるために WEB1 を再起動した。",
+ function(B){ tsBase_pa(B,{web1:["systemctl disable --now httpd"]}); },["Web がすぐにエラーになる","（ping は通る）","","ANA1 と WEB1 で tcpdump -nn port 80","→ PC1 で curl","→ 返ってくるのは何？"]],
+["5","WEB1 の設定を変えてから、利用者の PC から見えない","利用者の PC1・PC2 から WEB1 に ping も Web も通らない（Request timed out）。同じサーバーのセグメントの ADM-PC からは WEB1 に届く。作業記録：きのう、WEB1 のネットワークの設定を見直した。",
+ function(B){ tsBase_pa(B,{web1:["nmcli connection modify eth0 ipv4.gateway 10.211.100.254","nmcli connection up eth0"]}); },["PC から WEB1 に届かない","（ADM-PC からは届く）","","WEB1 で tcpdump -nn","→ PC1 から ping・curl","→ WEB1 は返事を出している？"]],
+["6","HQ-CORE に ACL を入れたら、Web だけ開けない","セキュリティ強化で、HQ-CORE のサーバー VLAN に ACL を入れた。そのあと利用者の PC から Web（http://10.211.100.80）が開けない。ping と名前解決はできる。",
+ function(B){ tsBase_pa(B,{core:PA_ACL}); },["Web だけ開けない","（ping と DNS はできる）","","ANA1 と WEB1 で tcpdump -nn","→ PC1 で curl","→ 返事は誰から、何が？"]]];
+const PA_TPL=[{id:"odai211",name:"お題 211 キャプチャで通信を読む（SPAN だけ未設定）",tag:"お題",
+  desc:"お題 211 の構成（HQ-CORE・ACC1・DHCP1・WEB1・DNS1・DNS2・PC1・PC2・ADM-PC・解析用の ANA1）を、SPAN 以外すべて設定した状態です。ACC1 に SPAN を入れて ANA1 で tcpdump を動かし、PC1 の DHCP・ARP・DNS・TCP を読みます。",saved:true,
+  build:function(B){ tsBase_pa(B,{span:false}); },
+  notes:odaiNote(-330,40,["お題 211 キャプチャで通信を読む","","① ACC1：monitor session 1","   source Fa0/1 both → destination Fa0/8","② ANA1：tcpdump -nn -e（動かしたまま）","③ PC1：ipconfig /renew・ping・nslookup・curl","④ WEB1：tcpdump -nn port 80 と見比べる","⑤ フィルター：arp・port 53・host・-w / -r"])}];
+PA_TS.forEach(function(x){ const no="212-"+x[0];
+  PA_TPL.push({id:"ts212_"+x[0],name:"お題 "+no+" "+x[1]+"（障害あり）",tag:"障害対応",desc:"お題集のお題 "+no+"。"+x[2]+"［お題 211（キャプチャで通信を読む）の完成形に、この申告の原因となる障害を入れてあります］",
+    saved:true,tsNo:no,tsTicket:x[2],tsLive:[],build:function(B){ x[3](B); B.net.recompute(); },notes:odaiNote(-330,40,["お題 "+no+" "+x[1],"障害対応：お題集の「お題 "+no+"」",""].concat(x[4]))}); });
+TS_TPL.push.apply(TS_TPL,PA_TPL.filter(function(T){ return /^ts/.test(T.id); })); TEMPLATES.push.apply(TEMPLATES,PA_TPL);
 
 /* ---------------- boot ---------------- */
 function boot(snap){
