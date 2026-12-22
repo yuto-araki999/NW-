@@ -72,6 +72,24 @@ const JP1_IM_CONF = S("JP1/IM3 - Manager 構築ガイド（英語版）", "https
 const JP1_IM_ADMIN = S("JP1/IM3 - Manager 運用ガイド（英語版）", "https://itpfdoc.hitachi.co.jp/manuals/3021/30213L0440e/INDEX.HTM", "V13（3021-3-L04-40(E)）");
 const JP1_AJS_MAN = S("JP1/AJS3 関連マニュアルの一覧（英語版）", "https://itpfdoc.hitachi.co.jp/manuals/3021/30213L4100e/AJSZ0087.HTM", "V13");
 
+// ── Windows Server 編（2026-12-22 に確認） ──────────────────────────────
+const W = (t, url, v) => ({ t, url, v, d: "2026-12-22" });
+const WS25_LIFE = W("Windows Server 2025 のライフサイクル", "https://learn.microsoft.com/lifecycle/products/windows-server-2025", "Windows Server 2025");
+const WS25_NEW = W("Windows Server 2025 の新機能", "https://learn.microsoft.com/windows-server/get-started/whats-new-windows-server-2025", "Windows Server 2025");
+const WS25_REMOVED = W("Windows Server 2025 で削除・非推奨になった機能", "https://learn.microsoft.com/windows-server/get-started/removed-deprecated-features-windows-server-2025", "Windows Server 2025");
+const AD_FL = W("Active Directory の機能レベル", "https://learn.microsoft.com/windows-server/identity/ad-ds/active-directory-functional-levels", "Windows Server 2016〜2025");
+const AD_FOREST_NAME = W("フォレスト ルート ドメインの選び方（ドメイン名の決め方）", "https://learn.microsoft.com/windows-server/identity/ad-ds/plan/selecting-the-forest-root-domain", "Windows Server");
+const GP_PROC = W("グループ ポリシーの処理（適用の順番と更新の間隔）", "https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/manage/group-policy/group-policy-processing", "Windows Server 2025");
+const MS16_072 = W("MS16-072：グループ ポリシーのセキュリティ更新（読み取りの許可）", "https://support.microsoft.com/help/3163622", "2016 年 6 月の更新");
+const AD_PORTS = W("AD のドメインと信頼のためのファイアウォールの構成（ポート）", "https://learn.microsoft.com/en-us/troubleshoot/windows-server/identity/config-firewall-for-ad-domains-and-trusts", "Windows Server");
+const LAPS = W("Windows LAPS の概要", "https://learn.microsoft.com/windows-server/identity/laps/laps-overview", "Windows Server 2019 以降");
+const SMB_SIGN = W("SMB 署名の概要（既定で必須になる版）", "https://learn.microsoft.com/windows-server/storage/file-server/smb-signing", "Windows 11 24H2 など");
+const NTLM_OFF = W("NTLM を既定で無効にする計画（Windows IT Pro Blog）", "https://techcommunity.microsoft.com/blog/windows-itpro-blog/advancing-windows-security-disabling-ntlm-by-default/4489526", "次の大きな版から");
+const WSUS_DEP = W("WSUS の非推奨のお知らせ（Windows IT Pro Blog）", "https://techcommunity.microsoft.com/blog/windows-itpro-blog/windows-server-update-services-wsus-deprecation/4250436", "2024 年 9 月");
+const CLOUD_SYNC = W("Entra Connect Sync から Cloud Sync への移行の判断ガイド", "https://learn.microsoft.com/entra/identity/hybrid/cloud-sync/connect-to-cloud-sync-decision-guide", "2026 年");
+const TIER = W("Active Directory のティア モデル", "https://learn.microsoft.com/windows-server/identity/ad-ds/tier-model", "Windows Server");
+const EAM = W("エンタープライズ アクセス モデル（特権アクセス）", "https://learn.microsoft.com/security/compass/privileged-access-access-model", "Microsoft セキュリティ");
+
 module.exports = {
   // サーバー編
   p1: [RHEL_LIFE, ROCKY94, WINSRV, REDFISH, RHEL9_NET, HTTPD, POSTGRES],
@@ -91,4 +109,9 @@ module.exports = {
   j2: [JP1_TOP, JP1_BASE_UG, JP1_AJS_MAN, JP1_IM_DESIGN, JP1_IM_ADMIN, JP1_IM3_CAT, JP1_PRESS],
   j3: [JP1_BASE_PORT, JP1_BASE_FW, JP1_IM_PORT, JP1_IM_DESIGN, JP1_CLOUD, JP1_TOP],
   j4: [JP1_BASE_UG, JP1_IM_CONF, JP1_IM_ADMIN, JP1_AJS_MAN, JP1_BASE_PORT, JP1_IM_PORT],
+  // Windows Server 編
+  w1: [WS25_LIFE, WS25_NEW, WINSRV, WS25_REMOVED, NTLM_OFF, SMB_SIGN, WSUS_DEP, LAPS, CLOUD_SYNC],
+  w2: [AD_FL, AD_FOREST_NAME, AD_PORTS, GP_PROC, MS16_072, LAPS, WS25_NEW, WINSRV],
+  w3: [GP_PROC, MS16_072, LAPS, TIER, EAM, WSUS_DEP, SMB_SIGN, NTLM_OFF, CLOUD_SYNC, AD_PORTS],
+  w4: [AD_FOREST_NAME, AD_FL, GP_PROC, LAPS, AD_PORTS, WS25_LIFE, WINSRV],
 };

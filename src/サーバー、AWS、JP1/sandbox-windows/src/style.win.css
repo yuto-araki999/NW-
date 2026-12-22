@@ -1,0 +1,77 @@
+/* ---- Windows Server サンドボックス ----
+   VOICE: サーバー室の作業台。左に作業指示書、右に PowerShell と管理ツールと社員の PC。
+   COLOUR: 白とグラファイトに Windows の青。ターミナルは Windows PowerShell の紺。 */
+:root{--acc:light-dark(#0067c0,#60cdff);--acc-ink:light-dark(#ffffff,#00213b);--ng:light-dark(#b42318,#fca5a5);--ng-bg:light-dark(#fdecea,#3a1717);--warn:light-dark(#92400e,#fcd34d);--warn-bg:light-dark(#fef6e4,#33280f)}
+.mps{grid-template-columns:repeat(8,minmax(0,1fr))!important}.mp{font-size:12.5px!important}
+.wsbar{display:flex;align-items:flex-end;gap:8px;border-bottom:1px solid var(--line);flex:none;flex-wrap:wrap}
+.wsbar .wstabs{border-bottom:0;flex:1 1 auto;min-width:0}
+.timebar{display:flex;gap:6px;align-items:center;padding:6px 12px;flex-wrap:wrap}
+.timebar .clock{font:700 13px var(--mono);color:var(--ink);padding:0 4px}.timebar .chk.auto{margin:0;font-size:13px;min-height:34px}
+.pane.lab{padding:0}
+/* PowerShell のターミナル */
+.term.ps{--term:#012456;--term-ink:#eeedf0;background:#012456}
+.term.ps .tout .out{color:#eeedf0}.term.ps .tout .cmd{color:#ffffff}.term.ps .tout .err{color:#ff8a80}.term.ps .tout .warn{color:#ffe27a}.term.ps .tout .sys{color:#7fd4ff}
+.term.ps .tin label{color:#eeedf0}.term.ps .tin input{caret-color:#ffe27a}.term.ps .tbar .btn,.term.ps .tin .run,.term.ps .tkeys button{background:#0b3270;border-color:#2b4f8f;color:#eeedf0}
+.term.ps .mchip{background:#0b3270;border-color:#2b4f8f;color:#eeedf0}.term.ps .mchip.cur{border-color:#ffe27a;color:#ffe27a}.term.ps .mchip small{color:#9fb6dc}
+.tempty{padding:30px 16px;color:#cfdcf2;text-align:center;line-height:1.9}
+/* 管理ツール */
+.mmc{display:flex;flex-direction:column;min-height:100%}
+.mmcbar{display:flex;gap:10px;align-items:center;padding:8px 14px;background:light-dark(#e8eef7,#1b2433);border-bottom:1px solid var(--line);font-size:13px;flex-wrap:wrap}.mmcbar .sp{flex:1}
+.mmc>.ptabs{margin:10px 14px 0}
+.mmcb{padding:12px clamp(10px,2vw,18px) 18px}.mmc-empty{padding:16px clamp(10px,2vw,20px)}.mmc-empty h2{font-size:19px;margin:0 0 10px}
+.mmcw{display:grid;grid-template-columns:minmax(190px,270px) minmax(0,1fr);border:1px solid var(--line);border-radius:10px;overflow:hidden;min-height:430px;background:var(--bg)}
+.atree{list-style:none;margin:0;padding:8px 6px;border-right:1px solid var(--line);background:var(--card);overflow:auto}
+.tu{display:flex;gap:6px;align-items:center;width:100%;border:0;background:none;text-align:left;padding:6px 8px;border-radius:6px;cursor:pointer;font-size:13.5px;color:var(--ink);min-height:34px}
+.tu:hover{background:var(--card2)}.tu.cur{background:var(--card2);font-weight:700;box-shadow:inset 3px 0 0 var(--acc)}.tu.lk{font-size:12.5px;color:var(--mute);min-height:30px}.tl{font-size:12px;padding:8px 8px 2px}
+.amain{padding:12px 14px;min-width:0}.amain h3{font-size:16px;margin:0 0 8px;display:flex;flex-wrap:wrap;gap:8px;align-items:baseline}.amain h3 small{font:400 11.5px var(--mono)}.amain h4{font-size:14px;margin:12px 0 6px}.amain h5{font-size:13px;margin:10px 0 4px;color:var(--mute)}
+.aops{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px;align-items:center}
+.tt tr.sel td{background:var(--card2)}.props{margin-top:12px}
+.pill.ng{background:var(--ng-bg);color:var(--ng)}.pill.mute{color:var(--mute)}
+.btn.danger{border-color:var(--ng);color:var(--ng)}
+.pslog{margin:0 14px 18px;font-size:13px}.pslog>summary{cursor:pointer;min-height:34px;font-weight:600}.pslog code{font:12px var(--mono);word-break:break-all}.pslog li.ng code{color:var(--ng)}.pslog ul{margin:6px 0;padding-left:18px}.pslog li{padding:2px 0}
+.rep h5{font-size:12.5px;color:var(--mute);margin:12px 0 4px}.rep p{display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap;margin:2px 0;padding:5px 8px;background:var(--card);border-radius:6px;font-size:13.5px}.rep p b{font-weight:600}
+.gped{border:1px solid var(--line);border-radius:10px;overflow:hidden;padding-bottom:10px}.gped>h4{margin:14px 14px 6px;font-size:14.5px}.gped>p,.gped>.note{margin:8px 14px}
+.gpg{margin:6px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card)}.gpg>summary{cursor:pointer;padding:8px 10px;font-size:13px;font-weight:600;min-height:38px}
+.gps{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:7px 10px;border-top:1px solid var(--line);font-size:13.5px}
+.gps select,.gps input{font-size:14px;min-height:36px;border:1px solid var(--line);border-radius:6px;padding:2px 6px;background:var(--bg);color:var(--ink)}.gps .inl{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap}.gps input{width:170px}.gps small{color:var(--mute)}
+.gpg .card,.gpg .scroll{margin:8px 10px}
+/* クライアント PC */
+.pcwrap{display:flex;flex-direction:column;min-height:100%}
+.pcwrap>.tbar{background:var(--card);border-bottom:1px solid var(--line)}
+.pcwrap .mchip{background:var(--bg);color:var(--ink);border:1px solid var(--line)}.pcwrap .mchip.cur{border-color:var(--acc);color:var(--acc)}.pcwrap .mchip small{color:var(--mute)}
+.pcst{display:flex;gap:4px 16px;flex-wrap:wrap;padding:6px 14px;font-size:12.5px;color:var(--mute);border-bottom:1px solid var(--line)}
+.pcscr{position:relative;padding:14px clamp(8px,2vw,16px)}
+.lock{min-height:430px;border-radius:12px;background:linear-gradient(160deg,#0b2a4a,#0e4f7a 55%,#1b6c8f);color:#fff;padding:22px 14px;display:flex;flex-direction:column;align-items:center;gap:4px}
+.lock.off{background:#14181d;justify-content:center;gap:12px}
+.lk-time{font:300 56px/1.1 "IBM Plex Sans JP",sans-serif}.lk-date{font-size:16px;margin-bottom:12px}
+.signin{background:rgba(255,255,255,.14);border-radius:12px;padding:14px 16px;width:min(380px,100%)}.signin .fld{color:#e6eefc}.signin .fld input{background:rgba(0,0,0,.25);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:6px;min-height:40px;padding:4px 10px;font-size:15px}
+.signin .muted{color:#d5e4f7;font-size:12.5px}.signin .note{font-size:13px}.avatar{font-size:42px;text-align:center}
+.desk{border-radius:12px;min-height:430px;background:light-dark(linear-gradient(160deg,#dbe7f5,#b9cfe7),linear-gradient(160deg,#18283b,#1d3550));display:flex;flex-direction:column;overflow:hidden}
+.desk.corp{background:linear-gradient(160deg,#0f3d2e,#1f6f50)}.desk.corp .wall{color:#e7fff4}
+.wall{padding:8px 14px;font-size:12.5px;color:var(--mute)}
+.apps{display:flex;flex-wrap:wrap;gap:6px;padding:4px 14px 12px}
+.desk .win{margin:0 14px 12px}
+.win{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--bg)}
+.winh{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 12px;background:light-dark(#1f2a44,#222c44);color:#e8edf7;font-size:13px}
+.winb{padding:12px 14px}
+.taskbar{margin-top:auto;display:flex;gap:10px;align-items:center;padding:8px 14px;background:rgba(16,22,30,.88);color:#fff;font-size:13px}.taskbar .sp{flex:1}
+.addr{display:flex;gap:6px;align-items:center;margin-bottom:10px;flex-wrap:wrap}.addr input{flex:1;min-width:180px;min-height:38px;font:14px var(--mono);border:1px solid var(--line);border-radius:6px;padding:4px 8px;background:var(--bg);color:var(--ink)}
+.drv{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+.dv{display:flex;flex-direction:column;align-items:flex-start;gap:2px;border:1px solid var(--line);border-radius:8px;background:var(--card);padding:10px;cursor:pointer;text-align:left;color:var(--ink);min-height:64px}.dv:hover{border-color:var(--acc)}.dv span{font-size:22px}.dv small{font:11px var(--mono);color:var(--mute)}
+.org{color:var(--warn);font-size:13px}
+.dlg{position:absolute;z-index:3;left:50%;top:36px;transform:translateX(-50%);width:min(470px,92%);background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 14px 40px rgba(0,0,0,.35);padding:12px 16px}.dlg p{margin:6px 0;font-size:14px}.dlgh{font-weight:700}
+.acct{margin:0 14px 18px;font-size:13px}.acct>summary{cursor:pointer;min-height:38px;font-weight:600;display:flex;align-items:center}
+/* 構成図 */
+.diag{padding:14px clamp(10px,2vw,20px) 30px}.diag h2{font-size:18px;margin:0 0 8px}.diag h3{font-size:15px;margin:0 0 8px}
+.dsvg{width:100%;min-width:760px;height:auto;display:block;margin-bottom:12px}
+.dsvg.win text{text-anchor:start}
+.dsvg .band{fill:light-dark(#f2f6fb,#141c26);stroke:var(--line)}.dsvg .band.v20{fill:light-dark(#f3f8f2,#131d17)}
+.dsvg .bl{font:600 12px "IBM Plex Sans JP",sans-serif;fill:var(--mute)}
+.dsvg g>rect{fill:var(--bg);stroke:var(--ink);stroke-width:1.4}.dsvg g.nw>rect{stroke:var(--acc);stroke-width:2}.dsvg g.inf>rect{fill:var(--card2);stroke:var(--mute)}.dsvg g.off>rect{stroke-dasharray:4 3;opacity:.6}
+.dsvg .t1{font:700 14px var(--mono);fill:var(--ink)}.dsvg .t2{font:11.5px "IBM Plex Sans JP",sans-serif;fill:var(--mute)}.dsvg .t2.bad{fill:var(--ng);font-weight:700}.dsvg .t2.ok{fill:var(--ok);font-weight:700}
+.dsvg .ln{stroke:var(--mute);stroke-width:1.6}.dsvg .ln.dim{stroke-dasharray:3 3}.dsvg .rok{stroke:var(--ok);stroke-width:4}.dsvg .rng{stroke:var(--ng);stroke-width:4;stroke-dasharray:5 4}
+.dsvg g.ch rect{stroke:none;fill:var(--card2)}.dsvg g.ch text{font:600 10.5px "IBM Plex Sans JP",sans-serif;fill:var(--mute)}.dsvg g.ch.on rect{fill:var(--ok-bg)}.dsvg g.ch.on text{fill:var(--ok)}.dsvg g.ch.warn rect{fill:var(--warn-bg)}.dsvg g.ch.warn text{fill:var(--warn)}.dsvg g.ch.ng rect{fill:var(--ng-bg)}.dsvg g.ch.ng text{fill:var(--ng)}
+.adt,.adt ul{list-style:none;margin:0;padding-left:18px}.adt{padding-left:0}.adt li{padding:3px 0;font-size:14px}.ou{font-weight:600}
+.gl{display:inline-block;font-size:12px;padding:1px 8px;border-radius:999px;background:var(--card2);margin:1px 3px}.gl.enf{background:var(--warn-bg);color:var(--warn)}.gl.blk{background:var(--ng-bg);color:var(--ng)}.gl.dis{opacity:.55;text-decoration:line-through}
+@media (max-width:860px){.mmcw{grid-template-columns:1fr}.atree{border-right:0;border-bottom:1px solid var(--line);max-height:230px}.lk-time{font-size:44px}}
+@media (max-width:600px){.amain{padding:10px}.gps{flex-direction:column;align-items:stretch}.gps input{width:100%}.mmcb{padding:10px 8px}.pcscr{padding:10px 6px}}

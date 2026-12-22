@@ -1,11 +1,11 @@
-# サーバー・AWS・JP1 学習教材のコード一式
+# サーバー・AWS・JP1・Windows Server 学習教材のコード一式
 
 この会話で作った成果物を作り直すためのコードです。
 
 | 作るもの | フォルダー | 使う言語 | 出力先 |
 |---|---|---|---|
-| 構築サンドボックス（3 つ） | `sandbox-server/`・`sandbox-aws/`・`sandbox-jp1/` | JavaScript（Node.js でビルド） | 各フォルダーの `index.html` |
-| 解説資料（PowerPoint 14 本） | `decks/` | JavaScript（pptxgenjs） | `out/` |
+| 構築サンドボックス（4 つ） | `sandbox-server/`・`sandbox-aws/`・`sandbox-jp1/`・`sandbox-windows/` | JavaScript（Node.js でビルド） | 各フォルダーの `index.html` |
+| 解説資料（PowerPoint 18 本） | `decks/` | JavaScript（pptxgenjs） | `out/` |
 | 構築手順書・パラメータシート（Excel 6 ファイル） | `excel/` | Python（openpyxl） | `out/` |
 
 ここにあるコードから作り直すと、お渡しした成果物と同じ内容になることを確かめています。
@@ -41,8 +41,8 @@ Windows では `python3` を `python` に読み替えてください。
 
 ```bash
 npm run build           # 全部
-npm run build:sandbox   # サンドボックス 3 つ → sandbox-*/index.html
-npm run build:decks     # 資料 14 本 → out/
+npm run build:sandbox   # サンドボックス 4 つ → sandbox-*/index.html
+npm run build:decks     # 資料 18 本 → out/
 npm run build:excel     # Excel 6 ファイル → out/
 ```
 
@@ -67,6 +67,7 @@ node decks/build.js p1 p2 p3     # 作りたい資料の ID を並べる
 | v1〜v3 | 仮想サーバー①〜③ |
 | a1〜a4 | AWS①〜④ |
 | j1〜j4 | JP1①〜④ |
+| w1〜w4 | Windows Server①〜④（AD・ドメイン・OU・グループ ポリシー） |
 
 出力先は `out/` です。変えるときは環境変数 `OUT_DIR` を指定します。
 
@@ -100,7 +101,9 @@ python3 excel/gen.py srv    # サーバー編
 ### 3-1. サンドボックスのテスト（Node.js、ブラウザ不要）
 
 ```bash
-npm test                              # 3 つのサンドボックスの全ミッションを、解答例で最後まで解けるか
+npm test                              # 4 つのサンドボックスの全ミッションを、解答例で最後まで解けるか
+cd sandbox-windows && node test/core.js each   # Windows Server 編：ミッションを 1 つずつ、最初の状態から解けるか
+echo '[["DC01","hostname"]]' | node sandbox-windows/test/try.js   # 好きなコマンドを流して出力を見る（開発用）
 cd sandbox-jp1 && node test/edge.js   # そのほかのテスト（各フォルダーで実行）
 ```
 
@@ -153,6 +156,13 @@ python3 test/ui1.py                      # 画面を操作して確かめ、test
 │                       06-lab、07-base（JP1/Base）、08-ajs（AJS3）、09-im（IM3）、10-pfm（PFM）、
 │                       11-nnmi（NNMi）、12-gui-pc（運用 PC と View）、13-missions、
 │                       14-gui-web（ブラウザの画面）、15-app
+├─ sandbox-windows/     Windows Server 構築サンドボックス（AD・DNS・DHCP・OU・GPO・ファイル サーバー）
+│   └─ js/              01-core（ラボの定義）、02-state（サーバー・PC・AD・DNS・DHCP・時間）、
+│                       03-gpo（グループ ポリシーの適用の順番・サインイン・共有・LAPS）、
+│                       04-ps（PowerShell の字句・パラメーター・パイプライン・表示・エラー）、
+│                       05-cmd-sys・06-cmd-ad・07-cmd-gp（コマンド）、08-missions、
+│                       09-gui-tools（AD ユーザーとコンピューター・GPMC・DNS・DHCP の画面）、
+│                       10-gui-pc（社員の PC の画面と構成図）、11-app
 ├─ decks/               解説資料（PowerPoint）
 │   ├─ build.js         資料の ID → ファイル名・タイトルの対応と、作成の入口
 │   ├─ lib.js           共通のスライド部品（表紙・章扉・カード・表・図・コード・確認問題・出典など）
@@ -162,7 +172,8 @@ python3 test/ui1.py                      # 画面を操作して確かめ、test
 │   ├─ common.js        サーバー編の共通スライド（シリーズの一覧など）
 │   ├─ aws-common.js・aws-draw.js   AWS 編の共通スライドと構成図の部品
 │   ├─ jp1-common.js・jp1-draw.js   JP1 編の共通スライドと構成図の部品
-│   ├─ p1〜p3.js・v1〜v3.js・a1〜a4.js・j1〜j4.js   各資料の中身
+│   ├─ win-common.js・win-draw.js   Windows Server 編の共通スライドと構成図の部品
+│   ├─ p1〜p3.js・v1〜v3.js・a1〜a4.js・j1〜j4.js・w1〜w4.js   各資料の中身
 │   ├─ test.js          部品の見本を作る確認用
 │   ├─ render.sh・pick.py   資料を画像にして見た目を確かめる補助（LibreOffice と Pillow を使う）
 │   ├─ vendor/          テーマの色を pptx に書き込む補助（apply_theme.js、Apache License 2.0）
@@ -193,3 +204,4 @@ python3 test/ui1.py                      # 画面を操作して確かめ、test
 - サンドボックスは、表示フォント（IBM Plex Sans JP・JetBrains Mono）を Google Fonts から読み込みます。ネットにつながっていないと標準のフォントで表示されますが、動きは変わりません。
 - `decks/vendor/apply_theme.js` は Anthropic の pptx スキルに含まれるファイルです。Apache License 2.0 で配布されているもので、ライセンス文を `decks/vendor/LICENSE-apply_theme.txt` に同梱しています。
 - パスワードなどの値は演習用です（パラメータシートと同じ）。
+- Windows Server 構築サンドボックスの PowerShell・管理ツールの画面は学習用の再現です。コマンドの名前・パラメーター・エラーの考え方は本物に合わせていますが、出力の細部は本物と違うことがあります。

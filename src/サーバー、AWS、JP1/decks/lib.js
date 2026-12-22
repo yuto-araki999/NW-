@@ -42,6 +42,14 @@ const THEMES = {
       accent5: "B45309", accent6: "A5B4FC", hlink: "4338CA", folHlink: "312E81",
     },
   },
+  windows: {
+    name: "Windows Server Study",
+    colors: {
+      dk1: "1A2230", lt1: "FFFFFF", dk2: "0B1F33", lt2: "F0F4F9",
+      accent1: "0067C0", accent2: "0F766E", accent3: "536173", accent4: "B42318",
+      accent5: "B45309", accent6: "60CDFF", hlink: "0067C0", folHlink: "004A8C",
+    },
+  },
   virtual: {
     name: "Server Virtual",
     colors: {
@@ -105,9 +113,27 @@ function makeDeck(kind, meta) {
   const hexKey = (k) => T.colors[{ text1: "dk1", text2: "dk2", bg1: "lt1", bg2: "lt2" }[k] || k];
 
   // ----- layouts -----
-  const motif = kind === "physical" ? "rack" : kind === "aws" ? "region" : kind === "jp1" ? "console" : "cube";
+  const motif = kind === "physical" ? "rack" : kind === "aws" ? "region" : kind === "jp1" ? "console" : kind === "windows" ? "domain" : "cube";
   const titleObjects = [];
-  if (motif === "console") {
+  if (motif === "domain") {
+    // フォレスト > ドメイン > OU の木と、OU にリンクした GPO のモチーフ
+    const rx = 8.75, ry = 0.95;
+    titleObjects.push({ rect: { x: rx, y: ry, w: 4.05, h: 5.45, fill: { color: C.background1, transparency: 95 }, line: { color: C.accent6, width: 1.25 } } });
+    titleObjects.push({ text: { text: "forest", options: { x: rx + 0.15, y: ry + 0.08, w: 2, h: 0.3, fontSize: 11, bold: true, color: C.accent6, margin: 0 } } });
+    titleObjects.push({ rect: { x: rx + 0.9, y: ry + 0.5, w: 2.25, h: 0.62, fill: { color: C.accent1 }, line: { color: C.background1, transparency: 70, width: 0.75 } } });
+    titleObjects.push({ text: { text: "corp.example.com", options: { x: rx + 0.9, y: ry + 0.5, w: 2.25, h: 0.62, fontSize: 13, bold: true, color: C.background1, align: "center", valign: "middle", margin: 0 } } });
+    const ous = [["Users", rx + 0.2], ["Computers", rx + 2.15]];
+    for (const [n, ox] of ous) {
+      titleObjects.push({ line: { x: rx + 2.025, y: ry + 1.12, w: ox + 0.85 - (rx + 2.025) || 0.001, h: 0.55, line: { color: C.accent6, width: 1.25 }, flipH: ox + 0.85 < rx + 2.025 } });
+      titleObjects.push({ rect: { x: ox, y: ry + 1.67, w: 1.7, h: 0.55, fill: { color: C.background1, transparency: 85 }, line: { color: C.background1, transparency: 50, width: 0.75 } } });
+      titleObjects.push({ text: { text: "OU=" + n, options: { x: ox, y: ry + 1.67, w: 1.7, h: 0.55, fontSize: 12, bold: true, color: C.background1, align: "center", valign: "middle", margin: 0 } } });
+      for (let k = 0; k < 3; k++) titleObjects.push({ rect: { x: ox + 0.15, y: ry + 2.45 + k * 0.48, w: 1.4, h: 0.36, fill: { color: C.background1, transparency: 90 } } });
+      titleObjects.push({ rect: { x: ox + 0.1, y: ry + 4.0, w: 1.5, h: 0.42, fill: { color: C.accent6, transparency: 10 } } });
+      titleObjects.push({ text: { text: "GPO", options: { x: ox + 0.1, y: ry + 4.0, w: 1.5, h: 0.42, fontSize: 12, bold: true, color: C.text2, align: "center", valign: "middle", margin: 0 } } });
+    }
+    titleObjects.push({ rect: { x: rx + 0.2, y: ry + 4.7, w: 3.65, h: 0.5, fill: { color: C.accent2, transparency: 25 } } });
+    titleObjects.push({ text: { text: "DC01 ⇄ DC02  replication", options: { x: rx + 0.2, y: ry + 4.7, w: 3.65, h: 0.5, fontSize: 12, bold: true, color: C.background1, align: "center", valign: "middle", margin: 0 } } });
+  } else if (motif === "console") {
     // 上にジョブネット（ジョブを矢印でつないだ流れ）、下にイベントコンソール（重大度つきの行）のモチーフ
     const rx = 8.85, ry = 0.95, rw = 3.95;
     titleObjects.push({ rect: { x: rx, y: ry, w: rw, h: 2.05, fill: { color: C.background1, transparency: 94 }, line: { color: C.accent6, width: 1.25 } } });

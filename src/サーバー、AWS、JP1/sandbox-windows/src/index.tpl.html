@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Windows Server 構築サンドボックス</title>
+<meta name="claude:search" content="Windows Server の Active Directory をブラウザだけで一から構築して練習できる演習環境。PowerShell のターミナルと、AD ユーザーとコンピューター・グループ ポリシーの管理（GPMC）・DNS・DHCP の画面で、ドメイン コントローラー 2 台、OU、ユーザー、グループ、GPO、ファイル サーバー、LAPS を作り、社員の PC でサインインして結果を確かめる。34 個のミッションに自動判定・ヒント・解答例と障害対応の練習がある。AD 構築ラボ、GPO の練習台。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+JP:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/*@@CSS@@*/
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><b>Windows Server 構築サンドボックス</b><span>Windows Server 2025 で Active Directory・DNS・DHCP・OU・グループ ポリシー・ファイル サーバーをゼロから作り、運用と障害対応まで（練習用の再現環境）</span></div>
+  <div id="prog" class="prog" aria-label="達成したミッションの数"></div>
+</header>
+<div class="layout">
+  <aside id="side" class="side">
+    <nav id="mlist" class="mlist" aria-label="ミッション一覧"></nav>
+    <article id="mdetail" class="mdetail" aria-live="polite"></article>
+    <div class="foot"><p>本物の Windows Server や AD には接続していません。画面とコマンドは学習用に簡略化した再現です。進み具合はこのブラウザの中だけに保存されます。</p><button type="button" class="btn sm ghost" data-act="reset">最初からやり直す</button></div>
+  </aside>
+  <main id="work" class="work">
+    <div class="wsbar"><div id="wstabs" class="wstabs" role="tablist" aria-label="作業場所"></div><div id="timebar" class="timebar" aria-label="演習環境の時計"></div></div>
+    <section id="pane-diagram" class="pane lab" aria-label="構成図"></section>
+    <section id="pane-term" class="pane term ps" aria-label="ターミナル（Windows PowerShell）" hidden>
+      <div id="tbar" class="tbar"></div>
+      <div id="tout" class="tout"></div>
+      <form id="tform" class="tin" autocomplete="off">
+        <label id="tprompt" for="tcmd"></label>
+        <input id="tcmd" placeholder="コマンドを入力（help で一覧・Tab で補完）" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" aria-label="コマンド">
+        <button type="submit" class="run">実行</button>
+      </form>
+      <div id="tkeys" class="tkeys" aria-label="補助キー">
+        <button type="button" data-act="tkey" data-arg="Tab">Tab</button>
+        <button type="button" data-act="tkey" data-arg="ArrowUp" aria-label="前の履歴">↑</button>
+        <button type="button" data-act="tkey" data-arg="ArrowDown" aria-label="次の履歴">↓</button>
+        <button type="button" data-act="tkey" data-arg="CtrlC">Ctrl+C</button>
+        <span class="tk-help">help でコマンド一覧</span>
+      </div>
+    </section>
+    <section id="pane-tools" class="pane lab" aria-label="管理ツール" hidden></section>
+    <section id="pane-pc" class="pane lab" aria-label="クライアント PC" hidden></section>
+  </main>
+</div>
+<div id="toast" class="toast" role="status" hidden></div>
+<script>
+{
+/*@@JS@@*/
+}
+</script>
+</body>
+</html>
