@@ -189,7 +189,7 @@ def("Install-WindowsFeature", { alias: ["Add-WindowsFeature"], pos: ["Name"], pa
   run(m, a, ctx) {
     const L = arr(a.Name); if (!L.length) fail("Install-WindowsFeature", "Name を指定してください。");
     const add = [];
-    for (const x of L) { const f = Object.keys(FEAT).find((k) => nk(k) === nk(x)); if (!f) fail("Install-WindowsFeature", `ArgumentNotValid: 役割、役割サービス、または機能の名前が無効です: '${x}'。名前が見つかりませんでした。`, `InvalidArgument: (${x}:String) [Install-WindowsFeature], Exception`, "NameDoesNotExist,Microsoft.Windows.ServerManager.Commands.AddWindowsFeatureCommand"); add.push(f); if (a.IncludeManagementTools) add.push(...(FEAT_TOOLS[f] || [])); }
+    for (const x of L) { const f = Object.keys(FEAT).find((k) => nk(k) === nk(x)); if (!f) fail("Install-WindowsFeature", `ArgumentNotValid: 役割、役割サービス、または機能の名前が無効です: '${x}'。名前が見つかりませんでした。`, `InvalidArgument: (${x}:String) [Install-WindowsFeature], Exception`, "NameDoesNotExist,Microsoft.Windows.ServerManager.Commands.AddWindowsFeatureCommand"); add.push(f, ...(FEAT_DEPS[f] || [])); if (a.IncludeManagementTools) for (const g of [f, ...(FEAT_DEPS[f] || [])]) add.push(...(FEAT_TOOLS[g] || [])); }
     const nw = [...new Set(add)].filter((f) => !m.feat[f]);
     for (const f of nw) m.feat[f] = true;
     if (nw.includes("DHCP")) svcSet(m, "DHCPServer", "Running", "Automatic");
@@ -197,6 +197,7 @@ def("Install-WindowsFeature", { alias: ["Add-WindowsFeature"], pos: ["Name"], pa
     if (nw.includes("DNS")) svcSet(m, "DNS", "Running", "Automatic");
     if (nw.includes("AD-Domain-Services") && !isDc(m)) ctx.warn("この役割を入れただけでは、まだドメイン コントローラーではありません。Install-ADDSForest（新しいフォレスト）か Install-ADDSDomainController（既存のドメインに追加）で昇格します。");
     if (nw.includes("DHCP") && m.dom) ctx.warn("DHCP サーバーを AD で承認するまで（Add-DhcpServerInDC）、このサーバーはアドレスを配りません。");
+    const hk = featHook(m, nw, ctx, a); if (hk) return hk;
     return { objs: [{ _t: "featr", Success: true, "Restart Needed": "No", "Exit Code": nw.length ? "Success" : "NoChangeNeeded", "Feature Result": nw.length ? "{" + nw.map((f) => FEAT[f]).join(", ") + "}" : "{}" }] };
   } });
 
@@ -276,7 +277,7 @@ def("Get-WinEvent", { pos: ["LogName"], params: ["LogName", "FilterHashtable", "
     let L = m.events.filter((e) => nk(e.log) === nk(log) && (id === undefined || arr(id).map(Number).includes(e.id))).slice().reverse();
     if (a.MaxEvents) L = L.slice(0, +a.MaxEvents);
     if (!L.length) fail("Get-WinEvent", "指定された選択条件に一致するイベントが見つかりませんでした。", "ObjectNotFound: (:) [Get-WinEvent], Exception", "NoMatchingEventsFound,Microsoft.PowerShell.Commands.GetWinEventCommand");
-    if (id && arr(id).map(Number).includes(4740)) ctx.mark("ev4740");
+    if (id) for (const x of arr(id).map(Number)) ctx.mark("ev" + x);
     return { objs: L.map((e) => ({ _t: "ev", TimeCreated: winDate(e.t), Id: e.id, LevelDisplayName: e.lvl, ProviderName: e.src, Message: e.msg })), text: `\n\n   ProviderName: ${L[0].src}\n` };
   } });
 

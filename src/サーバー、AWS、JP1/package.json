@@ -5,7 +5,7 @@
   "description": "サーバー・AWS・JP1・Windows Server の解説資料（PowerPoint）、構築サンドボックス（HTML）、構築手順書・パラメータシート（Excel）を作るコード",
   "scripts": {
     "build:sandbox": "cd sandbox-server && node build.js && cd ../sandbox-aws && node build.js && cd ../sandbox-jp1 && node build.js && cd ../sandbox-windows && node build.js",
-    "build:decks": "node decks/build.js p1 p2 p3 v1 v2 v3 a1 a2 a3 a4 j1 j2 j3 j4 w1 w2 w3 w4",
+    "build:decks": "node decks/build.js p1 p2 p3 v1 v2 v3 a1 a2 a3 a4 j1 j2 j3 j4 w1 w2 w3 w4 w5",
     "build:excel": "python3 excel/gen.py jp1 && python3 excel/gen.py aws && python3 excel/gen.py srv",
     "build": "npm run build:sandbox && npm run build:decks && npm run build:excel",
     "test": "cd sandbox-server && node test/core.js && cd ../sandbox-aws && node test/core.js && cd ../sandbox-jp1 && node test/core.js && cd ../sandbox-windows && node test/core.js"

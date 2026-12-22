@@ -75,3 +75,10 @@
 .gl{display:inline-block;font-size:12px;padding:1px 8px;border-radius:999px;background:var(--card2);margin:1px 3px}.gl.enf{background:var(--warn-bg);color:var(--warn)}.gl.blk{background:var(--ng-bg);color:var(--ng)}.gl.dis{opacity:.55;text-decoration:line-through}
 @media (max-width:860px){.mmcw{grid-template-columns:1fr}.atree{border-right:0;border-bottom:1px solid var(--line);max-height:230px}.lk-time{font-size:44px}}
 @media (max-width:600px){.amain{padding:10px}.gps{flex-direction:column;align-items:stretch}.gps input{width:100%}.mmcb{padding:10px 8px}.pcscr{padding:10px 6px}}
+
+/* AD 以外の役割の画面 */
+.mmcb2{display:grid;gap:10px}.chks{display:flex;flex-wrap:wrap;gap:4px 16px;margin:4px 0 8px}
+pre.evp{background:var(--card2);border:1px solid var(--line);border-radius:6px;padding:8px 10px;font:12.5px/1.5 var(--mono);white-space:pre-wrap;overflow-x:auto;margin:6px 0}
+.webpg{border:1px solid var(--line);border-radius:8px;padding:12px;margin-top:8px;min-height:120px;background:var(--bg)}
+.webpg h4{margin:0 0 6px}.webok .iis{margin-top:10px;padding:18px;border-radius:6px;background:#0067b8;color:#fff}.webok .iis p{margin:4px 0 0;opacity:.9}
+.win .addr{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}.win .addr .fld{flex:1 1 220px}

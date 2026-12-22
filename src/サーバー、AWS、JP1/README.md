@@ -5,7 +5,7 @@
 | 作るもの | フォルダー | 使う言語 | 出力先 |
 |---|---|---|---|
 | 構築サンドボックス（4 つ） | `sandbox-server/`・`sandbox-aws/`・`sandbox-jp1/`・`sandbox-windows/` | JavaScript（Node.js でビルド） | 各フォルダーの `index.html` |
-| 解説資料（PowerPoint 18 本） | `decks/` | JavaScript（pptxgenjs） | `out/` |
+| 解説資料（PowerPoint 19 本） | `decks/` | JavaScript（pptxgenjs） | `out/` |
 | 構築手順書・パラメータシート（Excel 6 ファイル） | `excel/` | Python（openpyxl） | `out/` |
 
 ここにあるコードから作り直すと、お渡しした成果物と同じ内容になることを確かめています。
@@ -68,6 +68,7 @@ node decks/build.js p1 p2 p3     # 作りたい資料の ID を並べる
 | a1〜a4 | AWS①〜④ |
 | j1〜j4 | JP1①〜④ |
 | w1〜w4 | Windows Server①〜④（AD・ドメイン・OU・グループ ポリシー） |
+| w5 | Windows Server⑤（AD 以外の役割：DFS・FSRM・シャドウ コピー・印刷・WSUS・AD CS・IIS・Hyper-V・DHCP フェールオーバー・RDP・NPS・UPN） |
 
 出力先は `out/` です。変えるときは環境変数 `OUT_DIR` を指定します。
 
@@ -156,13 +157,19 @@ python3 test/ui1.py                      # 画面を操作して確かめ、test
 │                       06-lab、07-base（JP1/Base）、08-ajs（AJS3）、09-im（IM3）、10-pfm（PFM）、
 │                       11-nnmi（NNMi）、12-gui-pc（運用 PC と View）、13-missions、
 │                       14-gui-web（ブラウザの画面）、15-app
-├─ sandbox-windows/     Windows Server 構築サンドボックス（AD・DNS・DHCP・OU・GPO・ファイル サーバー）
+├─ sandbox-windows/     Windows Server 構築サンドボックス（AD・DNS・DHCP・OU・GPO・ファイル サーバーと AD 以外の役割。48 ミッション）
 │   └─ js/              01-core（ラボの定義）、02-state（サーバー・PC・AD・DNS・DHCP・時間）、
 │                       03-gpo（グループ ポリシーの適用の順番・サインイン・共有・LAPS）、
 │                       04-ps（PowerShell の字句・パラメーター・パイプライン・表示・エラー）、
-│                       05-cmd-sys・06-cmd-ad・07-cmd-gp（コマンド）、08-missions、
+│                       05-cmd-sys・06-cmd-ad・07-cmd-gp（コマンド）、
+│                       07-cmd-roles（DFS・FSRM・シャドウ コピー・印刷・WSUS・AD CS・IIS・Hyper-V・
+│                       DHCP フェールオーバー・RDP・NPS と 802.1X・UPN）、08-missions、
 │                       09-gui-tools（AD ユーザーとコンピューター・GPMC・DNS・DHCP の画面）、
-│                       10-gui-pc（社員の PC の画面と構成図）、11-app
+│                       09-gui-tools2（ファイル サーバー・WSUS・証明機関・NPS・Hyper-V の画面）、
+│                       10-gui-pc（社員の PC の画面と構成図）、
+│                       10-gui-pc2（PC の印刷・ネットワーク・リモート デスクトップ・ブラウザー・
+│                       Windows Update・以前のバージョン）、11-app
+│                       test/ に core.js・try.js・browser.js・browser2.js（J〜M の画面の確認）
 ├─ decks/               解説資料（PowerPoint）
 │   ├─ build.js         資料の ID → ファイル名・タイトルの対応と、作成の入口
 │   ├─ lib.js           共通のスライド部品（表紙・章扉・カード・表・図・コード・確認問題・出典など）
@@ -173,7 +180,7 @@ python3 test/ui1.py                      # 画面を操作して確かめ、test
 │   ├─ aws-common.js・aws-draw.js   AWS 編の共通スライドと構成図の部品
 │   ├─ jp1-common.js・jp1-draw.js   JP1 編の共通スライドと構成図の部品
 │   ├─ win-common.js・win-draw.js   Windows Server 編の共通スライドと構成図の部品
-│   ├─ p1〜p3.js・v1〜v3.js・a1〜a4.js・j1〜j4.js・w1〜w4.js   各資料の中身
+│   ├─ p1〜p3.js・v1〜v3.js・a1〜a4.js・j1〜j4.js・w1〜w5.js   各資料の中身
 │   ├─ test.js          部品の見本を作る確認用
 │   ├─ render.sh・pick.py   資料を画像にして見た目を確かめる補助（LibreOffice と Pillow を使う）
 │   ├─ vendor/          テーマの色を pptx に書き込む補助（apply_theme.js、Apache License 2.0）

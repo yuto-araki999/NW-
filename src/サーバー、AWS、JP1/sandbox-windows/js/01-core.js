@@ -40,10 +40,12 @@ const MACH = {
   DC01: { kind: "server", os: "Windows Server 2025 Standard", build: "26100", tmp: "WIN-7K2Q9M1R4TD", ip: "10.30.10.11", vlan: 10, mac: "00-15-5D-1E-0A-11", disks: { "C:": 80, "E:": 100 }, role: "1 台目のドメイン コントローラー（DNS・DHCP）" },
   DC02: { kind: "server", os: "Windows Server 2025 Standard", build: "26100", tmp: "WIN-3PL8D6V0HQA", ip: "10.30.10.12", vlan: 10, mac: "00-15-5D-1E-0A-12", disks: { "C:": 80 }, role: "2 台目のドメイン コントローラー（DNS）" },
   FS01: { kind: "server", os: "Windows Server 2025 Standard", build: "26100", tmp: "WIN-9XR4T2M7JCE", ip: "10.30.10.21", vlan: 10, mac: "00-15-5D-1E-0A-21", disks: { "C:": 80, "D:": 500 }, role: "ファイル サーバー（メンバー サーバー）" },
+  APP01: { kind: "server", os: "Windows Server 2025 Standard", build: "26100", tmp: "WIN-5HB2N8W3QKL", ip: "10.30.10.31", vlan: 10, mac: "00-15-5D-1E-0A-31", disks: { "C:": 80, "D:": 200 }, role: "業務サーバー（WSUS・証明機関・IIS・NPS）" },
+  HV01: { kind: "server", os: "Windows Server 2025 Datacenter", build: "26100", tmp: "WIN-8MC4R6T1ZPA", ip: "10.30.10.41", vlan: 10, mac: "B8-CA-3A-1E-0A-41", disks: { "C:": 120, "D:": 1000 }, role: "Hyper-V ホスト（仮想マシンを動かす物理サーバー）" },
   PC01: { kind: "client", os: "Windows 11 Pro", build: "26200", tmp: "DESKTOP-4F8K2QX", ip: "", vlan: 20, mac: "00-15-5D-1E-14-65", disks: { "C:": 256 }, role: "社員の PC（営業部で使う想定）" },
   PC02: { kind: "client", os: "Windows 11 Pro", build: "26200", tmp: "DESKTOP-J7N3W5B", ip: "", vlan: 20, mac: "00-15-5D-1E-14-66", disks: { "C:": 256 }, role: "社員の PC（経理部で使う想定）" },
 };
-const SRV_IDS = ["DC01", "DC02", "FS01"], PC_IDS = ["PC01", "PC02"], ALL_IDS = [...SRV_IDS, ...PC_IDS];
+const SRV_IDS = ["DC01", "DC02", "FS01", "APP01", "HV01"], PC_IDS = ["PC01", "PC02"], ALL_IDS = [...SRV_IDS, ...PC_IDS];
 
 // 役割と機能（Install-WindowsFeature の名前 → 表示名）
 const FEAT = {
@@ -58,10 +60,31 @@ const FEAT = {
   "RSAT-DNS-Server": "DNS サーバー ツール",
   "RSAT-DHCP": "DHCP サーバー ツール",
   "Windows-Server-Backup": "Windows Server バックアップ",
+  "FS-DFS-Namespace": "DFS 名前空間",
+  "FS-DFS-Replication": "DFS レプリケーション",
+  "RSAT-DFS-Mgmt-Con": "DFS 管理ツール",
+  "FS-Resource-Manager": "ファイル サーバー リソース マネージャー",
+  "RSAT-FSRM-Mgmt": "ファイル サーバー リソース マネージャー ツール",
+  "Print-Server": "印刷サーバー",
+  "RSAT-Print-Services": "印刷とドキュメント サービス ツール",
+  "UpdateServices": "Windows Server Update Services",
+  "UpdateServices-RSAT": "Windows Server Update Services ツール",
+  "Web-Server": "Web サーバー (IIS)",
+  "Web-Mgmt-Console": "IIS 管理コンソール",
+  "ADCS-Cert-Authority": "証明機関",
+  "RSAT-ADCS": "Active Directory 証明書サービス ツール",
+  "NPAS": "ネットワーク ポリシーとアクセス サービス",
+  "RSAT-NPAS": "ネットワーク ポリシーとアクセス サービス ツール",
+  "Hyper-V": "Hyper-V",
+  "RSAT-Hyper-V-Tools": "Hyper-V 管理ツール",
 };
-const FEAT_TOOLS = { "AD-Domain-Services": ["GPMC", "RSAT-AD-PowerShell", "RSAT-ADDS", "RSAT-AD-AdminCenter"], DNS: ["RSAT-DNS-Server"], DHCP: ["RSAT-DHCP"] };
+const FEAT_TOOLS = { "AD-Domain-Services": ["GPMC", "RSAT-AD-PowerShell", "RSAT-ADDS", "RSAT-AD-AdminCenter"], DNS: ["RSAT-DNS-Server"], DHCP: ["RSAT-DHCP"], "FS-DFS-Namespace": ["RSAT-DFS-Mgmt-Con"], "FS-DFS-Replication": ["RSAT-DFS-Mgmt-Con"], "FS-Resource-Manager": ["RSAT-FSRM-Mgmt"], "Print-Server": ["RSAT-Print-Services"], UpdateServices: ["UpdateServices-RSAT", "Web-Mgmt-Console"], "Web-Server": ["Web-Mgmt-Console"], "ADCS-Cert-Authority": ["RSAT-ADCS"], NPAS: ["RSAT-NPAS"], "Hyper-V": ["RSAT-Hyper-V-Tools"] };
+// 役割を入れると、一緒に入る役割（WSUS は IIS の上で動く）
+const FEAT_DEPS = { UpdateServices: ["Web-Server"] };
 const SVCN = {
   W32Time: "Windows Time", Netlogon: "Netlogon", NTDS: "Active Directory Domain Services", DNS: "DNS Server", Kdc: "Kerberos Key Distribution Center",
   ADWS: "Active Directory Web Services", DFSR: "DFS Replication", DHCPServer: "DHCP Server", LanmanServer: "Server", LanmanWorkstation: "Workstation",
   gpsvc: "Group Policy Client", Dnscache: "DNS Client", mpssvc: "Windows Defender Firewall", wbengine: "Block Level Backup Engine Service",
+  Dfs: "DFS Namespace", SrmSvc: "File Server Resource Manager", Spooler: "Print Spooler", WsusService: "WSUS Service", W3SVC: "World Wide Web Publishing Service",
+  CertSvc: "Active Directory Certificate Services", IAS: "Network Policy Server", vmms: "Hyper-V Virtual Machine Management", VSS: "Volume Shadow Copy", dot3svc: "Wired AutoConfig", TermService: "Remote Desktop Services",
 };

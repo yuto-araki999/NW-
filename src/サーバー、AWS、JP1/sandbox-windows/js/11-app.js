@@ -10,6 +10,8 @@ function load() {
   S = st; const f = { done: {}, track: { ran: {}, acc: {} }, term: {}, seen: {}, ui: {}, dhcp: { scopes: {}, sopt: {}, auth: [] } };
   for (const k of Object.keys(f)) if (!(k in S)) S[k] = f[k];
   S.track.ran = S.track.ran || {}; S.track.acc = S.track.acc || {}; S.ui.f = S.ui.f || {}; S.auto = false; S.pcSel = S.pcSel || "PC01";
+  for (const id of ALL_IDS) if (!S.m[id]) S.m[id] = mkMachine(id); // あとから増えたサーバー（APP01・HV01）を、保存済みの状態に足す
+  if (!S.dfs) S.dfs = { roots: {} };
   return S;
 }
 function toast(t, ng) { const el = $("#toast"); el.textContent = t; el.className = "toast" + (ng ? " ng" : ""); el.hidden = false; clearTimeout(el._t); el._t = setTimeout(() => (el.hidden = true), ng ? 6500 : 3500); }
@@ -23,7 +25,7 @@ function renderTop() { const n = MISSIONS.filter((m) => S.done[m.id]).length; $(
 function renderList() {
   $("#mlist").innerHTML = GROUPS.map((g) => `<div class="mgrp"><h3>${g}</h3><div class="mps">${MISSIONS.filter((m) => m.group === g).map((m) => `<button type="button" class="mp${S.cur === m.id ? " cur" : ""}${S.done[m.id] ? " done" : ""}" data-act="pick" data-arg="${m.id}" aria-current="${S.cur === m.id}" title="${esc(m.title)}" aria-label="${m.id} ${esc(m.title)}${S.done[m.id] ? "（達成）" : ""}">${m.id}${S.done[m.id] ? "<i>✓</i>" : ""}</button>`).join("")}</div></div>`).join("");
 }
-const TOOLNAME = { aduc: "AD ユーザーとコンピューター", gpmc: "グループ ポリシーの管理", dns: "DNS マネージャー", dhcp: "DHCP" };
+const TOOLNAME = Object.fromEntries(TOOLS);
 function renderMission() {
   const ms = MI[S.cur] || MISSIONS[0]; const gs = goalsState(ms);
   const broken = ms.brk && S.track["brk_" + ms.id];
@@ -131,7 +133,7 @@ const MACT = {
   solve() { const ms = MI[S.cur]; prepare(S.cur); if (ms.brk && !S.track["brk_" + ms.id]) { doOp(() => ms.brk()); S.track["brk_" + ms.id] = true; } const r = doOp(() => ms.solve()); toast(r.ok ? `${ms.id} を自動で完了させました` : r.e, !r.ok); openWs(ms); },
   brk() { const ms = MI[S.cur]; prepare(S.cur); const r = doOp(() => ms.brk()); if (!r.ok) return toast(r.e, true); S.track["brk_" + ms.id] = true; delete S.done[ms.id]; toast(ms.brkLabel === "状況を用意する" ? "状況を用意しました。目標に沿って進めます" : "障害が発生しました。原因を探して直します"); openWs(ms); },
   chip(a) {
-    let cmd = a; const mm = a.match(/^(DC01|DC02|FS01|PC01|PC02)> (.*)$/);
+    let cmd = a; const mm = a.match(/^(DC01|DC02|FS01|APP01|HV01|PC01|PC02)> (.*)$/);
     if (mm) { S.termMid = mm[1]; cmd = mm[2]; } else if (MI[S.cur].mid) S.termMid = MI[S.cur].mid;
     S.ws = "term"; renderAll(); const i = $("#tcmd"); if (i && !$("#tform").hidden) { i.value = cmd; i.focus(); } return "noRender";
   },

@@ -10,7 +10,7 @@ module.exports = async (D) => {
     subtitle: "Windows Server の役割と版、なぜ会社は Active Directory を使うのか、フォレスト・ドメイン・DC・OU・グループ ポリシーの関係を、はじめての人向けに整理する",
   });
 
-  s = D.slide("このシリーズの全体像", "①で全体像をつかみ、②で概念と機能、③で現場の構成、④で構築の手順へ進む");
+  s = D.slide("このシリーズの全体像", "①で全体像をつかみ、②で概念と機能、③で現場の構成、④で構築の手順、⑤で AD 以外の役割へ進む");
   await winMap(D, s, "w1");
 
   s = D.slide("この資料で学ぶこと", "会社の PC やサーバーを「まとめて管理する」しくみが Active Directory（AD）。まず全体の地図を持つ");
@@ -195,8 +195,9 @@ _ldap._tcp.dc._msdcs.corp.example.com SRV  600 Answer  dc02.corp.example.com 389
     ["② 概念と機能", "C・D（DNS と DHCP・OU とグループ）", "逆引きゾーン、DHCP、OU、ユーザー、AGDLP のグループ"],
     ["③ 現場の構成", "E・F・G（参加・ファイル サーバー・GPO）", "PC の参加、共有フォルダー、GPO の作成とリンク、LAPS"],
     ["④ 構築と運用", "H・I（運用・障害対応）", "毎日の点検、バックアップ、ロックアウト、DNS の設定ミス、信頼関係、レプリケーション"],
-  ], { x: 0.6, y: 1.85, w: 12.13, colW: [2.3, 4.0, 5.83], rowH: 0.72, size: 14 });
-  await D.callout(s, "本物を触るときは、マイクロソフトの評価版（Evaluation Center）を仮想マシン（Hyper-V など）に入れると、一定の期間は無料で試せる", { x: 0.6, y: 5.7, w: 12.13, h: 0.8, kind: "tip" });
+    ["⑤ AD 以外の役割", "J・K・L・M（ファイル・更新と証明書・仮想化・認証）", "DFS・FSRM・シャドウ コピー・印刷・WSUS・証明書・IIS・Hyper-V・DHCP の冗長化・RDP・NPS・UPN"],
+  ], { x: 0.6, y: 1.85, w: 12.13, colW: [2.3, 4.0, 5.83], rowH: 0.64, size: 14 });
+  await D.callout(s, "本物を触るときは、マイクロソフトの評価版（Evaluation Center）を仮想マシン（Hyper-V など）に入れると、一定の期間は無料で試せる", { x: 0.6, y: 5.95, w: 12.13, h: 0.8, kind: "tip" });
 
   s = D.slide("用語集", "この資料で出てきた言葉。迷ったらここに戻る");
   D.table(s, [

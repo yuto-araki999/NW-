@@ -90,6 +90,24 @@ const CLOUD_SYNC = W("Entra Connect Sync から Cloud Sync への移行の判断
 const TIER = W("Active Directory のティア モデル", "https://learn.microsoft.com/windows-server/identity/ad-ds/tier-model", "Windows Server");
 const EAM = W("エンタープライズ アクセス モデル（特権アクセス）", "https://learn.microsoft.com/security/compass/privileged-access-access-model", "Microsoft セキュリティ");
 
+const WS_DEP = W("Windows Server で削除・開発終了の機能（WSUS を含む）", "https://learn.microsoft.com/windows-server/get-started/removed-deprecated-features-windows-server", "Windows Server 2025・2028 プレビュー");
+const PRN_DRV = W("サードパーティ製プリンター ドライバーのサービス終了の計画", "https://learn.microsoft.com/windows-hardware/drivers/print/end-of-servicing-plan-for-third-party-printer-drivers-on-windows", "2026〜2027 年");
+const KB5005652 = W("KB5005652：ポイント アンド プリントの既定の変更", "https://support.microsoft.com/help/5005652", "2021 年 8 月");
+const SHADOW = W("vssadmin（シャドウ コピー）", "https://learn.microsoft.com/windows-server/administration/windows-commands/vssadmin", "Windows Server");
+const DFSN = W("DFS 名前空間の概要", "https://learn.microsoft.com/windows-server/storage/dfs-namespaces/dfs-overview", "Windows Server");
+const FSRM = W("FSRM の概要", "https://learn.microsoft.com/windows-server/storage/fsrm/fsrm-overview", "Windows Server");
+const CERT_TPL = W("証明書テンプレートの概念（AD CS）", "https://learn.microsoft.com/windows-server/identity/ad-cs/certificate-template-concepts", "Windows Server");
+const IIS_BIND = W("New-IISSiteBinding", "https://learn.microsoft.com/powershell/module/iisadministration/new-iissitebinding", "IISAdministration");
+const HV_SWITCH = W("Hyper-V の仮想スイッチの作成と構成", "https://learn.microsoft.com/windows-server/virtualization/hyper-v/get-started/create-a-virtual-switch-for-hyper-v-virtual-machines", "Windows Server");
+const FAILOVER = W("フェールオーバー クラスタリングの概要", "https://learn.microsoft.com/windows-server/failover-clustering/failover-clustering-overview", "Windows Server");
+const DHCP_FO = W("Add-DhcpServerv4Failover", "https://learn.microsoft.com/powershell/module/dhcpserver/add-dhcpserverv4failover", "DhcpServer");
+const RDS_CAL = W("RDS の CAL によるライセンス", "https://learn.microsoft.com/windows-server/remote/remote-desktop-services/rds-client-access-license", "Windows Server");
+const NPS_REG = W("NPS サーバーを AD DS に登録する", "https://learn.microsoft.com/windows-server/networking/technologies/nps/nps-manage-register", "Windows Server");
+const NPS_CLIENT = W("New-NpsRadiusClient", "https://learn.microsoft.com/powershell/module/nps/new-npsradiusclient", "NPS");
+const CG_EAP = W("Credential Guard の考慮事項と既知の問題", "https://learn.microsoft.com/windows/security/identity-protection/credential-guard/considerations-known-issues", "Windows 11");
+const KB5066470 = W("KB5066470：NTLMv1 SSO のブロック", "https://support.microsoft.com/help/5066470", "2026 年 10 月の更新プログラム");
+const ENTRA_NEW = W("Microsoft Entra の新機能", "https://learn.microsoft.com/entra/fundamentals/whats-new", "2026 年");
+
 module.exports = {
   // サーバー編
   p1: [RHEL_LIFE, ROCKY94, WINSRV, REDFISH, RHEL9_NET, HTTPD, POSTGRES],
@@ -114,4 +132,5 @@ module.exports = {
   w2: [AD_FL, AD_FOREST_NAME, AD_PORTS, GP_PROC, MS16_072, LAPS, WS25_NEW, WINSRV],
   w3: [GP_PROC, MS16_072, LAPS, TIER, EAM, WSUS_DEP, SMB_SIGN, NTLM_OFF, CLOUD_SYNC, AD_PORTS],
   w4: [AD_FOREST_NAME, AD_FL, GP_PROC, LAPS, AD_PORTS, WS25_LIFE, WINSRV],
+  w5: [DFSN, FSRM, SHADOW, KB5005652, PRN_DRV, WSUS_DEP, WS_DEP, CERT_TPL, IIS_BIND, HV_SWITCH, FAILOVER, DHCP_FO, RDS_CAL, NPS_REG, NPS_CLIENT, CG_EAP, KB5066470, CLOUD_SYNC, ENTRA_NEW],
 };

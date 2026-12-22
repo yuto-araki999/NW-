@@ -287,7 +287,8 @@ wbadmin start systemstatebackup -backupTarget:E: -quiet`, { h: 2.6 });
     ["参加・ファイル サーバー", "E-1〜F-2：参加・共有・部署の異動", "04 参加と共有"],
     ["グループ ポリシー", "G-1〜G-8：パスワード・GPO・ドライブ・USB・LAPS・効かない GPO・継承", "05 グループ ポリシー"],
     ["運用・障害対応", "H-1〜I-5：点検・バックアップ・FSMO・ロック・DNS・信頼関係・レプリケーション・ごみ箱", "06 テストと運用・障害"],
-  ], { x: 0.6, y: 1.85, w: 12.13, colW: [2.8, 6.4, 2.93], rowH: 0.64, size: 13, boldFirst: true });
+    ["AD 以外の役割", "J-1〜M-2：DFS・FSRM・シャドウ コピー・印刷・WSUS・証明書・IIS・Hyper-V・DHCP の冗長化・RDP・NPS・UPN", "⑤ の資料"],
+  ], { x: 0.6, y: 1.85, w: 12.13, colW: [2.8, 6.4, 2.93], rowH: 0.56, size: 13, boldFirst: true });
   D.text(s, "サンドボックスの PowerShell は練習用の再現で、本物の出力とは細部が違うことがある。本番の前には評価版の仮想マシンでも確かめる", { x: 0.6, y: 6.5, w: 12.13, h: 0.45, size: 13, color: "accent3", margin: 0 });
 
   s = D.slide("まとめ", "設計を書き、PowerShell で作り、確かめるコマンドを毎回実行する");
@@ -297,5 +298,5 @@ wbadmin start systemstatebackup -backupTarget:E: -quiet`, { h: 2.6 });
     { icon: "FaSitemap", title: "OU から GPO まで", body: "OU → ユーザー → AGDLP → 参加 → 共有 → GPO → LAPS", color: "accent5" },
     { icon: "FaStethoscope", title: "確かめる・直す", body: "dcdiag・repadmin・gpresult・nltest。症状から原因を絞って直す", color: "accent3" },
   ], { x: 0.6, y: 1.85, w: 12.13, h: 4.0, cols: 2, size: 14, titleSize: 17, layout: "row" });
-  D.text(s, "Windows Server 編はここまで。構築サンドボックスの 34 のミッションで、手を動かして確かめよう", { x: 0.6, y: 6.1, w: 12.13, h: 0.5, size: 15, color: "accent1", bold: true, margin: 0 });
+  D.text(s, "AD 以外の役割（DFS・WSUS・証明書・Hyper-V・NPS など）は ⑤ へ。構築サンドボックスの 48 のミッションで、手を動かして確かめよう", { x: 0.6, y: 6.1, w: 12.13, h: 0.5, size: 15, color: "accent1", bold: true, margin: 0 });
 };

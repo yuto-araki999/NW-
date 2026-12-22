@@ -8,7 +8,7 @@ const MOD_OK = {
   ad: (m) => !!m.feat["RSAT-AD-PowerShell"], adds: (m) => !!m.feat["AD-Domain-Services"], gp: (m) => !!m.feat.GPMC,
   dns: (m) => !!m.feat["RSAT-DNS-Server"], dhcp: (m) => !!m.feat["RSAT-DHCP"], srv: (m) => m.kind === "server", addst: (m) => !!m.feat["RSAT-ADDS"], wsb: (m) => !!m.feat["Windows-Server-Backup"],
 };
-const lookupCmd = (n) => { const c = ALIAS[nk(n)] || n; return PS[nk(c)] || PS[nk(c).replace(/\.exe$/, "")] || null; };
+const lookupCmd = (n) => { const c = ALIAS[nk(n)] || n; return PS[nk(c)] || PS[nk(c).replace(/\.exe$/, "")] || PS[nk(c).replace(/^.*\\/, "").replace(/\.exe$/, "")] || null; };
 const cmdAvail = (m, spec) => !spec.mod || MOD_OK[spec.mod](m);
 
 // ---- 文字列の分解 ----
@@ -150,7 +150,8 @@ function mkCtx(m, ans) {
   };
 }
 function runCmd(seg, ctx, input) {
-  const s = seg.trim(); if (!s) return { objs: [] };
+  let s = seg.trim(); if (!s) return { objs: [] };
+  if (/^&\s+/.test(s)) s = s.replace(/^&\s+/, "").replace(/^"([^"]+)"|^'([^']+)'/, (x, p1, p2) => (p1 || p2).replace(/\s/g, "_"));
   const toks = tokenize(s);
   const h = toks[0];
   if (h.t !== "str" || h.q) { const v = evalTok(h, ctx); return { objs: v === undefined ? [] : Array.isArray(v) ? v : [v] }; }

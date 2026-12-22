@@ -21,13 +21,16 @@ function guiPs(line) {
   return r;
 }
 const TOOLS = [["aduc", "AD ユーザーとコンピューター"], ["gpmc", "グループ ポリシーの管理"], ["dns", "DNS マネージャー"], ["dhcp", "DHCP"]];
+const TOOL_R = { aduc: () => renderAduc(), gpmc: () => renderGpmc(), dns: () => renderDnsMgr(), dhcp: () => renderDhcpMgr() };
+const TOOL_HOST = {}; // DC 以外のサーバーで動く管理ツール（ツール名 → サーバー）
 function renderTools() {
   const h = toolHost();
   if (!h) return `<div class="mmc-empty"><h2>管理ツール</h2>${nt(S.ad ? "管理ツールが入った DC が動いていません。" : "まだドメインがありません。B-1 で AD DS の役割（管理ツールつき）を入れ、B-2 でフォレストを作ると、ここで AD とグループ ポリシーを画面から管理できます。", "warn")}</div>`;
   const t = S.ui.tool || "aduc";
-  const body = { aduc: renderAduc, gpmc: renderGpmc, dns: renderDnsMgr, dhcp: renderDhcpMgr }[t]();
+  const body = (TOOL_R[t] || TOOL_R.aduc)();
+  const hn = TOOL_HOST[t] ? M(TOOL_HOST[t]).name + (M(TOOL_HOST[t]).dom ? "." + LAB.domain : "") : `${h.name}.${LAB.domain}`;
   const log = (S.ui.psLog || []).slice().reverse();
-  return `<div class="mmc"><div class="mmcbar"><b>サーバー マネージャー &gt; ツール</b><span class="muted">${esc(h.name)}.${LAB.domain} で実行中</span><span class="sp"></span></div>
+  return `<div class="mmc"><div class="mmcbar"><b>サーバー マネージャー &gt; ツール</b><span class="muted">${esc(hn)} で実行中</span><span class="sp"></span></div>
   <div class="ptabs" role="tablist">${TOOLS.map(([k, l]) => `<button type="button" role="tab" aria-selected="${t === k}" data-act="tool" data-arg="${k}">${l}</button>`).join("")}</div>
   <div class="mmcb">${body}</div>
   <details class="pslog"><summary>この画面が実行した PowerShell（${log.length}）</summary>${log.length ? `<ul>${log.map((x) => `<li class="${x.ok ? "" : "ng"}"><code>${esc(x.line)}</code></li>`).join("")}</ul>` : `<p class="muted">画面で操作すると、同じことをするコマンドがここに残ります。ターミナルで同じコマンドを打っても同じ結果になります。</p>`}</details></div>`;
@@ -162,7 +165,7 @@ function renderGpoEditor(g) {
   <div class="card"><h4>新しいドライブ マップ</h4><div class="grid2">${selF("gpd", "letter", "ドライブ文字", "STUVWXYZ".split("").map((x) => x + ":"))}${selF("gpd", "act", "操作", ["更新", "作成", "置換", "削除"])}${inF("gpd", "path", "場所", { ph: "\\\\FS01\\Sales" })}${inF("gpd", "label", "ラベル（任意）", { ph: "営業部" })}${selF("gpd", "ilt", "項目レベルのターゲット（セキュリティ グループ）", [["", "（なし：全員）"], ...groups])}</div>${b("gpDrvAdd", "OK", { sm: true, pri: true, arg: g.id })}</div></details>`;
   return `<div class="gped"><div class="mmcbar"><b>グループ ポリシー管理エディター</b><span>${esc(g.name)} [${esc(fqdnOf(toolHost()))}] ポリシー</span><span class="sp"></span>${b("gpEditClose", "閉じる", { sm: true })}</div>
   ${g.status !== "AllSettingsEnabled" ? nt(`この GPO の状態は「${esc((STATUS_JA.find((x) => x[0] === g.status) || [])[1])}」です。無効にした側の設定は届きません。`, "warn") : ""}
-  <h4>コンピューターの構成</h4>${sec("c")}<h4>ユーザーの構成</h4>${sec("u")}${drv}
+  <h4>コンピューターの構成</h4>${sec("c")}<h4>ユーザーの構成</h4>${sec("u")}${drv}${gpoEditorExtra(g, groups)}
   <p class="muted">変更はすぐに AD（SYSVOL）に保存されます。PC に届くのは、次のポリシーの更新（gpupdate /force・サインイン・再起動・バックグラウンドの更新）のときです。</p></div>`;
 }
 const linkOf = (a) => { const [dn, id] = a.split("|"); const L = linksAt(dn); const i = L.findIndex((l) => l.gpo === id); if (i < 0) bad("リンクが見つかりません"); return { L, i, l: L[i] }; };

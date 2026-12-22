@@ -7,6 +7,11 @@ const GGRP = {
   usb: "コンピューターの構成 > ポリシー > 管理用テンプレート > システム > リムーバブル記憶域へのアクセス",
   gp: "コンピューターの構成 > ポリシー > 管理用テンプレート > システム > グループ ポリシー",
   laps: "コンピューターの構成 > ポリシー > 管理用テンプレート > システム > LAPS",
+  wu: "コンピューターの構成 > ポリシー > 管理用テンプレート > Windows コンポーネント > Windows Update",
+  pki: "コンピューターの構成 > ポリシー > Windows の設定 > セキュリティの設定 > 公開キーのポリシー",
+  rds: "コンピューターの構成 > ポリシー > 管理用テンプレート > Windows コンポーネント > リモート デスクトップ サービス > リモート デスクトップ セッション ホスト",
+  lusr: "コンピューターの構成 > 基本設定 > コントロール パネルの設定 > ローカル ユーザーとグループ",
+  wired: "コンピューターの構成 > ポリシー > Windows の設定 > セキュリティの設定 > 有線ネットワーク (IEEE 802.3) ポリシー",
   cpl: "ユーザーの構成 > ポリシー > 管理用テンプレート > コントロール パネル",
   ss: "ユーザーの構成 > ポリシー > 管理用テンプレート > コントロール パネル > 個人用設定",
   desk: "ユーザーの構成 > ポリシー > 管理用テンプレート > デスクトップ > デスクトップ",
@@ -28,6 +33,13 @@ const GSET = {
   lapsAcct: { s: "c", g: "laps", n: "管理する管理者アカウントの名前", t: "text" },
   lapsLen: { s: "c", g: "laps", n: "パスワードの設定: 長さ", t: "num", u: "文字" },
   lapsAge: { s: "c", g: "laps", n: "パスワードの設定: 有効期間", t: "num", u: "日" },
+  wuServer: { s: "c", g: "wu", n: "イントラネットの Microsoft 更新サービスの場所を指定する（WSUS の URL）", t: "text" },
+  auOpt: { s: "c", g: "wu", n: "自動更新を構成する", t: "sel", o: ["2 - ダウンロードとインストールを通知", "3 - 自動ダウンロードしてインストールを通知", "4 - 自動ダウンロードしてインストール日時を指定"] },
+  autoEnroll: { s: "c", g: "pki", n: "証明書サービス クライアント - 自動登録（期限切れの証明書の書き換え・テンプレートを使う証明書の更新）", t: "bool" },
+  rdpAllow: { s: "c", g: "rds", n: "リモート デスクトップ サービスを使ったユーザーによるリモート接続を許可する", t: "bool" },
+  rdpNla: { s: "c", g: "rds", n: "ネットワーク レベル認証を使用したリモート接続にユーザー認証を必要とする", t: "bool" },
+  rdpUsers: { s: "c", g: "lusr", n: "ローカル グループ Remote Desktop Users に追加するドメインのグループ（更新）", t: "text" },
+  wired: { s: "c", g: "wired", n: "有線 LAN の 802.1X 認証（ネットワークの認証方法）", t: "sel", o: ["スマート カードまたはその他の証明書（EAP-TLS）", "保護された EAP（PEAP-MSCHAP v2）"] },
   noCpl: { s: "u", g: "cpl", n: "コントロール パネルと PC 設定へのアクセスを禁止する", t: "bool" },
   ssOn: { s: "u", g: "ss", n: "スクリーン セーバーを有効にする", t: "bool" },
   ssSecure: { s: "u", g: "ss", n: "パスワードでスクリーン セーバーを保護する", t: "bool" },
@@ -35,6 +47,7 @@ const GSET = {
   wallpaper: { s: "u", g: "desk", n: "デスクトップの壁紙", t: "text" },
 };
 const DRV_GRP = "ユーザーの構成 > 基本設定 > Windows の設定 > ドライブ マップ";
+const PRN_GRP = "ユーザーの構成 > 基本設定 > コントロール パネルの設定 > プリンター";
 // Set-GPRegistryValue で書いたときに、上の設定として扱うレジストリ値
 const REGMAP = [
   { k: "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer", v: "NoControlPanel", set: "noCpl", conv: (x) => +x === 1 },
@@ -45,6 +58,10 @@ const REGMAP = [
   { k: "HKLM\\Software\\Policies\\Microsoft\\Windows\\RemovableStorageDevices", v: "Deny_All", set: "usbDeny", conv: (x) => +x === 1 },
   { k: "HKLM\\Software\\Policies\\Microsoft\\Windows\\System", v: "UserPolicyMode", set: "loopback", conv: (x) => (+x === 2 ? "置換" : +x === 1 ? "マージ" : null) },
   { k: "HKLM\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\System", v: "DontDisplayLastUserName", set: "noLastUser", conv: (x) => +x === 1 },
+  { k: "HKLM\\Software\\Policies\\Microsoft\\Windows\\WindowsUpdate", v: "WUServer", set: "wuServer", conv: (x) => String(x) },
+  { k: "HKLM\\Software\\Policies\\Microsoft\\Windows\\WindowsUpdate\\AU", v: "AUOptions", set: "auOpt", conv: (x) => GSET.auOpt.o.find((o) => o.startsWith(String(+x) + " ")) || null },
+  { k: "HKLM\\Software\\Policies\\Microsoft\\Windows NT\\Terminal Services", v: "fDenyTSConnections", set: "rdpAllow", conv: (x) => +x === 0 },
+  { k: "HKLM\\Software\\Policies\\Microsoft\\Windows NT\\Terminal Services", v: "UserAuthentication", set: "rdpNla", conv: (x) => +x === 1 },
 ];
 const regNorm = (k) => nk(String(k).replace(/^HKEY_LOCAL_MACHINE/i, "HKLM").replace(/^HKEY_CURRENT_USER/i, "HKCU").replace(/^(HKLM|HKCU):/i, "$1").replace(/\\+$/, ""));
 const DDP_ID = "31B2F340-016D-11D2-945F-00C04FB984F9", DDCP_ID = "6AC1786C-016F-11D2-945F-00C04FB984F9";
@@ -53,7 +70,7 @@ const LVL_READ = ["GpoRead", "GpoApply", "GpoEdit", "GpoEditDeleteModifySecurity
 function mkGpo(name, x = {}) {
   const id = x.id || guidStr().toUpperCase();
   const g = {
-    id, name, status: "AllSettingsEnabled", set: {}, drives: [], reg: [], comment: "", created: S.clock, changed: S.clock, ver: { c: 0, u: 0 },
+    id, name, status: "AllSettingsEnabled", set: {}, drives: [], printers: [], reg: [], comment: "", created: S.clock, changed: S.clock, ver: { c: 0, u: 0 },
     perms: [{ who: "NT AUTHORITY\\Authenticated Users", lvl: "GpoApply" }, { who: "CORP\\Domain Admins", lvl: "GpoEditDeleteModifySecurity" }, { who: "CORP\\Enterprise Admins", lvl: "GpoEditDeleteModifySecurity" }, { who: "NT AUTHORITY\\SYSTEM", lvl: "GpoEditDeleteModifySecurity" }, { who: "NT AUTHORITY\\ENTERPRISE DOMAIN CONTROLLERS", lvl: "GpoRead" }],
     ...x,
   };
@@ -71,7 +88,7 @@ const linksAt = (dn) => (S.ad.links[dnKey(dn)] = S.ad.links[dnKey(dn)] || []);
 function gpLink(dn, id, o = {}) { const L = linksAt(dn); if (L.some((l) => l.gpo === id)) return false; const e = { gpo: id, en: o.en ?? true, enf: !!o.enf }; if (o.order && o.order <= L.length) L.splice(o.order - 1, 0, e); else L.push(e); return e; }
 const touch = (g, side) => { g.changed = S.clock; g.ver[side === "u" ? "u" : "c"]++; };
 function gpoSetVal(g, key, val) { const d = GSET[key]; if (!d) bad("設定が見つかりません: " + key); if (val === "" || val === undefined || val === null) delete g.set[key]; else g.set[key] = d.t === "num" ? +val : d.t === "bool" ? val === true || val === "true" || val === "有効" : String(val); touch(g, d.s); }
-const hasSide = (g, side) => Object.keys(g.set).some((k) => (k === "_dcRights" ? side === "c" : GSET[k] && GSET[k].s === side)) || (side === "u" && g.drives.length > 0) || g.reg.some((r) => (side === "u" ? /^hkcu/i : /^hklm/i).test(r.key));
+const hasSide = (g, side) => Object.keys(g.set).some((k) => (k === "_dcRights" ? side === "c" : GSET[k] && GSET[k].s === side)) || (side === "u" && (g.drives.length > 0 || (g.printers || []).length > 0)) || g.reg.some((r) => (side === "u" ? /^hkcu/i : /^hklm/i).test(r.key));
 const canRead = (g, tok) => g.perms.some((p) => tok.has(pKey(p.who)) && LVL_READ.includes(p.lvl));
 const canApply = (g, tok) => g.perms.some((p) => tok.has(pKey(p.who)) && p.lvl === "GpoApply");
 const sideOn = (g, side) => !(g.status === "AllSettingsDisabled" || (side === "c" && g.status === "ComputerSettingsDisabled") || (side === "u" && g.status === "UserSettingsDisabled"));
@@ -108,7 +125,7 @@ function filterWhy(g, side, tok, ctok) {
   return "";
 }
 function procLinks(entries, side, tok, ctok) {
-  const res = { applied: [], filtered: [], set: {}, drives: {}, reg: [] };
+  const res = { applied: [], filtered: [], set: {}, drives: {}, reg: [], printers: {} };
   for (const l of entries) {
     const g = S.ad.gpos[l.gpo]; if (!g) continue;
     const why = filterWhy(g, side, tok, ctok);
@@ -119,6 +136,7 @@ function procLinks(entries, side, tok, ctok) {
       if (d.ilt && !tok.has(pKey(d.ilt))) continue;
       if (d.act === "削除") delete res.drives[d.letter]; else res.drives[d.letter] = { path: d.path, label: d.label || "" };
     }
+    if (side === "u") for (const p of g.printers || []) { if (p.ilt && !tok.has(pKey(p.ilt))) continue; if (p.act === "削除") delete res.printers[nk(p.path)]; else res.printers[nk(p.path)] = { path: p.path, def: !!p.def }; }
     for (const r of g.reg) if ((side === "u" ? /^hkcu/i : /^hklm/i).test(r.key)) res.reg.push(r);
   }
   res.applied.reverse();
@@ -151,7 +169,7 @@ function applyComp(m, why) {
   m.gp.comp = { t: S.clock, dc: r.dc.id, why, applied: res.applied, filtered: res.filtered, set: res.set }; m.gp.err = "";
   m.usb = res.set.usbDeny === true;
   logEv(m, "System", 1502, "情報", "Microsoft-Windows-GroupPolicy", `コンピューターのグループ ポリシー設定が正常に処理されました。前回のグループ ポリシーの処理以降、${res.applied.length} 個の GPO が適用されています。`);
-  lapsProcess(m);
+  lapsProcess(m); compHook(m);
   return true;
 }
 function applyUser(m, why) {
@@ -161,7 +179,7 @@ function applyUser(m, why) {
   const u = S.ad.objs[s.guid]; if (!u) return false;
   const res = userRsop(m, u, s.tok);
   s.gp = { t: S.clock, dc: r.dc.id, why, applied: res.applied, filtered: res.filtered, set: res.set, loop: res.loop }; s.gpErr = "";
-  s.drives = res.drives;
+  s.drives = res.drives; s.printers = res.printers;
   return true;
 }
 function gpUpdate(m) {
@@ -211,7 +229,7 @@ function parseLogon(m, txt) {
   const t = String(txt || "").trim();
   if (/^\.\\/.test(t)) return { local: true, sam: t.slice(2) };
   if (t.includes("\\")) { const [d, u] = t.split("\\"); if (nk(d) === nk(m.name) || d === ".") return { local: true, sam: u }; if (["corp", "corp.example.com"].includes(nk(d))) return { local: false, sam: u }; return { local: false, sam: u, wrongDom: d }; }
-  if (t.includes("@")) { const [u, d] = t.split("@"); return nk(d) === LAB.domain ? { local: false, sam: u } : { local: false, sam: u, wrongDom: d }; }
+  if (t.includes("@")) { const [u, d] = t.split("@"); if (nk(d) === LAB.domain) return { local: false, sam: u }; if (S.ad && (S.ad.upnSfx || []).some((x) => nk(x) === nk(d))) return { local: false, sam: t }; return { local: false, sam: u, wrongDom: d }; }
   return m.dom ? { local: false, sam: t } : { local: true, sam: t };
 }
 const userByUpnOrSam = (s) => adObjs().find((o) => o.cls === "user" && (nk(o.sam) === nk(s) || nk(o.upn || "") === nk(s))) || null;
@@ -251,6 +269,7 @@ function signIn(m, txt, pw, newPw) {
   const tok = [...tokenOf(u)];
   m.sess = { user: u.sam, guid: u.guid, local: false, admin: tok.includes("administrators"), tok, t: S.clock, drives: {}, gp: null };
   m.cache[nk(u.sam)] = { sam: u.sam, guid: u.guid, pw: u.pw, tok };
+  if (String(txt).includes("@")) S.track.upnLogon = { pc: m.id, txt: String(txt).trim().toLowerCase(), t: S.clock };
   m.cwd = `C:\\Users\\${u.sam}`; m.fs[m.cwd] = m.fs[m.cwd] || { t: "d" };
   applyUser(m, "logon");
   return { ok: true };
@@ -269,6 +288,7 @@ function termToken(m) {
 function uncParse(p) { const x = String(p || "").replace(/\//g, "\\").match(/^\\\\([^\\]+)(?:\\([^\\]+))?(?:\\(.*))?$/); return x ? { host: x[1], share: x[2] || "", rest: (x[3] || "").replace(/\\+$/, "") } : null; }
 function shareAccess(m, unc, write, tokOverride) {
   const u = uncParse(unc); if (!u) return { ok: false, msg: "パスの形式が正しくありません。" };
+  const dfs = dfsResolve(m, u); if (dfs) { if (dfs.target) { const r = shareAccess(m, dfs.target, write, tokOverride); if (r.ok && m.sess && !tokOverride) S.track.dfs = { ...(S.track.dfs || {}), [`${nk(m.sess.user)}|${nk(dfs.folder)}`]: S.clock }; return r.ok ? { ...r, dfs: dfs.path } : r; } return dfs; }
   const r = resolveName(m, u.host);
   const npath = `\\\\${u.host} にアクセスできません。名前のつづりを確認してください。ネットワークに問題がある可能性があります。\n\nエラー コード: 0x80070035\nネットワーク パスが見つかりません。`;
   if (!r.ok || !r.ip) return { ok: false, msg: npath, code: "dns" };
@@ -357,6 +377,7 @@ function gpoReportLines(g) {
     const groups = [...new Set(keys.map((k) => GSET[k].g))];
     for (const gr of groups) { out.push({ h: GGRP[gr] }); for (const k of keys.filter((k) => GSET[k].g === gr)) out.push({ k, n: GSET[k].n, v: valText(k, g.set[k]) }); }
     if (side === "c" && g.set._dcRights) out.push({ h: "コンピューターの構成 > ポリシー > Windows の設定 > セキュリティの設定 > ローカル ポリシー > ユーザー権利の割り当て" }, { n: "（既定の設定。DC へのサインインやバックアップなどの権利）", v: "" });
+    if (side === "u" && (g.printers || []).length) { out.push({ h: PRN_GRP }); for (const p of g.printers) out.push({ n: p.path, v: `${p.act || "更新"}${p.def ? "・通常使うプリンター" : ""}${p.ilt ? "・対象: セキュリティ グループ " + p.ilt : ""}` }); }
     if (side === "u" && g.drives.length) { out.push({ h: DRV_GRP }); for (const d of g.drives) out.push({ n: `${d.letter} ドライブ`, v: `${d.act}・${d.path}${d.label ? "（" + d.label + "）" : ""}${d.ilt ? "・対象: セキュリティ グループ " + d.ilt : ""}` }); }
   }
   if (g.reg.length) { out.push({ h: "その他のレジストリ値（Set-GPRegistryValue）" }); for (const r of g.reg) out.push({ n: `${r.key}\\${r.name}`, v: `${r.type} ${r.val}` }); }

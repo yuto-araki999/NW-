@@ -46,8 +46,9 @@ function mkMachine(id) {
     fs: mkFs(id), shares: {}, fwRules: [], time: { type: "NTP", peers: "time.windows.com,0x8", flags: "", reliable: false, src: "Local CMOS Clock" },
     svc: {}, gp: { next: 0, comp: null, err: "" }, machPw: 1, ctok: null, usb: false, laps: null, events: [], bk: [], dnsReg: false,
   };
-  for (const s of ["W32Time", "LanmanServer", "LanmanWorkstation", "gpsvc", "Dnscache", "mpssvc"]) m.svc[s] = { st: "Running", start: "Automatic" };
-  m.svc.Netlogon = { st: "Stopped", start: "Manual" };
+  for (const s of ["W32Time", "LanmanServer", "LanmanWorkstation", "gpsvc", "Dnscache", "mpssvc", "Spooler"]) m.svc[s] = { st: "Running", start: "Automatic" };
+  m.svc.Netlogon = { st: "Stopped", start: "Manual" }; m.svc.VSS = { st: "Stopped", start: "Manual" };
+  if (cl) m.svc.dot3svc = { st: "Stopped", start: "Manual" }; else m.svc.TermService = { st: "Running", start: "Manual" };
   apipa(m);
   return m;
 }
@@ -55,7 +56,7 @@ function apipa(m) { const b = m.nic.mac.split("-"); m.nic.ip = `169.254.${parseI
 function freshState() {
   S = {
     v: 1, clock: Date.UTC(2026, 11, 22, 0, 30, 0), cur: "A-1", ws: "diagram", termMid: "DC01", pcSel: "PC01",
-    done: {}, track: { ran: {}, acc: {} }, term: {}, seen: {}, auto: false,
+    done: {}, track: { ran: {}, acc: {} }, term: {}, seen: {}, auto: false, dfs: { roots: {} }, wsus: null, pki: null,
     ui: { tool: "aduc", aducSel: "", aducObj: "", gpSel: "", gpTab: "links", gpEdit: "", dnsZone: "", f: {}, pcApp: "", pcPath: "", pcMsg: null, showAcct: false },
     m: Object.fromEntries(ALL_IDS.map((id) => [id, mkMachine(id)])), ad: null, dhcp: { scopes: {}, sopt: {}, auth: [] },
   };
@@ -70,7 +71,7 @@ function logEv(m, log, id, lvl, src, msg) { m.events.push({ t: S.clock, log, id,
 
 // ---- ネットワーク（core-sw01 が VLAN10 と VLAN20 をルーティング） ----
 function vlanOfIp(ip) { for (const [v, [n, p]] of Object.entries(LAB.vlans)) if (inNet(ip, n, p)) return +v; return null; }
-const INFRA = { "10.30.10.1": "core-sw01（VLAN10 のゲートウェイ）", "10.30.20.1": "core-sw01（VLAN20 のゲートウェイ）", [LAB.ntp]: "ntp1（NTP サーバー）", [LAB.updns]: "上位の DNS（プロバイダー相当）" };
+const INFRA = { "10.30.10.1": "core-sw01（VLAN10 のゲートウェイ）", "10.30.20.1": "core-sw01（VLAN20 のゲートウェイ）", "10.30.20.50": "mfp01（営業部の複合機）", [LAB.ntp]: "ntp1（NTP サーバー）", [LAB.updns]: "上位の DNS（プロバイダー相当）" };
 function hostAt(ip) { for (const m of Object.values(S.m)) if (m.power && !m.nic.apipa && m.nic.ip === ip && vlanOfIp(ip) === MACH[m.id].vlan) return m; return null; }
 function route(src, dstIp) {
   if (!src.power) return { ok: false, why: "off" };
@@ -86,6 +87,7 @@ function route(src, dstIp) {
 function ping(src, dstIp) { const r = route(src, dstIp); if (!r.ok) return r; if (r.local || INFRA[dstIp]) return { ok: true }; return hostAt(dstIp) ? { ok: true } : { ok: false, why: "nohost" }; }
 // 受け付けるポート（役割と Windows ファイアウォールの規則から決まる）
 function listens(m, port) {
+  const x = extListens(m, port); if (x !== undefined) return x;
   const dc = isDc(m) && svcUp(m, "NTDS");
   if (port === 53) return svcUp(m, "DNS");
   if (port === 67) return svcUp(m, "DHCPServer");
@@ -94,7 +96,7 @@ function listens(m, port) {
   if (port === 9389) return dc && svcUp(m, "ADWS");
   if (port === 135 || port >= 49152) return true;
   if (port === 445) return svcUp(m, "LanmanServer") && (isDc(m) || Object.keys(m.shares).length > 0 || !!m.feat["FS-FileServer"]);
-  if (port === 3389) return m.kind === "server";
+  if (port === 3389) return m.kind === "server" && rdpOn(m);
   return false;
 }
 const portIn = (spec, p) => String(spec).split(",").some((x) => { const [a, b] = x.split("-").map(Number); return b ? p >= a && p <= b : p === a; });
@@ -224,6 +226,7 @@ function dnsRecords() {
     add("_msdcs." + d, "_msdcs." + d, "NS", h);
   }
   for (const [h, ip] of Object.entries(S.ad.dns.a)) add(d, `${h}.${d}`, "A", ip, 1200);
+  for (const [h, t] of Object.entries(S.ad.dns.cname || {})) add(d, `${h}.${d}`, "CNAME", t, 3600);
   for (const r of R.filter((r) => r.type === "A" && r.name.split(".").length > 3 && !r.name.startsWith("gc."))) {
     const z = revZoneFor(r.data); if (z) add(z, r.data.split(".").reverse().join(".") + ".in-addr.arpa", "PTR", r.name, r.ttl);
   }
@@ -258,6 +261,7 @@ function resolveName(m, name, type = "A") {
     for (const sv of servers) {
       const r = dnsAsk(m, sv, c, type);
       if (r.to) continue;
+      if (r.ans && r.ans[0].type === "CNAME" && type === "A") { const t = resolveName(m, r.ans[0].data, "A"); if (t.ok) return { ok: true, fqdn: nk(c), ans: [...r.ans, ...t.ans], server: sv, ip: t.ip, cname: r.ans[0].data }; }
       if (r.ans) return { ok: true, fqdn: nk(c), ans: r.ans, server: sv, ip: r.ans[0].type === "A" ? r.ans[0].data : null };
       last = { ok: false, err: r.nx ? "nx" : r.sf ? "sf" : "empty", server: sv, fqdn: c }; break;
     }
@@ -287,7 +291,7 @@ function dhcpRequest(m) {
     if (!svcUp(d, "DHCPServer") || d.nic.apipa) continue;
     if (!(MACH[d.id].vlan === vl || (vl === 20 && LAB.helper.includes(d.nic.ip)))) continue;
     if (S.ad && d.dom && !S.dhcp.auth.some((a) => nk(a.dns) === nk(fqdnOf(d)))) continue;
-    const sc = Object.values(S.dhcp.scopes).find((s) => s.server === d.id && s.state === "Active" && s.id === net);
+    const sc = Object.values(S.dhcp.scopes).find((s) => (s.server === d.id || (s.fo && s.fo.peers.includes(d.id))) && s.state === "Active" && s.id === net);
     if (!sc) continue;
     let ip = (sc.leases[n.mac] || {}).ip;
     if (!ip) { for (let x = ip2n(sc.start); x <= ip2n(sc.end); x++) { const c = n2ip(x); if (!Object.values(sc.leases).some((l) => l.ip === c) && !Object.values(S.m).some((o) => o !== m && o.nic.ip === c)) { ip = c; break; } } }
@@ -295,6 +299,7 @@ function dhcpRequest(m) {
     const opt = { ...S.dhcp.sopt, ...sc.opt };
     sc.leases[n.mac] = { ip, host: fqdnOf(m), t: S.clock };
     Object.assign(n, { ip, pfx: mask2pfx(sc.mask), gw: opt.router || "", ddns: opt.dns || [], suffix: opt.domain || "", dhcpSrv: d.nic.ip, apipa: false });
+    if (sc.fo && d.id !== sc.server) S.track.foLease = { pc: m.id, t: S.clock, by: d.id, primaryDown: !svcUp(M(sc.server), "DHCPServer") };
     return true;
   }
   apipa(m); return false;
@@ -354,6 +359,7 @@ function tick(sec) {
       if (m.gp.next && S.clock >= m.gp.next) { applyComp(m, "bg"); if (m.sess && !m.sess.local) applyUser(m, "bg"); }
       if (m.laps && m.laps.exp && S.clock >= m.laps.exp) lapsProcess(m);
     }
+    extTick();
     if (S.ad) {
       replSync();
       const pol = acctPol();
