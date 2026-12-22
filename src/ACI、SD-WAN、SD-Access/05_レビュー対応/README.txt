@@ -40,7 +40,8 @@ Copilot のレビューで出た指摘を、資料①②③(ACI・SD-WAN・SD-Ac
  quizzes.js             確認問題(各問の choices の先頭が正解。スライドでは順番を入れ替えて並べる)
  sources.js             出典の一覧(シリーズごとの対象の版・URL・確認日)
  data.json              quizzes.js と sources.js を 1 つにしたもの(apply_review.py はこれを読む)
- gen_code_appendix.py   コード別紙(Markdown)を作るスクリプト
+ gen_code_appendix.py   コード別紙(Markdown)を作るスクリプト(12/23 に無線 LAN の docs/08_無線LAN を追加。
+                        資料がないシリーズは飛ばす)
 
 ----------------------------------------------------------
 3. 使い方

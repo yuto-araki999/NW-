@@ -13,6 +13,7 @@ SERIES = [
     ('01_ACI', 'ACI_コード別紙.md', 'Cisco ACI 入門', 'ACI入門*.pptx'),
     ('02_SD-WAN', 'SD-WAN_コード別紙.md', 'Cisco SD-WAN 入門', 'SD-WAN入門*.pptx'),
     ('03_SD-Access', 'SD-Access_コード別紙.md', 'Cisco SD-Access 入門', 'SD-Access_資料*.pptx'),
+    ('08_無線LAN', '無線LAN_コード別紙.md', 'Cisco 無線 LAN 入門', '無線LAN_資料*.pptx'),
 ]
 
 def is_code(sh):
@@ -40,6 +41,8 @@ def title_of(slide):
 def main(root):
     for folder, out_name, series, pat in SERIES:
         decks = sorted(glob.glob(os.path.join(root, folder, pat)))
+        if not decks:
+            continue
         lines = [f'# {series} コード別紙', '',
                  '資料のスライドにあるコード・コマンド・出力の例を、スマホでも読みやすいように 1 か所にまとめたものです。',
                  '見出しの「p.」は、資料(PPTX・PDF)のページ番号です。',

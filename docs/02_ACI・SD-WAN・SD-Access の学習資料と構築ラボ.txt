@@ -1,6 +1,6 @@
 ﻿==========================================================
- このチャットのまとめ(Cisco ACI / SD-WAN / SD-Access の学習資料と構築ラボ)
- 作成日:2026年12月12日
+ このチャットのまとめ(Cisco ACI / SD-WAN / SD-Access / 無線 LAN の学習資料と構築ラボ)
+ 作成日:2026年12月12日(12/23 に無線 LAN を追加)
 ==========================================================
 
 ※ このチャットは長く、途中の会話は自動で要約されています。そのため前半(ACI・SD-WAN の部分)は
@@ -20,6 +20,8 @@ Cisco のデータセンター/WAN/キャンパスの SDN を、初心者でも�
                | (Configuration Group・PnP)            | (一から・Configuration Group と PnP)
   SD-Access    | Catalyst Center 2.3.7 / ISE 3.3        | SD-Access 構築ラボ
                |                                        | (一から・LAN Automation と ISE 連携)
+  無線 LAN     | Catalyst 9800 IOS XE 17.12 / ISE 3.3   | 無線 LAN 構築ラボ(一から・HA SSO・
+               | (9800-40 × 2・9120AX × 3)             | ISE・Web 認証・FlexConnect)
 
 資料はどのテーマも同じシリーズ構成です。
   ① ○○とは・目的・構成要素・出来ること・基本概念
@@ -77,9 +79,18 @@ Cisco のデータセンター/WAN/キャンパスの SDN を、初心者でも�
    - コードの例をシリーズごとに「コード別紙」(docs/01〜03 の *_コード別紙.md)にまとめた。
    - 章の終わりごとに確認問題(問題と答えのページ)、最後に出典・参考資料(URL・対象の版・確認日)を入れた。
    - 道具は src/ACI、SD-WAN、SD-Access/05_レビュー対応/(README に詳しく)。
+ ・12/22〜12/23 無線 LAN(Catalyst 9800)を、ほかのテーマと同じセットで追加した(依頼:「無線LAN系の環境を
+   他と同じ感じで作って欲しい」。中心は Catalyst 9800 を一から、作るものは一式 + Excel、大きさは標準)。
+   - 構築ラボ:統合サンドボックスに「無線 LAN」タブ(wlan.html)を足した。WLC 2 台(HA SSO)・本社の AP 2 台・
+     拠点の AP 1 台(FlexConnect)・ISE・コア・端末 5 台。進み具合のチェックは 12 項目(Phase 1〜10)。
+     WLC・AP・Wi-Fi・ISE の動きはネットワーク サンドボックス(別のチャット)のものを土台にし、HA SSO・
+     ローカル Web 認証・ラボの進み具合をこのチャットで足した(src/…/04_サンドボックス/無線LAN/)。
+   - 資料①②③(pptx・pdf):12/13 のレビューの決めごと(11pt 以上・コード 12pt・章ごとの確認問題・出典・
+     コード別紙)を最初から当てて作った。docs/08_無線LAN/。
+   - 構築手順書(ラボ編・PDF)、詳細手順書・パラメータシート(Excel):artifacts/08_無線LAN/。
 
 ----------------------------------------------------------
-3. SD-Access 構築ラボの要点(資料・手順書・Excel 共通の値)
+3. 構築ラボの要点(SD-Access・無線 LAN。資料・手順書・Excel 共通の値)
 ----------------------------------------------------------
  構築の Phase
    1 シード(BORDER1・2)の最小限の CLI
@@ -101,6 +112,18 @@ Cisco のデータセンター/WAN/キャンパスの SDN を、初心者でも�
      (拒否の確認は別のエッジの CON-PC から行う)。
    ・Catalyst Center・ISE の画面は本物を簡略化したもの(違いは手順書の付録に記載)。
 
+ 無線 LAN 構築ラボの Phase(値は src/…/01_スライド/無線LAN/params_無線LAN構築ラボ.md)
+   1 スイッチ(ACC-HQ の AP のポートを VLAN 11・CORE の AP-POOL に option 43 hex f104.0a1e.0a05)
+   2 WLC の初期設定(WLC1:Vlan10 10.30.10.5・wireless management interface Vlan10、WLC2:仮の 10.30.10.6)
+   3 HA SSO(2 台に redun-management … chassis 1 address 10.30.10.11 chassis 2 address 10.30.10.12、
+     WLC2 で chassis 1 renumber 2、WLC1 で chassis 1 priority 2、2 台を reload → STANDBY HOT)
+   4 AP の名前(AP-HQ-01・02)  5 LAB-STAFF(PSK・PP-STAFF VLAN 20・PT-HQ)
+   6 ISE(Network Devices・SALES/DEV・sales01/dev01・WL-SALES/WL-DEV・ルール)
+   7 LAB-CORP(802.1X・aaa-override で VLAN 40 / 50)
+   8 LAB-GUEST(ローカル Web 認証・仮想 IP 192.0.2.1・guest01・CORE の GUEST-IN)
+   9 拠点(BR-SW のトランク・FP-BR・ST-BR no local-site・PP-BR-STAFF・PT-BR → VLAN 120)
+  10 電波(channel global)と切り替え試験(redundancy force-switchover)
+
 ----------------------------------------------------------
 4. 決めごと(このチャットでの約束)
 ----------------------------------------------------------
@@ -115,6 +138,7 @@ Cisco のデータセンター/WAN/キャンパスの SDN を、初心者でも�
  ・統合サンドボックス(このチャットで新しいリンクとして作成。ネットワーク/ACI/SD-WAN/SD-Access/サーバー/AWS/JP1 のタブ。
    別のチャットからも更新されています)
    https://claude.ai/artifact/C7w9z4bExP8GQMFPSuxCXW
+   「無線 LAN」タブ(wlan.html)は 12/22 にこのチャットで追加。
  ・ネットワーク サンドボックス(元のもの。別のチャットでも作業中)
    https://claude.ai/artifact/ChgXVpoDsAd5EazPtUSoKf
 
