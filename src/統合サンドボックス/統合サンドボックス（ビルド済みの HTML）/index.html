@@ -691,6 +691,8 @@ details.guide .in p{margin:0 0 8px}
       <div class="tile" data-type="rtx830" draggable="true" title="ヤマハ RTX830（PPPoE・IP フィルター・IP マスカレード・IPsec。コマンドはすぐ動き、save で保存）をキャンバスへ"><svg viewBox="0 0 64 64" id="tileRtx"></svg><b>ヤマハ</b><span>RTX830</span></div>
       <div class="tile" data-type="ix2215" draggable="true" title="NEC UNIVERGE IX2215（PPPoE・NAPT・フィルター・IPsec。コマンドはすぐ動き、write memory で保存）をキャンバスへ"><svg viewBox="0 0 64 64" id="tileIx"></svg><b>NEC</b><span>IX2215</span></div>
       <div class="tile" data-type="x230" draggable="true" title="アライドテレシス CentreCOM x230（AlliedWare Plus の L2 スイッチ。VLAN・LACP。copy running-config startup-config で保存）をキャンバスへ"><svg viewBox="0 0 64 64" id="tileAwp"></svg><b>アライド</b><span>x230</span></div>
+      <div class="tile" data-type="srx300" draggable="true" title="Juniper SRX300（Junos。ゾーン・ポリシー・NAT。commit するまで動かない）をキャンバスへ"><svg viewBox="0 0 64 64" id="tileSrx"></svg><b>Juniper</b><span>SRX300</span></div>
+      <div class="tile" data-type="ex2300" draggable="true" title="Juniper EX2300（Junos の L2 スイッチ。vlans・interface-range。commit するまで動かない）をキャンバスへ"><svg viewBox="0 0 64 64" id="tileEx"></svg><b>Juniper</b><span>EX2300</span></div>
       <div class="tile" data-type="l3switch" draggable="true" title="L3 スイッチ Catalyst 9400（スーパーバイザー 2 枚・SSO）をキャンバスへ"><svg viewBox="0 0 64 64" id="tileL3"></svg><b>L3 スイッチ</b><span>C9400·SSO</span></div>
       <div class="tile" data-type="switch" draggable="true" title="L2 スイッチ 2960 をキャンバスへ"><svg viewBox="0 0 64 64" id="tileL2"></svg><b>L2 スイッチ</b><span>2960</span></div>
       <div class="tile" data-type="stack" draggable="true" title="スイッチスタック（Catalyst 9300 × 2・StackWise）をキャンバスへ"><svg viewBox="0 0 64 64" id="tileStk"></svg><b>スタック</b><span>9300×2</span></div>
@@ -46490,6 +46492,620 @@ AwpShell.prototype.run=function(line,pr){ pr=pr||this.prompt(); const net=this.n
   s.remote=r; ask(); s.emit(); }; })();
 
 /* =====================================================================
+   Sandbox V24 — Juniper SRX300・EX2300（Junos OS）：設定の木・候補とコミット・SRX のゾーン／ポリシー／NAT・EX の VLAN
+     設定は dv.cfg.jun = {cand（候補）, act（コミット済み）, hist（コミットの記録。0 が最新）}。データは act だけを見る。
+     set・delete・edit・show・show | compare・show | display set・commit（check・and-quit）・rollback・insert。
+     SRX300：ge-0/0/0〜7。ゾーン（host-inbound-traffic）・ポリシー（from-zone → to-zone、上から順、最初に一致、既定は deny-all）・
+       送信元 NAT（rule-set の from/to、then source-nat interface）・DHCP サーバー（dhcp-local-server と access address-assignment）。
+     EX2300-C-12T：ge-0/0/0〜11。vlans・family ethernet-switching（access・trunk・vlan members）・interface-range・irb（l3-interface）。
+   ===================================================================== */
+var JUN_VER="21.4R3-S5.4", JUN_BUILT="2023-09-29 03:28:11 UTC";
+var SRX_PORTS=(function(){ const a=[]; for(let i=0;i<8;i++) a.push("ge-0/0/"+i); return a; })();
+var EX_PORTS=(function(){ const a=[]; for(let i=0;i<12;i++) a.push("ge-0/0/"+i); return a; })();
+var EX_MODEL="EX2300-C-12T", SRX_MODEL="SRX300";
+FWK.srx={label:"ファイアウォール（Juniper SRX）",model:SRX_MODEL,kind:"Juniper SRX300（Junos OS "+JUN_VER+"）",pfx:"SRX",host:"SRX300",ports:SRX_PORTS};
+(function(){ const n0=newFwp; newFwp=function(k){ if(k==="srx") return {}; return n0.apply(this,arguments); }; })();
+function srxDev(dv){ return fwOf(dv)==="srx"; }
+function exDev(dv){ return !!(dv&&dv.ex); }
+function junDev(dv){ return srxDev(dv)||exDev(dv); }
+function junClone(o){ return JSON.parse(JSON.stringify(o)); }
+function junSim(t){ return "% （シミュレータ）"+t; }
+
+/* ---------- 設定の形（スキーマ）----------
+   t：C 入れ物・N キーワード＋名前の入れ物・N2 キーワード 名前 キーワード2 名前2・K 名前だけの入れ物（spec.any）
+      L 値 1 つ・LL 値の並び（[ a b ]）・LB 値を 1 行ずつ並べる入れ物・F 値なし・R 文字列（description）・NV キーワード 名前 値・P パスワードを聞く */
+function jF(){ return {t:"F"}; }
+function jL(re,o){ return Object.assign({t:"L",re:re||null},o||{}); }
+function jLL(re){ return {t:"LL",re:re||null}; }
+function jLB(re){ return {t:"LB",re:re||null}; }
+function jC(c,o){ return Object.assign({t:"C",c:c||{}},o||{}); }
+function jN(c,o){ return Object.assign({t:"N",c:c||{}},o||{}); }
+function jK(c,o){ return Object.assign({t:"K",c:c||{}},o||{}); }
+function jR(){ return {t:"R"}; }
+var J_IP=/^\d+\.\d+\.\d+\.\d+$/, J_PFX=/^\d+\.\d+\.\d+\.\d+\/\d+$/, J_NUM=/^\d+$/, J_NAME=/^[A-Za-z0-9][A-Za-z0-9_.\-]*$/;
+var J_IF=/^((ge|xe|et)-\d+\/\d+\/\d+|irb|lo0|ae\d+|vlan|fxp0|me0|em0)$/, J_IFL=/^((ge|xe|et)-\d+\/\d+\/\d+|irb|lo0|ae\d+)\.\d+$/;
+var J_SVC=["all","any-service","bootp","dhcp","dns","ftp","http","https","ike","netconf","ping","snmp","ssh","telnet","tftp","traceroute","xnm-clear-text","xnm-ssl"];
+var J_HIT=(function(){ const s={}; J_SVC.forEach(function(k){ s[k]=jF(); }); return jC({"system-services":jC(s),protocols:jC({all:jF(),bfd:jF(),bgp:jF(),ospf:jF(),vrrp:jF()})}); })();
+var J_PWC=jC({"encrypted-password":jL(null,{secret:true}),"plain-text-password":{t:"P"}});
+var J_INET=jC({address:jN({primary:jF(),preferred:jF()},{re:J_PFX,sort:"ip"}),dhcp:jC({}),mtu:jL(J_NUM),filter:jC({input:jL(J_NAME),output:jL(J_NAME)})});
+var J_ESW=jC({"interface-mode":jL(/^(access|trunk)$/),vlan:jC({members:jLL(/^[A-Za-z0-9][A-Za-z0-9_\-]*$/)}),"storm-control":jL(J_NAME)});
+var J_UNIT=jN({description:jR(),"vlan-id":jL(J_NUM),family:{t:"N",re:/^(inet|inet6|ethernet-switching)$/,byName:{inet:J_INET,inet6:jC({address:jN({},{re:/^[0-9a-fA-F:]+\/\d+$/})}),"ethernet-switching":J_ESW}}},{re:J_NUM,sort:"num"});
+var J_IFACE=jK({description:jR(),disable:jF(),"vlan-tagging":jF(),"native-vlan-id":jL(J_NUM),mtu:jL(J_NUM),"ether-options":jC({"802.3ad":jL(/^ae\d+$/)}),"gigether-options":jC({"802.3ad":jL(/^ae\d+$/)}),
+  "aggregated-ether-options":jC({lacp:jC({active:jF(),passive:jF()})}),unit:J_UNIT},{re:J_IF,sort:"if"});
+var J_IFRANGE=jN({description:jR(),member:jN({},{re:J_IF}),"member-range":{t:"N2",kw2:"to",re:J_IF,re2:J_IF,c:{}},disable:jF(),"native-vlan-id":jL(J_NUM),unit:J_UNIT},{re:J_NAME});
+var J_POLICY=jN({description:jR(),match:jC({"source-address":jLL(J_NAME),"destination-address":jLL(J_NAME),application:jLL(J_NAME)}),
+  then:jC({permit:jC({}),deny:jF(),reject:jF(),log:jC({"session-init":jF(),"session-close":jF()}),count:jF()})},{re:J_NAME,ord:"user"});
+var J_NATRULE=jN({match:jC({"source-address":jLL(J_PFX),"destination-address":jLL(J_PFX)}),then:jC({"source-nat":jC({interface:jF(),off:jF(),pool:jL(J_NAME)})})},{re:J_NAME,ord:"user"});
+var J_RULESET=jN({description:jR(),from:jC({zone:jLL(J_NAME),interface:jLL(J_IFL)}),to:jC({zone:jLL(J_NAME),interface:jLL(J_IFL)}),rule:J_NATRULE},{re:J_NAME,ord:"user"});
+var J_ZONE=jN({description:jR(),"tcp-rst":jF(),screen:jL(J_NAME),"host-inbound-traffic":J_HIT,interfaces:jC({},{any:jK({"host-inbound-traffic":J_HIT},{re:J_IFL,sort:"if"})})},{re:J_NAME,ord:"user"});
+var J_SYSTEM=jC({"host-name":jL(/^[A-Za-z0-9][A-Za-z0-9\-]*$/),"root-authentication":J_PWC,"time-zone":jL(/^([A-Za-z_]+\/[A-Za-z_]+|UTC|GMT)$/),"name-server":jN({},{re:J_IP}),
+  login:jC({message:jR(),user:jN({uid:jL(J_NUM),class:jL(/^(super-user|read-only|operator|unauthorized)$/),authentication:J_PWC},{re:J_NAME,sort:"alpha"})}),
+  services:jC({ssh:jC({"root-login":jL(/^(allow|deny|deny-password)$/)}),netconf:jC({ssh:jC({})}),"web-management":jC({https:jC({"system-generated-certificate":jF()})}),
+    "dhcp-local-server":jC({group:jN({interface:jN({},{re:J_IFL})},{re:J_NAME})})}),
+  ntp:jC({server:jN({},{re:J_IP})})});
+var J_ACCESS=jC({"address-assignment":jC({pool:jN({family:{t:"N",re:/^inet$/,byName:{inet:jC({network:jL(J_PFX),range:jN({low:jL(J_IP),high:jL(J_IP)},{re:J_NAME}),
+  "dhcp-attributes":jC({"maximum-lease-time":jL(J_NUM),"domain-name":jL(/^\S+$/),"name-server":jLB(J_IP),router:jLB(J_IP)})})}}},{re:J_NAME})})});
+var J_ROUTING=jC({static:jC({route:jN({"next-hop":jLL(J_IP),preference:jL(J_NUM),discard:jF()},{re:J_PFX,sort:"ip",one:true})})});
+var J_PROTO=jC({lldp:jC({interface:jN({},{re:/^\S+$/})}),"lldp-med":jC({interface:jN({},{re:/^\S+$/})}),rstp:jC({interface:jN({},{re:/^\S+$/})})});
+var J_CHASSIS=jC({"aggregated-devices":jC({ethernet:jC({"device-count":jL(J_NUM)})})});
+var J_VLANS=jC({},{any:jK({description:jR(),"vlan-id":jL(J_NUM),"l3-interface":jL(/^irb\.\d+$/)},{re:/^[A-Za-z][A-Za-z0-9_\-]*$/,sort:"alpha"})});
+var J_SEC=jC({"address-book":jC({global:jC({address:{t:"NV",re:J_NAME,vre:J_PFX}})}),nat:jC({source:jC({pool:jN({address:jN({},{re:J_PFX})},{re:J_NAME}),"rule-set":J_RULESET})}),
+  policies:jC({"from-zone":{t:"N2",kw2:"to-zone",re:J_NAME,re2:J_NAME,c:{policy:J_POLICY},ord:"user"},"default-policy":jC({"permit-all":jF(),"deny-all":jF()})}),zones:jC({"security-zone":J_ZONE})});
+var J_TOP={srx:jC({system:J_SYSTEM,chassis:J_CHASSIS,security:J_SEC,interfaces:jC({"interface-range":J_IFRANGE},{any:J_IFACE}),"routing-options":J_ROUTING,protocols:J_PROTO,access:J_ACCESS,vlans:J_VLANS}),
+  ex:jC({system:J_SYSTEM,chassis:J_CHASSIS,interfaces:jC({"interface-range":J_IFRANGE},{any:J_IFACE}),"routing-options":J_ROUTING,protocols:J_PROTO,vlans:J_VLANS})};
+
+/* ---------- 字句（"…" は 1 つ、[ ] は区切り）---------- */
+function junTok(s){ const T=[]; let i=0; s=String(s); while(i<s.length){ const c=s[i]; if(c===" "||c==="\t"){ i++; continue; }
+  if(c==="["||c==="]"){ T.push({v:c,i:i}); i++; continue; } if(c==="|"){ T.push({v:"|",i:i,pipe:true}); i++; continue; }
+  if(c==='"'){ let j=i+1, v=""; while(j<s.length&&s[j]!=='"'){ v+=s[j]; j++; } T.push({v:v,i:i,q:true}); i=j+1; continue; }
+  let j=i; while(j<s.length&&s[j]!==" "&&s[j]!=="\t"&&s[j]!=="|"&&s[j]!=="["&&s[j]!=="]") j++; T.push({v:s.slice(i,j),i:i}); i=j; }
+  return T; }
+/* キーワードの省略（一意な前方一致） */
+function junKw(list,w){ if(list.indexOf(w)>=0) return w; const c=list.filter(function(x){ return x.indexOf(w)===0; }); return c.length===1?c[0]:null; }
+function junChild(spec,tok){ if(!spec) return null; const ks=Object.keys(spec.c||{}); const w=tok.q?null:junKw(ks,tok.v);
+  if(w) return {kw:w,spec:spec.c[w]}; if(spec.any&&(!spec.any.re||spec.any.re.test(tok.v))) return {kw:null,spec:spec.any,any:true}; return null; }
+/* 1 行（set／delete の後ろ）を読む。segs：[{k,t,p,v}]。結果は葉までの道のり（いくつでも）。err：{i,m} */
+function junParse(top,ctx,T,del){ let spec=ctx.spec||top, path=(ctx.path||[]).slice(); const out=[]; let i=0, lastCont=false;
+  const bad=function(j,m){ return {err:{i:j<T.length?T[j].i:(T.length?T[T.length-1].i+String(T[T.length-1].v).length+1:0),m:m||"syntax error."}}; };
+  if(!T.length) return {segs:[],out:[{path:path}]};
+  while(i<T.length){ const tk=T[i]; if(tk.v==="["||tk.v==="]") return bad(i); const ch=junChild(spec,tk); if(!ch) return bad(i); const S=ch.spec;
+    if(ch.any){ path.push({k:tk.v,t:"K",p:[tk.v]}); spec=S; i++; lastCont=true; continue; }
+    const kw=ch.kw;
+    if(S.t==="C"){ path.push({k:kw,t:"C",p:[kw]}); spec=S; i++; lastCont=true; continue; }
+    if(S.t==="N"){ const nm=T[i+1]; if(!nm){ if(del){ path.push({k:kw,t:"N*",p:[kw]}); out.push({path:path.slice(),all:true}); return {out:out}; } return bad(i+1,"syntax error, expecting <identifier>"); }
+      if(S.re&&!S.re.test(nm.v)) return bad(i+1); path.push({k:kw+" "+nm.v,t:"N",p:[kw,nm.v]}); spec=S.byName?S.byName[nm.v]:S; i+=2; lastCont=true; continue; }
+    if(S.t==="N2"){ const a=T[i+1], k2=T[i+2], b=T[i+3]; if(!a) return bad(i+1,"syntax error, expecting <identifier>"); if(S.re&&!S.re.test(a.v)) return bad(i+1);
+      if(!k2||junKw([S.kw2],k2.v)!==S.kw2) return bad(i+2,k2?"syntax error.":"syntax error, expecting '"+S.kw2+"'."); if(!b) return bad(i+3,"syntax error, expecting <identifier>"); if(S.re2&&!S.re2.test(b.v)) return bad(i+3);
+      path.push({k:kw+" "+a.v+" "+S.kw2+" "+b.v,t:"N2",p:[kw,a.v,S.kw2,b.v]}); spec=S; i+=4; lastCont=true; continue; }
+    if(S.t==="NV"){ const nm=T[i+1], v=T[i+2]; if(!nm) return bad(i+1,"syntax error, expecting <identifier>"); if(S.re&&!S.re.test(nm.v)) return bad(i+1);
+      if(!v){ if(del){ out.push({path:path.concat([{k:kw+" "+nm.v,t:"NV",p:[kw,nm.v]}])}); return {out:out}; } return bad(i+2,"syntax error, expecting <data>"); } if(S.vre&&!S.vre.test(v.v)) return bad(i+2);
+      out.push({path:path.concat([{k:kw+" "+nm.v,t:"NV",p:[kw,nm.v],v:v.v}])}); i+=3; lastCont=false; continue; }
+    if(S.t==="F"){ out.push({path:path.concat([{k:kw,t:"F",p:[kw]}])}); i++; lastCont=false; continue; }
+    if(S.t==="P"){ if(del) return bad(i); out.push({path:path.slice(),pw:true}); i++; lastCont=false; continue; }
+    if(S.t==="L"||S.t==="R"){ const v=T[i+1]; if(!v){ if(del){ out.push({path:path.concat([{k:kw,t:S.t,p:[kw]}])}); return {out:out}; } return bad(i+1,"syntax error, expecting <data>"); }
+      if(S.re&&!S.re.test(v.v)) return bad(i+1); out.push({path:path.concat([{k:kw,t:S.t,p:[kw],v:v.v,sec:!!S.secret}])}); i+=2; lastCont=false; continue; }
+    if(S.t==="LL"||S.t==="LB"){ let vals=[], n=1; if(T[i+1]&&T[i+1].v==="["){ let j=i+2; while(j<T.length&&T[j].v!=="]"){ if(S.re&&!S.re.test(T[j].v)) return bad(j); vals.push(T[j].v); j++; } if(j>=T.length) return bad(j,"syntax error, expecting ']'."); n=j-i+1; }
+      else if(T[i+1]){ if(S.re&&!S.re.test(T[i+1].v)) return bad(i+1); vals=[T[i+1].v]; n=2; }
+      else { if(del){ out.push({path:path.concat([{k:kw,t:S.t,p:[kw]}])}); return {out:out}; } return bad(i+1,"syntax error, expecting <data>"); }
+      out.push({path:path.concat([{k:kw,t:S.t,p:[kw],v:vals}])}); i+=n; lastCont=false; continue; }
+    return bad(i); }
+  if(lastCont||!out.length) out.push({path:path});
+  return {out:out}; }
+/* スキーマ：道のりの先の spec */
+function junSpecAt(top,path){ let s=top; for(const g of path){ if(!s) return null; if(g.t==="K"){ s=s.any; continue; } const S=(s.c||{})[g.p[0]]; if(!S) return null; s=S.byName?S.byName[g.p[1]]||jC({}):S; } return s; }
+function junKidSpec(spec,kid){ if(!spec) return null; if(kid.t==="K") return spec.any||null; const S=(spec.c||{})[kid.p[0]]; if(!S) return null; return S.byName?S.byName[kid.p[1]]||jC({}):S; }
+
+/* ---------- 木の操作 ---------- */
+function junRoot(){ return {k:"",t:"C",p:[],kids:[]}; }
+function junFind(node,k){ return node?(node.kids||[]).filter(function(x){ return x.k===k; })[0]||null:null; }
+function junGet(root,path){ let n=root; for(const g of path){ n=junFind(n,g.k); if(!n) return null; } return n; }
+var J_CHOICE={then:[["permit","deny","reject"]],"source-nat":[["interface","off","pool"]],"default-policy":[["permit-all","deny-all"]]};
+function junSetPath(root,path){ let n=root; path.forEach(function(g,idx){ const last=idx===path.length-1; let x=junFind(n,g.k);
+    if(!x){ x={k:g.k,t:g.t,p:g.p.slice()}; if(g.t==="C"||g.t==="N"||g.t==="N2"||g.t==="K") x.kids=[]; const G=J_CHOICE[n.p&&n.p[0]];
+      if(G) G.forEach(function(grp){ if(grp.indexOf(g.p[0])>=0) n.kids=n.kids.filter(function(y){ return grp.indexOf(y.p[0])<0; }); }); n.kids.push(x); }
+    if(last){ if(g.t==="L"||g.t==="R"||g.t==="NV"){ x.v=g.v; if(g.sec) x.sec=true; } else if(g.t==="LL"||g.t==="LB"){ const A=x.v||(x.v=[]); g.v.forEach(function(v){ if(A.indexOf(v)<0) A.push(v); }); } }
+    n=x; }); }
+function junDelPath(root,path,all){ if(!path.length) return false; const par=junGet(root,path.slice(0,-1)); if(!par) return false; const g=path[path.length-1];
+  if(g.t==="N*"){ const kw=g.p[0], before=par.kids.length; par.kids=par.kids.filter(function(x){ return x.p[0]!==kw||x.t==="F"||x.t==="L"; }); return par.kids.length!==before; }
+  const x=junFind(par,g.k); if(!x) return false;
+  if((g.t==="LL"||g.t==="LB")&&g.v&&g.v.length){ const A=x.v||[], hit=g.v.filter(function(v){ return A.indexOf(v)>=0; }); if(!hit.length) return false; x.v=A.filter(function(v){ return g.v.indexOf(v)<0; }); if(!x.v.length) par.kids.splice(par.kids.indexOf(x),1); return true; }
+  if((g.t==="L"||g.t==="R"||g.t==="NV")&&g.v!=null&&x.v!==g.v) return false;
+  par.kids.splice(par.kids.indexOf(x),1); return true; }
+/* 子の並び（スキーマの順。名前の入れ物は sort の指定で） */
+function junIfKey(n){ const m=/^([a-z]+)-(\d+)\/(\d+)\/(\d+)(?:\.(\d+))?$/.exec(n); if(m) return [0,m[1],+m[2],+m[3],+m[4],m[5]==null?-1:+m[5]]; const k=/^([a-z]+)(\d*)(?:\.(\d+))?$/.exec(n)||[null,n,"",""]; return [1,k[1],+(k[2]||0),0,0,k[3]==null?-1:+k[3]]; }
+function junCmpIf(a,b){ const A=junIfKey(a), B=junIfKey(b); for(let i=0;i<A.length;i++){ if(A[i]<B[i]) return -1; if(A[i]>B[i]) return 1; } return 0; }
+function junOrder(spec,kids){ const ks=Object.keys((spec&&spec.c)||{}); const idx=function(x){ if(x.t==="K") return ks.length; const i=ks.indexOf(x.p[0]); return i<0?ks.length+1:i; };
+  const arr=kids.map(function(x,i){ return {x:x,i:i}; });
+  arr.sort(function(a,b){ const d=idx(a.x)-idx(b.x); if(d) return d; const S=a.x.t==="K"?spec.any:(spec.c||{})[a.x.p[0]], how=S&&S.sort;
+    if(how&&a.x.p.length>=1){ const na=a.x.t==="K"?a.x.p[0]:a.x.p[1], nb=b.x.t==="K"?b.x.p[0]:b.x.p[1];
+      if(how==="num") return (+na)-(+nb)||a.i-b.i; if(how==="if") return junCmpIf(na,nb)||a.i-b.i; if(how==="ip"){ const pa=String(na).split("/"), pb=String(nb).split("/"); return (ip2n(pa[0])-ip2n(pb[0]))||((+pa[1]||0)-(+pb[1]||0))||a.i-b.i; }
+      if(how==="alpha") return na<nb?-1:na>nb?1:a.i-b.i; }
+    return a.i-b.i; });
+  return arr.map(function(o){ return o.x; }); }
+function junQ(v){ v=String(v==null?"":v); return /^$|[\s;{}#"'\[\]]/.test(v)?'"'+v.replace(/"/g,'\\"')+'"':v; }
+function junLeafTxt(n){ if(n.t==="F") return n.k; if(n.t==="L"||n.t==="R") return n.p[0]+" "+junQ(n.v); if(n.t==="NV") return n.p[0]+" "+n.p[1]+" "+n.v;
+  if(n.t==="LL"){ const A=n.v||[]; return n.p[0]+" "+(A.length===1?junQ(A[0]):"[ "+A.map(junQ).join(" ")+" ]"); } return n.k; }
+function junIsLeaf(n){ return n.t==="F"||n.t==="L"||n.t==="R"||n.t==="LL"||n.t==="NV"; }
+/* 表示（4 文字ずつ下げる） */
+function junLines(node,spec,dep,L){ L=L||[]; const ind="    ".repeat(dep);
+  junOrder(spec,node.kids||[]).forEach(function(x){ const S=junKidSpec(spec,x);
+    if(junIsLeaf(x)){ L.push(ind+(x.sec?x.p[0]+' "'+x.v+'"':junLeafTxt(x))+";"+(x.sec?" ## SECRET-DATA":"")); return; }
+    if(x.t==="LB"){ L.push(ind+x.p[0]+" {"); (x.v||[]).forEach(function(v){ L.push(ind+"    "+junQ(v)+";"); }); L.push(ind+"}"); return; }
+    const head=x.t==="K"?x.p[0]:x.p.join(" ");
+    if(!x.kids||!x.kids.length){ L.push(ind+head+";"); return; }
+    if(S&&S.one&&x.kids.length===1&&junIsLeaf(x.kids[0])){ L.push(ind+head+" "+junLeafTxt(x.kids[0])+";"); return; }
+    L.push(ind+head+" {"); junLines(x,S,dep+1,L); L.push(ind+"}"); });
+  return L; }
+/* | display set */
+function junSetLines(node,spec,pre,L){ L=L||[];
+  junOrder(spec,node.kids||[]).forEach(function(x){ const S=junKidSpec(spec,x), p=pre.concat(x.t==="K"?[x.p[0]]:x.p.slice(0,x.t==="NV"?2:x.p.length));
+    if(x.t==="F") L.push("set "+pre.concat([x.k]).join(" "));
+    else if(x.t==="L"||x.t==="R") L.push("set "+pre.concat([x.p[0],x.sec?'"'+x.v+'"':junQ(x.v)]).join(" "));
+    else if(x.t==="NV") L.push("set "+pre.concat([x.p[0],x.p[1],x.v]).join(" "));
+    else if(x.t==="LL"||x.t==="LB") (x.v||[]).forEach(function(v){ L.push("set "+pre.concat([x.p[0],junQ(v)]).join(" ")); });
+    else if(!x.kids||!x.kids.length) L.push("set "+p.join(" "));
+    else junSetLines(x,S,p,L); });
+  return L; }
+/* show | compare：[edit …] ごとに +／- */
+function junDiff(a,b,spec,keys,out){ const ak=(a&&a.kids)||[], bk=(b&&b.kids)||[], hdr="[edit"+(keys.length?" "+keys.join(" "):"")+"]", pad=keys.length?"    ":"  ";
+  let grp=null; const emit=function(sign,lines){ if(!grp){ grp={h:hdr,L:[]}; out.push(grp); } lines.forEach(function(l){ grp.L.push(sign+pad+l); }); };
+  const render=function(x,S){ const tmp={kids:[x]}; return junLines(tmp,{c:spec?spec.c:{},any:spec?spec.any:null},0); };
+  const ka=ak.map(function(x){ return x.k; }), kb=bk.map(function(x){ return x.k; });
+  if(ka.length===kb.length&&ka.length>1&&ka.slice().sort().join("\n")===kb.slice().sort().join("\n")&&ka.join("\n")!==kb.join("\n")){
+    const G={h:hdr,L:[]}; out.push(G); bk.forEach(function(x,i){ const head=x.t==="K"?x.p[0]:junIsLeaf(x)?junLeafTxt(x):x.p.join(" "); const up=bk.some(function(y,j){ return ka.indexOf(y.k)>j; }), mv=up?ka.indexOf(x.k)>i:ka.indexOf(x.k)<i; G.L.push((mv?"!":" ")+"    "+head+(x.kids&&x.kids.length?" {...}":";")); }); }
+  const merged=bk.slice(); ak.filter(function(x){ return !bk.some(function(y){ return y.k===x.k; }); }).forEach(function(x){ const j=merged.findIndex(function(y){ return y.p[0]===x.p[0]&&y.t===x.t&&!ak.some(function(z){ return z.k===y.k; }); }); if(j>=0) merged.splice(j,0,x); else merged.push(x); });
+  const ordered=junOrder(spec,merged);
+  ordered.forEach(function(x){ const inA=ak.filter(function(y){ return y.k===x.k; })[0], inB=bk.filter(function(y){ return y.k===x.k; })[0], S=junKidSpec(spec,x);
+    if(inA&&inB){ if(junIsLeaf(x)||x.t==="LB"){ if(JSON.stringify(inA.v)!==JSON.stringify(inB.v)){ emit("-",render(inA,S)); emit("+",render(inB,S)); } return; }
+      if(JSON.stringify(inA)===JSON.stringify(inB)) return; grp=null; junDiff(inA,inB,S,keys.concat(x.t==="K"?[x.p[0]]:x.p),out); grp=null; return; }
+    if(inB){ emit("+",render(inB,S)); return; }
+    emit("-",render(inA,S)); });
+  return out; }
+function junCompare(a,b,top){ const G=junDiff(a,b,top,[],[]); const L=[]; G.forEach(function(g){ L.push(g.h); g.L.forEach(function(l){ L.push(l); }); }); return L; }
+
+/* ---------- 機器ごとの入れ物 ---------- */
+function junHash(pw){ const a="./0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"; let s="", h=h32("salt|"+pw); for(let i=0;i<8;i++){ s+=a[h%64]; h=Math.floor(h/64)||h32(s+i+pw); }
+  let b="", k=h32(pw+"|"+s); for(let i=0;i<86;i++){ b+=a[k%64]; k=Math.floor(k/64)||h32(b+i+pw); } return "$6$"+s+"$"+b; }
+function JUNC(dv){ const c=dv.cfg; if(!c.jun){ const r=junRoot(); c.jun={cand:r,act:junClone(r),hist:[],plat:srxDev(dv)?"srx":"ex"}; } return c.jun; }
+function junTop(dv){ return J_TOP[srxDev(dv)?"srx":"ex"]; }
+function junDirty(dv){ const X=JUNC(dv); return JSON.stringify(X.cand)!==JSON.stringify(X.act); }
+/* "set …" の行をまとめて候補に入れる（テンプレート用）。plain-text-password の代わりに "password:…" を後ろに付ける */
+function junLoadSet(dv,text){ const X=JUNC(dv), top=junTop(dv), bad=[];
+  String(text).split("\n").forEach(function(l){ l=l.trim(); if(!l||/^#/.test(l)) return; let pw=null; const m=/ pw:(\S+)$/.exec(l); if(m){ pw=m[1]; l=l.slice(0,m.index); }
+    const T=junTok(l); if(!T.length) return; const verb=T[0].v; const P=junParse(top,{},T.slice(1),verb==="delete");
+    if(P.err){ bad.push(l); return; }
+    P.out.forEach(function(o){ if(verb==="delete") junDelPath(X.cand,o.path,o.all); else if(o.pw){ junSetPath(X.cand,o.path.concat([{k:"encrypted-password",t:"L",p:["encrypted-password"],v:junHash(pw||"juniper1"),sec:true}])); } else junSetPath(X.cand,o.path); }); });
+  return bad; }
+
+/* ---------- コミットの前の確かめ ---------- */
+function junKids(n,kw){ return n?(n.kids||[]).filter(function(x){ return x.p[0]===kw; }):[]; }
+function junK(n){ return n?(n.kids||[]).filter(function(x){ return x.t==="K"; }):[]; }
+function junLeaf(n,kw){ const x=n?junFind(n,kw):null; return x?x.v:null; }
+function junHas(n,kw){ return !!(n&&junFind(n,kw)); }
+function junPath(root){ let n=root; for(let i=1;i<arguments.length;i++){ n=n?junFind(n,arguments[i]):null; } return n; }
+function junValidate(dv,root){ const E=[], plat=srxDev(dv)?"srx":"ex";
+  const sys=junFind(root,"system"), ra=sys&&junFind(sys,"root-authentication");
+  if(!ra||!junFind(ra,"encrypted-password")) E.push(["[edit system]","  'root-authentication'","    Missing mandatory statement: 'root-authentication'",junSim("実機の表示の形は一部しか確かめられませんでした")]);
+  const IF=junFind(root,"interfaces");
+  junK(IF).filter(function(I){ return /^((ge|xe|et)-|ae\d)/.test(I.p[0]); }).forEach(function(I){ const tag=junHas(I,"vlan-tagging"); junKids(I,"unit").forEach(function(U){ if(U.p[1]!=="0"&&!tag) E.push(["[edit interfaces "+I.p[0]+"]","  'unit "+U.p[1]+"'","    Only unit 0 is valid for this encapsulation"]);
+      if(tag&&!junFind(U,"vlan-id")&&plat==="srx") E.push(["[edit interfaces "+I.p[0]+" unit "+U.p[1]+"]",junSim("vlan-tagging のインタフェースの unit には vlan-id が要ります（実機のエラーの文言は確かめられませんでした）")]); }); });
+  if(plat==="ex"){ const V=junFind(root,"vlans"), names=junK(V).map(function(x){ return x.p[0]; });
+    const chk=function(where,U){ const fam=junFind(U,"family ethernet-switching"), mem=fam?junLeaf(junFind(fam,"vlan"),"members"):null; (mem||[]).forEach(function(v){ if(!/^\d+$/.test(v)&&v!=="all"&&names.indexOf(v)<0&&v!=="default") E.push([where,junSim("VLAN "+v+" は vlans にありません。先に set vlans "+v+" vlan-id … で作ります（実機のエラーの文言は確かめられませんでした）")]); }); };
+    junK(IF).forEach(function(I){ junKids(I,"unit").forEach(function(U){ chk("[edit interfaces "+I.p[0]+" unit "+U.p[1]+" family ethernet-switching]",U); }); });
+    junKids(IF,"interface-range").forEach(function(R){ junKids(R,"unit").forEach(function(U){ chk("[edit interfaces interface-range "+R.p[1]+" unit "+U.p[1]+" family ethernet-switching]",U); }); }); }
+  if(plat==="srx"){ const sec=junFind(root,"security"), pol=sec&&junFind(sec,"policies"), ab=sec&&junPath(sec,"address-book","global"), names=junKids(ab,"address").map(function(x){ return x.p[1]; });
+    junKids(pol,"from-zone").forEach(function(Z){ junKids(Z,"policy").forEach(function(P){ const m=junFind(P,"match"), w="[edit security policies from-zone "+Z.p[1]+" to-zone "+Z.p[3]+" policy "+P.p[1]+"]";
+      ["source-address","destination-address","application"].forEach(function(k){ if(!m||!junFind(m,k)) E.push([w+" match",junSim("ポリシーの match には "+k+" が要ります（実機のエラーの文言は確かめられませんでした）")]); });
+      if(!junFind(P,"then")) E.push([w,junSim("ポリシーには then（permit・deny・reject）が要ります（実機のエラーの文言は確かめられませんでした）")]);
+      ["source-address","destination-address"].forEach(function(k){ (junLeaf(m,k)||[]).forEach(function(a){ if(a!=="any"&&a!=="any-ipv4"&&names.indexOf(a)<0) E.push([w+" match",junSim("アドレス "+a+" が address-book にありません（実機のエラーの文言は確かめられませんでした）")]); }); });
+      (junLeaf(m,"application")||[]).forEach(function(a){ if(a!=="any"&&!JUN_APPS[a]) E.push([w+" match",junSim("アプリケーション "+a+" は、このシミュレーターでは作っていません（junos-http・junos-https・junos-dns-udp・junos-ssh・junos-ping などが使えます）")]); }); }); });
+    const nat=sec&&junPath(sec,"nat","source"); junKids(nat,"rule-set").forEach(function(R){ const w="[edit security nat source rule-set "+R.p[1]+"]"; if(!junFind(R,"from")) E.push([w,"  Missing mandatory statement: 'from'"]); if(!junFind(R,"to")) E.push([w,"  Missing mandatory statement: 'to'"]); }); }
+  return E; }
+var JUN_APPS={"junos-http":[["tcp",80]],"junos-https":[["tcp",443]],"junos-dns-udp":[["udp",53]],"junos-dns-tcp":[["tcp",53]],"junos-ssh":[["tcp",22]],"junos-telnet":[["tcp",23]],"junos-ftp":[["tcp",21]],
+  "junos-smtp":[["tcp",25]],"junos-ntp":[["udp",123]],"junos-ping":[["icmp"]],"junos-icmp-ping":[["icmp"]],"junos-icmp-all":[["icmp"]]};
+Net.prototype.junCommit=function(d,user,via,comment){ const dv=this.dev(d), X=JUNC(dv), E=junValidate(dv,X.cand); if(E.length) return {ok:false,E:E};
+  X.act=junClone(X.cand); X.hist.unshift({t:Date.now(),u:user||"root",via:via||"cli",cm:comment||null,cfg:junClone(X.act)}); if(X.hist.length>50) X.hist.length=50;
+  this.r(d).junM=null; this.recompute(); dv.start=junClone(dv.cfg); return {ok:true}; };
+
+/* =====================================================================
+   Sandbox V24 — Junos：コミット済みの設定（act）から機器の動きを作る
+     SRX：インタフェース（unit 0 は物理ポートに、vlan-tagging の unit は サブインタフェース ge-0/0/1.10 に）・経路・DHCP サーバー・
+          ゾーン・host-inbound-traffic・ポリシー・送信元 NAT・セッション（show security flow session）
+     EX ：vlans・ポート（access・trunk・interface-range）・irb（vlans の l3-interface で VLAN につなぐ）・既定の経路
+   ===================================================================== */
+function junUnits(I){ return junKids(I,"unit").map(function(U){ return {n:+U.p[1],node:U}; }); }
+function junExpandRange(R){ const out=[]; junKids(R,"member").forEach(function(m){ out.push(m.p[1]); });
+  junKids(R,"member-range").forEach(function(m){ const a=/^(.*\/)(\d+)$/.exec(m.p[1]), b=/^(.*\/)(\d+)$/.exec(m.p[3]); if(a&&b&&a[1]===b[1]) for(let i=+a[2];i<=+b[2];i++) out.push(a[1]+i); }); return out; }
+function junUsers(root){ const sys=junFind(root,"system"), lg=sys&&junFind(sys,"login"), U={};
+  junKids(lg,"user").forEach(function(u){ U[u.p[1]]={cls:junLeaf(u,"class")||"unauthorized",pw:junLeaf(junFind(u,"authentication"),"encrypted-password")}; });
+  const ra=sys&&junFind(sys,"root-authentication"); return {users:U,root:ra?junLeaf(ra,"encrypted-password"):null}; }
+function junBase(root){ const sys=junFind(root,"system"), sv=sys&&junFind(sys,"services"), ssh=sv&&junFind(sv,"ssh"), A=junUsers(root);
+  return {host:junLeaf(sys,"host-name")||null,tz:junLeaf(sys,"time-zone")||"UTC",users:A.users,rootPw:A.root,ssh:!!ssh,rootLogin:ssh?junLeaf(ssh,"root-login")||"deny-password":"deny",
+    routes:junKids(junPath(root,"routing-options","static"),"route").map(function(r){ return {dst:r.p[1],nh:junLeaf(r,"next-hop")||[],discard:junHas(r,"discard")}; })}; }
+function junSvc(H){ const S={}; const ss=H?junFind(H,"system-services"):null; (ss&&ss.kids||[]).forEach(function(x){ S[x.k]=true; }); return S; }
+/* ---------- SRX ---------- */
+function srxModel(root){ const M=junBase(root); M.ifs={}; M.ifl={}; M.zones={}; M.zoneOf={}; M.pols=[]; M.nat=[]; M.addr={}; M.defPol="deny-all"; M.dhcp={groups:{},pools:{}};
+  const IF=junFind(root,"interfaces");
+  junK(IF).forEach(function(I){ const n=I.p[0], P={name:n,disable:junHas(I,"disable"),tag:junHas(I,"vlan-tagging"),desc:junLeaf(I,"description"),units:{}}; M.ifs[n]=P;
+    junUnits(I).forEach(function(u){ const U=u.node, fam=junFind(U,"family inet"), addrs=fam?junKids(fam,"address").map(function(a){ return a.p[1]; }):[];
+      const L={name:n+"."+u.n,phys:n,unit:u.n,vlan:junLeaf(U,"vlan-id")!=null?+junLeaf(U,"vlan-id"):null,addrs:addrs,inet:!!fam,dhcpc:!!(fam&&junFind(fam,"dhcp")),esw:!!junFind(U,"family ethernet-switching"),desc:junLeaf(U,"description")};
+      P.units[u.n]=L; M.ifl[L.name]=L; }); });
+  const sec=junFind(root,"security");
+  junKids(junPath(sec||{},"address-book","global"),"address").forEach(function(a){ M.addr[a.p[1]]=a.v; });
+  junKids(junPath(sec||{},"zones"),"security-zone").forEach(function(Z){ const z={name:Z.p[1],svc:junSvc(junFind(Z,"host-inbound-traffic")),ifs:{},desc:junLeaf(Z,"description")};
+    junK(junFind(Z,"interfaces")).forEach(function(x){ const H=junFind(x,"host-inbound-traffic"); z.ifs[x.p[0]]={svc:H?junSvc(H):null}; if(!M.zoneOf[x.p[0]]) M.zoneOf[x.p[0]]=z.name; }); M.zones[z.name]=z; });
+  let idx=4; const pol=sec&&junFind(sec,"policies");
+  junKids(pol,"from-zone").forEach(function(Z){ let seq=0; junKids(Z,"policy").forEach(function(P){ const m=junFind(P,"match")||{}, th=junFind(P,"then")||{};
+    M.pols.push({from:Z.p[1],to:Z.p[3],name:P.p[1],idx:idx++,seq:++seq,src:junLeaf(m,"source-address")||[],dst:junLeaf(m,"destination-address")||[],app:junLeaf(m,"application")||[],
+      act:junHas(th,"permit")?"permit":junHas(th,"reject")?"reject":junHas(th,"deny")?"deny":"none",log:junHas(th,"log"),desc:junLeaf(P,"description")}); }); });
+  const dp=pol&&junFind(pol,"default-policy"); if(dp&&junHas(dp,"permit-all")) M.defPol="permit-all";
+  let rid=1; junKids(junPath(sec||{},"nat","source"),"rule-set").forEach(function(R){ const f=junFind(R,"from"), t=junFind(R,"to");
+    const S={name:R.p[1],fz:junLeaf(f,"zone")||[],fi:junLeaf(f,"interface")||[],tz:junLeaf(t,"zone")||[],ti:junLeaf(t,"interface")||[],rules:[]};
+    junKids(R,"rule").forEach(function(r){ const m=junFind(r,"match"), th=junFind(r,"then"), sn=th&&junFind(th,"source-nat");
+      S.rules.push({name:r.p[1],id:rid++,src:junLeaf(m,"source-address")||[],dst:junLeaf(m,"destination-address")||[],act:sn?(junHas(sn,"interface")?"interface":junHas(sn,"off")?"off":junLeaf(sn,"pool")?"pool":"none"):"none",pool:sn?junLeaf(sn,"pool"):null}); });
+    M.nat.push(S); });
+  const sv=junPath(root,"system","services","dhcp-local-server"); junKids(sv,"group").forEach(function(g){ M.dhcp.groups[g.p[1]]=junKids(g,"interface").map(function(x){ return x.p[1]; }); });
+  junKids(junPath(root,"access","address-assignment"),"pool").forEach(function(p){ const f=junFind(p,"family inet"); if(!f) return; const r=junKids(f,"range")[0], da=junFind(f,"dhcp-attributes");
+    M.dhcp.pools[p.p[1]]={name:p.p[1],net:junLeaf(f,"network"),lo:r?junLeaf(r,"low"):null,hi:r?junLeaf(r,"high"):null,router:junLeaf(da,"router")||[],dns:junLeaf(da,"name-server")||[],lease:+(junLeaf(da,"maximum-lease-time")||86400)}; });
+  return M; }
+function junPfx(s){ const m=/^(\d+\.\d+\.\d+\.\d+)\/(\d+)$/.exec(s||""); if(!m) return null; const ip=ip2n(m[1]), len=+m[2]; return {ip:ip,len:len,net:band(ip,len2mask(len))}; }
+/* 物理ポートの名前（unit 0 で vlan-tagging でないもの）→ 論理インタフェース */
+function srxIfl(M,ifn){ if(!ifn) return null; if(ifn.indexOf(".")>=0) return ifn; const P=M.ifs[ifn]; if(P&&!P.tag&&P.units[0]) return ifn+".0"; return ifn+".0"; }
+function srxIosName(L){ return L.unit===0&&!(L.vlan!=null)?L.phys:L.phys+"."+L.unit; }
+function srxHostSvc(M,ifl){ const z=M.zoneOf[ifl]; if(!z) return null; const Z=M.zones[z], I=Z.ifs[ifl]; return I&&I.svc?I.svc:Z.svc; }
+function srxSvcOk(S,p){ if(!S) return false; if(S.all||S["any-service"]) return true; if(p.proto==="icmp") return !!S.ping; if(p.proto==="tcp"&&p.dport===22) return !!S.ssh; if(p.proto==="tcp"&&p.dport===23) return !!S.telnet;
+  if(p.proto==="tcp"&&p.dport===80) return !!S.http; if(p.proto==="tcp"&&p.dport===443) return !!S.https; if(p.proto==="udp"&&p.dport===53) return !!S.dns; if(p.proto==="udp"&&(p.dport===500||p.dport===4500)) return !!S.ike;
+  if(p.proto==="udp"&&p.dport>=33434&&p.dport<33600) return !!S.traceroute; if(p.proto==="tcp"&&p.dport===830) return !!S.netconf; return false; }
+function srxSvcName(p){ return p.proto==="icmp"?"ping":p.proto==="tcp"&&p.dport===22?"ssh":p.proto==="tcp"&&p.dport===80?"http":p.proto==="tcp"&&p.dport===443?"https":p.proto==="udp"&&p.dport===53?"dns":p.proto+" "+p.dport; }
+Net.prototype.srxCompile=function(dv,M){ const c=dv.cfg; c.host=M.host||"SRX300"; c.cdp=false; c.lookup=false;
+  Object.keys(c.ifs).forEach(function(n){ if(n.indexOf(".")>=0) delete c.ifs[n]; });
+  SRX_PORTS.forEach(function(n){ if(!c.ifs[n]) c.ifs[n]=newIf("router",n); const f=c.ifs[n], P=M.ifs[n]; f.shut=!!(P&&P.disable); f.desc=P&&P.desc||null; f.ip=null; f.mask=null; f.cdp=false;
+    const u0=P&&!P.tag?P.units[0]:null, a=u0&&u0.addrs.length?junPfx(u0.addrs[0]):null; if(a){ f.ip=n2ip(a.ip); f.mask=n2ip(len2mask(a.len)); } f.fw={nameif:n,zone:M.zoneOf[n+".0"]||null};
+    if(P&&P.tag) Object.keys(P.units).forEach(function(u){ const L=P.units[u]; if(L.vlan==null) return; const sn=n+"."+u, g=newIf("router",sn), b=L.addrs.length?junPfx(L.addrs[0]):null; g.enc=L.vlan; g.encNat=false; g.shut=false;
+      if(b){ g.ip=n2ip(b.ip); g.mask=n2ip(len2mask(b.len)); } g.fw={nameif:sn,zone:M.zoneOf[sn]||null}; c.ifs[sn]=g; }); });
+  c.routes=[]; M.routes.forEach(function(r){ const d=junPfx(r.dst); if(!d||!r.nh.length) return; c.routes.push({net:n2ip(d.net),mask:n2ip(len2mask(d.len)),nh:r.nh[0],ifn:null,ad:5}); });
+  /* DHCP サーバー：dhcp-local-server の group の interface で、その interface（またはゾーン）の host-inbound-traffic に dhcp があり、
+     アドレスを含む pool があるときだけ配る（ないと SRX は DHCP の要求を捨てる） */
+  const D={pools:{},excl:[],off:true}; Object.keys(M.dhcp.groups).forEach(function(g){ M.dhcp.groups[g].forEach(function(ifl){ const L=M.ifl[ifl]; if(!L||!L.addrs.length) return; const S=srxHostSvc(M,ifl); if(!S||!(S.dhcp||S.all||S["any-service"])) return;
+    const a=junPfx(L.addrs[0]); const P=Object.keys(M.dhcp.pools).map(function(k){ return M.dhcp.pools[k]; }).filter(function(p){ const q=junPfx(p.net); return q&&q.len===a.len&&q.net===a.net; })[0]; if(!P) return;
+    const net=a.net, bc=net+Math.pow(2,32-a.len)-1, s=P.lo?ip2n(P.lo):net+1, e=P.hi?ip2n(P.hi):bc-1; D.off=false;
+    D.pools["JUN-"+P.name]={net:n2ip(net),mask:n2ip(len2mask(a.len)),gw:P.router.length?P.router.slice():[n2ip(a.ip)],dns:P.dns.slice(),lease:[Math.floor(P.lease/86400),Math.floor(P.lease%86400/3600),Math.floor(P.lease%3600/60)]};
+    if(s>net+1) D.excl.push({s:n2ip(net+1),e:n2ip(s-1)}); if(e<bc-1) D.excl.push({s:n2ip(e+1),e:n2ip(bc-1)}); }); });
+  c.dhcp=D; };
+/* ---------- EX ---------- */
+function exModel(root){ const M=junBase(root); M.vl={}; M.ports={}; M.irb={}; M.ranges={};
+  junK(junFind(root,"vlans")).forEach(function(V){ M.vl[V.p[0]]={name:V.p[0],id:junLeaf(V,"vlan-id")!=null?+junLeaf(V,"vlan-id"):null,l3:junLeaf(V,"l3-interface"),desc:junLeaf(V,"description")}; });
+  const IF=junFind(root,"interfaces"), eswOf=function(U){ const f=U?junFind(U,"family ethernet-switching"):null; if(!f) return null; return {mode:junLeaf(f,"interface-mode")||null,mem:junLeaf(junFind(f,"vlan"),"members")||[]}; };
+  const R={}; junKids(IF,"interface-range").forEach(function(G){ const U0=junFind(G,"unit 0"), E=eswOf(U0); const D={name:G.p[1],members:junExpandRange(G),esw:E,disable:junHas(G,"disable"),nat:junLeaf(G,"native-vlan-id"),desc:junLeaf(G,"description")}; M.ranges[G.p[1]]=D; D.members.forEach(function(p){ (R[p]||(R[p]=[])).push(D); }); });
+  EX_PORTS.forEach(function(p){ const I=junFind(IF,p), U0=I?junFind(I,"unit 0"):null; let E=eswOf(U0), dis=I?junHas(I,"disable"):false, nat=I?junLeaf(I,"native-vlan-id"):null, desc=I?junLeaf(I,"description"):null;
+    (R[p]||[]).forEach(function(D){ if(D.esw){ if(!E) E={mode:null,mem:[]}; if(!E.mode) E.mode=D.esw.mode; D.esw.mem.forEach(function(v){ if(E.mem.indexOf(v)<0) E.mem.push(v); }); } if(D.disable) dis=true; if(nat==null&&D.nat!=null) nat=D.nat; if(!desc&&D.desc) desc=D.desc; });
+    M.ports[p]={name:p,esw:E,disable:dis,nat:nat!=null?+nat:null,desc:desc,ranges:(R[p]||[]).map(function(D){ return D.name; })}; });
+  junUnits(junFind(IF,"irb")).forEach(function(u){ const fam=junFind(u.node,"family inet"); M.irb[u.n]={unit:u.n,addrs:fam?junKids(fam,"address").map(function(a){ return a.p[1]; }):[]}; });
+  return M; }
+function exVid(M,v){ if(/^\d+$/.test(v)) return +v; if(v==="default") return 1; const V=M.vl[v]; return V&&V.id!=null?V.id:null; }
+function exVname(M,id){ if(id===1&&!Object.keys(M.vl).some(function(k){ return M.vl[k].id===1; })) return "default"; const k=Object.keys(M.vl).filter(function(k){ return M.vl[k].id===id; })[0]; return k||("vlan-"+id); }
+Net.prototype.exCompile=function(dv,M){ const c=dv.cfg; c.host=M.host||"EX2300"; c.cdp=false; c.stp="rapid-pvst"; c.routing=false; c.lookup=false;
+  dv.vlans={1:"default"}; Object.keys(M.vl).forEach(function(k){ const V=M.vl[k]; if(V.id!=null) dv.vlans[V.id]=k; });
+  Object.keys(c.ifs).forEach(function(n){ if(/^Vlan\d+$/.test(n)) delete c.ifs[n]; });
+  EX_PORTS.forEach(function(n){ if(!c.ifs[n]) c.ifs[n]=newIf("switch",n); const f=c.ifs[n], P=M.ports[n]; f.shut=!!P.disable; f.desc=P.desc||null; f.cdp=false; f.ip=null; f.mask=null; delete f.chg;
+    const E=P.esw; let sw;
+    if(!E) sw={mode:"access",acc:4093,nat:1,allow:null,enc:"dot1q",noneg:true,routed:false};
+    else if(E.mode==="trunk"){ const ids=E.mem.indexOf("all")>=0?null:E.mem.map(function(v){ return exVid(M,v); }).filter(function(x){ return x!=null; }); sw={mode:"trunk",acc:1,nat:P.nat!=null?P.nat:0,allow:ids,enc:"dot1q",noneg:true,routed:false}; }
+    else { const id=E.mem.length?exVid(M,E.mem[0]):1; sw={mode:"access",acc:id==null?4093:id,nat:1,allow:null,enc:"dot1q",noneg:true,routed:false}; }
+    sw.pf=true; f.sw=sw; });
+  Object.keys(M.vl).forEach(function(k){ const V=M.vl[k]; if(V.id==null||!V.l3) return; const u=+V.l3.split(".")[1], I=M.irb[u]; if(!I) return; const a=I.addrs.length?junPfx(I.addrs[0]):null, f=newIf("switch","Vlan"+V.id); f.shut=false; if(a){ f.ip=n2ip(a.ip); f.mask=n2ip(len2mask(a.len)); } c.ifs["Vlan"+V.id]=f; });
+  const def=M.routes.filter(function(r){ return r.dst==="0.0.0.0/0"&&r.nh.length; })[0]; c.dgw=def?def.nh[0]:null; c.routes=[]; };
+/* ---------- まとめて作る ---------- */
+(function(){ const rc=Net.prototype.recompute; Net.prototype.recompute=function(){ const self=this;
+  try{ this.data.devs.forEach(function(dv){ if(!junDev(dv)) return; const X=JUNC(dv), M=srxDev(dv)?srxModel(X.act):exModel(X.act); self.r(dv.id).junM=M; if(srxDev(dv)) self.srxCompile(dv,M); else self.exCompile(dv,M);
+    if(!dv.junBoot) dv.junBoot=Date.now()-(3*86400000+(h32(dv.id+"#jb")%60000)*1000); }); }catch(e){ if(typeof console!=="undefined") console.error(e); }
+  const V=rc.apply(this,arguments);
+  try{ this.data.devs.forEach(function(dv){ if(junDev(dv)) self.junUpTrack(dv); }); }catch(e){ if(typeof console!=="undefined") console.error(e); }
+  return V; }; })();
+Net.prototype.junM=function(d){ const rt=this.r(d); if(!rt.junM){ const dv=this.dev(d), X=JUNC(dv); rt.junM=srxDev(dv)?srxModel(X.act):exModel(X.act); } return rt.junM; };
+/* インタフェースが up になった時刻（show route の時間） */
+Net.prototype.junUpTrack=function(dv){ const rt=this.r(dv.id), V=this.view, U=rt.junUp||(rt.junUp={}), first=!rt.junUpSeen, now=Date.now();
+  Object.keys(dv.cfg.ifs).forEach(function(n){ const e=V&&V.ifs&&V.ifs[dv.id]&&V.ifs[dv.id][n], up=!!(e&&e.st==="up"); if(up&&!U[n]) U[n]=first?Math.min(now,(dv.junBoot||now)+60000):now; if(!up) delete U[n]; });
+  rt.junUpSeen=true; };
+
+/* ---------- SRX のデータ：ゾーン → 自分あて（host-inbound-traffic）→ 経路 → ポリシー → 送信元 NAT ---------- */
+function srxAddrHit(M,list,ip){ if(!list||!list.length) return false; return list.some(function(a){ if(a==="any"||a==="any-ipv4") return true; const p=junPfx(M.addr[a]||a); return !!(p&&inNet(ip,p.net,p.len)); }); }
+function srxAppHit(list,p){ if(!list||!list.length) return false; return list.some(function(a){ if(a==="any") return true; const A=JUN_APPS[a]; if(!A) return false; return A.some(function(x){ return x[0]===p.proto&&(x[0]==="icmp"||x[1]===p.dport); }); }); }
+function srxPolicy(M,fz,tz,p){ const L=M.pols.filter(function(r){ return r.from===fz&&r.to===tz; });
+  for(const r of L){ if(srxAddrHit(M,r.src,p.src)&&srxAddrHit(M,r.dst,p.dst)&&srxAppHit(r.app,p)) return r; }
+  return {name:"default-policy",idx:2,act:M.defPol==="permit-all"?"permit":"deny",def:true}; }
+function srxNat(M,fz,tz,ifIn,ifOut,p){ for(const S of M.nat){ const fromOk=S.fz.indexOf(fz)>=0||S.fi.indexOf(ifIn)>=0, toOk=S.tz.indexOf(tz)>=0||S.ti.indexOf(ifOut)>=0; if(!fromOk||!toOk) continue;
+    for(const r of S.rules){ const sOk=!r.src.length||r.src.some(function(x){ const q=junPfx(x); return q&&inNet(p.src,q.net,q.len); }), dOk=!r.dst.length||r.dst.some(function(x){ const q=junPfx(x); return q&&inNet(p.dst,q.net,q.len); });
+      if(sOk&&dOk) return {rs:S,rule:r}; } }
+  return null; }
+function srxOwnAddr(M){ const A=[]; Object.keys(M.ifl).forEach(function(n){ M.ifl[n].addrs.forEach(function(a){ const q=junPfx(a); if(q) A.push({ip:q.ip,ifl:n}); }); }); return A; }
+Net.prototype.srxIn=function(d,inIf,p,ctx,opt,hits){ const M=this.junM(d), T=opt&&opt.trace, notes=[], ifl=srxIfl(M,inIf), fz=M.zoneOf[ifl];
+  /* 自分が出した通信の戻り */
+  const own=(ctx.srxOwn&&ctx.srxOwn[d]||[]).filter(function(e){ return e.proto===p.proto&&e.src===p.dst&&e.dst===p.src&&(p.proto==="icmp"||(e.sport===p.dport&&e.dport===p.sport)); })[0];
+  if(own){ notes.push("SRX 自身の通信の戻り"); return {pkt:p,notes:notes,own:true}; }
+  if(!fz) return fwDrop("fw",ifl+" がどのセキュリティゾーンにも入っていない → 破棄",T);
+  const mine=srxOwnAddr(M).filter(function(a){ return a.ip===p.dst; })[0];
+  if(mine){ const S=srxHostSvc(M,ifl); if(!srxSvcOk(S,p)) return fwDrop("fw",ifl+"（ゾーン "+fz+"）の host-inbound-traffic で "+srxSvcName(p)+" を許可していない → 破棄",T);
+    notes.push(ifl+"（ゾーン "+fz+"）の host-inbound-traffic で "+srxSvcName(p)+" を許可（SRX あて）"); return {pkt:p,notes:notes,own:true}; }
+  const f0=this.fwd(d,p.dst); if(!f0) return fwDrop("noroute","あて先 "+n2ip(p.dst)+" への経路がない",T);
+  const ofl=srxIfl(M,f0.ifn), tz=M.zoneOf[ofl]; if(!tz) return fwDrop("fw","出ていくインタフェース "+ofl+" がどのセキュリティゾーンにも入っていない → 破棄",T);
+  const P=srxPolicy(M,fz,tz,p);
+  if(P.act!=="permit"){ return fwDrop("fw","セキュリティポリシー "+(P.def?"（どれにも一致しない → 既定の deny-all）":P.name+"（"+P.act+"）")+"："+fz+" → "+tz,T); }
+  notes.push("セキュリティポリシー "+P.name+"（"+fz+" → "+tz+"）で permit");
+  const N=srxNat(M,fz,tz,ifl,ofl,p);
+  ctx.fwp[d]={o:cpk(p),ri:inIf,pol:P,fz:fz,tz:tz,nat:N&&N.rule.act==="interface"?N:null,ifl:ifl,ofl:ofl};
+  return {pkt:p,notes:notes}; };
+Net.prototype.srxOut=function(d,inIf,outIf,p,ctx,opt,hits){ const M=this.junM(d), st=ctx.fwp&&ctx.fwp[d], notes=[]; let np=cpk(p);
+  if(st&&st.nat){ const L=M.ifl[st.ofl], a=L&&L.addrs.length?junPfx(L.addrs[0]):null; if(a){ const before=p.src;
+      np.src=a.ip; notes.push("送信元 NAT（rule-set "+st.nat.rs.name+" rule "+st.nat.rule.name+"）："+n2ip(before)+" → "+n2ip(a.ip)); } }
+  if(st&&st.o) this.fwRecord(d,st,np,ctx,opt,inIf,outIf);
+  return {pkt:np,notes:notes}; };
+(function(){ const fi=Net.prototype.fwIn; Net.prototype.fwIn=function(d,inIf,pkt,ctx,opt,hits){ const dv=this.dev(d); if(!srxDev(dv)) return fi.apply(this,arguments);
+  ctx.fws=ctx.fws||{}; ctx.fwp=ctx.fwp||{};
+  const s=fwSessFind(ctx,d,pkt); if(s){ const np=cpk(pkt); np.src=s.o.dst; np.dst=s.o.src; np.sport=s.o.dport; np.dport=s.o.sport; ctx.fwp[d]={rev:true}; return {pkt:np,notes:["セッションの戻り → 通す"+(s.x&&s.x.src!==s.o.src?"（NAT を戻す）":"")]}; }
+  return this.srxIn(d,inIf,cpk(pkt),ctx,opt,hits); }; })();
+(function(){ const fo=Net.prototype.fwOut; Net.prototype.fwOut=function(d,inIf,outIf,pkt,ctx,opt,hits){ const dv=this.dev(d); if(!srxDev(dv)) return fo.apply(this,arguments);
+  const st=ctx.fwp&&ctx.fwp[d]; if(st&&st.rev){ delete ctx.fwp[d]; return {pkt:cpk(pkt),notes:[]}; }
+  return this.srxOut(d,inIf,outIf,cpk(pkt),ctx,opt,hits); }; })();
+(function(){ const w0=Net.prototype.walk; Net.prototype.walk=function(src,pkt0,opt){ const dv=this.dev(src); if(dv&&srxDev(dv)&&pkt0){ opt=opt||{}; if(!opt.ctx) opt=Object.assign({},opt,{ctx:{}}); const C=opt.ctx, L=(C.srxOwn||(C.srxOwn={}))[src]||(C.srxOwn[src]=[]); L.push({proto:pkt0.proto,src:pkt0.src,sport:pkt0.sport,dst:pkt0.dst,dport:pkt0.dport}); }
+  return w0.call(this,src,pkt0,opt); }; })();
+/* セッションにポリシーの名前と ID を付ける（show security flow session） */
+(function(){ const r0=Net.prototype.fwRecord; Net.prototype.fwRecord=function(d,st,p,ctx,opt){ r0.apply(this,arguments); const dv=this.dev(d); if(!srxDev(dv)||!st||!st.o||!(opt&&opt.learn)) return;
+  const rt=this.r(d), o=st.o, key=o.proto+"|"+o.src+"|"+o.sport+"|"+o.dst+"|"+o.dport; (rt.conns||[]).forEach(function(z){ if(z.key===key){ if(!z.sid){ rt.junSid=(rt.junSid||1200)+13+(h32(key)%9); z.sid=rt.junSid; } z.pol=st.pol?st.pol.name+"/"+st.pol.idx:"default-policy/2"; z.ifl=st.ifl; z.ofl=st.ofl; z.pk=(z.pk||0)+1; } }); }; })();
+(function(){ const l0=Net.prototype.listens; Net.prototype.listens=function(d,port,fromIp,hits){ const dv=this.dev(d); if(!junDev(dv)) return l0.apply(this,arguments); const M=this.junM(d); if(port===22) return M.ssh?"ok":"refused"; return "refused"; }; })();
+/* 型・起動・保存（Junos はコミットした設定がそのまま残る。候補は再起動で消える） */
+(function(){ const dm=devModel; devModel=function(d){ if(srxDev(d)) return SRX_MODEL; if(exDev(d)) return EX_MODEL; return dm.apply(this,arguments); }; })();
+(function(){ const b0=bootLines; bootLines=function(d){ if(junDev(d)) return []; return b0.apply(this,arguments); }; })();
+(function(){ const rc=runningConfig; runningConfig=function(net,dv,c,header){ if(junDev(dv)&&c) return junShowCfg(dv,JUNC(dv).act,[],true); return rc.apply(this,arguments); }; })();
+(function(){ const r0=Net.prototype.reloadDev; Net.prototype.reloadDev=function(d){ const dv=this.dev(d); if(dv&&junDev(dv)&&dv.start&&dv.start.jun){ const X=JUNC(dv); dv.start.jun.act=junClone(X.act); dv.start.jun.cand=junClone(X.act); dv.start.jun.hist=junClone(X.hist); }
+  const r=r0.apply(this,arguments); try{ if(dv&&junDev(dv)){ const X=JUNC(dv); X.cand=junClone(X.act); dv.junBoot=Date.now(); this.r(d).conns=[]; this.recompute(); } }catch(e){} return r; }; })();
+/* ---------- 置く ---------- */
+Net.prototype.makeEx=function(id){ const dv=this.dev(id); if(!dv||dv.type!=="switch") return null; dv.ex={model:EX_MODEL}; dv.ports=EX_PORTS.slice();
+  const c=dv.cfg; Object.keys(c.ifs).forEach(function(n){ if(ifKind(n)==="phys") delete c.ifs[n]; }); EX_PORTS.forEach(function(p){ c.ifs[p]=newIf("switch",p); }); JUNC(dv); this.recompute(); return dv; };
+Builder.prototype.srx=function(id,label,x,y){ const d=this.fw("srx",id,label,x,y); JUNC(d); return d; };
+Builder.prototype.ex=function(id,label,x,y){ const d=this.dev("switch",id,label,x,y); this.net.makeEx(d.id); return d; };
+/* set の行を入れてコミット（o.commit===false なら候補に残す。o.reset で空から） */
+Builder.prototype.junConf=function(id,text,o){ o=o||{}; const dv=this.net.dev(id), X=JUNC(dv); if(o.reset){ X.cand=junRoot(); }
+  const bad=junLoadSet(dv,text); if(bad.length&&typeof console!=="undefined") console.warn("junConf "+id+": "+bad.join(" / "));
+  if(o.commit!==false){ const r=this.net.junCommit(id,o.user||"root","cli"); if(!r.ok&&typeof console!=="undefined") console.warn("junConf commit "+id+": "+JSON.stringify(r.E)); if(o.t&&X.hist[0]) X.hist[0].t=o.t; }
+  this.net.recompute(); return bad; };
+
+/* =====================================================================
+   Sandbox V24 — Junos の CLI：show（運用モード）・ping・シェル（root@% → cli → > → configure → #）・SSH でのログイン
+     表示の形は Juniper のドキュメントの例（show interfaces terse・show route・show security flow session・show security policies・
+     show security zones・show dhcp server binding・show system commit・show | compare など）に合わせる。
+     確かめられなかったものは（シミュレータ）の注記にする。
+   ===================================================================== */
+function junTz(M){ return M&&M.tz==="Asia/Tokyo"?{off:9,ab:"JST"}:{off:0,ab:"UTC"}; }
+function junTs(t,M){ const z=junTz(M), d=new Date(t+z.off*3600000); return d.getUTCFullYear()+"-"+p2(d.getUTCMonth()+1)+"-"+p2(d.getUTCDate())+" "+p2(d.getUTCHours())+":"+p2(d.getUTCMinutes())+":"+p2(d.getUTCSeconds())+" "+z.ab; }
+function junAge(ms){ let s=Math.max(0,Math.floor(ms/1000)); const w=Math.floor(s/604800); s%=604800; const d=Math.floor(s/86400); s%=86400; const t=p2(Math.floor(s/3600))+":"+p2(Math.floor(s%3600/60))+":"+p2(s%60);
+  return (w?w+"w":"")+(d?d+"d":"")+((w||d)?" ":"")+t; }
+function junLast(t,M){ const z=junTz(M), d=new Date(t+z.off*3600000), W=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"], Mo=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  return W[d.getUTCDay()]+" "+Mo[d.getUTCMonth()]+" "+String(d.getUTCDate()).padStart(2," ")+" "+p2(d.getUTCHours())+":"+p2(d.getUTCMinutes())+":"+p2(d.getUTCSeconds())+" "+d.getUTCFullYear(); }
+function junMac(d,i){ const m=macOf(d,i).replace(/\./g,""); return m.match(/../g).join(":"); }
+function junHost(net,d){ return net.junM(d).host; }
+/* ---------- show configuration ---------- */
+function junShowCfg(dv,root,path,act){ const top=junTop(dv), X=JUNC(dv), M=dv&&dv.cfg?null:null; let L=[];
+  if(!path.length){ const h=X.hist[0], MM=srxDev(dv)?srxModel(X.act):exModel(X.act);
+    if(act) L.push("## Last commit: "+(h?junTs(h.t,MM)+" by "+h.u:"never")); else L.push("## Last changed: "+junTs(X.mt||(h?h.t:Date.now()),MM));
+    L.push("version "+JUN_VER+";"); return L.concat(junLines(root,top,0)); }
+  const n=junGet(root,path); if(!n) return [];
+  if(junIsLeaf(n)) return [junLeafTxt(n)+";"+(n.sec?" ## SECRET-DATA":"")];
+  return junLines(n,junSpecAt(top,path),0); }
+function junDisplaySet(dv,root,path){ const top=junTop(dv), n=path.length?junGet(root,path):root; if(!n) return [];
+  const pre=[]; path.forEach(function(g){ if(g.t==="K") pre.push(g.p[0]); else pre.push.apply(pre,g.p); });
+  if(junIsLeaf(n)){ const tmp={kids:[n]}; return junSetLines(tmp,junSpecAt(top,path.slice(0,-1)),pre.slice(0,-n.p.length)); }
+  const L=junSetLines(n,junSpecAt(top,path),pre); if(!path.length) L.unshift("set version "+JUN_VER); return L; }
+/* ---------- show interfaces terse ---------- */
+function junIfUp(net,dv,n){ const V=net.view, e=V&&V.ifs&&V.ifs[dv.id]?V.ifs[dv.id][n]:null; return !!(e&&e.st==="up"); }
+function junShowTerse(net,dv,only){ const M=net.junM(dv.id), L=["Interface               Admin Link Proto    Local                 Remote"];
+  const row=function(n,adm,lnk,proto,local){ L.push((n.padEnd(24)+(adm?"up":"down").padEnd(6)+(lnk?"up":"down").padEnd(5)+(proto?proto.padEnd(9)+(local||""):"")).replace(/\s+$/,"")); };
+  const want=function(n){ return !only||n===only||n.split(".")[0]===only; };
+  if(srxDev(dv)){ SRX_PORTS.forEach(function(p){ if(!want(p)) return; const P=M.ifs[p]||{units:{}}, up=junIfUp(net,dv,p)&&!P.disable; row(p,!P.disable,up);
+      Object.keys(P.units).map(Number).sort(function(a,b){ return a-b; }).forEach(function(u){ const U=P.units[u], n=p+"."+u; if(only&&only.indexOf(".")>=0&&only!==n) return;
+        row(n,true,up&&(U.vlan==null||P.tag),U.inet?"inet":U.esw?"eth-switch":"",U.addrs[0]||""); }); });
+    if(!only){ row("irb",true,true); row("lo0",true,true); L.push(junSim("内部のインタフェース（gr-0/0/0・lo0.16384・sp-0/0/0 など）は省いています")); } return L; }
+  EX_PORTS.forEach(function(p){ if(!want(p)) return; const P=M.ports[p], up=junIfUp(net,dv,p)&&!P.disable; row(p,!P.disable,up); if(P.esw) row(p+".0",true,up,"eth-switch"); });
+  if(!only||only.split(".")[0]==="irb"){ row("irb",true,true); Object.keys(M.irb).map(Number).sort(function(a,b){ return a-b; }).forEach(function(u){ const I=M.irb[u], vk=Object.keys(M.vl).filter(function(k){ return M.vl[k].l3==="irb."+u; })[0], V=vk?M.vl[vk]:null;
+      const up=!!(V&&V.id!=null&&junIfUp(net,dv,"Vlan"+V.id)); row("irb."+u,true,up,"inet",I.addrs[0]||""); }); }
+  if(!only){ row("lo0",true,true); L.push(junSim("内部のインタフェース（bme0・vme・lo0.16384 など）は省いています")); }
+  return L; }
+/* ---------- show route ---------- */
+function junRoutes(net,dv){ const M=net.junM(dv.id), rt=net.r(dv.id), U=rt.junUp||{}, now=Date.now(), R=[], X=JUNC(dv), ct=X.hist[0]?X.hist[0].t:(dv.junBoot||now);
+  const add=function(ifl,ios,a,up){ if(!up) return; const q=junPfx(a); if(!q) return; const t=U[ios]||ct; R.push({net:q.net,len:q.len,k:"Direct",pr:0,via:ifl,t:t}); R.push({net:q.ip,len:32,k:"Local",pr:0,via:ifl,t:t}); };
+  if(srxDev(dv)) Object.keys(M.ifl).forEach(function(n){ const L=M.ifl[n], P=M.ifs[L.phys]; if(!P||P.disable) return; const ios=srxIosName(L); if(L.vlan!=null&&!P.tag) return; L.addrs.slice(0,1).forEach(function(a){ add(n,ios,a,junIfUp(net,dv,ios)); }); });
+  else Object.keys(M.irb).forEach(function(u){ const vk=Object.keys(M.vl).filter(function(k){ return M.vl[k].l3==="irb."+u; })[0], V=vk?M.vl[vk]:null; if(!V||V.id==null) return; M.irb[u].addrs.slice(0,1).forEach(function(a){ add("irb."+u,"Vlan"+V.id,a,junIfUp(net,dv,"Vlan"+V.id)); }); });
+  M.routes.forEach(function(r){ const d=junPfx(r.dst); if(!d) return; const nh=r.nh[0]; if(!nh) return; const n=ip2n(nh), via=R.filter(function(x){ return x.k==="Direct"&&inNet(n,x.net,x.len); })[0]; if(!via) return;
+    R.push({net:d.net,len:d.len,k:"Static",pr:5,nh:nh,via:via.via,t:Math.max(ct,via.t)}); });
+  R.sort(function(a,b){ return a.net-b.net||a.len-b.len; }); return R; }
+function junShowRoute(net,dv,dst){ net.view||net.recompute(); let R=junRoutes(net,dv); if(dst){ const q=junPfx(/\//.test(dst)?dst:dst+"/32"); if(!q) return ["error: invalid prefix"];
+    const hit=R.filter(function(r){ return inNet(q.ip,r.net,r.len)&&r.len<=q.len; }).sort(function(a,b){ return b.len-a.len; })[0]; R=hit?[hit]:[]; }
+  const all=junRoutes(net,dv).length, now=Date.now(), L=["","inet.0: "+all+" destinations, "+all+" routes ("+all+" active, 0 holddown, 0 hidden)","+ = Active Route, - = Last Active, * = Both",""];
+  R.forEach(function(r){ L.push((n2ip(r.net)+"/"+r.len).padEnd(19)+"*["+r.k+"/"+r.pr+"] "+junAge(now-r.t)); L.push(r.k==="Local"?"                      Local via "+r.via:r.k==="Static"?"                    > to "+r.nh+" via "+r.via:"                    > via "+r.via); });
+  return L; }
+/* ---------- EX：show vlans・show ethernet-switching table ---------- */
+function exVlanPorts(net,dv,id){ const c=dv.cfg, out=[]; EX_PORTS.forEach(function(p){ const f=c.ifs[p], s=f&&f.sw; if(!s||s.acc===4093&&s.mode==="access") return;
+  const hit=s.mode==="access"?s.acc===id:(s.nat===id||(s.allow==null||s.allow.indexOf(id)>=0)); if(hit) out.push(p+".0"+(junIfUp(net,dv,p)&&!f.shut?"*":"")); }); return out; }
+function exShowVlans(net,dv,only){ const M=net.junM(dv.id), L=["","Routing instance        VLAN name             Tag          Interfaces"];
+  const names=Object.keys(M.vl).filter(function(k){ return M.vl[k].id!=null; }); if(!names.some(function(k){ return M.vl[k].id===1; })) names.push("default");
+  names.sort(function(a,b){ return a<b?-1:a>b?1:0; }).forEach(function(k){ if(only&&only!==k) return; const id=k==="default"&&!M.vl[k]?1:M.vl[k].id; L.push("default-switch".padEnd(24)+k.padEnd(22)+String(id));
+    exVlanPorts(net,dv,id).forEach(function(x){ L.push(" ".repeat(59)+x); }); L.push(""); });
+  return L; }
+function exShowMac(net,dv){ net.view||net.recompute(); const V=net.view, rows=[];
+  Object.keys(dv.vlans).map(Number).sort(function(a,b){ return a-b; }).forEach(function(v){ const seg=V.root["S|"+dv.id+"|"+v]; if(!seg) return;
+    V.eps.forEach(function(e){ if(!e.up||e.d===dv.id||e.seg!==seg) return; const port=findPortToward(net,V,dv.id,v,e); if(!port) return; rows.push([dv.vlans[v],junMac(e.d,e.n.split(".")[0]),port+".0"]); }); });
+  const L=["","MAC flags (S - static MAC, D - dynamic MAC, L - locally learned, P - Persistent static, C - Control MAC","           SE - statistics enabled, NM - non configured MAC, R - remote PE MAC, O - ovsdb MAC)","","",
+    "Ethernet switching table : "+rows.length+" entries, "+rows.length+" learned","Routing instance : default-switch","   Vlan                MAC                 MAC         Age    Logical                NH        RTR ","   name                address             flags              interface              Index     ID"];
+  rows.forEach(function(r){ L.push("   "+r[0].padEnd(20)+r[1].padEnd(20)+"D".padEnd(14)+"-".padEnd(5)+r[2].padEnd(23)+"0".padEnd(10)+"0"); });
+  return L; }
+/* ---------- SRX：ゾーン・ポリシー・セッション・DHCP ---------- */
+function srxShowZones(net,dv,only){ const M=net.junM(dv.id), L=[]; Object.keys(M.zones).concat(["junos-host"]).forEach(function(z){ if(only&&only!==z) return; const Z=M.zones[z]||{ifs:{}}, ifs=Object.keys(Z.ifs);
+  L.push("","Security zone: "+z); if(Z.desc) L.push("  Description: "+Z.desc); L.push("  Send reset for non-SYN session TCP packets: Off","  Policy configurable: Yes","  Interfaces bound: "+ifs.length,"  Interfaces:"); ifs.forEach(function(n){ L.push("    "+n); }); });
+  return L; }
+function srxShowPolicies(net,dv,fz,tz){ const M=net.junM(dv.id), L=["Default policy: "+M.defPol,"Default policy log Profile ID: 0","Pre ID default policy: permit-all"], ctx=[];
+  M.pols.forEach(function(p){ const k=p.from+"|"+p.to; if(ctx.indexOf(k)<0) ctx.push(k); });
+  ctx.forEach(function(k){ const a=k.split("|"); if(fz&&(a[0]!==fz||a[1]!==tz)) return; L.push("From zone: "+a[0]+", To zone: "+a[1]);
+    M.pols.filter(function(p){ return p.from===a[0]&&p.to===a[1]; }).forEach(function(p){
+      L.push("  Policy: "+p.name+", State: enabled, Index: "+p.idx+", Scope Policy: 0, Sequence number: "+p.seq+", Log Profile ID: 0","    Source vrf group: any","    Destination vrf group: any",
+        "    Source addresses: "+p.src.join(", "),"    Destination addresses: "+p.dst.join(", "),"    Applications: "+p.app.join(", "),"    Source identity feeds: any","    Destination identity feeds: any","    Action: "+p.act+(p.log?", log":"")); }); });
+  return L; }
+function srxShowFlow(net,dv,sum){ const rt=net.r(dv.id), now=Date.now(), M=net.junM(dv.id), T={tcp:1800,udp:60,icmp:60};
+  const S=(rt.conns||[]).filter(function(z){ return z.sid&&(now-z.t)/1000<(T[z.o.proto]||60); });
+  if(sum) return ["","Valid sessions: "+S.length,"Pending sessions: 0","Invalidated sessions: 0","Sessions in other states: 0","Total sessions: "+S.length];
+  const L=[]; S.forEach(function(z){ const o=z.o, x=z.x, pk=Math.max(1,z.pk||1), by=function(n){ return n*(o.proto==="icmp"?84:o.proto==="udp"?72:310); };
+    L.push("Session ID: "+z.sid+", Policy name: "+(z.pol||"default-policy/2")+", Timeout: "+Math.max(1,(T[o.proto]||60)-Math.floor((now-z.t)/1000))+", Valid");
+    L.push("  In: "+n2ip(o.src)+"/"+(o.sport||0)+" --> "+n2ip(o.dst)+"/"+(o.dport||0)+";"+o.proto+", Conn Tag: 0x0, If: "+(z.ifl||srxIfl(M,z.ri))+", Pkts: "+pk+", Bytes: "+by(pk)+", ");
+    const xs=x.src!==o.src?1024+(h32(o.proto+"|"+o.src+"|"+o.sport+"|"+o.dst+"|"+o.dport)%63000):(x.sport||0); L.push("  Out: "+n2ip(x.dst)+"/"+(x.dport||0)+" --> "+n2ip(x.src)+"/"+xs+";"+o.proto+", Conn Tag: 0x0, If: "+(z.ofl||srxIfl(M,z.ro))+", Pkts: "+pk+", Bytes: "+by(pk)+", "); });
+  L.push("Total sessions: "+S.length); return L; }
+function srxShowDhcp(net,dv){ const M=net.junM(dv.id), now=Date.now(), L=["","IP address        Session Id  Hardware address   Expires     State      Interface"];
+  net.data.devs.filter(function(h){ const c=h.cfg; return c&&c.dhcp&&c.dhcp.srv===dv.id&&c.ip; }).sort(function(a,b){ return ip2n(a.cfg.ip)-ip2n(b.cfg.ip); }).forEach(function(h){ const c=h.cfg, sid=1+(h32(h.id+"#sid")%40);
+    const ex=c.dhcp.exp?Math.max(0,Math.floor((c.dhcp.exp-now)/1000)):0; L.push(c.ip.padEnd(18)+String(sid).padEnd(12)+junMac(h.id,"Ethernet0").padEnd(19)+String(ex).padEnd(12)+"BOUND".padEnd(11)+srxIfl(M,c.dhcp.ifn)); });
+  return L; }
+function junShowCommit(net,dv){ const X=JUNC(dv), M=net.junM(dv.id), L=[]; X.hist.forEach(function(h,i){ L.push(String(i).padEnd(4)+junTs(h.t,M)+" by "+h.u+" via "+h.via+(h.cm?"\n    "+h.cm:"")); }); return L.join("\n").split("\n"); }
+function junShowVersion(net,dv){ const M=net.junM(dv.id); return [(srxDev(dv)?"":"fpc0:\n--------------------------------------------------------------------------\n")+"Hostname: "+(M.host||"")+"\nModel: "+(srxDev(dv)?"srx300":"ex2300-c-12t")+"\nJunos: "+JUN_VER+"\nJUNOS Software Release ["+JUN_VER+"]",junSim("表示は一部だけです")].join("\n").split("\n"); }
+/* ---------- ping（回数を指定しないと止めるまで続くので、ここでは 5 回で止めて注記） ---------- */
+function junPing(sh,T){ const net=sh.net, dv=net.dev(sh.id); let host=null, cnt=null, src=null, rapid=false;
+  for(let i=1;i<T.length;i++){ const w=T[i].v; const k=junKw(["count","source","rapid","routing-instance","size","wait","interval","do-not-fragment"],w);
+    if(k==="count") cnt=+(T[++i]||{}).v||5; else if(k==="source") src=(T[++i]||{}).v; else if(k==="rapid") rapid=true; else if(k) i++; else host=w; }
+  if(!host) return ["","error: syntax error, expecting <host>"]; net.recompute(); const dst=ip2n(host); if(dst==null) return [junSim("名前での ping は作っていません。IP アドレスで指定します")];
+  const n=cnt||5, r=net.ping(dv.id,dst,src?ip2n(src):null,true,n); if(net.onPing) net.onPing(dv.id,r);
+  const L=[]; if(!cnt) L.push(junSim("Junos の ping は count を付けないと Ctrl+C まで続きます。ここでは 5 回で止めます（ping "+host+" count 5 と同じ）"));
+  L.push("PING "+host+" ("+host+"): 56 data bytes"); const Tm=[], hops=r.ok?Math.max(1,(r.fw.hops||[]).length-1):0;
+  for(let i=0;i<n;i++){ if(!r.ok) continue; const ms=hops*0.9+0.6+((h32(host+"#"+i)%700)/1000); Tm.push(ms); if(!rapid) L.push("64 bytes from "+host+": icmp_seq="+i+" ttl="+(r.ttl||64)+" time="+ms.toFixed(3)+" ms"); }
+  if(rapid) L.push(r.ok?"!".repeat(n):".".repeat(n));
+  L.push("","--- "+host+" ping statistics ---",n+" packets transmitted, "+Tm.length+" packets received, "+Math.round((n-Tm.length)/n*100)+"% packet loss");
+  if(Tm.length){ const mn=Math.min.apply(null,Tm), mx=Math.max.apply(null,Tm), av=Tm.reduce(function(a,b){ return a+b; },0)/Tm.length; L.push("round-trip min/avg/max/stddev = "+mn.toFixed(3)+"/"+av.toFixed(3)+"/"+mx.toFixed(3)+"/"+((mx-mn)/3).toFixed(3)+" ms"); }
+  return L; }
+/* ---------- 運用モードのコマンド ---------- */
+var JUN_OPW=["clear","configure","exit","file","help","monitor","ping","quit","request","restart","set","show","ssh","start","telnet","test","traceroute"];
+function junCaret(pr,line,T,j,msg){ const i=j<T.length?T[j].i:String(line).length+1; return [" ".repeat(pr.length+i)+"^",msg]; }
+function junPipes(L,pipes){ pipes.forEach(function(p){ const T=junTok(p), k=T[0]?junKw(["match","except","count","no-more","last","trim","display","compare","find","save","hold","resolve"],T[0].v):null;
+    if(k==="match"){ const re=new RegExp(T.slice(1).map(function(t){ return t.v; }).join(" "),"i"); L=L.filter(function(l){ return re.test(l); }); }
+    else if(k==="except"){ const re=new RegExp(T.slice(1).map(function(t){ return t.v; }).join(" "),"i"); L=L.filter(function(l){ return !re.test(l); }); }
+    else if(k==="count") L=["Count: "+L.filter(function(l){ return l!==""; }).length+" lines"];
+    else if(k==="last"){ const n=+(T[1]&&T[1].v)||10; L=L.slice(-n); } }); return L; }
+JunShell.prototype=Object.create(PcShell.prototype);
+JunShell.prototype.op=function(line,pr){ const net=this.net, dv=net.dev(this.id), self=this; const parts=String(line).split(/\s+\|\s*|\s*\|\s+/), T=junTok(parts[0]), pipes=parts.slice(1);
+  if(!T.length) return []; const w0=junKw(JUN_OPW,T[0].v); if(!w0) return junCaret(pr,line,T,0,"unknown command.");
+  if(w0==="exit"||w0==="quit") return this.logout();
+  if(w0==="configure"){ const k=T[1]?junKw(["private","exclusive","dynamic","batch"],T[1].v):null; if(T[1]&&!k) return junCaret(pr,line,T,1,"syntax error.");
+    const out=k?[junSim("configure "+k+" は作っていません。ふつうの configure（共有の候補）で入ります")]:[]; out.push("Entering configuration mode"); if(junDirty(dv)) out.push("The configuration has been changed but not committed");
+    this.mode="cfg"; this.edit=[]; return out; }
+  if(w0==="ping") return junPing(this,T);
+  if(w0==="show") return junPipes(this.show(T,line,pr,pipes),pipes);
+  if(w0==="request"){ const a=T[1]?junKw(["system","security","chassis"],T[1].v):null, b=a==="system"&&T[2]?junKw(["reboot","halt","power-off","zeroize","software","storage","snapshot"],T[2].v):null;
+    if(a==="system"&&b==="reboot"){ this.pend={prompt:"Reboot the system ? [yes,no] (no) ",fn:function(x){ if(!/^y/i.test(String(x).trim())) return; self.print(["","Shutdown NOW!",junSim("再起動しました（起動のメッセージは省略）。コミットした設定で動いています。コミットしていない候補は消えました")]); net.reloadDev(self.id); if(net.onChange) net.onChange(self.id); self.mode=self.vty?"op":"shell"; self.edit=[]; if(self.vty&&self.closeRemote) self.closeRemote(); }}; return []; }
+    return [junSim("request "+T.slice(1).map(function(t){ return t.v; }).join(" ")+" は作っていません（request system reboot だけ使えます）")]; }
+  if(w0==="clear"){ const s=T.slice(1).map(function(t){ return t.v; }).join(" "); if(srxDev(dv)&&/^sec\S* flow session/.test(s)){ net.r(this.id).conns=[]; return []; } return [junSim("clear "+s+" は作っていません")]; }
+  if(w0==="start"&&T[1]&&junKw(["shell"],T[1].v)==="shell") return [junSim("シェル（start shell）は作っていません")];
+  return [junSim(w0+" は、このシミュレーターでは作っていません（show・ping・configure・request system reboot が使えます）")]; };
+JunShell.prototype.show=function(T,line,pr,pipes){ const net=this.net, dv=net.dev(this.id), srx=srxDev(dv), X=JUNC(dv), V=function(j){ return T[j]?T[j].v:null; };
+  const subs=["arp","chassis","configuration","dhcp","ethernet-switching","interfaces","lldp","log","route","security","system","version","vlans"]; if(!T[1]) return junCaret(pr,line,T,1,"syntax error, expecting <command>.");
+  const s1=junKw(subs,V(1)); if(!s1||(s1==="security"||s1==="dhcp")&&!srx||(s1==="vlans"||s1==="ethernet-switching")&&srx) return junCaret(pr,line,T,1,"syntax error, expecting <command>.");
+  const disp=pipes.some(function(p){ return /^disp\S*\s+set/.test(p); }), cmp=pipes.filter(function(p){ return /^comp/.test(p); })[0];
+  if(s1==="configuration"){ const P=junParse(junTop(dv),{},T.slice(2),true); if(P.err) return [" ".repeat(pr.length+P.err.i+(T[2]?0:0))+"^",P.err.m]; const path=(P.out[0]||{path:[]}).path.filter(function(g){ return g.t!=="N*"; });
+    if(cmp){ const m=/rollback\s+(\d+)/.exec(cmp), n=m?+m[1]:1, H=X.hist[n]; if(!H) return [junSim("rollback "+n+" の設定はありません")]; return junCompare(H.cfg,X.act,junTop(dv)); }
+    return disp?junDisplaySet(dv,X.act,path):junShowCfg(dv,X.act,path,true); }
+  if(s1==="interfaces"){ const a=V(2), t=a&&junKw(["terse","brief","detail","extensive","descriptions"],a); if(t==="terse") return junShowTerse(net,dv,V(3)||null);
+    if(a&&!t){ if(V(3)&&junKw(["terse"],V(3))==="terse") return junShowTerse(net,dv,a); return [junSim("show interfaces "+a+" の詳しい表示は作っていません。show interfaces "+a+" terse を使います")]; }
+    return [junSim("show interfaces（詳しい表示）は作っていません。show interfaces terse を使います")]; }
+  if(s1==="route"){ const a=V(2); if(a&&/^\d/.test(a)) return junShowRoute(net,dv,a); if(a&&junKw(["terse","detail","extensive","protocol","table"],a)) return [junSim("show route "+a+" は作っていません。show route を使います")]; return junShowRoute(net,dv,null); }
+  if(s1==="vlans"){ const a=V(2); if(a&&junKw(["brief","detail","extensive"],a)) return [junSim("show vlans "+a+" は作っていません。show vlans を使います")]; return exShowVlans(net,dv,a); }
+  if(s1==="ethernet-switching"){ const a=V(2)?junKw(["table","interface","statistics"],V(2)):null; if(a==="table") return exShowMac(net,dv); if(!V(2)) return junCaret(pr,line,T,2,"syntax error, expecting <command>."); return [junSim("show ethernet-switching "+V(2)+" は作っていません。show vlans・show ethernet-switching table を使います")]; }
+  if(s1==="security"){ const a=V(2)?junKw(["flow","nat","policies","zones","screen","alarms","match-policies"],V(2)):null; if(!a) return junCaret(pr,line,T,2,"syntax error, expecting <command>.");
+    if(a==="zones") return srxShowZones(net,dv,V(3)&&!/^(detail|terse)$/.test(V(3))?V(3):null);
+    if(a==="policies"){ let fz=null, tz=null; for(let j=3;j<T.length;j++){ const k=junKw(["from-zone","to-zone","policy-name","hit-count","detail"],T[j].v); if(k==="from-zone") fz=V(++j); else if(k==="to-zone") tz=V(++j); else if(k==="hit-count"||k==="policy-name"||k==="detail") return [junSim("show security policies "+T.slice(3).map(function(t){ return t.v; }).join(" ")+" は作っていません。show security policies（from-zone … to-zone … も使えます）を使います")]; }
+      return srxShowPolicies(net,dv,fz,tz); }
+    if(a==="flow"){ const b=V(3)?junKw(["session","statistics","status"],V(3)):null; if(b==="session"){ const c=V(4); if(c&&junKw(["summary"],c)) return srxShowFlow(net,dv,true); if(c) return [junSim("show security flow session "+c+" は作っていません。show security flow session を使います")]; return srxShowFlow(net,dv,false); } return [junSim("show security flow "+(V(3)||"")+" は作っていません")]; }
+    if(a==="nat") return [junSim("show security nat の表示の形は確かめられなかったので作っていません。NAT の設定は show configuration security nat、変換したアドレスは show security flow session の Out の行で確かめます")];
+    return [junSim("show security "+V(2)+" は作っていません")]; }
+  if(s1==="dhcp"){ if(V(2)&&junKw(["server"],V(2))==="server"&&V(3)&&junKw(["binding","statistics"],V(3))==="binding") return srxShowDhcp(net,dv); return [junSim("show dhcp "+T.slice(2).map(function(t){ return t.v; }).join(" ")+" は作っていません。show dhcp server binding を使います")]; }
+  if(s1==="system"){ const a=V(2)?junKw(["commit","uptime","users","alarms","storage","processes","rollback","information"],V(2)):null; if(a==="commit") return junShowCommit(net,dv);
+    if(a==="alarms") return ["No alarms currently active"];
+    return [junSim("show system "+(V(2)||"")+" は作っていません（show system commit は使えます）")]; }
+  if(s1==="version") return junShowVersion(net,dv);
+  return [junSim("show "+s1+" は作っていません")]; };
+/* ---------- シェル ---------- */
+function JunShell(net,id,o){ o=o||{}; this.net=net; this.id=id; this.buf=[]; this.hist=[]; this.busy=false; this.abort=false; this.onUpdate=null; this.pend=null; this.queue=[];
+  this.vty=!!o.vty; this.user=o.user||"root"; this.mode=o.mode||(this.vty&&this.user!=="root"?"op":"shell"); this.edit=[]; }
+JunShell.prototype.host=function(){ return this.net.junM(this.id).host; };
+JunShell.prototype.prompt=function(){ if(this.pend) return this.pend.prompt; const h=this.host(), ex=exDev(this.net.dev(this.id));
+  if(this.mode==="shell") return "root@"+(h||"")+(ex?":RE:0":"")+"% ";
+  const u=this.user==="root"&&!h?"root":this.user+"@"+(h||""); return (this.user!=="root"&&!h?this.user:u)+(this.mode==="cfg"?"# ":"> "); };
+JunShell.prototype.banner=function(){ const ex=exDev(this.net.dev(this.id)); if(this.mode==="cfg"){ const k=this.edit.map(function(g){ return g.t==="K"?g.p[0]:g.p.join(" "); }).join(" "); return ["",(ex?"{master:0}":"")+"[edit"+(k?" "+k:"")+"]"]; }
+  if(this.mode==="op") return ex?["","{master:0}"]:[""]; return []; };
+var JUN_CFGW=["activate","annotate","commit","copy","deactivate","delete","edit","exit","help","insert","load","quit","rename","rollback","run","save","set","show","status","top","up","wildcard"];
+JunShell.prototype.help=function(input){ this.print(this.prompt()+input+"?"); const L=this.mode==="cfg"?JUN_CFGW:this.mode==="op"?JUN_OPW:["cli"]; this.print(["Possible completions:"].concat(L.map(function(x){ return "  "+x; }))); return input; };
+JunShell.prototype.complete=function(input){ if(/\s/.test(input)) return input; const L=this.mode==="cfg"?JUN_CFGW:this.mode==="op"?JUN_OPW:["cli","exit"]; const ws=L.filter(function(x){ return x.indexOf(input)===0; }); return ws.length===1?ws[0]+" ":input; };
+JunShell.prototype.submit=function(raw){ if(this.busy) return; if(this.pend){ const p=this.pend; this.pend=null; this.print(p.prompt+(p.hide?"":raw)); p.fn(raw); if(!this.pend&&p.ban!==false){ const b=this.banner(); if(b.length) this.print(b); } this.emit(); return; }
+  const dv=this.net.dev(this.id); if(dv.off){ this.emit(); return; }
+  const pr=this.prompt(); this.print(pr+raw); const line=String(raw).trim(); if(!line){ this.emit(); return; } if(this.hist[this.hist.length-1]!==raw) this.hist.push(raw);
+  const out=this.run(line,pr)||[]; const b=this.pend?[]:this.banner(); if(out.length||b.length) this.print(out.concat(b)); this.emit(); };
+JunShell.prototype.changed=function(){ const net=this.net, X=JUNC(net.dev(this.id)); X.mt=Date.now(); if(net.onChange) net.onChange(this.id); if(typeof scheduleSave==="function") scheduleSave(); if(typeof scheduleUpdate==="function") scheduleUpdate(); };
+JunShell.prototype.logout=function(){ if(this.vty&&this.closeRemote){ this.closeRemote(); return []; } if(this.user==="root"){ this.mode="shell"; return []; } this.mode="op"; return [junSim("ログアウトは省略しています（コンソールはこのまま使えます）")]; };
+JunShell.prototype.run=function(line,pr){ pr=pr||this.prompt(); const net=this.net, dv=net.dev(this.id); if(dv.off) return [];
+  if(this.mode==="shell"){ const w=line.split(/\s+/)[0]; if(w==="cli"){ this.mode="op"; return []; } if(w==="exit"||w==="logout") return [junSim("ログアウトは省略しています。cli と入れて CLI（運用モード）に入ります")];
+    return [junSim("シェル（FreeBSD）のコマンドは作っていません。cli と入れて Junos の CLI に入ります")]; }
+  if(this.mode==="op") return this.op(line,pr);
+  return this.cfg(line,pr); };
+/* ---------- 設定モード ---------- */
+JunShell.prototype.cfg=function(line,pr){ const net=this.net, dv=net.dev(this.id), X=JUNC(dv), top=junTop(dv), self=this;
+  const parts=String(line).split(/\s+\|\s*|\s*\|\s+/), T=junTok(parts[0]), pipes=parts.slice(1); if(!T.length) return [];
+  const w0=junKw(JUN_CFGW,T[0].v); if(!w0) return junCaret(pr,line,T,0,"unknown command.");
+  const ctx={spec:junSpecAt(top,this.edit),path:this.edit};
+  if(w0==="run"){ const sub=line.replace(/^\S+\s*/,""); const save=this.mode; this.mode="op"; let o=[]; try{ o=this.op(sub,pr); } finally{ if(this.mode==="op") this.mode=save; } return o; }
+  if(w0==="top"){ this.edit=[]; return []; }
+  if(w0==="up"){ const n=T[1]?+T[1].v||1:1; this.edit=this.edit.slice(0,Math.max(0,this.edit.length-n)); return []; }
+  if(w0==="exit"||w0==="quit"){ const cm=T[1]&&junKw(["configuration-mode"],T[1].v)==="configuration-mode";
+    if(this.edit.length&&!cm){ this.edit=this.edit.slice(0,-1); return []; }
+    if(junDirty(dv)){ if(cm){ this.mode="op"; return ["The configuration has been changed but not committed","Exiting configuration mode"]; }
+      this.pend={prompt:"Exit with uncommitted changes? [yes,no] (yes) ",fn:function(a){ a=String(a).trim(); if(a===""||/^y/i.test(a)){ self.print("Exiting configuration mode"); self.mode="op"; self.edit=[]; } }};
+      return ["The configuration has been changed but not committed"]; }
+    this.mode="op"; this.edit=[]; return ["Exiting configuration mode"]; }
+  if(w0==="edit"){ const P=junParse(top,ctx,T.slice(1),true); if(P.err) return [" ".repeat(pr.length+P.err.i)+"^",P.err.m]; const p=P.out[0]&&P.out[0].path; if(!p||P.out.length>1||!p.length||!/^(C|N|N2|K)$/.test(p[p.length-1].t)) return junCaret(pr,line,T,T.length,"syntax error.");
+    this.edit=p; return []; }
+  if(w0==="set"){ if(T.length<2) return junCaret(pr,line,T,1,"syntax error, expecting <statement> or <identifier>.");
+    const P=junParse(top,ctx,T.slice(1),false); if(P.err) return [" ".repeat(pr.length+P.err.i)+"^",P.err.m];
+    const pw=P.out.filter(function(o){ return o.pw; })[0]; P.out.forEach(function(o){ if(!o.pw) junSetPath(X.cand,o.path); }); this.changed();
+    if(pw){ this.pend={prompt:"New password:",hide:true,ban:false,fn:function(a){ self.pend={prompt:"Retype new password:",hide:true,fn:function(b){ if(a!==b){ self.print(junSim("パスワードが合いません。もう一度入れます（実機の文言は確かめられませんでした）")); return; }
+          junSetPath(X.cand,pw.path.concat([{k:"encrypted-password",t:"L",p:["encrypted-password"],v:junHash(a),sec:true}])); self.changed(); }}; }}; }
+    return []; }
+  if(w0==="delete"){ if(T.length<2){ this.pend={prompt:"Delete everything under this level? [yes,no] (no) ",fn:function(a){ if(!/^y/i.test(String(a).trim())) return; const n=self.edit.length?junGet(X.cand,self.edit):X.cand; if(n&&n.kids) n.kids=[]; self.changed(); }}; return []; }
+    const P=junParse(top,ctx,T.slice(1),true); if(P.err) return [" ".repeat(pr.length+P.err.i)+"^",P.err.m]; let any=false; P.out.forEach(function(o){ if(junDelPath(X.cand,o.path,o.all)) any=true; });
+    if(!any) return ["warning: statement not found"]; this.changed(); return []; }
+  if(w0==="insert"){ const k=T.findIndex(function(t,i){ return i>0&&(t.v==="before"||t.v==="after"); }); if(k<0) return junCaret(pr,line,T,T.length,"syntax error, expecting 'before' or 'after'.");
+    const P=junParse(top,ctx,T.slice(1,k),true); if(P.err) return [" ".repeat(pr.length+P.err.i)+"^",P.err.m]; const p=P.out[0].path, me=p[p.length-1], par=junGet(X.cand,p.slice(0,-1)), ref=T.slice(k+1).map(function(t){ return t.v; }).join(" ");
+    const a=par?junFind(par,me.k):null, b=par?junFind(par,ref):null; if(!a||!b) return ["error: statement not found: "+(a?ref:me.k)];
+    par.kids.splice(par.kids.indexOf(a),1); par.kids.splice(par.kids.indexOf(b)+(T[k].v==="after"?1:0),0,a); this.changed(); return []; }
+  if(w0==="show"){ const disp=pipes.some(function(p){ return /^disp\S*\s+set/.test(p); }), cmp=pipes.filter(function(p){ return /^comp/.test(p); })[0];
+    const P=junParse(top,ctx,T.slice(1),true); if(P.err) return [" ".repeat(pr.length+P.err.i)+"^",P.err.m]; const path=(P.out[0]||{path:this.edit}).path.filter(function(g){ return g.t!=="N*"; });
+    if(cmp){ const m=/rollback\s+(\d+)/.exec(cmp), base=m?(X.hist[+m[1]]||{}).cfg:X.act; if(!base) return [junSim("rollback "+m[1]+" の設定はありません")];
+      let a=base, b=X.cand; if(path.length){ a=junGet(base,path)||{kids:[]}; b=junGet(X.cand,path)||{kids:[]}; const keys=[]; path.forEach(function(g){ if(g.t==="K") keys.push(g.p[0]); else keys.push.apply(keys,g.p); }); const G=junDiff(a,b,junSpecAt(top,path),keys,[]); const L=[]; G.forEach(function(g){ L.push(g.h); g.L.forEach(function(l){ L.push(l); }); }); return L; }
+      return junCompare(a,b,top); }
+    const L=disp?junDisplaySet(dv,X.cand,path):junShowCfg(dv,X.cand,path,false); return junPipes(L,pipes.filter(function(p){ return !/^(disp|comp)/.test(p); })); }
+  if(w0==="commit"){ let check=false, quit=false, conf=null, cm=null; for(let j=1;j<T.length;j++){ const k=junKw(["check","and-quit","confirmed","comment","synchronize","at","prepare","full"],T[j].v);
+      if(k==="check") check=true; else if(k==="and-quit") quit=true; else if(k==="confirmed"){ conf=T[j+1]&&/^\d+$/.test(T[j+1].v)?+T[++j].v:10; } else if(k==="comment") cm=(T[++j]||{}).v||""; else if(k) return [junSim("commit "+T[j].v+" は作っていません")]; else return junCaret(pr,line,T,j,"syntax error."); }
+    const E=junValidate(dv,X.cand); if(E.length){ const L=[]; E.forEach(function(e){ e.forEach(function(l){ L.push(l); }); }); L.push(check?"error: configuration check-out failed":"error: configuration check-out failed"); return L; }
+    if(check) return ["configuration check succeeds"];
+    const r=net.junCommit(this.id,this.user,"cli",cm); if(!r.ok) return ["error: configuration check-out failed"]; if(typeof scheduleSave==="function") scheduleSave(); if(net.onChange) net.onChange(this.id);
+    const L=[]; if(conf!=null) L.push("commit confirmed will be automatically rolled back in "+conf+" minutes unless confirmed"); L.push("commit complete"); if(conf!=null) L.push(junSim("自動で元に戻すしくみ（commit confirmed の時間切れ）は作っていません。ふつうの commit と同じに扱います"));
+    if(quit){ L.push("Exiting configuration mode"); this.mode="op"; this.edit=[]; } return L; }
+  if(w0==="rollback"){ const n=T[1]?+T[1].v:0; if(T[1]&&!/^\d+$/.test(T[1].v)) return junCaret(pr,line,T,1,"syntax error."); const H=X.hist[n]; if(!H) return [junSim("rollback "+n+" の設定はありません（show system commit で番号を確かめます）")];
+    X.cand=junClone(H.cfg); this.changed(); return ["load complete"]; }
+  if(w0==="status") return [junSim("status は作っていません")];
+  return [junSim(w0+" は、このシミュレーターでは作っていません（set・delete・edit・show・commit・rollback・insert・run が使えます）")]; };
+
+/* SSH でログイン（PC の ssh -l ユーザー アドレス）。root は system services ssh root-login allow のときだけ */
+(function(){ const ro=remoteOpen; remoteOpen=function(s,targetId,addr,proto,user,onFail){ const net=s.net, dv=net.dev(targetId); if(!junDev(dv)) return ro.apply(this,arguments);
+  const M=net.junM(targetId); if(proto!=="ssh"){ s.print(["Trying "+addr+"...","telnet: Unable to connect to remote host: Connection refused"]); s.emit(); return; }
+  const r=new JunShell(net,targetId,{vty:true,user:user||"root"}); r.buf=s.buf; r.onUpdate=function(){ s.emit(); };
+  r.closeRemote=function(){ s.print(["Connection to "+addr+" closed."]); s.remote=null; s.emit(); };
+  let tries=0; const ok=function(p){ const h=junHash(p); if(user==="root") return M.rootLogin==="allow"&&M.rootPw===h; const U=M.users[user]; return !!(U&&U.pw===h); };
+  const ask=function(){ r.pend={prompt:"Password:",hide:true,ban:false,fn:function(p){ if(ok(p)){ r.user=user; r.mode=user==="root"?"shell":"op"; r.print(["Last login: "+junLast(Date.now()-5400000,M)+" from "+(net.sessSrc?net.sessSrc(s,addr):"10.0.0.1"),"--- JUNOS "+JUN_VER+" built "+JUN_BUILT].concat(r.banner())); return; }
+    if(++tries>=3){ r.print("Received disconnect from "+addr+" port 22:2: Too many authentication failures"); r.closeRemote(); return; } r.print("Permission denied, please try again."); ask(); }}; };
+  s.remote=r; ask(); s.emit(); }; })();
+
+/* =====================================================================
    CCNP Lab — guided labs (topology, preconfig, tasks with live checks)
    ===================================================================== */
 /* drop the "not supported yet" placeholders that a real command now covers */
@@ -60718,6 +61334,112 @@ AWP_TS.forEach(function(x){ const no="235-"+x[0];
   AWP_TPL.push({id:"ts235_"+x[0],name:"お題 "+no+" "+x[1]+"（障害あり）",tag:"障害対応",desc:"お題集のお題 "+no+"。"+x[2]+"［お題 234（アライドテレシス x230 でフロアスイッチを入れる）を終えた形に、この申告の障害を入れてあります］",
     saved:true,tsNo:no,tsTicket:x[2],tsLive:[],tsLiveFn:null,build:function(B){ x[3](B); B.net.recompute(); },notes:odaiNote(-200,-260,["お題 "+no+" "+x[1],"障害対応：お題集の「お題 "+no+"」",""].concat(x[4]))}); });
 TS_TPL.push.apply(TS_TPL,AWP_TPL.filter(function(T){ return /^ts/.test(T.id); })); TEMPLATES.push.apply(TEMPLATES,AWP_TPL);
+
+/* =====================================================================
+   Sandbox V24 GUI — Juniper SRX300・EX2300：アイコン・パレット・コンソール・機器の画面・お題 236・237
+   福岡営業所：FUK-SRX（SRX300）ge-0/0/0 → ISP、ge-0/0/1（vlan-tagging）→ FUK-SW（EX2300）ge-0/0/11（trunk）
+   VLAN 10 SALES 10.40.10.0/24（trust）・20 GUEST 10.40.20.0/24（guest）・99 MGMT 10.40.99.0/24（trust、EX は irb.99 10.40.99.2）
+   ===================================================================== */
+ICON.srx='<rect x="5" y="20" width="54" height="24" rx="3" class="d1"/><path class="g" d="M11 27h6M11 33h6M20 27h6M20 33h6M29 27h6M29 33h6"/><circle cx="50" cy="30" r="5" style="fill:#16a34a"/><path d="M47.5 30h5M50 27.5v5" style="stroke:#fff;stroke-width:1.6"/>';
+ICON.ex='<rect x="4" y="22" width="56" height="20" rx="3" class="d2"/><rect x="4" y="16" width="56" height="20" rx="3" class="d1"/><path class="g" d="M10 22h4M16 22h4M22 22h4M28 22h4M34 22h4M10 28h4M16 28h4M22 28h4M28 28h4M34 28h4"/><rect x="44" y="21" width="10" height="9" rx="1.5" style="fill:#16a34a"/>';
+CLOUDTILE.srx300="srx"; CLOUDTILE.ex2300="ex";
+try{ const e=$("tileSrx"); if(e) e.innerHTML=ICON.srx; const f=$("tileEx"); if(f) f.innerHTML=ICON.ex; }catch(e){}
+(function(){ const i0=devIcon, k0=devKind; devIcon=function(d){ if(srxDev(d)) return "srx"; if(exDev(d)) return "ex"; return i0(d); }; devKind=function(d){ if(srxDev(d)) return "ファイアウォール（Juniper SRX300）"; if(exDev(d)) return "L2 スイッチ（Juniper EX2300）"; return k0(d); }; })();
+(function(){ const a0=addDevice; addDevice=function(type,x,y){ if(type!=="srx300"&&type!=="ex2300") return a0.apply(this,arguments);
+  const srx=type==="srx300", d=a0.call(this,srx?"router":"switch",x,y); try{ const N=App.net, pf=srx?"SRX":"EX"; let n=1; while(N.data.devs.some(function(o){ return o!==d&&o.label===pf+n; })) n++; d.label=pf+n;
+    if(srx){ N.makeFw(d.id,"srx"); JUNC(N.dev(d.id)); } else N.makeEx(d.id); N.recompute(); renderCanvas(); renderDevPane();
+    toast("設定のない状態（root のパスワードもない）で置きました。コンソールで cli → configure。最初の commit の前に set system root-authentication plain-text-password が要ります"); }catch(e){ if(typeof console!=="undefined") console.error(e); } return d; }; })();
+(function(){ const s0=sess; sess=function(id){ const d=App.net.dev(id); if(d&&junDev(d)){ let s=App.S[id]; if(s&&s instanceof JunShell) return s; s=new JunShell(App.net,id); s.onUpdate=function(){ if(App.act===id) scheduleTerm(); }; App.S[id]=s; return s; } return s0.apply(this,arguments); }; })();
+(function(){ const r0=runShow; runShow=function(id,cmd){ const dv=App.net.dev(id); if(dv&&junDev(dv)){ const s=new JunShell(App.net,id,{mode:"op"}); let out=[]; try{ out=s.op(cmd,"root> ")||[]; }catch(e){ out=[String(e.message)]; } return out; } return r0.apply(this,arguments); }; })();
+(function(){ const p0=powerHtml; powerHtml=function(dv){ if(!junDev(dv)) return p0.apply(this,arguments); const d2=Object.create(dv); d2.ex=null; d2.fw=null;
+  let h=p0.call(this,d2).replace(/<p class="sylog-empty" style="margin-top:0">保存していない設定があります。[^<]*<\/p>/,"");
+  if(!dv.off&&junDirty(dv)) h+='<p class="sylog-empty" style="margin-top:0">commit していない変更（候補の設定）があります。Junos は commit するまで動きません（configure で show | compare を見ると、変更が出ます）。</p>';
+  try{ if(!dv.off) h+=junPaneHtml(dv); }catch(e){ if(typeof console!=="undefined") console.error(e); } return h; }; })();
+function junPaneHtml(dv){ const net=App.net, M=net.junM(dv.id); const tag=function(ok,t){ return '<span class="patag'+(ok?"":" ng")+'">'+esc(t)+'</span>'; };
+  let h='<div class="h3">'+(srxDev(dv)?"SRX300":"EX2300")+' のようす<span>コンソールで設定（J-Web は作っていません）</span></div><div class="tblwrap"><table class="addr patbl"><tbody>';
+  if(srxDev(dv)) SRX_PORTS.forEach(function(p){ const P=M.ifs[p], up=junIfUp(net,dv,p)&&!(P&&P.disable); const u=P?Object.keys(P.units).map(function(k){ const L=P.units[k]; return p+"."+k+(L.addrs[0]?" "+L.addrs[0]:"")+(M.zoneOf[p+"."+k]?"（"+M.zoneOf[p+"."+k]+"）":""); }).join("、"):"";
+    h+='<tr><td><b>'+p+'</b></td><td class="mono">'+esc(u||"—")+'</td><td>'+tag(up,P&&P.disable?"disable":up?"リンク up":"リンク down")+'</td></tr>'; });
+  else EX_PORTS.forEach(function(p){ const P=M.ports[p], up=junIfUp(net,dv,p)&&!P.disable, E=P.esw; const cf=E?(E.mode==="trunk"?"trunk "+E.mem.join(" "):"access "+(E.mem[0]||"default")):"—";
+    h+='<tr><td><b>'+p+'</b></td><td class="mono">'+esc(cf)+'</td><td>'+tag(up,P.disable?"disable":up?"リンク up":"リンク down")+'</td></tr>'; });
+  h+='</tbody></table></div><p class="sylog-empty" style="margin:2px 0 0">コンソールは root のシェル（%）から始まります。cli → configure で設定し、commit で動き出します（commit するまでは候補の設定のまま）。</p>';
+  return h; }
+(function(){ const i0=inspectOpts; inspectOpts=function(dv){ if(srxDev(dv)) return [["show configuration","設定（show configuration）"],["show interfaces terse","インタフェースの状態"],["show route","経路"],["show security zones","ゾーン"],["show security policies","ポリシー"],["show security flow session","セッション"],["show dhcp server binding","DHCP で配ったアドレス"],["show system commit","コミットの記録"]];
+  if(exDev(dv)) return [["show configuration","設定（show configuration）"],["show interfaces terse","インタフェースの状態"],["show vlans","VLAN とポート"],["show ethernet-switching table","MAC アドレスの表"],["show route","経路"],["show system commit","コミットの記録"]];
+  return i0.apply(this,arguments); }; })();
+
+/* =====================================================================
+   お題 236・237 の土台
+   ===================================================================== */
+const JUN_ROOTPW="Minato#Root1", JUN_ADMPW="Minato#Adm1n";
+function junKit(host){ return ["set system host-name "+host,"set system root-authentication plain-text-password pw:"+JUN_ROOTPW].join("\n"); }
+/* FUK-SRX の完成形（お題 236 の解答の形）。o で障害を入れる */
+function srxFuk(o){ o=o||{}; const L=["set system time-zone Asia/Tokyo","set system login user netadmin class super-user authentication plain-text-password pw:"+JUN_ADMPW,"set system services ssh",
+  "set system services dhcp-local-server group LAN interface ge-0/0/1.10","set system services dhcp-local-server group LAN interface ge-0/0/1.20",
+  "set interfaces ge-0/0/0 description to-ISP","set interfaces ge-0/0/0 unit 0 family inet address 203.0.113.42/30",
+  "set interfaces ge-0/0/1 description to-FUK-SW","set interfaces ge-0/0/1 vlan-tagging",
+  "set interfaces ge-0/0/1 unit 10 vlan-id 10 family inet address 10.40.10.1/24","set interfaces ge-0/0/1 unit 20 vlan-id 20 family inet address 10.40.20.1/24","set interfaces ge-0/0/1 unit 99 vlan-id 99 family inet address 10.40.99.1/24",
+  "set routing-options static route 0.0.0.0/0 next-hop 203.0.113.41",
+  "set security zones security-zone untrust interfaces ge-0/0/0.0",
+  "set security zones security-zone trust host-inbound-traffic system-services ping","set security zones security-zone trust host-inbound-traffic system-services ssh","set security zones security-zone trust host-inbound-traffic system-services dhcp",
+  "set security zones security-zone trust interfaces ge-0/0/1.10","set security zones security-zone trust interfaces ge-0/0/1.99"];
+  if(!o.noGuestDhcp) L.push("set security zones security-zone guest host-inbound-traffic system-services dhcp"); else L.push("set security zones security-zone guest host-inbound-traffic system-services ping");
+  L.push("set security zones security-zone guest interfaces ge-0/0/1.20",
+    "set security policies from-zone trust to-zone untrust policy allow-out match source-address any destination-address any application any","set security policies from-zone trust to-zone untrust policy allow-out then permit",
+    "set security policies from-zone trust to-zone trust policy trust-intra match source-address any destination-address any application any","set security policies from-zone trust to-zone trust policy trust-intra then permit");
+  if(o.guestWeb) L.push("set security policies from-zone guest to-zone untrust policy guest-out match source-address any destination-address any application [ junos-http junos-https junos-dns-udp ]","set security policies from-zone guest to-zone untrust policy guest-out then permit");
+  else L.push("set security policies from-zone guest to-zone untrust policy guest-out match source-address any destination-address any application any","set security policies from-zone guest to-zone untrust policy guest-out then permit");
+  if(o.denyShare) L.push("set security address-book global address SHARE 198.51.100.70/32","set security policies from-zone trust to-zone untrust policy deny-share match source-address any destination-address SHARE application any","set security policies from-zone trust to-zone untrust policy deny-share then deny");
+  L.push("set security nat source rule-set to-internet from zone "+(o.natTrustOnly?"trust":"[ trust guest ]"),"set security nat source rule-set to-internet to zone untrust",
+    "set security nat source rule-set to-internet rule nat-all match source-address 0.0.0.0/0","set security nat source rule-set to-internet rule nat-all then source-nat interface");
+  [["SALES","10.40.10"],["GUEST","10.40.20"]].forEach(function(x){ L.push("set access address-assignment pool "+x[0]+" family inet network "+x[1]+".0/24","set access address-assignment pool "+x[0]+" family inet range r1 low "+x[1]+".100 high "+x[1]+".199",
+    "set access address-assignment pool "+x[0]+" family inet dhcp-attributes router "+x[1]+".1","set access address-assignment pool "+x[0]+" family inet dhcp-attributes name-server 198.51.100.53"); });
+  return L.join("\n"); }
+/* FUK-SW の完成形 */
+function exFuk(o){ o=o||{}; const L=["set system time-zone Asia/Tokyo","set system login user netadmin class super-user authentication plain-text-password pw:"+JUN_ADMPW,"set system services ssh",
+  "set vlans SALES vlan-id 10","set vlans GUEST vlan-id 20","set vlans MGMT vlan-id 99"];
+  if(!o.noL3) L.push("set vlans MGMT l3-interface irb.99");
+  L.push("set interfaces interface-range SALES-PORTS member-range ge-0/0/0 to ge-0/0/7","set interfaces interface-range SALES-PORTS unit 0 family ethernet-switching interface-mode access vlan members SALES",
+    "set interfaces interface-range GUEST-PORTS member-range ge-0/0/8 to ge-0/0/9","set interfaces interface-range GUEST-PORTS unit 0 family ethernet-switching interface-mode access vlan members GUEST",
+    "set interfaces ge-0/0/11 description to-FUK-SRX","set interfaces ge-0/0/11 unit 0 family ethernet-switching interface-mode trunk vlan members [ SALES GUEST MGMT ]",
+    "set interfaces irb unit 99 family inet address 10.40.99.2/24","set routing-options static route 0.0.0.0/0 next-hop 10.40.99.1");
+  return L.join("\n"); }
+/* 土台。st：start（お題 236 のはじめ：2 台ともキッティング（ホスト名と root のパスワード）だけ）／fixed（236 を終えた形） */
+function junBase236(B,st,o){ o=o||{}; const N=B.net, now=Date.now();
+  B.dev("router","isp","ISP",420,-150); B.dev("server","dns","ISP-DNS",130,-290); B.linux("web","INET-WEB",700,-290,"198.51.100.130","255.255.255.192","198.51.100.129"); B.linux("share","INET-SHARE",820,-130,"198.51.100.70","255.255.255.192","198.51.100.65");
+  B.srx("srx","FUK-SRX",420,30); B.ex("sw","FUK-SW",420,190); B.dev("pc","pc1","FUK-PC1",160,360); B.dev("pc","pc2","FUK-PC2",380,380); B.dev("pc","gst","FUK-GUEST",640,360);
+  if(o.gst2){ B.dev("pc","gst2","FUK-GUEST2",820,300); B.link("sw","ge-0/0/7","gst2","Ethernet0"); }
+  B.link("isp","GigabitEthernet0/0","dns","Ethernet0"); B.link("isp","GigabitEthernet0/1","srx","ge-0/0/0"); B.link("isp","GigabitEthernet0/2","share","Ethernet0"); B.link("isp","GigabitEthernet0/3","web","Ethernet0");
+  B.link("srx","ge-0/0/1","sw","ge-0/0/11"); B.link("sw","ge-0/0/0","pc1","Ethernet0"); B.link("sw","ge-0/0/1","pc2","Ethernet0"); B.link("sw","ge-0/0/8","gst","Ethernet0");
+  B.pc("dns","198.51.100.53","255.255.255.248","198.51.100.49"); B.dnsSrv("dns",[{name:"www.example.jp",ip:"198.51.100.130"},{name:"share.example.net",ip:"198.51.100.70"},{name:"ns.isp.example",ip:"198.51.100.53"}]);
+  B.conf("isp","hostname ISP\ninterface GigabitEthernet0/0\n description ISP-DNS\n ip address 198.51.100.49 255.255.255.248\n no shutdown\ninterface GigabitEthernet0/1\n description FUKUOKA (SRX)\n ip address 203.0.113.41 255.255.255.252\n no shutdown\n"+
+    "interface GigabitEthernet0/2\n description INET-SHARE\n ip address 198.51.100.65 255.255.255.192\n no shutdown\ninterface GigabitEthernet0/3\n description INET-WEB\n ip address 198.51.100.129 255.255.255.192\n no shutdown\n");
+  B.lxPkgs("web",["httpd"]); B.lx("web",["echo 'www.example.jp（インターネットの Web サイト）' > /var/www/html/index.html","systemctl enable --now httpd","firewall-cmd --add-service=http --permanent","firewall-cmd --reload"]);
+  B.lxPkgs("share",["httpd"]); B.lx("share",["echo 'share.example.net（ファイル共有サイト）' > /var/www/html/index.html","systemctl enable --now httpd","firewall-cmd --add-service=http --permanent","firewall-cmd --reload"]);
+  B.junConf("srx",junKit("FUK-SRX"),{reset:true,t:now-3*86400000-3600000}); B.junConf("sw",junKit("FUK-SW"),{reset:true,t:now-3*86400000-1800000});
+  if(st==="fixed"){ B.junConf("sw",exFuk(o.ex),{user:"netadmin",t:now-86400000-5400000}); B.junConf("srx",srxFuk(o.srx),{user:"netadmin",t:now-86400000-3600000}); }
+  N.recompute(); (o.lease||["pc1","pc2","gst"]).forEach(function(h){ rtxPcLease(N,h); });
+  if(o.after) o.after(N,B); N.recompute(); }
+var JUN_TPL=[
+{id:"odai236",name:"お題 236 Juniper SRX300 と EX2300 で営業所をつくる（ゾーン・ポリシー・NAT・VLAN）",tag:"お題",
+ desc:"福岡営業所に、Juniper の SRX300（ファイアウォール）と EX2300（スイッチ）を置き、配線も済ませました。2 台とも、キッティングでホスト名と root のパスワード（"+JUN_ROOTPW+"）だけ入れてあります。コンソールは root のシェル（%）から始まるので、cli → configure で設定し、commit で動かします。①EX：VLAN（10 SALES・20 GUEST・99 MGMT）、ポート（ge-0/0/0〜7 営業・8〜9 来客・11 SRX へのトランク）、管理の irb.99、②SRX：インタフェース（ge-0/0/0 は ISP、ge-0/0/1 は VLAN ごとの unit）、ゾーン（trust・guest・untrust）とポリシー、送信元 NAT、DHCP サーバー、③管理ユーザー netadmin と SSH。",
+ build:function(B){ junBase236(B,"start"); },
+ notes:odaiNote(-260,-300,["お題 236 Juniper SRX300 と EX2300 で営業所をつくる","","① EX：vlans SALES 10・GUEST 20・MGMT 99（l3-interface irb.99）","   ge-0/0/0〜7 → SALES、8〜9 → GUEST、11 → trunk","   irb.99 10.40.99.2/24、既定の経路 10.40.99.1","② SRX：ge-0/0/0.0 203.0.113.42/30（untrust）、既定の経路 203.0.113.41","   ge-0/0/1 vlan-tagging：unit 10・20・99（.1/24）","③ ゾーン trust（.10・.99）・guest（.20）、ポリシー、NAT","④ DHCP：10.40.10・20 の .100〜.199、DNS 198.51.100.53","⑤ ユーザー netadmin（"+JUN_ADMPW+"）、SSH"])}];
+const JUN_TS=[
+["1","来客用の PC が、アドレスをもらえない","福岡営業所から：「来客用の席（FUK-SW の ge-0/0/8）の FUK-GUEST が、アドレスをもらえない。営業部の PC は使える」。前任者のメモ：「セキュリティの点検で『来客用のゾーンは、SRX に入れる通信を最低限にする』ことになったので、guest ゾーンの host-inbound-traffic を ping だけにした」。",
+ function(B){ junBase236(B,"fixed",{srx:{noGuestDhcp:true}}); },["FUK-GUEST：ipconfig /renew","FUK-SRX：show dhcp server binding","show configuration security zones"]],
+["2","来客用の PC が、インターネットに出られない（アドレスはもらえる）","福岡営業所から：「来客用の FUK-GUEST は 10.40.20.x のアドレスをもらえるのに、インターネットのサイト（www.example.jp）が開けない。営業部の PC は開ける」。前任者のメモ：「NAT の rule-set を作り直した」。",
+ function(B){ junBase236(B,"fixed",{srx:{natTrustOnly:true}}); },["FUK-GUEST：curl http://198.51.100.130/","FUK-SRX：show security flow session","show configuration security nat"]],
+["3","禁止したはずのファイル共有サイトが、営業部から開ける","情報システム部から：「社外のファイル共有サイト（share.example.net、198.51.100.70）を営業部から使えないように、FUK-SRX にポリシー deny-share を足してもらった。commit もした。なのに FUK-PC1 から開ける」。",
+ function(B){ junBase236(B,"fixed",{srx:{denyShare:true},after:function(N){ const X=JUNC(N.dev("srx")); if(X.hist[0]) X.hist[0].t=Date.now()-7200000; }}); },["FUK-PC1：curl http://198.51.100.70/","FUK-SRX：show security policies from-zone trust to-zone untrust","show security flow session"]],
+["4","来客用にしたはずの席で、営業部のアドレスが出る","福岡営業所から：「来客が増えたので、FUK-SW の ge-0/0/7 を来客用（GUEST）に変えてもらった。でも、ge-0/0/7 につないだ FUK-GUEST2 が 10.40.10.x（営業部のアドレス）をもらう」。前任者のメモ：「ge-0/0/7 を SALES-PORTS から外して GUEST にした。設定は show で確かめた」。",
+ function(B){ junBase236(B,"fixed",{gst2:true,lease:["pc1","pc2","gst","gst2"],after:function(N,B2){ B2.junConf("sw","set interfaces interface-range SALES-PORTS member-range ge-0/0/0 to ge-0/0/6\ndelete interfaces interface-range SALES-PORTS member-range ge-0/0/0 to ge-0/0/7\nset interfaces ge-0/0/7 unit 0 family ethernet-switching interface-mode access vlan members GUEST",{commit:false}); const X=JUNC(N.dev("sw")); X.mt=Date.now()-5400000; N.recompute(); }}); },
+ ["FUK-GUEST2：ipconfig /renew","FUK-SW：show vlans","configure → show interfaces ge-0/0/7・show | compare"]],
+["5","スイッチの管理（SSH）に入れない","情報システム部から：「FUK-PC1 から FUK-SW（10.40.99.2）に SSH で入れない。ping も返らない。FUK-SRX（10.40.10.1）には入れる。PC はみんなふつうに使えている」。前任者のメモ：「管理 VLAN の設定を見直して、vlans を整理した」。",
+ function(B){ junBase236(B,"fixed",{ex:{noL3:true}}); },["FUK-PC1：ping 10.40.99.2","FUK-SRX：ping 10.40.99.2 count 3","FUK-SW（コンソール）：show interfaces terse irb・show configuration vlans"]]];
+JUN_TS.forEach(function(x){ const no="237-"+x[0];
+  JUN_TPL.push({id:"ts237_"+x[0],name:"お題 "+no+" "+x[1]+"（障害あり）",tag:"障害対応",desc:"お題集のお題 "+no+"。"+x[2]+"［お題 236（Juniper SRX300 と EX2300 で営業所をつくる）を終えた形に、この申告の障害を入れてあります］",
+    saved:true,tsNo:no,tsTicket:x[2],tsLive:[],tsLiveFn:null,build:function(B){ x[3](B); B.net.recompute(); },notes:odaiNote(-260,-300,["お題 "+no+" "+x[1],"障害対応：お題集の「お題 "+no+"」",""].concat(x[4]))}); });
+TS_TPL.push.apply(TS_TPL,JUN_TPL.filter(function(T){ return /^ts/.test(T.id); })); TEMPLATES.push.apply(TEMPLATES,JUN_TPL);
 
 /* ---------------- boot ---------------- */
 function boot(snap){
