@@ -719,6 +719,7 @@ details.guide .in p{margin:0 0 8px}
       <div class="tile" data-type="inet" draggable="true" title="インターネット（つないだ機器の公開アドレスへ自動で届けます）をキャンバスへ"><svg viewBox="0 0 64 64" id="tileInet"></svg><b>Internet</b><span>自動</span></div>
       <div class="tile" data-type="m365" draggable="true" title="Microsoft 365 のテナント（Microsoft Entra ID。管理センターの画面でドメイン・ユーザー・条件付きアクセス。PC のブラウザーでサインイン）をキャンバスへ"><svg viewBox="0 0 64 64" id="tileM365"></svg><b>M365</b><span>Entra ID</span></div>
       <div class="tile" data-type="sse" draggable="true" title="Cisco Secure Access のデータセンター（SASE・SSE。ダッシュボードでネットワーク トンネル グループと Internet Access のルール。支店のルーターから IKEv2 のトンネル）をキャンバスへ"><svg viewBox="0 0 64 64" id="tileSse"></svg><b>Secure Access</b><span>SASE</span></div>
+      <div class="tile" data-type="secep" draggable="true" title="Cisco Secure Endpoint のクラウド（APJC のコンソール。ポリシー・グループ・Outbreak Control・分離・Secure Malware Analytics のファイル解析。PC にコネクターを入れる）をキャンバスへ"><svg viewBox="0 0 64 64" id="tileSecep"></svg><b>Secure Endpoint</b><span>EDR</span></div>
       <div class="tile" data-type="awsvpc" draggable="true" title="AWS の VPC（サブネット・ルートテーブル・セキュリティグループ）をキャンバスへ"><svg viewBox="0 0 64 64" id="tileVpc"></svg><b>VPC</b><span>AWS</span></div>
       <div class="tile" data-type="awsigw" draggable="true" title="AWS のインターネットゲートウェイ（Elastic IP の NAT）をキャンバスへ"><svg viewBox="0 0 64 64" id="tileIgw"></svg><b>IGW</b><span>AWS</span></div>
       <div class="tile" data-type="awsvgw" draggable="true" title="AWS の仮想プライベートゲートウェイ（Site-to-Site VPN＋BGP）をキャンバスへ"><svg viewBox="0 0 64 64" id="tileVgw"></svg><b>VGW</b><span>AWS VPN</span></div>
@@ -29775,7 +29776,7 @@ Net.prototype.udpExchange=function(from,ip,dport,tag){ if(!this.view) this.recom
   const src=this._udpSrc!=null?this._udpSrc:isHost(dv.type)?this.hostIp(from):this.srcIpFor(from,ip,null); if(src==null) return {ok:false,why:"noroute"};
   const ctx={nat:{}}, sp=49152+(h32(String(tag||""))%10000), fw=this.walk(from,{proto:"udp",src:src,dst:ip,sport:sp,dport:dport},{learn:true,ctx:ctx});
   if(!fw.ok) return {ok:false,why:"timeout",fw:fw};
-  const rv=this.walk(fw.end,{proto:"udp",src:fw.pkt.dst,dst:fw.pkt.src,sport:dport,dport:sp},{learn:true,ctx:ctx});
+  const rv=this.walk(fw.end,{proto:"udp",src:fw.pkt.dst,dst:fw.pkt.src,sport:dport,dport:fw.pkt&&fw.pkt.sport!=null?fw.pkt.sport:sp},{learn:true,ctx:ctx});
   if(!rv.ok||rv.end!==from) return {ok:false,why:"timeout",fw:fw,rv:rv,srv:fw.end};
   return {ok:true,srv:fw.end,fw:fw,rv:rv,src:src}; };
 
@@ -48458,6 +48459,228 @@ propLines=function(n,P){ const integ=P.integ||[], prf=P.prf&&P.prf.length?P.prf:
 def("U P","show crypto ikev2 proposal <word~proposal_name>",function(s,a){ const K=s.c.ikev2; if(a[0]==="default") return propLines("default",IK2_DEF_PROP); const P=K&&K.props[a[0]]; return P?propLines(a[0],P):[]; },{user:true,types:TTYPES});
 
 /* =====================================================================
+   #240-1 — Cisco Secure Endpoint（＋Secure Malware Analytics のファイル解析）エンジン
+     クラウド（APJC）の機器 1 台：type server＋dv.secep、設定は cfg.se（ポリシー・グループ・Outbreak Control の一覧・コンピューター・イベント）。
+     コネクター：Windows の PC（W.se）。インストーラー amp_<グループ名>.exe /R /S、サービス CiscoAMP、
+       C:\Program Files\Cisco\AMP\<版>\sfc.exe -n <Unlock Code>（ローカルで分離を止める）。
+     クラウドへの通信：Cisco の文書 118121 の APJC のサーバー（enrolment・cloud-ec-asn・policy・intake・console …）を DNS で引いて TCP 443。
+     ファイル：PC にファイルができたら（Invoke-WebRequest -OutFile・New-Item など）SHA-256 を調べる。
+       Simple Custom Detection の一覧 → クラウドの判定（ラボの架空の検体だけ）。Files のモードが Quarantine なら隔離（ファイルを消す）、Audit なら記録だけ。
+     ネットワーク（Device Flow Correlation）：IP Block のリストに当たる接続を、Network のモードが Block なら止める（Allow のリストが優先）。
+     分離（Endpoint Isolation）：クラウドとの通信と、Isolation IP Allow のリストの宛先だけ通す。
+     検体は EICAR の文字列を使わない（この HTML をダウンロードしたときにウイルス対策に引っかからないように）。架空の検体の SHA-256 をクラウドの判定に入れる。
+   ===================================================================== */
+var SE_DOM="apjc.amp.cisco.com", SE_HOSTS=["enrolment","cloud-ec-asn","cloud-ec-est","console","mgmt","intake","policy"].map(function(h){ return h+"."+SE_DOM; });
+var SE_VER="8.4.4.30000";  /* ラボの値 */
+var SE_SAMPLES={
+  "/tools/invoice_2026.exe":"MZ LAB-SAMPLE invoice_2026.exe / Minato Networks training lab / not a real program / variant A",
+  "/tools/setup_viewer.exe":"MZ LAB-SAMPLE setup_viewer.exe / Minato Networks training lab / not a real program / variant B",
+  "/tools/report_q3.pdf":"%PDF-1.7 LAB-SAMPLE report_q3.pdf / Minato Networks training lab / quarterly report"};
+var SE_DISP={}, SE_MA={};
+(function(){ const s=function(p){ return sha256hex(SE_SAMPLES[p]); };
+  SE_DISP[s("/tools/invoice_2026.exe")]={disp:"Malicious",name:"Lab.Trojan.Invoice（ラボの架空の名前）"};
+  SE_DISP[s("/tools/report_q3.pdf")]={disp:"Clean"};
+  SE_MA[s("/tools/setup_viewer.exe")]={score:95,ind:["（ラボ）起動すると自分を スタートアップ に登録する","（ラボ）198.51.100.66 に TCP 443 で何度も接続する","（ラボ）ドキュメントのフォルダーのファイルを次々に書き換える（暗号化に似た動き）"]};
+  SE_MA[s("/tools/invoice_2026.exe")]={score:100,ind:["（ラボ）既知のトロイの木馬と同じ動き","（ラボ）198.51.100.66 に TCP 443 で接続する"]};
+  SE_MA[s("/tools/report_q3.pdf")]={score:0,ind:[]}; })();
+var SE_FILES=["quarantine","audit","off"], SE_NETM=["block","audit","off"];
+var SE_FLBL={quarantine:"Quarantine",audit:"Audit",off:"Off"}, SE_NLBL={block:"Block",audit:"Audit",off:"Disabled"};
+function seCloudDev(d){ return !!(d&&d.secep); }
+function seDlDev(d){ return !!(d&&d.sedl); }
+function seC2Dev(d){ return !!(d&&d.sec2); }
+function sePol(name,files,netm){ return {name:name,files:files,net:netm,scd:"",ipb:"",ipa:"",iso:false,isoa:"",excl:[]}; }
+function seFactory(){ return {org:"湊ネットワークス",region:"Asia Pacific, Japan, and China（APJC）",ip:null,tok:"lab"+(h32(String(Math.random()))%1e6),
+  policies:[sePol("Audit","audit","audit"),sePol("Protect","quarantine","block"),sePol("Triage","quarantine","block")],
+  groups:[{name:"Audit",pol:"Audit"},{name:"Protect",pol:"Protect"},{name:"Triage",pol:"Triage"}],
+  scd:[], ipl:[], comps:[], ev:[], files:{}, ma:[]}; }
+function SEC(c){ return c.se||(c.se=seFactory()); }
+function seOf(dv){ return dv&&dv.secep?SEC(dv.cfg):null; }
+function seFind(net){ return net.data.devs.filter(seCloudDev)[0]||null; }
+function seNow(){ return Date.now(); }
+function seGrp(T,n){ n=String(n||"").toLowerCase(); return T.groups.filter(function(g){ return g.name.toLowerCase()===n; })[0]||null; }
+function sePolOf(T,n){ n=String(n||"").toLowerCase(); return T.policies.filter(function(p){ return p.name.toLowerCase()===n; })[0]||null; }
+function seScdOf(T,n){ return T.scd.filter(function(x){ return x.name===n; })[0]||null; }
+function seIplOf(T,n){ return T.ipl.filter(function(x){ return x.name===n; })[0]||null; }
+function seComp(T,host){ host=String(host||"").toLowerCase(); return T.comps.filter(function(x){ return x.host.toLowerCase()===host; })[0]||null; }
+function seSha(s){ return String(s||"").trim().toLowerCase(); }
+/* IP の一覧の書き方：a.b.c.d・a.b.c.d/nn・a.b.c.d:port・a.b.c.d/nn:port（Cisco の文書 217750） */
+function seIpEnt(s){ const m=/^(\d{1,3}(?:\.\d{1,3}){3})(?:\/(\d{1,2}))?(?::(\d{1,5}))?$/.exec(String(s||"").trim()); if(!m) return null; const ip=ip2n(m[1]); if(ip==null) return null; const len=m[2]!=null?+m[2]:32; if(len>32) return null;
+  const msk=len===0?0:(0xffffffff<<(32-len))>>>0; return {net:(ip&msk)>>>0,msk:msk,len:len,port:m[3]!=null?+m[3]:null,txt:n2ip((ip&msk)>>>0)+(len!==32?"/"+len:"")+(m[3]!=null?":"+m[3]:"")}; }
+function seIpHit(L,ip,port){ return !!L&&(L.ents||[]).some(function(s){ const e=seIpEnt(s); return e&&((ip&e.msk)>>>0)===e.net&&(e.port==null||e.port===port); }); }
+function seLog(T,e){ T.ev.unshift(Object.assign({ts:seNow()},e)); if(T.ev.length>120) T.ev.length=120; }
+
+/* ---------- コンソールの操作（画面とテストで共通の入口） ---------- */
+function seAct(net,dv,act,o){ const T=seOf(dv); o=o||{}; const R=function(ok,msg,x){ return Object.assign({ok:ok,msg:msg},x||{}); }, nm=String(o.name||"").trim();
+  if(!T) return R(false,"Secure Endpoint ではありません");
+  const okName=function(s){ return /^[A-Za-z0-9][A-Za-z0-9 _.-]{0,39}$/.test(s); };
+  if(act==="polAdd"){ if(!okName(nm)) return R(false,"名前は英数字・空白・- ・_ ・.（40 文字まで）"); if(sePolOf(T,nm)) return R(false,"同じ名前のポリシーがあります");
+    const base=sePolOf(T,o.from||"Protect")||sePol("","quarantine","block"); const p=JSON.parse(JSON.stringify(base)); p.name=nm; T.policies.push(p); return R(true,"Windows のポリシー「"+nm+"」を作りました（"+base.name+" をもとに）"); }
+  if(act==="polSet"){ const p=sePolOf(T,nm); if(!p) return R(false,"そのポリシーはありません");
+    if(o.files!=null){ if(SE_FILES.indexOf(o.files)<0) return R(false,"Files は Quarantine・Audit・Off から選びます"); p.files=o.files; }
+    if(o.net!=null){ if(SE_NETM.indexOf(o.net)<0) return R(false,"Network は Block・Audit・Disabled から選びます"); p.net=o.net; }
+    if(o.scd!=null){ if(o.scd&&!seScdOf(T,o.scd)) return R(false,"その Simple Custom Detection の一覧はありません"); p.scd=o.scd; }
+    if(o.ipb!=null){ const L=o.ipb&&seIplOf(T,o.ipb); if(o.ipb&&(!L||L.kind!=="block")) return R(false,"その IP Block の一覧はありません"); p.ipb=o.ipb; }
+    if(o.ipa!=null){ const L=o.ipa&&seIplOf(T,o.ipa); if(o.ipa&&(!L||L.kind!=="allow")) return R(false,"その IP Allow の一覧はありません"); p.ipa=o.ipa; }
+    if(o.isoa!=null){ const L=o.isoa&&seIplOf(T,o.isoa); if(o.isoa&&(!L||L.kind!=="iso")) return R(false,"その Isolation IP Allow の一覧はありません"); p.isoa=o.isoa; }
+    if(o.iso!=null) p.iso=!!o.iso;
+    return R(true,"ポリシー「"+p.name+"」を保存しました。コネクターは次にクラウドとつながったときに新しいポリシーを受け取ります"); }
+  if(act==="exclAdd"||act==="exclDel"){ const p=sePolOf(T,nm); if(!p) return R(false,"そのポリシーはありません"); const path=String(o.path||"").trim().replace(/\//g,"\\");
+    if(act==="exclAdd"){ if(!/^[A-Za-z]:\\/.test(path)) return R(false,"パスは C:\\ から書きます（例 C:\\BizApp\\cache\\）"); if(p.excl.some(function(x){ return x.toLowerCase()===path.toLowerCase(); })) return R(false,"同じパスがあります"); p.excl.push(path); return R(true,"除外（パス）"+path+" を足しました"); }
+    p.excl=p.excl.filter(function(x){ return x.toLowerCase()!==path.toLowerCase(); }); return R(true,"除外を外しました"); }
+  if(act==="grpAdd"||act==="grpSet"){ if(!okName(nm)) return R(false,"名前は英数字・空白・- ・_ ・.（40 文字まで）"); const p=sePolOf(T,o.pol); if(!p) return R(false,"Windows のポリシーを選びます");
+    const g=seGrp(T,nm); if(act==="grpAdd"){ if(g) return R(false,"同じ名前のグループがあります"); T.groups.push({name:nm,pol:p.name}); return R(true,"グループ「"+nm+"」を作りました（Windows のポリシー "+p.name+"）"); }
+    if(!g) return R(false,"そのグループはありません"); g.pol=p.name; return R(true,"グループ「"+g.name+"」の Windows のポリシーを "+p.name+" にしました"); }
+  if(act==="scdAdd"){ if(!okName(nm)) return R(false,"名前は英数字・空白・- ・_ ・.（40 文字まで）"); if(seScdOf(T,nm)) return R(false,"同じ名前の一覧があります"); T.scd.push({name:nm,shas:[]}); return R(true,"Simple Custom Detection の一覧「"+nm+"」を作りました"); }
+  if(act==="scdSha"||act==="scdShaDel"){ const L=seScdOf(T,o.list); if(!L) return R(false,"その一覧はありません"); const s=seSha(o.sha);
+    if(act==="scdSha"){ if(!/^[0-9a-f]{64}$/.test(s)) return R(false,"SHA-256（16 進数 64 文字）を入れます"); if(L.shas.some(function(x){ return x.sha===s; })) return R(false,"同じ SHA-256 があります"); L.shas.push({sha:s,note:String(o.note||"")}); return R(true,L.name+" に "+s.slice(0,12)+"… を足しました"); }
+    L.shas=L.shas.filter(function(x){ return x.sha!==s; }); return R(true,"外しました"); }
+  if(act==="iplAdd"){ if(!okName(nm)) return R(false,"名前は英数字・空白・- ・_ ・.（40 文字まで）"); if(seIplOf(T,nm)) return R(false,"同じ名前の一覧があります"); if(["block","allow","iso"].indexOf(o.kind)<0) return R(false,"種類（Block・Allow・Isolation Allow）を選びます");
+    T.ipl.push({name:nm,kind:o.kind,ents:[]}); return R(true,{block:"IP Block",allow:"IP Allow",iso:"Isolation IP Allow"}[o.kind]+" の一覧「"+nm+"」を作りました"); }
+  if(act==="iplEnt"||act==="iplEntDel"){ const L=seIplOf(T,o.list); if(!L) return R(false,"その一覧はありません"); const e=seIpEnt(o.ent);
+    if(act==="iplEnt"){ if(!e) return R(false,"IP（例 198.51.100.66）・CIDR（例 192.0.2.0/24）・ポート付き（例 192.0.2.15:80）で入れます"); if(L.kind==="iso"&&e.port!=null) return R(false,"Isolation IP Allow の一覧にはポートを書けません");
+      if(L.ents.indexOf(e.txt)>=0) return R(false,"同じものがあります"); L.ents.push(e.txt); return R(true,L.name+" に "+e.txt+" を足しました"); }
+    L.ents=L.ents.filter(function(x){ return !e||x!==e.txt; }); return R(true,"外しました"); }
+  if(act==="dl"){ const g=seGrp(T,o.group); if(!g) return R(false,"グループを選びます"); const f="amp_"+g.name.replace(/\s+/g,"_")+".exe";
+    return R(true,"インストーラー "+f+" を用意しました（グループ "+g.name+"）",{file:f,url:"https://console."+SE_DOM+"/download/"+T.tok+"/"+encodeURIComponent(g.name)+"/"+f}); }
+  const C=seComp(T,o.host);
+  if(act==="compMove"){ if(!C) return R(false,"そのコンピューターはありません"); const g=seGrp(T,o.group); if(!g) return R(false,"グループを選びます"); C.grp=g.name; return R(true,C.host+" をグループ "+g.name+" に移しました（コネクターは次にクラウドとつながったときにポリシー "+g.pol+" を受け取ります）"); }
+  if(act==="compScan"||act==="isoStart"||act==="isoStop"){ if(!C) return R(false,"そのコンピューターはありません"); const pc=net.dev(C.dev); if(!pc) return R(false,"そのコンピューターは見つかりません");
+    const st=seState(net,pc); if(!st.online) return R(false,C.host+" はクラウドとつながっていません（最後の連絡 "+(C.last?m365Ts(C.last):"なし")+"）。命令は届きません");
+    if(act==="compScan"){ const n=seScanAll(net,pc,"scan"); return R(true,C.host+" で Flash Scan をしました（"+n.files+" 個のファイルを調べ、"+n.hit+" 個を検知）",n); }
+    const W=winOf(pc), P=seEffPol(net,pc);
+    if(act==="isoStart"){ if(!P||!P.iso) return R(false,"このコンピューターのポリシー（"+(P?P.name:"なし")+"）で Endpoint Isolation が有効になっていません"); if(W.se.iso) return R(false,"もう分離しています");
+      W.se.iso=true; W.se.unlock=String(100000+h32(C.host+seNow())%900000); W.se.bad=0; seLog(T,{type:"Isolation",lbl:"分離の開始",pc:C.host,det:"Endpoint Isolation を始めました（Unlock Code "+W.se.unlock+"）"}); return R(true,C.host+" を分離しました。Unlock Code は "+W.se.unlock,{unlock:W.se.unlock}); }
+    if(!W.se.iso) return R(false,"分離していません"); W.se.iso=false; seLog(T,{type:"Isolation",lbl:"分離の終了",pc:C.host,det:"コンソールから分離を止めました"}); return R(true,C.host+" の分離を止めました"); }
+  if(act==="maSubmit"){ const s=seSha(o.sha); const F=T.files[s]; if(!F) return R(false,"コネクターが見たファイルの中に、その SHA-256 はありません（File Analysis には見たファイルを出します）");
+    const M=SE_MA[s]||{score:10,ind:[]}; const rep={sha:s,name:F.name,score:M.score,ind:M.ind.slice(),ts:seNow()}; T.ma=T.ma.filter(function(x){ return x.sha!==s; }); T.ma.unshift(rep);
+    return R(true,F.name+" を Secure Malware Analytics で解析しました。Threat Score は "+rep.score,{rep:rep}); }
+  return R(false,"（シミュレーター）この操作はありません："+act); }
+
+/* ---------- コネクター ---------- */
+function seConn(pc){ const W=pc&&pc.win?winOf(pc):null; return W&&W.se&&W.se.inst?W.se:null; }
+function seSvcUp(pc){ return !!seConn(pc)&&winSvcUp(pc,"CiscoAMP"); }
+/* クラウドのサーバーに TCP 443 でつながるか（コネクター自身の通信。分離と DFC は通る） */
+function seReach(net,pc,host){ net._seBy=(net._seBy||0)+1; try{ const r=winResolve(net,pc,host,"A"); if(!r.ok||r.ip==null) return {ok:false,why:"dns",host:host};
+    const f=net.flow(pc.id,r.ip,443,false), end=f&&f.ok?net.dev(f.end):null; if(!end||!seCloudDev(end)) return {ok:false,why:"tcp",host:host,ip:n2ip(r.ip)}; return {ok:true,dv:end,host:host}; } finally{ net._seBy--; } }
+/* 状態：つながっているか・登録・ポリシーの受け取り・ためたイベントを送る */
+function seState(net,pc){ const S=seConn(pc); if(!S) return {inst:false}; if(pc.off||!seSvcUp(pc)) return {inst:true,online:false,why:"svc"};
+  const e=seReach(net,pc,"enrolment."+SE_DOM); let cloud=e.ok?e.dv:null; const T=cloud?seOf(cloud):null;
+  if(!S.reg){ if(!T) return {inst:true,online:false,why:e.why,host:e.host}; if(!seGrp(T,S.grp)||S.tok!==T.tok) return {inst:true,online:false,why:"grp"};
+    S.reg=true; S.uuid=winGuid("se"+pc.id+S.tok); const C={host:winHost(winOf(pc)),dev:pc.id,grp:S.grp,uuid:S.uuid,ver:SE_VER,ip:pc.cfg.ip,first:seNow(),last:seNow()}; T.comps=T.comps.filter(function(x){ return x.host.toLowerCase()!==C.host.toLowerCase(); }); T.comps.push(C);
+    seLog(T,{type:"Install",lbl:"インストール",pc:C.host,det:"コネクターを登録しました（グループ "+S.grp+"）"}); }
+  const need=["cloud-ec-asn","policy","intake"].map(function(h){ return seReach(net,pc,h+"."+SE_DOM); }), bad=need.filter(function(x){ return !x.ok; })[0];
+  if(bad){ return {inst:true,online:false,why:bad.why,host:bad.host,reg:S.reg}; }
+  const T2=seOf(need[1].dv), C=seComp(T2,winHost(winOf(pc))); if(!C) return {inst:true,online:false,why:"grp"};
+  C.last=seNow(); C.ip=pc.cfg.ip; C.dev=pc.id; const g=seGrp(T2,C.grp), P=g&&sePolOf(T2,g.pol);
+  if(P){ const snap=JSON.stringify(P); if(S.polj!==snap){ S.polj=snap; S.polAt=seNow(); S.lists=seListsFor(T2,P); } else S.lists=seListsFor(T2,P); }
+  if(S.q&&S.q.length){ S.q.forEach(function(x){ seLog(T2,x); }); S.q=[]; }
+  return {inst:true,online:true,T:T2,C:C,P:P,reg:true}; }
+function seListsFor(T,P){ const L={scd:[],ipb:null,ipa:null,isoa:null}; const s=P.scd&&seScdOf(T,P.scd); if(s) L.scd=s.shas.map(function(x){ return x.sha; });
+  ["ipb","ipa","isoa"].forEach(function(k){ const x=P[k]&&seIplOf(T,P[k]); if(x) L[k]={ents:x.ents.slice()}; }); return L; }
+/* 使うポリシー：最後に受け取ったもの（クラウドとつながっていないときもそのまま） */
+function seEffPol(net,pc){ const S=seConn(pc); if(!S||!S.polj) return null; return JSON.parse(S.polj); }
+function seEvent(net,pc,e){ const S=seConn(pc); const st=seState(net,pc); e=Object.assign({ts:seNow(),pc:winHost(winOf(pc))},e); if(st.online) seLog(st.T,e); else { S.q=S.q||[]; S.q.push(e); if(S.q.length>40) S.q.shift(); } }
+function seExcluded(P,path){ const p=String(path).toLowerCase(); return (P.excl||[]).some(function(x){ x=x.toLowerCase(); return p===x.replace(/\\$/,"")||p.indexOf(x.replace(/\\?$/,"\\"))===0; }); }
+/* ファイルを調べる（できたとき・Flash Scan） */
+function seScanFile(net,pc,path,content,why){ const S=seConn(pc); if(!S||!seSvcUp(pc)) return null; const st=seState(net,pc), P=seEffPol(net,pc); if(!P||P.files==="off") return null; if(seExcluded(P,path)) return {skip:"excl"};
+  const sha=sha256hex(String(content==null?"":content)), name=String(path).split("\\").pop(), L=S.lists||{scd:[]}; let hit=null;
+  if((L.scd||[]).indexOf(sha)>=0) hit={src:"scd",name:"Simple Custom Detection（"+(P.scd||"")+"）"};
+  if(st.online){ const F=st.T.files[sha]||(st.T.files[sha]={sha:sha,name:name,first:seNow(),pcs:[]}); if(F.pcs.indexOf(winHost(winOf(pc)))<0) F.pcs.push(winHost(winOf(pc)));
+    if(!hit){ const D=SE_DISP[sha]; if(D&&D.disp==="Malicious") hit={src:"cloud",name:D.name}; } }
+  if(!hit) return {sha:sha,hit:false};
+  const W=winOf(pc), base={sha:sha,file:path,det:hit.name,src:hit.src,why:why};
+  if(P.files==="quarantine"){ delete W.fsn[winFsKey(path)]; S.quar=S.quar||[]; S.quar.push({path:path,sha:sha,ts:seNow()});
+    seEvent(net,pc,Object.assign({type:"Quarantine",lbl:why==="scan"?"検知して隔離（Flash Scan）":"検知して隔離",sev:"high"},base)); return {sha:sha,hit:true,quar:true}; }
+  seEvent(net,pc,Object.assign({type:"Detection",lbl:"検知（Audit：隔離しない）",sev:"mid"},base)); return {sha:sha,hit:true,quar:false}; }
+function seScanAll(net,pc,why){ const W=winOf(pc); let n=0, hit=0; Object.keys(W.fsn||{}).forEach(function(k){ const x=W.fsn[k]; if(!x||x.d||x.sys) return; if(/^c:\\(windows|program files)/i.test(x.p)) return; n++; const r=seScanFile(net,pc,x.p,x.c,why); if(r&&r.hit) hit++; }); return {files:n,hit:hit}; }
+
+/* ---------- ネットワーク：DFC・分離 ---------- */
+function seCloudIps(net){ return net.data.devs.filter(seCloudDev).map(function(d){ return ip2n(d.cfg.ip); }).filter(function(x){ return x!=null; }); }
+function seIsoAllowed(net,S,ip){ if(seCloudIps(net).indexOf(ip)>=0) return true; return !!(S.lists&&S.lists.isoa)&&seIpHit(S.lists.isoa,ip,null); }
+function seBlockFlow(){ return {ok:false,why:"timeout",fw:{anim:[]},rv:{anim:[]}}; }
+(function(){ const f0=Net.prototype.flow; Net.prototype.flow=function(src,dst,dport,learn,srcIp){
+  if(this._seBy||typeof dst!=="number") return f0.apply(this,arguments); const net=this, sd=this.dev(src), S=sd&&seConn(sd);
+  try{ if(S&&!sd.off&&winSvcUp(sd,"CiscoAMP")){ seState(net,sd);
+      if(S.iso&&!seIsoAllowed(net,S,dst)) return Object.assign(seBlockFlow(),{se:"iso"});
+      const P=seEffPol(net,sd), L=S.lists||{};
+      if(P&&P.net!=="off"&&L.ipb&&seIpHit(L.ipb,dst,dport)&&!(L.ipa&&seIpHit(L.ipa,dst,dport))){
+        seEvent(net,sd,{type:"DFC",lbl:P.net==="block"?"ネットワークの脅威を止めた（Device Flow Correlation）":"ネットワークの脅威（Audit：止めない）",sev:P.net==="block"?"high":"mid",det:"IP Block の一覧（"+(P.ipb||"")+"）に当たる宛先 "+n2ip(dst)+(dport!=null?":"+dport:""),dst:n2ip(dst)+(dport!=null?":"+dport:"")});
+        if(P.net==="block") return Object.assign(seBlockFlow(),{se:"dfc"}); } }
+    /* 分離中の PC あての通信 */
+    const own=svOwnerOfIp(net,dst,src), S2=own&&seConn(own); if(S2&&S2.iso&&!own.off&&winSvcUp(own,"CiscoAMP")&&!seCloudDev(sd)){ const si=srcIp!=null?(typeof srcIp==="string"?ip2n(srcIp):srcIp):(sd&&sd.cfg&&sd.cfg.ip?ip2n(sd.cfg.ip):null); if(!(si!=null&&seIsoAllowed(net,S2,si))) return Object.assign(seBlockFlow(),{se:"iso"}); }
+  }catch(e){ if(typeof console!=="undefined") console.error(e); }
+  return f0.apply(this,arguments); }; })();
+(function(){ const p0=Net.prototype.ping; Net.prototype.ping=function(src,dst){ try{ const sd=this.dev(src), S=sd&&seConn(sd), di=typeof dst==="number"?dst:ip2n(String(dst));
+    if(S&&S.iso&&!sd.off&&winSvcUp(sd,"CiscoAMP")&&di!=null&&!seIsoAllowed(this,S,di)) return {ok:false,fw:{anim:[]},rv:{anim:[]},self:false,lines:[]};
+    const own=di!=null?svOwnerOfIp(this,di,src):null, S2=own&&seConn(own); if(S2&&S2.iso&&!own.off&&winSvcUp(own,"CiscoAMP")){ const si=sd&&sd.cfg&&sd.cfg.ip?ip2n(sd.cfg.ip):null; if(!(si!=null&&seIsoAllowed(this,S2,si))) return {ok:false,fw:{anim:[]},rv:{anim:[]},self:false,lines:[]}; } }catch(e){}
+  return p0.apply(this,arguments); }; })();
+(function(){ const q0=svDnsQuery; svDnsQuery=function(net,dv,sip){ try{ const S=dv&&seConn(dv); if(S&&S.iso&&!net._seBy&&!dv.off&&winSvcUp(dv,"CiscoAMP")&&!seIsoAllowed(net,S,sip)) return {status:"timeout"}; }catch(e){} return q0.apply(this,arguments); }; })();
+/* クラウド・ダウンロードのサイト・C2 が受けるポート */
+(function(){ const l0=Net.prototype.listens; Net.prototype.listens=function(d,port){ const dv=this.dev(d);
+  if(seCloudDev(dv)) return !dv.off&&port===443?"ok":"refused"; if(seDlDev(dv)) return !dv.off&&(port===80||port===443)?"ok":"refused"; if(seC2Dev(dv)) return !dv.off&&(port===443||port===8080)?"ok":"refused";
+  return l0.apply(this,arguments); }; })();
+/* HTTPS の証明書（ラボの公開ルート） */
+var SE_ROOT={id:"lab-pub-root",key:"lab-pub-root-key",issKey:"lab-pub-root-key",sub:{C:"US",O:"Lab Public CA",CN:"Lab Public Root CA（ラボ）"},iss:{C:"US",O:"Lab Public CA",CN:"Lab Public Root CA（ラボ）"},nb:Date.UTC(2020,0,1),na:Date.UTC(2040,0,1),ca:true};
+if(typeof WIN_PUBROOT!=="undefined"&&!WIN_PUBROOT.some(function(c){ return c.id===SE_ROOT.id; })) WIN_PUBROOT.push(SE_ROOT);
+function seCert(host){ const h=String(host||"").toLowerCase(); return {id:"se-"+h,key:"se-key-"+h,issKey:SE_ROOT.key,sub:{CN:h},iss:SE_ROOT.sub,nb:Date.UTC(2026,0,5),na:Date.UTC(2027,1,5),san:["DNS:"+h]}; }
+(function(){ const h0=svHttpReq; svHttpReq=function(net,from,q){ const r=h0.apply(this,arguments); try{ if(!r||!r.ok||!r.end) return r; const end=typeof r.end==="string"?net.dev(r.end):r.end; const host=String(q.sni||q.hostHdr||q.host||"").replace(/:\d+$/,"");
+    if(seCloudDev(end)){ const T=seOf(end), m=/^\/download\/([^/]+)\/([^/]+)\/(amp_[^/]+\.exe)$/.exec(q.path||""); const base={ok:true,f:r.f,end:r.end,dst:r.dst,server:"",cert:q.tls?seCert(host):null};
+      if(m&&m[1]===T.tok&&seGrp(T,decodeURIComponent(m[2]))) return Object.assign(base,{code:200,ctype:"application/octet-stream",body:["SECEP-INSTALLER|"+decodeURIComponent(m[2])+"|"+T.tok+"|"+SE_VER]});
+      if(m) return Object.assign(base,{code:404,ctype:"text/html",body:["<html><body><h2>Not Found</h2></body></html>"]});
+      return Object.assign(base,{code:200,ctype:"text/html",body:["<html><body>（シミュレーター）Secure Endpoint のクラウド。コンソールはパレットの機器の右のペインで操作します</body></html>"]}); }
+    if(seDlDev(end)){ const p=String(q.path||"/").split("?")[0], c=SE_SAMPLES[p]; const base={ok:true,f:r.f,end:r.end,dst:r.dst,server:"nginx",cert:q.tls?seCert(host):null};
+      if(c!=null) return Object.assign(base,{code:200,ctype:/\.pdf$/.test(p)?"application/pdf":"application/octet-stream",body:[c]});
+      if(p==="/"||p==="/tools/") return Object.assign(base,{code:200,ctype:"text/html",body:["<html><body><h1>Tools</h1>"+Object.keys(SE_SAMPLES).map(function(x){ return '<a href="'+x+'">'+x.split("/").pop()+"</a>"; }).join(" ")+"</body></html>"]});
+      return Object.assign(base,{code:404,ctype:"text/html",body:["<html><body><h2>404 Not Found</h2></body></html>"]}); } }catch(e){ if(typeof console!=="undefined") console.error(e); } return r; }; })();
+
+/* ---------- Windows ---------- */
+WIN_SVC.CiscoAMP=["Cisco Secure Endpoint","Automatic","__secep"];
+(function(){ const s0=winSvcList; winSvcList=function(W){ const L=s0.apply(this,arguments); if(W&&W.se&&W.se.inst&&L.indexOf("CiscoAMP")<0) L.push("CiscoAMP"); return L; }; })();
+/* ファイルができたら調べる（その PC の中のファイルだけ） */
+(function(){ const m0=winMkItem; winMkItem=function(c,cmd,R,isDir,val,force){ const n=m0.apply(this,arguments); try{ if(!isDir&&c&&c.dv&&R&&R.W===c.W&&seConn(c.dv)) seScanFile(c.net,c.dv,n.p,n.c,"create"); }catch(e){ if(typeof console!=="undefined") console.error(e); } return n; }; })();
+/* .\amp_<グループ>.exe と、AMP のフォルダーの sfc.exe */
+(function(){ const t0=winExeTok; winExeTok=function(toks){ try{ if(toks&&toks.length){ let i=0; if(toks[0].k==="word"&&toks[0].v==="&") i=1; const t=toks[i];
+      if(t&&(t.k==="word"||t.k==="str"||t.k==="xstr")){ const raw=String(t.v), base=raw.split(/[\\/]/).pop();
+        if(/^amp_[^\\/]+\.exe$/i.test(base)) return [{k:"word",v:"__ampinst"},{k:"str",v:base}].concat(toks.slice(i+1));
+        if(/^sfc(\.exe)?$/i.test(base)&&/\\cisco\\amp\\/i.test(raw)) return [{k:"word",v:"__ampsfc"}].concat(toks.slice(i+1)); } } }catch(e){} return t0.apply(this,arguments); }; })();
+/* コネクターを入れる（インストーラーとテンプレートで共通） */
+function seInstall(net,dv,grp,tok,ver){ const W=winOf(dv), m=[null,grp,tok,ver||SE_VER];
+  const keep=W.se&&W.se.inst?W.se:null; W.se={inst:true,grp:m[1],tok:m[2],ver:m[3],reg:keep&&keep.grp===m[1]&&keep.tok===m[2]?keep.reg:false,uuid:keep?keep.uuid:null,q:keep?keep.q||[]:[],iso:false,quar:keep?keep.quar||[]:[],at:seNow()};
+  W.svc=W.svc||{}; W.svc.CiscoAMP={start:"Automatic",run:true};
+  const dir="C:\\Program Files\\Cisco\\AMP\\"+SE_VER; ["C:\\Program Files\\Cisco","C:\\Program Files\\Cisco\\AMP",dir].forEach(function(d){ if(!winFsGet(W,d)) winFsMk(W,d,true,"BUILTIN\\Administrators"); });
+  if(!winFsGet(W,dir+"\\sfc.exe")) winFsMk(W,dir+"\\sfc.exe",false,"BUILTIN\\Administrators","MZ sfc");
+  /* インストーラーにはグループのポリシーが入っている：クラウドに届けばそのとき受け取る */
+  const cloud=seFind(net); if(cloud){ const T=seOf(cloud), g=seGrp(T,m[1]), P=g&&sePolOf(T,g.pol); if(P&&T.tok===m[2]&&!W.se.polj){ W.se.polj=JSON.stringify(P); W.se.lists=seListsFor(T,P); } }
+  if(keep&&keep.polj&&!W.se.polj){ W.se.polj=keep.polj; W.se.lists=keep.lists; }
+  seState(net,dv); return W.se; }
+winExe("__ampinst",function(c,args){ const W=c.W, f=String(args[0]||""), a=args.slice(1).map(function(x){ return String(x).toLowerCase(); });
+  let R; try{ R=winRes(c,f,"Start-Process"); }catch(e){ R=null; } const n=R&&winFsGet(R.W,R.p);
+  if(!n||n.d) return [{__lines:["."+"\\"+f+" : The term '.\\"+f+"' is not recognized as the name of a cmdlet, function, script file, or operable program. Check the spelling of the name, or if a path was included, verify that the path is correct and try again."]}];
+  const m=/^SECEP-INSTALLER\|([^|]+)\|([^|]+)\|([^|]+)$/.exec(String(n.c||""));
+  if(!m) return [{__lines:["（シミュレーター）このファイルは Secure Endpoint のインストーラーではありません（コンソールの Download Connector から取ってきます）"]}];
+  if(a.indexOf("/s")<0) return [{__lines:["（シミュレーター）インストーラーの画面は再現していません。/S（サイレント）を付けて実行します（例 .\\"+f+" /R /S）"]}];
+  const rmi=a.indexOf("/remove"); if(rmi>=0&&a[rmi+1]==="1"){ if(W.se){ delete W.se; delete W.fsn[winFsKey("C:\\Program Files\\Cisco\\AMP\\"+SE_VER+"\\sfc.exe")]; } return []; }
+  seInstall(c.net,c.dv,m[1],m[2],m[3]); return []; });
+winExe("__ampsfc",function(c,args){ const S=seConn(c.dv); const a=args.map(String);
+  if(!S) return [{__lines:["（シミュレーター）Secure Endpoint のコネクターが入っていません"]}];
+  if(a[0]==="-n"){ if(!S.iso) return [{__lines:["（シミュレーター）分離していません"]}]; if((S.bad||0)>=5) return [{__lines:["（シミュレーター）Unlock Code を 5 回まちがえたので、30 分待ってからやり直します（Cisco の文書 218064）"]}];
+    if(String(a[1]||"")!==String(S.unlock)){ S.bad=(S.bad||0)+1; return [{__lines:["（シミュレーター）Unlock Code がちがいます（"+S.bad+" 回目）"]}]; }
+    S.iso=false; S.bad=0; seEvent(c.net,c.dv,{type:"Isolation",lbl:"分離の終了",det:"PC で sfc.exe -n（Unlock Code）を使って分離を止めました"}); return []; }
+  return [{__lines:["（シミュレーター）sfc.exe はこのラボでは -n <Unlock Code>（分離を止める）だけ動きます"]}]; });
+winExe("sfc",function(c,args){ if(/\\cisco\\amp\\/i.test(c.sh.cwd||"")) return WIN_EXE.__ampsfc.f(c,args); return [{__lines:["（シミュレーター）Windows の sfc（システム ファイル チェッカー）は再現していません。Secure Endpoint の sfc.exe は C:\\Program Files\\Cisco\\AMP\\<版> にあります"]}]; });
+/* Get-FileHash（SHA256 だけ） */
+winDef("Get-FileHash",{p:["Path","Algorithm","LiteralPath"],pos:["Path"],f:function(c,a){ const alg=String(a.algorithm||"SHA256").toUpperCase(); if(alg!=="SHA256") return [{__lines:["（シミュレーター）Get-FileHash はこのラボでは SHA256 だけです"]}];
+  const R=winRes(c,winStr(a.path||a.literalpath),"Get-FileHash"), n=winFsGet(R.W,R.p);
+  if(!n) throw winE("Get-FileHash","Cannot find path '"+R.disp+"' because it does not exist.","ObjectNotFound: ("+R.disp+":String) [Get-FileHash], ItemNotFoundException","PathNotFound,Get-FileHash");
+  if(n.d) return [];
+  return [winO("fhash",{Algorithm:"SHA256",Hash:sha256hex(String(n.c==null?"":n.c)).toUpperCase(),Path:n.p})]; }}); WIN_FMT.fhash={t:["Algorithm","Hash","Path"]};
+
+/* ---------- 置く・テンプレート ---------- */
+Net.prototype.makeSe=function(id,kind){ const dv=this.dev(id); if(!dv) return null; if(kind==="dl") dv.sedl={v:1}; else if(kind==="c2") dv.sec2={v:1}; else { dv.secep={v:1}; SEC(dv.cfg); } return dv; };
+Builder.prototype.se=function(id,label,x,y,ip,mask,gw,kind){ this.net.addDevice("server",x,y,{id:id,label:label,host:label}); this.net.makeSe(id,kind); this.pc(id,ip,mask,gw); return this; };
+Builder.prototype.seDo=function(id,act,o){ const r=seAct(this.net,this.net.dev(id),act,o); if(!r.ok) throw new Error("seDo "+act+": "+r.msg); return r; };
+
+/* =====================================================================
    CCNP Lab — guided labs (topology, preconfig, tasks with live checks)
    ===================================================================== */
 /* drop the "not supported yet" placeholders that a real command now covers */
@@ -49283,7 +49506,7 @@ function renderDevPane(){
   h+=powerHtml(dv);
   if(dv.lx) h+=lxPaneHtml(dv);
   if(dv.win) h+=winPaneHtml(dv);
-  if(dv.type==="server"&&!dv.lx&&!dv.win&&!dv.m365){
+  if(dv.type==="server"&&!dv.lx&&!dv.win&&!dv.m365&&!dv.secep){
     h+='<div class="h3">サービス</div><div class="row" style="gap:18px;margin-bottom:6px"><label class="chk"><input type="checkbox" id="fHttp"'+(dv.cfg.http!==false?" checked":"")+'>HTTP（80）</label><label class="chk"><input type="checkbox" id="fHttps"'+(dv.cfg.https!==false?" checked":"")+'>HTTPS（443）</label></div>';
     const SL=(net.r(dv.id).syslog||[]).slice(-8).reverse();
     h+='<div class="h3">Syslog（受信 UDP 514）<span>'+SL.length+' 件</span></div>';
@@ -63209,13 +63432,171 @@ SSE_TS.forEach(function(x){ const no="243-"+x[0];
     saved:true,tsNo:no,tsTicket:x[2],tsLive:[],tsLiveFn:null,build:function(B){ x[3](B); B.net.recompute(); },notes:odaiNote(-330,-40,["お題 "+no+" "+x[1],"障害対応：お題集の「お題 "+no+"」",""].concat(x[4]))}); });
 TS_TPL.push.apply(TS_TPL,SSE_TPL.filter(function(T){ return /^ts/.test(T.id); })); TEMPLATES.push.apply(TEMPLATES,SSE_TPL);
 
+/* =====================================================================
+   #240-1 GUI — Cisco Secure Endpoint：アイコン・パレット、コンソールの画面
+     （概要・Computers・Groups・Policies・Outbreak Control・Download Connector・Events・File Analysis（Secure Malware Analytics））
+   ===================================================================== */
+ICON.secep='<path d="M16 44h32a10 10 0 0 0 1-20 14 14 0 0 0-27-3 11 11 0 0 0-6 23z" class="d1"/><rect x="23" y="24" width="18" height="13" rx="1.5" style="fill:#049fd9"/><path d="M28 40h8" style="stroke:#049fd9;stroke-width:2.4"/><path d="M27 31l3 3 6-6" style="fill:none;stroke:#fff;stroke-width:2.2"/>';
+CLOUDTILE.secep="secep";
+try{ const e=$("tileSecep"); if(e) e.innerHTML=ICON.secep; }catch(e){}
+(function(){ const i0=devIcon, k0=devKind, m0=devModel; devIcon=function(d){ if(seCloudDev(d)) return "secep"; return i0(d); };
+  devKind=function(d){ if(seCloudDev(d)) return "クラウドのセキュリティ（Cisco Secure Endpoint のコンソール）"; return k0(d); };
+  devModel=function(d){ if(seCloudDev(d)) return "Secure Endpoint（"+SE_DOM+"）"; return m0.apply(this,arguments); }; })();
+(function(){ const a0=addDevice; addDevice=function(type,x,y){ if(type!=="secep") return a0.apply(this,arguments);
+  const d=a0.call(this,"server",x,y); try{ const N=App.net; d.label="SECURE-ENDPOINT"; N.makeSe(d.id); N.recompute(); renderCanvas(); renderDevPane();
+    toast("Cisco Secure Endpoint のクラウド（APJC）を置きました。IP アドレスを入れ、DNS に "+SE_HOSTS[0]+" などのレコードを作ると、PC のコネクターがつながります"); }catch(e){ if(typeof console!=="undefined") console.error(e); } return d; }; })();
+(function(){ const o0=openConsole; openConsole=function(id){ const d=App.net.dev(id); if(seCloudDev(d)){ toast("Secure Endpoint はクラウドのサービスなので、コンソール（CLI）はありません。右のペインのコンソールの画面で操作し、PC の PowerShell で確かめます"); return; } return o0.apply(this,arguments); }; })();
+(function(){ const i0=inspectOpts; inspectOpts=function(dv){ if(seCloudDev(dv)) return [["se status","コンピューターの状態"]]; return i0(dv); }; })();
+(function(){ const r0=runShow; runShow=function(id,cmd){ const dv=App.net.dev(id); if(seCloudDev(dv)){ const net=App.net, T=SEC(dv.cfg);
+    return ["（シミュレーター）Secure Endpoint の状態","組織 : "+T.org,"クラウド : "+T.region+" "+(dv.cfg.ip||"（アドレスなし）")].concat(T.comps.map(function(C){ const pc=net.dev(C.dev), st=pc?seState(net,pc):{online:false};
+      return "コンピューター "+C.host+" : "+(st.online?"接続中":"切断")+"・グループ "+C.grp+(pc&&seConn(pc)&&seConn(pc).iso?"・分離中":""); })); } return r0.apply(this,arguments); }; })();
+function seTs(t){ return t?m365Ts(t):"—"; }
+function seWhyTxt(st){ return st.why==="dns"?"名前を引けない（"+(st.host||"")+"）":st.why==="tcp"?"TCP 443 で届かない（"+(st.host||"")+"）":st.why==="svc"?"サービスが止まっている":st.why==="grp"?"インストーラーのグループが組織にない":""; }
+function sePaneHtml(dv){ const net=App.net, T=SEC(dv.cfg), tab=(App.setab||{})[dv.id]||"ov";
+  const tabs=[["ov","概要"],["comp","Computers"],["grp","Groups"],["pol","Policies"],["oc","Outbreak Control"],["dl","Download Connector"],["ev","Events"],["fa","File Analysis"]];
+  const sts=T.comps.map(function(C){ const pc=net.dev(C.dev); return {C:C,pc:pc,st:pc?seState(net,pc):{online:false,why:"svc"}}; });
+  let h='<div class="h3">Secure Endpoint のコンソール<span>'+esc(T.region)+'</span></div><p class="sylog-empty" style="margin-top:0">（シミュレーター）実際のコンソールを簡単にした画面です。項目の名前は実機に合わせていますが、並びや見た目、細かい言葉は違います。</p>'+
+    '<div class="m3tabs" role="tablist">'+tabs.map(function(t){ return '<button class="btn sm" data-set="'+t[0]+'" aria-pressed="'+(t[0]===tab)+'">'+t[1]+'</button>'; }).join("")+'</div>'+
+    ((App.semsg||{})[dv.id]?'<p class="sylog-empty" style="margin:4px 0;color:'+(App.semsg[dv.id].ok?"var(--ok)":"var(--ng)")+'">'+esc(App.semsg[dv.id].msg)+'</p>':'');
+  const polOpt=function(v){ return m3Opt(T.policies.map(function(p){ return p.name; }),v); }, grpOpt=function(v){ return m3Opt(T.groups.map(function(g){ return g.name; }),v); };
+  if(tab==="ov"){ h+='<table class="addr iftbl m3tbl"><tbody>'+[["組織",T.org],["クラウド",T.region],["クラウドの IP（このラボ）",dv.cfg.ip||"（アドレスがありません）"],
+      ["コネクターがつなぐサーバー（TCP 443）",SE_HOSTS.join("、")],["コンピューター",sts.length+" 台（接続中 "+sts.filter(function(x){ return x.st.online; }).length+" 台）"],["最近のイベント",T.ev.length?T.ev[0].lbl+"（"+(T.ev[0].pc||"")+"）":"（なし）"]]
+      .map(function(r){ return '<tr><th style="white-space:nowrap">'+esc(r[0])+'</th><td>'+esc(r[1])+'</td></tr>'; }).join("")+'</tbody></table>'+
+      '<p class="sylog-empty">コネクターは、上のサーバーの名前を DNS で引いて TCP 443 でつなぎます（Cisco の文書 118121。会社の FW で許可が要ります）。つながっていないあいだは、最後に受け取ったポリシーで動き、イベントは PC にためておきます。</p>'; }
+  if(tab==="comp"){ h+=sts.length?sts.map(function(x){ const C=x.C, S=x.pc&&seConn(x.pc), g=seGrp(T,C.grp);
+      return '<div class="m3box"><b>'+esc(C.host)+'</b> '+m3Tag(x.st.online,x.st.online?"接続中":"切断")+(S&&S.iso?' '+m3Tag(false,"分離中",true):'')+
+        '<table class="addr iftbl m3tbl" style="margin:4px 0"><tbody><tr><th>グループ</th><td>'+esc(C.grp)+'</td></tr><tr><th>ポリシー</th><td>'+esc(g?g.pol:"（グループがありません）")+'</td></tr><tr><th>IP アドレス</th><td>'+esc(C.ip||"")+'</td></tr>'+
+        '<tr><th>コネクターの版</th><td>'+esc(C.ver)+'</td></tr><tr><th>最後の連絡</th><td>'+esc(seTs(C.last))+(x.st.online?'':'（'+esc(seWhyTxt(x.st))+'）')+'</td></tr><tr><th>Connector GUID</th><td style="font-size:11px">'+esc(C.uuid||"")+'</td></tr>'+
+        (S&&S.iso?'<tr><th>Unlock Code</th><td>'+esc(S.unlock)+'</td></tr>':'')+'</tbody></table>'+
+        '<div class="m3fm"><select id="seMv_'+esc(C.host)+'" aria-label="移すグループ">'+grpOpt(C.grp)+'</select><button class="btn sm" data-se="compMove" data-h="'+esc(C.host)+'">グループを移す</button><button class="btn sm" data-se="compScan" data-h="'+esc(C.host)+'">Scan（Flash Scan）</button>'+
+        (S&&S.iso?'<button class="btn sm" data-se="isoStop" data-h="'+esc(C.host)+'">Stop Isolation</button>':'<button class="btn sm danger" data-se="isoStart" data-h="'+esc(C.host)+'">Start Isolation</button>')+'</div></div>'; }).join(""):'<p class="sylog-empty">（まだコンピューターはありません。Download Connector のインストーラーを PC で実行します）</p>'; }
+  if(tab==="grp"){ h+=T.groups.map(function(g){ return '<div class="m3box"><b>'+esc(g.name)+'</b><div style="font-size:12px;margin:4px 0">Windows のポリシー：'+esc(g.pol)+'・コンピューター '+T.comps.filter(function(c){ return c.grp===g.name; }).length+' 台</div>'+
+      '<div class="m3fm"><select id="seGp_'+esc(g.name)+'" aria-label="ポリシー">'+polOpt(g.pol)+'</select><button class="btn sm" data-se="grpSet" data-n="'+esc(g.name)+'">ポリシーを変える</button></div></div>'; }).join("")+
+      '<div class="m3box"><b>グループの追加</b><div class="m3fm"><input type="text" id="seGN" placeholder="名前（例 TOKYO-PC）" aria-label="グループの名前"><select id="seGP" aria-label="Windows のポリシー">'+polOpt("Protect")+'</select><button class="btn sm pri" data-se="grpAdd">追加</button></div></div>'; }
+  if(tab==="pol"){ const lst=function(kind,v){ return m3Opt([["","（なし）"]].concat(T.ipl.filter(function(L){ return L.kind===kind; }).map(function(L){ return L.name; })),v); };
+    h+=T.policies.map(function(p){ const k=esc(p.name); return '<div class="m3box"><b>'+k+'</b>（Windows）<div style="font-size:12px;margin:4px 0">Files：'+SE_FLBL[p.files]+'・Network：'+SE_NLBL[p.net]+'・Simple Custom Detection：'+esc(p.scd||"なし")+'・IP Block：'+esc(p.ipb||"なし")+'・IP Allow：'+esc(p.ipa||"なし")+'・Endpoint Isolation：'+(p.iso?"有効（Isolation IP Allow "+esc(p.isoa||"なし")+"）":"無効")+'<br>除外（パス）：'+esc(p.excl.join("、")||"なし")+'</div>'+
+      '<details><summary>編集</summary><div class="m3fm">Modes and Engines　Files <select id="seF_'+k+'" aria-label="Files">'+m3Opt(SE_FILES.map(function(x){ return [x,SE_FLBL[x]]; }),p.files)+'</select> Network <select id="seN_'+k+'" aria-label="Network">'+m3Opt(SE_NETM.map(function(x){ return [x,SE_NLBL[x]]; }),p.net)+'</select></div>'+
+      '<div class="m3fm">Outbreak Control　Custom Detections - Simple <select id="seS_'+k+'" aria-label="Simple Custom Detection">'+m3Opt([["","（なし）"]].concat(T.scd.map(function(L){ return L.name; })),p.scd)+'</select></div>'+
+      '<div class="m3fm">Network - IP Block &amp; Allow Lists　Block <select id="seB_'+k+'" aria-label="IP Block">'+lst("block",p.ipb)+'</select> Allow <select id="seA_'+k+'" aria-label="IP Allow">'+lst("allow",p.ipa)+'</select></div>'+
+      '<div class="m3fm">Advanced Settings → Endpoint Isolation　<label><input type="checkbox" id="seI_'+k+'"'+(p.iso?" checked":"")+'> Enable Endpoint Isolation</label> Isolation IP Allow <select id="seIA_'+k+'" aria-label="Isolation IP Allow">'+lst("iso",p.isoa)+'</select></div>'+
+      '<div class="m3fm"><button class="btn sm pri" data-se="polSet" data-n="'+k+'">保存</button></div>'+
+      '<div class="m3fm">Exclusions（パス）<input type="text" class="w" id="seX_'+k+'" placeholder="例 C:\\BizApp\\cache\\" aria-label="除外するパス"><button class="btn sm" data-se="exclAdd" data-n="'+k+'">足す</button>'+p.excl.map(function(x){ return ' <button class="btn sm" data-se="exclDel" data-n="'+k+'" data-p="'+esc(x)+'">'+esc(x)+' を外す</button>'; }).join("")+'</div></details></div>'; }).join("")+
+      '<div class="m3box"><b>Windows のポリシーの追加</b><div class="m3fm"><input type="text" id="sePN" placeholder="名前（例 TOKYO-PC）" aria-label="ポリシーの名前">もとにするポリシー <select id="sePF" aria-label="もとにするポリシー">'+polOpt("Protect")+'</select><button class="btn sm pri" data-se="polAdd">追加</button></div></div>'+
+      '<p class="sylog-empty">Files：Quarantine は悪いファイルを隔離、Audit は記録だけ。Network（Device Flow Correlation）：Block は IP Block の一覧に当たる接続を止め、Audit は記録だけ。IP Allow の一覧に入った宛先は、Block の一覧より優先して止めません（Cisco の文書 217750）。</p>'; }
+  if(tab==="oc"){ h+='<div class="h3" style="font-size:13px">Custom Detections - Simple</div>'+T.scd.map(function(L){ return '<div class="m3box"><b>'+esc(L.name)+'</b><div style="font-size:12px;margin:4px 0">'+(L.shas.length?L.shas.map(function(x){ return '<code style="font-size:11px">'+esc(x.sha)+'</code>'+(x.note?"（"+esc(x.note)+"）":"")+' <button class="btn sm" data-se="scdShaDel" data-l="'+esc(L.name)+'" data-s="'+esc(x.sha)+'">外す</button>'; }).join("<br>"):"（SHA-256 はありません）")+'</div>'+
+      '<div class="m3fm"><input type="text" class="w" id="seSS_'+esc(L.name)+'" placeholder="SHA-256（64 文字）" aria-label="SHA-256"><input type="text" id="seSN_'+esc(L.name)+'" placeholder="メモ" aria-label="メモ"><button class="btn sm pri" data-se="scdSha" data-l="'+esc(L.name)+'">足す</button></div></div>'; }).join("")+
+      '<div class="m3fm"><input type="text" id="seSL" placeholder="一覧の名前（例 TOKYO-SCD）" aria-label="一覧の名前"><button class="btn sm pri" data-se="scdAdd">一覧を作る</button></div>'+
+      '<div class="h3" style="font-size:13px;margin-top:8px">Network - IP Block &amp; Allow Lists</div>'+T.ipl.map(function(L){ return '<div class="m3box"><b>'+esc(L.name)+'</b> '+m3Tag(L.kind!=="block",{block:"IP Block",allow:"IP Allow",iso:"Isolation IP Allow"}[L.kind],L.kind==="iso")+'<div style="font-size:12px;margin:4px 0">'+(L.ents.length?L.ents.map(function(x){ return esc(x)+' <button class="btn sm" data-se="iplEntDel" data-l="'+esc(L.name)+'" data-e="'+esc(x)+'">外す</button>'; }).join("　"):"（アドレスはありません）")+'</div>'+
+      '<div class="m3fm"><input type="text" id="seIE_'+esc(L.name)+'" placeholder="例 198.51.100.66・192.0.2.0/24・192.0.2.15:80" aria-label="アドレス"><button class="btn sm pri" data-se="iplEnt" data-l="'+esc(L.name)+'">足す</button></div></div>'; }).join("")+
+      '<div class="m3fm"><input type="text" id="seIL" placeholder="一覧の名前（例 TOKYO-IP-BLOCK）" aria-label="一覧の名前"><select id="seIK" aria-label="種類">'+m3Opt([["block","IP Block"],["allow","IP Allow"],["iso","Isolation IP Allow"]],"block")+'</select><button class="btn sm pri" data-se="iplAdd">一覧を作る</button></div>'+
+      '<p class="sylog-empty">一覧は作っただけでは効きません。Policies で、使うポリシーに選びます。</p>'; }
+  if(tab==="dl"){ const L=(App.sedl||{})[dv.id]; h+='<div class="m3box"><b>Download Connector</b>（Windows）<div class="m3fm">グループ <select id="seDG" aria-label="グループ">'+grpOpt(L?L.g:"Protect")+'</select><button class="btn sm pri" data-se="dl">インストーラーを用意する</button></div>'+
+      (L?'<div style="font-size:12px;margin:4px 0">インストーラー：<b>'+esc(L.file)+'</b>（グループ '+esc(L.g)+'）<br>URL（このラボ）：<code style="font-size:11px">'+esc(L.url)+'</code><br>PC の PowerShell の例：<code style="font-size:11px">Invoke-WebRequest '+esc(L.url)+' -OutFile '+esc(L.file)+'</code> → <code style="font-size:11px">.\\'+esc(L.file)+' /R /S</code></div>':'')+'</div>'+
+      '<p class="sylog-empty">インストーラーにはグループの名前が入っていて、入れた PC はそのグループ（とそのポリシー）に入ります。/S はサイレント（画面なし）。（シミュレーター）URL はこのラボの形で、実機とは違います。</p>'; }
+  if(tab==="ev"){ const E=T.ev.slice(0,30); h+=E.length?E.map(function(e){ return '<div class="m3box"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">'+m3Tag(e.sev!=="high"&&e.sev!=="mid",e.lbl,e.sev==="mid")+'<small>'+esc(e.pc||"")+'</small><small>'+esc(seTs(e.ts))+'</small></div><div style="font-size:12px;margin-top:3px">'+esc(e.det||"")+(e.file?'<br>ファイル '+esc(e.file):'')+(e.sha?'<br>SHA-256 <code style="font-size:11px">'+esc(e.sha)+'</code>':'')+'</div></div>'; }).join(""):'<p class="sylog-empty">（まだイベントはありません）</p>';
+    h+='<p class="sylog-empty">（シミュレーター）イベントの名前は日本語にしています（実機の Events の種類の名前は版で変わります）。クラウドとつながっていない PC のイベントは、つながったときに届きます。</p>'; }
+  if(tab==="fa"){ const F=Object.keys(T.files).map(function(k){ return T.files[k]; }); h+='<div class="h3" style="font-size:13px">コネクターが見たファイル</div>'+(F.length?F.map(function(f){ return '<div class="m3box"><b>'+esc(f.name)+'</b><div style="font-size:12px;margin:4px 0">SHA-256 <code style="font-size:11px">'+esc(f.sha)+'</code><br>コンピューター：'+esc(f.pcs.join("、"))+'・クラウドの判定：'+esc(SE_DISP[f.sha]?SE_DISP[f.sha].disp:"Unknown")+'</div><button class="btn sm pri" data-se="maSubmit" data-s="'+esc(f.sha)+'">Secure Malware Analytics で解析する</button></div>'; }).join(""):'<p class="sylog-empty">（まだありません）</p>')+
+      '<div class="h3" style="font-size:13px;margin-top:8px">解析の結果（Secure Malware Analytics）</div>'+(T.ma.length?T.ma.map(function(r){ return '<div class="m3box"><b>'+esc(r.name)+'</b> '+m3Tag(r.score<50,"Threat Score "+r.score,r.score>=50&&r.score<90)+'<div style="font-size:12px;margin:4px 0">SHA-256 <code style="font-size:11px">'+esc(r.sha)+'</code><br>'+(r.ind.length?"見つかった動き：<br>・"+r.ind.map(esc).join("<br>・"):"気になる動きはありません")+'</div></div>'; }).join(""):'<p class="sylog-empty">（まだありません）</p>')+
+      '<p class="sylog-empty">（シミュレーター）解析はすぐ終わります。実機はサンドボックスで動かして数分かかります。結果を見て悪いと判断したら、SHA-256 を Outbreak Control の Simple Custom Detection の一覧に足し、Computers の Scan で隔離します。</p>'; }
+  return h; }
+function seClick(b,dv){ const net=App.net, a=b.dataset.se, say=function(r){ (App.semsg||(App.semsg={}))[dv.id]=r; if(r.msg) toast(r.msg); net.recompute(); renderDevPane(); renderCanvas(); scheduleSave(); return true; };
+  if(b.dataset.set){ (App.setab||(App.setab={}))[dv.id]=b.dataset.set; if(App.semsg) delete App.semsg[dv.id]; renderDevPane(); return true; }
+  const n=b.dataset.n, hh=b.dataset.h, l=b.dataset.l;
+  if(a==="polAdd") return say(seAct(net,dv,a,{name:m3V("sePN"),from:m3V("sePF")}));
+  if(a==="polSet") return say(seAct(net,dv,a,{name:n,files:m3V("seF_"+n),net:m3V("seN_"+n),scd:m3V("seS_"+n),ipb:m3V("seB_"+n),ipa:m3V("seA_"+n),iso:!!($("seI_"+n)&&$("seI_"+n).checked),isoa:m3V("seIA_"+n)}));
+  if(a==="exclAdd") return say(seAct(net,dv,a,{name:n,path:m3V("seX_"+n)}));
+  if(a==="exclDel") return say(seAct(net,dv,a,{name:n,path:b.dataset.p}));
+  if(a==="grpAdd") return say(seAct(net,dv,a,{name:m3V("seGN"),pol:m3V("seGP")}));
+  if(a==="grpSet") return say(seAct(net,dv,a,{name:n,pol:m3V("seGp_"+n)}));
+  if(a==="scdAdd") return say(seAct(net,dv,a,{name:m3V("seSL")}));
+  if(a==="scdSha") return say(seAct(net,dv,a,{list:l,sha:m3V("seSS_"+l),note:m3V("seSN_"+l)}));
+  if(a==="scdShaDel") return say(seAct(net,dv,a,{list:l,sha:b.dataset.s}));
+  if(a==="iplAdd") return say(seAct(net,dv,a,{name:m3V("seIL"),kind:m3V("seIK")}));
+  if(a==="iplEnt") return say(seAct(net,dv,a,{list:l,ent:m3V("seIE_"+l)}));
+  if(a==="iplEntDel") return say(seAct(net,dv,a,{list:l,ent:b.dataset.e}));
+  if(a==="dl"){ const g=m3V("seDG"), r=seAct(net,dv,a,{group:g}); if(r.ok) (App.sedl||(App.sedl={}))[dv.id]={g:g,file:r.file,url:r.url}; return say(r); }
+  if(a==="compMove") return say(seAct(net,dv,a,{host:hh,group:m3V("seMv_"+hh)}));
+  if(a==="compScan"||a==="isoStart"||a==="isoStop") return say(seAct(net,dv,a,{host:hh}));
+  if(a==="maSubmit") return say(seAct(net,dv,a,{sha:b.dataset.s}));
+  return false; }
+(function(){ const p0=powerHtml; powerHtml=function(dv){ if(!seCloudDev(dv)) return p0.apply(this,arguments); let h=p0.apply(this,arguments); try{ if(!dv.off) h+=sePaneHtml(dv); }catch(e){ if(typeof console!=="undefined") console.error(e); } return h; }; })();
+(function(){ const c0=moreClick; moreClick=function(b){ const dv=App.sel?App.net.dev(App.sel):null; if(dv&&seCloudDev(dv)&&(b.dataset.se||b.dataset.set)){ if(seClick(b,dv)) return true; } return c0(b); }; })();
+
+/* =====================================================================
+   #240-1 テンプレート — お題 243（本社の PC に Cisco Secure Endpoint を入れる。Secure Malware Analytics で解析）と障害対応 244-1〜5
+     本社（HQ-RT・SW1・PC01・PC02）、インターネット（INET・SW-NET・PUB-DNS・DL＝dl.example・C2）、Secure Endpoint のクラウド（APJC）
+     新しい番号で作ったテンプレートなので、_renum:1（add_renum.js で振り直さない）
+   ===================================================================== */
+var SE_LANACL0=["ip access-list extended LAN-IN"," permit udp 10.243.10.0 0.0.0.255 host 192.0.2.53 eq domain"," permit tcp 10.243.10.0 0.0.0.255 192.0.2.0 0.0.0.255 eq www"," permit tcp 10.243.10.0 0.0.0.255 192.0.2.0 0.0.0.255 eq 443",
+  " permit tcp 10.243.10.0 0.0.0.255 198.51.100.0 0.0.0.255 eq 443"," deny   ip any any log"];
+var SE_CLOUDACE=" permit tcp 10.243.10.0 0.0.0.255 198.18.20.0 0.0.0.255 eq 443";
+function seLanAcl(o){ o=o||{}; const acl=SE_LANACL0.slice(); if(o.cloud) acl.splice(o.cloudAfter?acl.length:acl.length-1,0,SE_CLOUDACE); return acl.join("\n"); }
+function seHqRt(o){ o=o||{};
+  return "hostname HQ-RT\nno ip domain-lookup\n"+seLanAcl(o)+"\nip access-list standard NAT-IN\n permit 10.243.10.0 0.0.0.255\n"+
+    "interface GigabitEthernet0/0\n description to INET\n ip address 203.0.113.2 255.255.255.252\n ip nat outside\n no shutdown\n"+
+    "interface GigabitEthernet0/1\n description HQ-LAN\n ip address 10.243.10.1 255.255.255.0\n ip access-group LAN-IN in\n ip nat inside\n no shutdown\n"+
+    "ip nat inside source list NAT-IN interface GigabitEthernet0/0 overload\nip route 0.0.0.0 0.0.0.0 203.0.113.1\n"; }
+function seBase(B,o){ o=o||{}; const N=B.net;
+  B.dev("router","inet","INET",470,60); B.dev("switch","swn","SW-NET",230,60); B.dev("router","hq","HQ-RT",470,250); B.dev("switch","sw1","SW1",470,400);
+  B.se("secep","SECURE-ENDPOINT",760,60,"198.18.20.10","255.255.255.0","198.18.20.1");
+  B.win("pdns","PUB-DNS",60,10,"192.0.2.53","255.255.255.0","192.0.2.1","srv",["127.0.0.1"]);
+  B.se("dl","DL",60,120,"192.0.2.80","255.255.255.0","192.0.2.1","dl"); B.se("c2","C2",760,200,"198.51.100.66","255.255.255.0","198.51.100.1","c2");
+  B.win("pc1","PC01",330,520,"10.243.10.21","255.255.255.0","10.243.10.1","cli",["192.0.2.53"]); B.win("pc2","PC02",610,520,"10.243.10.22","255.255.255.0","10.243.10.1","cli",["192.0.2.53"]);
+  B.link("inet","GigabitEthernet0/0","hq","GigabitEthernet0/0"); B.link("inet","GigabitEthernet0/1","secep","Ethernet0"); B.link("inet","GigabitEthernet0/2","swn","GigabitEthernet0/1"); B.link("inet","GigabitEthernet0/3","c2","Ethernet0");
+  B.link("swn","FastEthernet0/1","pdns","Ethernet0"); B.link("swn","FastEthernet0/2","dl","Ethernet0"); B.link("hq","GigabitEthernet0/1","sw1","GigabitEthernet0/1"); B.link("sw1","FastEthernet0/1","pc1","Ethernet0"); B.link("sw1","FastEthernet0/2","pc2","Ethernet0");
+  B.conf("inet","hostname INET\nno ip domain-lookup\ninterface GigabitEthernet0/0\n description HQ\n ip address 203.0.113.1 255.255.255.252\n no shutdown\ninterface GigabitEthernet0/1\n description CISCO-SECURE-ENDPOINT-APJC\n ip address 198.18.20.1 255.255.255.0\n no shutdown\n"+
+    "interface GigabitEthernet0/2\n description SERVERS\n ip address 192.0.2.1 255.255.255.0\n no shutdown\ninterface GigabitEthernet0/3\n description SAAS\n ip address 198.51.100.1 255.255.255.0\n no shutdown\n");
+  B.conf("hq",seHqRt(o)); B.winSet("pdns",{host:"PUB-DNS",tz:"Tokyo Standard Time",feat:{"DNS":true,"RSAT-DNS-Server":true}}); B.winSet("pc1",{host:"PC01"}); B.winSet("pc2",{host:"PC02"}); N.recompute();
+  B.winPs("pdns",["Add-DnsServerPrimaryZone -Name "+SE_DOM+" -ZoneFile "+SE_DOM+".dns"].concat(SE_HOSTS.map(function(h){ return "Add-DnsServerResourceRecordA -ZoneName "+SE_DOM+" -Name "+h.split(".")[0]+" -IPv4Address 198.18.20.10"; }))
+    .concat(["Add-DnsServerPrimaryZone -Name dl.example -ZoneFile dl.example.dns","Add-DnsServerResourceRecordA -ZoneName dl.example -Name \"@\" -IPv4Address 192.0.2.80"]));
+  ["pc1","pc2"].forEach(function(id){ B.winPs(id,["New-Item -ItemType Directory -Path C:\\Users\\admin\\Downloads | Out-Null"]); });
+  N.recompute(); }
+function seSha256Of(p){ return sha256hex(SE_SAMPLES[p]); }
+/* お題 243 を終えた形。o で 1 か所だけ崩す */
+function seDone(B,o){ o=o||{}; seBase(B,{cloud:true}); const N=B.net, S="secep";
+  B.seDo(S,"scdAdd",{name:"TOKYO-SCD"}); B.seDo(S,"iplAdd",{name:"TOKYO-IP-BLOCK",kind:"block"}); B.seDo(S,"iplEnt",{list:"TOKYO-IP-BLOCK",ent:"198.51.100.66"});
+  B.seDo(S,"iplAdd",{name:"TOKYO-ISO-ALLOW",kind:"iso"}); B.seDo(S,"iplEnt",{list:"TOKYO-ISO-ALLOW",ent:"192.0.2.53"});
+  if(o.allowSaas){ B.seDo(S,"iplAdd",{name:"TOKYO-IP-ALLOW",kind:"allow"}); B.seDo(S,"iplEnt",{list:"TOKYO-IP-ALLOW",ent:"198.51.100.0/24"}); }
+  B.seDo(S,"polAdd",{name:"TOKYO-PC",from:"Protect"}); B.seDo(S,"polSet",{name:"TOKYO-PC",files:"quarantine",net:"block",scd:o.scdDetached?"":"TOKYO-SCD",ipb:"TOKYO-IP-BLOCK",ipa:o.allowSaas?"TOKYO-IP-ALLOW":"",iso:true,isoa:"TOKYO-ISO-ALLOW"});
+  B.seDo(S,"exclAdd",{name:"TOKYO-PC",path:"C:\\BizApp\\cache\\"}); if(o.exclUsers) B.seDo(S,"exclAdd",{name:"TOKYO-PC",path:"C:\\Users\\"});
+  B.seDo(S,"grpAdd",{name:"TOKYO-PC",pol:"TOKYO-PC"});
+  const T=SEC(N.dev(S).cfg);
+  /* setup_viewer.exe を解析して SCD に足した（お題の ⑦） */
+  if(!o.noScdSha) B.seDo(S,"scdSha",{list:"TOKYO-SCD",sha:seSha256Of("/tools/setup_viewer.exe"),note:"setup_viewer.exe（Malware Analytics の Threat Score 95）"});
+  N.recompute(); seInstall(N,N.dev("pc1"),"TOKYO-PC",T.tok); seInstall(N,N.dev("pc2"),o.pc2Grp||"TOKYO-PC",T.tok);
+  if(o.viewerOnPc1){ const W=winOf(N.dev("pc1")); winFsMk(W,"C:\\Users\\admin\\Downloads\\setup_viewer.exe",false,"PC01\\admin",SE_SAMPLES["/tools/setup_viewer.exe"]); }
+  if(o.cloudAfter){ B.conf("hq","no ip access-list extended LAN-IN\n"+seLanAcl({cloud:true,cloudAfter:true})); }
+  N.recompute(); N.recompute(); }
+var SE_TPL=[
+{id:"odai243",_renum:1,name:"お題 243 本社の PC に Cisco Secure Endpoint を入れる（Secure Malware Analytics で解析）",tag:"お題",
+ desc:"本社（東京）の PC01・PC02 に、Cisco Secure Endpoint のコネクターを入れます。クラウドは APJC（このラボでは 198.18.20.10。名前は PUB-DNS に登録済み）。"+
+  "本社の出口の HQ-RT は、ACL LAN-IN で業務で使う宛先だけを通しています。コネクターがクラウドに TCP 443 でつながるように許可を足し、コンソールでポリシー TOKYO-PC（Files は Quarantine、Network は Block、IP Block の一覧で 198.51.100.66、Endpoint Isolation を有効）とグループ TOKYO-PC を作ってから、インストーラーを PC に入れます。"+
+  "PC01 で dl.example の invoice_2026.exe を落とすと隔離され、PC02 から 198.51.100.66 の 443 につなぐと止まり、setup_viewer.exe は Secure Malware Analytics で解析して Simple Custom Detection に足すと Scan で隔離されれば完成です。",
+ build:function(B){ seBase(B,{}); },
+ notes:odaiNote(-330,-40,["お題 243 Cisco Secure Endpoint","","① HQ-RT：LAN-IN に 198.18.20.0/24 の TCP 443（deny の前）","② コンソール：Outbreak Control（TOKYO-SCD・TOKYO-IP-BLOCK・","   TOKYO-ISO-ALLOW）→ Policies（TOKYO-PC）→ Groups（TOKYO-PC）","③ Download Connector → PC で Invoke-WebRequest・.\\amp_TOKYO-PC.exe /R /S","④ PC01：dl.example の invoice_2026.exe（隔離）","⑤ PC02：Test-NetConnection 198.51.100.66 -Port 443（DFC）","⑥ File Analysis：setup_viewer.exe → TOKYO-SCD → Scan","⑦ PC02 を Start Isolation → Stop Isolation"])}];
+var SE_TS=[
+["1","悪いファイルが消えず、コンソールにも何も出ない","利用者から：「PC01 で、取引先から来たリンクの invoice_2026.exe を落としたら、そのまま残っている」。コンソールの Events には何も出ていない。ネットワークの担当のメモ：「昨日、HQ-RT の LAN-IN を整理して入れ直した」。",
+ function(B){ seDone(B,{cloudAfter:true}); },["PC01：Get-Service CiscoAMP・Test-NetConnection cloud-ec-asn.apjc.amp.cisco.com -Port 443","HQ-RT：show access-lists LAN-IN","コンソール：Computers（最後の連絡）"]],
+["2","PC02 だけ、悪いファイルが隔離されない","利用者から：「PC02 で invoice_2026.exe を落としたら、そのまま残った。PC01 では消えた」。コンソールの Events には PC02 の検知が出ている。PC02 は先週、入れ直したばかり。",
+ function(B){ seDone(B,{pc2Grp:"Audit"}); },["コンソール：Computers（PC02 のグループとポリシー）","コンソール：Events（PC02 の検知の種類）","コンソール：Policies（Audit と TOKYO-PC の Files）"]],
+["3","一覧に足したのに、Scan しても消えない","セキュリティの担当から：「setup_viewer.exe の SHA-256 を TOKYO-SCD に足して、PC01 を Scan したが、ファイルが消えない」。Secure Malware Analytics の Threat Score は 95。",
+ function(B){ seDone(B,{scdDetached:true,viewerOnPc1:true}); },["コンソール：Outbreak Control（TOKYO-SCD の中身）","コンソール：Policies（TOKYO-PC の Custom Detections - Simple）","PC01：Get-FileHash C:\\Users\\admin\\Downloads\\setup_viewer.exe"]],
+["4","どの PC でも、悪いファイルが検知されない","監査から：「PC01・PC02 とも、invoice_2026.exe を落としても残り、Events にも出ない。コンソールでは 2 台とも接続中」。業務アプリの担当のメモ：「先週、業務アプリの誤検知の対策で、ポリシーに除外を足してもらった」。",
+ function(B){ seDone(B,{exclUsers:true}); },["コンソール：Policies（TOKYO-PC の Exclusions）","PC01：Invoke-WebRequest http://dl.example/tools/invoice_2026.exe -OutFile …・Test-Path"]],
+["5","198.51.100.66 につながってしまう","セキュリティの担当から：「PC02 から 198.51.100.66 の 443 につながる。Device Flow Correlation で止めていたはず」。SaaS の担当のメモ：「SaaS（198.51.100.0/24）がときどき止められるので、IP Allow の一覧を作ってポリシーに入れた」。",
+ function(B){ seDone(B,{allowSaas:true}); },["PC02：Test-NetConnection 198.51.100.66 -Port 443","コンソール：Policies（TOKYO-PC の Network - IP Block & Allow Lists）","コンソール：Outbreak Control（IP Allow の中身）"]]];
+SE_TS.forEach(function(x){ const no="244-"+x[0];
+  SE_TPL.push({id:"ts244_"+x[0],_renum:1,name:"お題 "+no+" "+x[1]+"（障害あり）",tag:"障害対応",desc:"お題集のお題 "+no+"。"+x[2]+"［お題 243（本社の PC に Cisco Secure Endpoint を入れる）を終えた形に、この申告の障害を入れてあります］",
+    saved:true,tsNo:no,tsTicket:x[2],tsLive:[],tsLiveFn:null,build:function(B){ x[3](B); B.net.recompute(); },notes:odaiNote(-330,-40,["お題 "+no+" "+x[1],"障害対応：お題集の「お題 "+no+"」",""].concat(x[4]))}); });
+TS_TPL.push.apply(TS_TPL,SE_TPL.filter(function(T){ return /^ts/.test(T.id); })); TEMPLATES.push.apply(TEMPLATES,SE_TPL);
+
 /* ======================================================================
-   12/24 お題の番号の振り直し（旧 → 新。お題集のタブの順に、構築 → 障害対応の順で 1〜243）
+   12/24 お題の番号の振り直し（旧 → 新。お題集のタブの順に、構築 → 障害対応の順で 1〜243。12/24 に総合演習を 255 に移した）
    テンプレートの名前・説明・申告・キャンバスのメモを新しい番号にし、「新しく始める」の一覧を新しい番号の順に並べる。
    テンプレートの id（odaiN・dzN・tsN_k）は前のまま（保存した構成・障害の注入・試験は id で動く）。
    前の名前は T._oldName に残す（前に開いて保存した構成の名前でも、障害対応の案内が出るように）。
    ====================================================================== */
-const RENUM_MAP={"1":1,"7":2,"8":3,"19":4,"28":5,"36":6,"63":7,"66":8,"14":9,"23":10,"26":11,"31":12,"41":13,"44":14,"51":15,"65":16,"2":17,"6":18,"20":19,"25":20,"29":21,"30":22,"35":23,"37":24,"39":25,"48":26,"54":27,"62":28,"15":29,"27":30,"32":31,"33":32,"40":33,"42":34,"45":35,"46":36,"47":37,"49":38,"50":39,"52":40,"53":41,"56":42,"64":43,"3":44,"67":45,"68":46,"69":47,"73":48,"75":49,"76":50,"77":51,"99":52,"100":53,"101":54,"102":55,"16":56,"70":57,"71":58,"72":59,"74":60,"78":61,"103":62,"104":63,"105":64,"106":65,"10":66,"21":67,"22":68,"79":69,"80":70,"81":71,"82":72,"24":73,"83":74,"84":75,"85":76,"86":77,"12":78,"13":79,"18":80,"5":81,"38":82,"55":83,"58":84,"59":85,"17":86,"34":87,"43":88,"57":89,"60":90,"61":91,"87":92,"88":93,"89":94,"90":95,"91":96,"92":97,"107":98,"121":99,"122":100,"123":101,"124":102,"125":103,"126":104,"127":105,"128":106,"129":107,"93":108,"94":109,"95":110,"96":111,"97":112,"98":113,"114":114,"130":115,"131":116,"132":117,"133":118,"134":119,"135":120,"136":121,"137":122,"138":123,"9":124,"108":125,"109":126,"110":127,"111":128,"112":129,"113":130,"115":131,"116":132,"117":133,"118":134,"119":135,"120":136,"4":137,"139":138,"140":139,"141":140,"142":141,"143":142,"144":143,"145":144,"146":145,"147":146,"148":147,"149":148,"150":149,"151":150,"152":151,"153":152,"154":153,"155":154,"156":155,"157":156,"158":157,"159":158,"160":159,"161":160,"162":161,"163":162,"164":163,"165":164,"166":165,"167":166,"168":167,"169":168,"170":169,"171":170,"172":171,"173":172,"174":173,"175":174,"176":175,"177":176,"178":177,"179":178,"180":179,"181":180,"182":181,"183":182,"184":183,"185":184,"186":185,"187":186,"188":187,"189":188,"190":189,"191":190,"192":191,"193":192,"194":193,"195":194,"196":195,"197":196,"198":197,"199":198,"200":199,"201":200,"202":201,"203":202,"204":203,"205":204,"206":205,"207":206,"208":207,"209":208,"210":209,"211":210,"212":211,"213":212,"214":213,"215":214,"216":215,"217":216,"218":217,"219":218,"220":219,"221":220,"222":221,"223":222,"224":223,"225":224,"226":225,"227":226,"228":227,"229":228,"230":229,"231":230,"232":231,"233":232,"234":233,"235":234,"236":235,"237":236,"238":237,"239":238,"240":239,"241":240,"242":241,"243":242,"11":243};
+const RENUM_MAP={"1":1,"7":2,"8":3,"19":4,"28":5,"36":6,"63":7,"66":8,"14":9,"23":10,"26":11,"31":12,"41":13,"44":14,"51":15,"65":16,"2":17,"6":18,"20":19,"25":20,"29":21,"30":22,"35":23,"37":24,"39":25,"48":26,"54":27,"62":28,"15":29,"27":30,"32":31,"33":32,"40":33,"42":34,"45":35,"46":36,"47":37,"49":38,"50":39,"52":40,"53":41,"56":42,"64":43,"3":44,"67":45,"68":46,"69":47,"73":48,"75":49,"76":50,"77":51,"99":52,"100":53,"101":54,"102":55,"16":56,"70":57,"71":58,"72":59,"74":60,"78":61,"103":62,"104":63,"105":64,"106":65,"10":66,"21":67,"22":68,"79":69,"80":70,"81":71,"82":72,"24":73,"83":74,"84":75,"85":76,"86":77,"12":78,"13":79,"18":80,"5":81,"38":82,"55":83,"58":84,"59":85,"17":86,"34":87,"43":88,"57":89,"60":90,"61":91,"87":92,"88":93,"89":94,"90":95,"91":96,"92":97,"107":98,"121":99,"122":100,"123":101,"124":102,"125":103,"126":104,"127":105,"128":106,"129":107,"93":108,"94":109,"95":110,"96":111,"97":112,"98":113,"114":114,"130":115,"131":116,"132":117,"133":118,"134":119,"135":120,"136":121,"137":122,"138":123,"9":124,"108":125,"109":126,"110":127,"111":128,"112":129,"113":130,"115":131,"116":132,"117":133,"118":134,"119":135,"120":136,"4":137,"139":138,"140":139,"141":140,"142":141,"143":142,"144":143,"145":144,"146":145,"147":146,"148":147,"149":148,"150":149,"151":150,"152":151,"153":152,"154":153,"155":154,"156":155,"157":156,"158":157,"159":158,"160":159,"161":160,"162":161,"163":162,"164":163,"165":164,"166":165,"167":166,"168":167,"169":168,"170":169,"171":170,"172":171,"173":172,"174":173,"175":174,"176":175,"177":176,"178":177,"179":178,"180":179,"181":180,"182":181,"183":182,"184":183,"185":184,"186":185,"187":186,"188":187,"189":188,"190":189,"191":190,"192":191,"193":192,"194":193,"195":194,"196":195,"197":196,"198":197,"199":198,"200":199,"201":200,"202":201,"203":202,"204":203,"205":204,"206":205,"207":206,"208":207,"209":208,"210":209,"211":210,"212":211,"213":212,"214":213,"215":214,"216":215,"217":216,"218":217,"219":218,"220":219,"221":220,"222":221,"223":222,"224":223,"225":224,"226":225,"227":226,"228":227,"229":228,"230":229,"231":230,"232":231,"233":232,"234":233,"235":234,"236":235,"237":236,"238":237,"239":238,"240":239,"241":240,"242":241,"243":242,"11":255};
 const RENUM_TK={"14":[1,2,3,4,5,6],"23":[1,2,3,4,5,6],"26":[1,2,3,4,5,6],"31":[1,2,3,4,5,6],"41":[1,2,3,4,5,6],"44":[1,2,3,4,5,6],"51":[1,2,3,4,5,6],"65":[1,2,3,4,5,6],"15":[1,2,3,4],"27":[1,2,3,4,5,6],"32":[1,2,3,4,5,6],"33":[1,2,3,4,5,6],"40":[1,2,3,4,5,6],"42":[1,2,3,4,5,6],"45":[1,2,3,4,5,6],"46":[1,2,3,4,5,6],"47":[1,2,3,4,5,6],"49":[1,2,3,4,5,6],"50":[1,2,3,4,5,6],"52":[1,2,3,4,5,6],"53":[1,2,3,4,5,6],"56":[1,2,3,4,5,6],"64":[1,2,3,4,5,6],"16":[1,2,3],"70":[1,2,3,4,5,6],"71":[1,2,3,4,5,6],"72":[1,2,3,4,5],"74":[1,2,3,4,5,6],"78":[1,2,3,4,5,6],"103":[1,2,3,4,5],"104":[1,2,3,4,5],"105":[1,2,3,4,5],"106":[1,2,3,4,5],"24":[1,2,3,4,5,6],"83":[1,2,3,4,5,6],"84":[1,2,3,4,5,6],"85":[1,2,3,4,5,6],"86":[1,2,3,4,5,6],"18":[1,2,3,4],"17":[1,2,3,4],"34":[1,2,3,4,5,6],"43":[1,2,3,4,5,6],"57":[1,2,3,4,5,6],"60":[1,2,3,4,5,6],"61":[1,2,3,4,5,6],"93":[1,2,3,4,5],"94":[1,2,3,4,5,6],"95":[1,2,3,4,5,6],"96":[1,2,3,4,5,6],"97":[1,2,3,4,5,6],"98":[1,2,3,4,5,6],"114":[1,2],"130":[1,2],"131":[1,2],"132":[1,2,3],"133":[1,2],"134":[1,2],"135":[1,2],"136":[1,2],"137":[1,2],"138":[1,2,3],"115":[1,2,3],"116":[1,2],"117":[1,2],"118":[1,2],"119":[1,2],"120":[1,2],"150":[1,2,3],"151":[1,2],"152":[1,2],"153":[1,2],"154":[1,2],"155":[1,2],"156":[1,2],"157":[1,2],"158":[1,2],"159":[1,2],"160":[1,2],"170":[1,2,3],"171":[1,2,3],"172":[1,2,3],"173":[1,2,3],"174":[1,2,3],"175":[1,2,3],"176":[1,2,3],"177":[1,2,3],"178":[1,2,3],"184":[1,2,3],"185":[1,2,3],"186":[1,2,3],"192":[1,2,3],"193":[1,2,3],"194":[1,2,3],"200":[1,2,3],"201":[1,2,3],"202":[1,2,3],"208":[1,2,3],"209":[1,2,3],"210":[1,2,3],"212":[1,2,3,4,5,6],"214":[1,2,3,4],"223":[1,2,3,4,5,6],"225":[1,2,3,4,5],"227":[1,2,3,4,5],"229":[1,2,3,4,5],"231":[1,2,3,4,5],"233":[1,2,3,4,5],"235":[1,2,3,4,5],"237":[1,2,3,4,5],"239":[1,2,3,4,5],"241":[1,2,3,4,5],"243":[1,2,3,4,5]};
 const RENUM_CIRC="①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳㉑㉒㉓㉔㉕㉖㉗㉘㉙㉚㉛㉜㉝㉞㉟㊱㊲㊳㊴㊵㊶㊷㊸㊹㊺㊻㊼㊽㊾㊿";
 function renumM1(n){ return RENUM_MAP[n]!=null?RENUM_MAP[n]:n; }
