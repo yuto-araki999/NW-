@@ -817,7 +817,7 @@ details.guide .in p{margin:0 0 8px}
 /* Cloud copy for the server / AWS / JP1 sandboxes. Those pages keep their state in localStorage (same origin as this page),
    so this page copies it to the db capability (private per viewer: data/users/<uid>/sb/<kind>/) and back. */
 (function(){
-  var KEYS={srv:"srv-sandbox-v1",aws:"aws-sandbox-v1",jp1:"jp1-sandbox-v1"}, CH=200000;
+  var KEYS={srv:"srv-sandbox-v1",aws:"aws-sandbox-v1",jp1:"jp1-sandbox-v1",win:"win-sandbox-v1"}, CH=200000;
   var S={db:null,uid:null,last:{},n:{},q:{},t:{},state:"checking"};
   var done, ready=new Promise(function(r){ done=r; });
   window.__SBSYNC={keys:KEYS,ready:ready};
@@ -884,10 +884,12 @@ details.guide .in p{margin:0 0 8px}
     {id:"aci",label:"ACI",title:"ACI 構築ラボ（APIC 6.1・パラメータシート準拠）",src:"lab.html#k=aci",ic:'<circle cx="4" cy="4" r="1.8" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="12" cy="4" r="1.8" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="4" cy="12" r="1.8" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="12" cy="12" r="1.8" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M5.3 5.3l5.4 5.4M10.7 5.3l-5.4 5.4M4 5.8v4.4M12 5.8v4.4" stroke="currentColor" stroke-width="1.2"/>'},
     {id:"sdwan",label:"SD-WAN",title:"SD-WAN 構築ラボ（20.15・Configuration Group と PnP）",src:"lab.html#k=sdwan",ic:'<path d="M2.5 8a5.5 5.5 0 0 1 11 0" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="2.5" cy="10.5" r="1.6" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="13.5" cy="10.5" r="1.6" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="2.6" r="1.4" fill="currentColor"/>'},
     {id:"sda",label:"SD-Access",title:"SD-Access 構築ラボ（Catalyst Center 2.3.7・LAN Automation と ISE 連携）",src:"lab.html#k=sda",ic:'<rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="5.75" y="9" width="4.5" height="4.5" rx="1" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M4.75 7v2.5h6.5V7M8 9.5V9" fill="none" stroke="currentColor" stroke-width="1.2"/>'},
+    {id:"wlan",label:"無線 LAN",title:"無線 LAN 構築ラボ（Catalyst 9800 17.12・HA SSO・ISE・Web 認証・FlexConnect）",src:"wlan.html",ic:'<path d="M2 6.2a8.5 8.5 0 0 1 12 0M4.3 8.6a5.3 5.3 0 0 1 7.4 0M6.5 10.9a2.2 2.2 0 0 1 3 0" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="8" cy="13" r="1.1" fill="currentColor"/>'},
     {sep:true},
     {id:"srv",label:"サーバー",title:"サーバー構築（ラック・OS・Web/DB）",src:"srv.html",ic:'<rect x="3" y="2.5" width="10" height="4.5" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="3" y="9" width="10" height="4.5" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 4.75h.01M5.5 11.25h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'},
     {id:"aws",label:"AWS",title:"AWS 構築",src:"aws.html",ic:'<path d="M4.5 12.5h7.2a2.8 2.8 0 0 0 .4-5.6A3.8 3.8 0 0 0 4.8 6.3 3.1 3.1 0 0 0 4.5 12.5z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>'},
-    {id:"jp1",label:"JP1",title:"JP1 構築（運用管理）",src:"jp1.html",ic:'<rect x="2.5" y="3" width="11" height="8" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4.8 8.6l1.8-2 1.6 1.3 2.6-3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 13.5h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>'}
+    {id:"jp1",label:"JP1",title:"JP1 構築（運用管理）",src:"jp1.html",ic:'<rect x="2.5" y="3" width="11" height="8" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4.8 8.6l1.8-2 1.6 1.3 2.6-3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 13.5h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>'},
+    {id:"win",label:"Windows",title:"Windows Server 構築（AD・GPO・ファイル・WSUS・証明書・Hyper-V・NPS）",src:"win.html",ic:'<rect x="5.5" y="2" width="5" height="3.6" rx=".8" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="1.5" y="10.4" width="5" height="3.6" rx=".8" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="9.5" y="10.4" width="5" height="3.6" rx=".8" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 5.6V8M4 10.4V8h8v2.4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>'}
   ];
   var IDS=KINDS.filter(function(x){ return x.id; }).map(function(x){ return x.id; });
   var host=document.getElementById("kindHost"), frames=document.getElementById("kindFrames"), app=document.getElementById("app");
@@ -2042,6 +2044,8 @@ Net.prototype.arpTarget=function(seg,ip,selfD,selfN){
 };
 Net.prototype.l2path=function(from,fromIf,to,toIf,seg){
   var V=this.view, self=this, first=this.linkAt(from,fromIf), last=this.linkAt(to,toIf);
+  if(!first&&fromIf&&fromIf.indexOf(".")>0) first=this.linkAt(from,fromIf.split(".")[0]);
+  if(!last&&toIf&&toIf.indexOf(".")>0) last=this.linkAt(to,toIf.split(".")[0]);
   if(!first){ var fd0=this.dev(from); if(!(fromIf&&ifKind(fromIf)==="svi"&&fd0&&isSw(fd0.type))) return [];
     var pv0={}; pv0[from]={p:null,l:null}; var q0=[from];
     while(q0.length){ var u0=q0.shift(), du0=self.dev(u0); if(!du0||!isSw(du0.type)) continue;
@@ -2135,7 +2139,8 @@ Net.prototype.walk=function(src,pkt0,opt){
     var tgt=this.arpTarget(e.seg,f.nh,cur,f.ifn);
     if(!tgt){ anim.push({a:cur,b:null}); return R({ok:false,why:"arp",at:cur}); }
     var rt=this.r(cur), ak=f.ifn+"|"+n2ip(f.nh);
-    if(!rt.arp[ak]||rt.arp[ak].mac!==tgt.mac){ miss=true; if(opt.learn){ rt.arp[ak]={mac:tgt.mac,t:Date.now(),ip:f.nh,ifn:f.ifn};
+    if(this.arpStale){ var sx=this.arpStale(cur,f.ifn,f.nh,tgt,rt,ak); if(sx){ anim.push({a:cur,b:null}); return R({ok:false,why:"arpstale",at:cur,staleMac:sx.mac}); } }
+    if(!rt.arp[ak]||rt.arp[ak].mac!==tgt.mac){ miss=true; if(opt.learn){ if(this.arpMerge&&e.ip!=null) this.arpMerge(e.seg,e.ip,macOf(cur,f.ifn.split(".")[0]),cur); rt.arp[ak]={mac:tgt.mac,t:Date.now(),ip:f.nh,ifn:f.ifn};
       var tr=this.r(tgt.d); if(e.ip!=null) tr.arp[tgt.n+"|"+n2ip(e.ip)]={mac:macOf(cur,f.ifn.split(".")[0]),t:Date.now(),ip:e.ip,ifn:tgt.n}; } }
     var l2s=this.l2path(cur,f.ifn,tgt.d,tgt.n,e.seg); if(this.mlsQos) pkt=this.mlsQos(l2s,pkt,hits);
     if(this.l2Filter){ var lf=this.l2Filter(cur,f.ifn,tgt,e.seg,pkt,l2s,hits); if(lf){ anim=anim.concat(wTag(lf.anim||[],hops.length,null)); return R({ok:false,why:lf.why,at:lf.at,vmap:lf.vmap,vlan:lf.vlan}); } }
@@ -23791,8 +23796,8 @@ Net.prototype.fgtCompile=function(dv){ var c=dv.cfg, P=FG(c); c.host=P.glob.host
   (dv.ports||FGT_PORTS).forEach(function(n){ if(!c.ifs[n]) c.ifs[n]=newIf("router",n); var f=c.ifs[n], I=P.intf[n];
     if(I){ var ipm=I.ip&&typeof I.ip==="object"?I.ip:null; f.ip=ipm&&ip2n(ipm.ip)!=null?ipm.ip:null; f.mask=ipm?ipm.mask:null; f.shut=I.status==="down"; f.fw={nameif:n,alias:I.alias||null,allow:I.allowaccess||[],zone:fgZoneOf(c,n)}; }
     else { f.ip=null; f.mask=null; f.shut=false; f.fw={nameif:n,allow:[],zone:null}; } });
-  c.routes=[]; Object.keys(P.route).forEach(function(k){ var r=P.route[k]; if(r.status==="disable") return; if(!r.dst||!r.gateway) return;
-    c.routes.push({net:n2ip(band(ip2n(r.dst.ip),ip2n(r.dst.mask))),mask:r.dst.mask,nh:r.gateway,ifn:null,ad:r.distance!=null?+r.distance:10,fwIf:r.device||null}); }); };
+  c.routes=[]; Object.keys(P.route).forEach(function(k){ var r=P.route[k]; if(r.status==="disable") return; if(!r.gateway) return; var dst0=r.dst||{ip:"0.0.0.0",mask:"0.0.0.0"};
+    c.routes.push({net:n2ip(band(ip2n(dst0.ip),ip2n(dst0.mask))),mask:dst0.mask,nh:r.gateway,ifn:null,ad:r.distance!=null?+r.distance:10,fwIf:r.device||null}); }); };
 (function(){ var rc=Net.prototype.recompute; Net.prototype.recompute=function(){ var self=this; try{ this.data.devs.forEach(function(dv){ if(fgtDev(dv)) self.fgtCompile(dv); }); }catch(e){ if(typeof console!=="undefined") console.error(e); } return rc.apply(this,arguments); }; })();
 
 /* proxy ARP for VIP external addresses and IP-pool ranges */
@@ -23934,7 +23939,7 @@ function FG_PATH_OF(fr){ for(var k in FG_CFG){ if(FG_CFG[k].store===fr.schema.st
 /* ---------- show / get / diagnose ---------- */
 Net.prototype.fgtShow=function(s,toks){ var c=s.c, P=FG(c), self=this, d=s.id, join=toks.join(" ").toLowerCase();
   function pr(x){ return x==null?"":x; }
-  if(/^get system status/.test(join)) return ["Version: FortiGate-100F v7.4.4,build2573","Serial-Number: FGT100F"+String(h32(d)%100000000).padStart(8,"0"),"Hostname: "+(P.glob.hostname||"FortiGate"),"Operation Mode: NAT","Current virtual domain: root","System time: "+foTs(Date.now())];
+  if(/^get system status/.test(join)) return ["Version: FortiGate-100F v7.4.4,build2662,240514 (GA.F)","Serial-Number: FGT100F"+String(h32(d)%100000000).padStart(8,"0"),"Hostname: "+(P.glob.hostname||"FortiGate"),"Operation Mode: NAT","Current virtual domain: root","System time: "+foTs(Date.now())];
   if(/^(get|show) system interface/.test(join)){ var L=["== [ interfaces ]"]; (self.dev(d).ports||FGT_PORTS).forEach(function(n){ var I=P.intf[n]; if(!I&&!c.ifs[n]) return; var e=(self.view&&self.view.epBy[d]||{})[n];
       L.push("name: "+n+"   ip: "+((I&&I.ip&&I.ip.ip)?I.ip.ip+" "+I.ip.mask:"0.0.0.0 0.0.0.0")+"   status: "+((I&&I.status==="down")?"down":"up")+"   allowaccess: "+((I&&I.allowaccess||[]).join(" "))+(I&&I.alias?"   alias: "+I.alias:"")+(fgZoneOf(c,n)?"   zone: "+fgZoneOf(c,n):"")); }); return L; }
   if(/^get router info routing-table all/.test(join)||/^get router info routing-table/.test(join)){ self.view||self.recompute(); var rib=(self.view.rib[d]||[]).slice().sort(function(a,b){ return a.net-b.net; }), L=["Codes: C - connected, S - static","",];
@@ -25289,7 +25294,7 @@ function svHttpReq(net,from,q){ if((q.depth||0)>5) return {ok:false,why:"timeout
   const own=end&&end.lx?svTcpOwner(end,q.port):null; if(self&&!own&&!(end.lx&&q.port===80&&lxUp(end,"httpd"))) return {ok:false,why:"refused"};
   if(!own||!SV_HTTP[own]) return {ok:true,f:f,end:end,generic:true};
   if(q.tls&&own!=="nginx") return {ok:true,f:f,end:end,tlsFail:"curl: (35) error:0A00010B:SSL routines::wrong version number"};
-  const r=SV_HTTP[own](net,end,q.port,{host:String(q.hostHdr||q.host).toLowerCase().replace(/:\d+$/,""),hostRaw:q.hostHdr||q.host,path:q.path||"/",from:q.from||(self?"127.0.0.1":n2ip(me||0)),xff:q.xff,xproto:q.xproto,method:q.method,ua:q.ua,depth:q.depth||0,tls:q.tls,sni:q.sni,probe:q.probe,port:q.port,to:dst});
+  const r=SV_HTTP[own](net,end,q.port,{host:String(q.hostHdr||q.host).toLowerCase().replace(/:\d+$/,""),hostRaw:q.hostHdr||q.host,path:q.path||"/",from:q.from||(self?"127.0.0.1":n2ip(f&&f.seenSrc!=null?f.seenSrc:(me||0))),xff:q.xff,xproto:q.xproto,method:q.method,ua:q.ua,depth:q.depth||0,tls:q.tls,sni:q.sni,probe:q.probe,port:q.port,to:dst});
   return Object.assign({ok:true,f:f,end:end,dst:dst},r); }
 function svCurlArgs(a){ const o={_:[],H:[]}, val={o:1,w:1,H:1,m:1,X:1,d:1,u:1,A:1,e:1,x:1,"connect-timeout":1,"max-time":1,"resolve":1,"write-out":1,"output":1,"header":1,"request":1,"data":1,"user":1,"cacert":1,"b":1,"cookie":1,"c":1,"cookie-jar":1};
   for(let i=0;i<a.length;i++){ const x=a[i]; if(/^--/.test(x)){ const k=x.slice(2); if(val[k]){ const v=a[++i]; if(k==="header") o.H.push(v); else o[k==="write-out"?"w":k==="output"?"o":k]=v; } else o[k]=true; continue; }
@@ -44388,6 +44393,214 @@ lxCmd("timeout",function(sh,a,io){ let i=0, pres=false; for(;i<a.length;i++){ co
   return bashDelegate(bashCtx(sh,{out:function(L){ io.out(L); },err:function(L){ io.err(L); }}),line,null); });
 
 /* =====================================================================
+   Sandbox V17 — 機器の入れ替え（移行）のためのエンジン
+   A. ARP に古い情報が残る：IOS（ルーター・スイッチ）と ASA は、ARP の表を約 4 時間持ち続ける。
+      同じ IP アドレスのまま機器を入れ替えると、相手の表には前の機器の MAC が残る。
+      - ARP の要求を出した機器の IP は、その L2 にいる機器の表で新しい MAC に書きかわる（RFC 826 のマージ）。
+      - IOS は IP を設定したときや リンクが上がったときに GARP を出すので、IOS どうしの入れ替えでは残らない。
+      - FW（ASA・FTD・FortiGate・IPCOM）はリンクが上がっても GARP を出さない（IP を設定したときだけ）。
+        NAT・VIP のアドレス（proxy ARP で答えるだけで、自分からは ARP を出さない）は、相手の表に前の MAC が残る。
+      - FortiGate の VIP の gratuitous-arp-interval（秒）を 0 より大きくすると、その VIP のアドレスの GARP を出し続ける。
+      - 表を持つ側のインターフェースがダウンすると、そのインターフェースの ARP は消える。
+      - 消す：IOS clear arp-cache／clear ip arp <ip>、ASA clear arp。待つ：IOS は arp timeout（インターフェース、秒）、ASA は arp timeout（秒）。
+      - テンプレートは dv.arpSeed（[{ifn,ip,mac,age}]）で「ふだんの通信で覚えている ARP」を置ける（ページを開き直しても戻る）。
+   B. FortiGate：get system arp・diagnose ip arp list、VIP の gratuitous-arp-interval、diagnose debug flow（通信の流れを 1 行ずつ）
+   ===================================================================== */
+function migHolder(dv){ if(!dv||dv.off) return false; const k=fwOf(dv); if(k) return k==="asa"||k==="ftd";
+  if(dv.aws||dv.az||dv.aci||dv.sdw||dv.nfv||dv.wlc) return false; return dv.type==="router"||dv.type==="l3switch"||dv.type==="switch"; }
+function migSilent(dv){ return !!fwOf(dv); }
+function migArpTo(dv,ifn){ if(fwOf(dv)) return dv.cfg.arpTo!=null?dv.cfg.arpTo:14400; const f=(dv.cfg.ifs||{})[ifn]; return f&&f.arpTo!=null?f.arpTo:14400; }
+/* the walk asks this before it uses an ARP entry whose MAC is not the current owner's */
+Net.prototype.arpStale=function(cur,ifn,nh,tgt,rt,ak){ const E=rt.arp&&rt.arp[ak]; if(!E||E.mac===tgt.mac) return null;
+  const dv=this.dev(cur); if(!migHolder(dv)) return null;
+  const to=migArpTo(dv,ifn); if(to>0&&Date.now()-E.t>to*1000) return null;
+  const td=this.dev(tgt.d); if(!migSilent(td)) return null;
+  return {mac:E.mac}; };
+/* an ARP request (or a gratuitous ARP) for ip from mac on seg: every device that already has ip in its table takes the new MAC */
+Net.prototype.arpMerge=function(seg,ip,mac,from){ const V=this.view, self=this, now=Date.now(); if(!V||ip==null) return;
+  this.data.devs.forEach(function(dv){ if(dv.id===from) return; const rt=self.rt[dv.id]; if(!rt||!rt.arp) return;
+    Object.keys(rt.arp).forEach(function(k){ const E=rt.arp[k]; if(E.ip!==ip||E.mac===mac) return; const e=V.epBy[dv.id]&&V.epBy[dv.id][E.ifn]; if(!e||e.seg!==seg) return; E.mac=mac; E.t=now; }); }); };
+function migAfter(net){ const V=net.view; if(!V) return; const now=Date.now();
+  net.data.devs.forEach(function(dv){ const rt=net.r(dv.id); if(!rt.arp) rt.arp={};
+    /* 1. ARP entries the template says the device has learned from everyday traffic */
+    if(dv.arpSeed&&!rt.migSeeded){ rt.migSeeded=true; dv.arpSeed.forEach(function(x){ const k=x.ifn+"|"+x.ip; if(!rt.arp[k]) rt.arp[k]={mac:x.mac,t:now-(x.age||0)*60000,ip:ip2n(x.ip),ifn:x.ifn}; }); }
+    /* 2. a holder forgets the entries of an interface that went down */
+    if(migHolder(dv)) Object.keys(rt.arp).forEach(function(k){ const E=rt.arp[k], e=V.epBy[dv.id]&&V.epBy[dv.id][E.ifn]; if(!e||!e.up) delete rt.arp[k]; });
+    if(dv.arpSeed){ dv.arpSeed=dv.arpSeed.filter(function(x){ const E=rt.arp[x.ifn+"|"+x.ip]; return E&&E.mac===x.mac; }); if(!dv.arpSeed.length) delete dv.arpSeed; }
+    /* 3. a FW sends a gratuitous ARP when an address is set on an interface that is already up — not when the link comes up */
+    if(migSilent(dv)){ const cur={}, up={}, first=!rt.migIps;
+      Object.keys(V.epBy[dv.id]||{}).forEach(function(n){ const e=V.epBy[dv.id][n]; if(e.up) up[n]=true; if(e.ip!=null) cur[n+"|"+e.ip]={n:n,ip:e.ip,seg:e.seg,mac:macOf(dv.id,n.split(".")[0]),up:e.up}; });
+      V.alias.forEach(function(a){ if(a.d!==dv.id) return; cur[a.n+"|"+a.ip+"|a"]={n:a.n,ip:a.ip,seg:a.seg,mac:a.mac||macOf(dv.id,a.n.split(".")[0]),up:true}; });
+      if(!first) Object.keys(cur).forEach(function(k){ const x=cur[k]; if(rt.migIps[k]||!x.up||!rt.migUp[x.n]) return; net.arpMerge(x.seg,x.ip,x.mac,dv.id); });
+      rt.migIps=cur; rt.migUp=up;
+      /* FortiGate VIP: set gratuitous-arp-interval <sec> keeps announcing the external address */
+      if(fgtDev(dv)){ const P=FG(dv.cfg); Object.keys(P.vip||{}).forEach(function(nm){ const v=P.vip[nm]; if(!(v["gratuitous-arp-interval"]>0)||!v.extip) return; const ip=ip2n(v.extip);
+          V.alias.forEach(function(a){ if(a.d===dv.id&&a.ip===ip) net.arpMerge(a.seg,ip,a.mac||macOf(dv.id,a.n.split(".")[0]),dv.id); }); }); } }
+  }); }
+(function(){ const r0=Net.prototype.recompute; Net.prototype.recompute=function(){ const out=r0.apply(this,arguments); try{ if(!this.dry) migAfter(this); }catch(e){} return out; }; })();
+/* clearing the table also forgets the template's entries */
+function migForget(net,dv,pred){ const rt=net.r(dv.id); Object.keys(rt.arp||{}).forEach(function(k){ if(pred(rt.arp[k])) delete rt.arp[k]; });
+  if(dv.arpSeed){ dv.arpSeed=dv.arpSeed.filter(function(x){ return !pred({ip:ip2n(x.ip),ifn:x.ifn,mac:x.mac}); }); if(!dv.arpSeed.length) delete dv.arpSeed; } }
+(function(){ const c=CMDS.find(function(x){ return x.toks.map(function(t){ return t.lit||"*"; }).join(" ")==="clear arp-cache"&&x.modes.P; });
+  if(c){ const g=c.fn; c.fn=function(s){ const r=g.apply(this,arguments); if(s.dv.arpSeed) delete s.dv.arpSeed; return r; }; } })();
+def("P","clear ip arp <ip~IP_address_of_ARP_entry>",function(s,a){ const ip=ip2n(a[0]); migForget(s.net,s.dv,function(E){ return E.ip===ip; }); });
+Object.assign(KW,{arp:"Clear the entire ARP cache"});
+/* IOS: arp timeout <seconds> on an interface (0 = never) */
+unstub("I",["arp"]);
+def("I","arp timeout <n:0-2147483~Seconds>",function(s,a,neg){ return eachIf(s,function(n,f){ if(neg||a[0]===14400) delete f.arpTo; else f.arpTo=a[0]; }); },{neg:true,types:["router","l3switch","switch"]});
+def("I","arp timeout",function(s){ return eachIf(s,function(n,f){ delete f.arpTo; }); },{neg:"only",types:["router","l3switch","switch"]});
+Object.assign(KWP,{arp:"Set ARP type (arpa, probe, snap) or timeout or log options"});
+(function(){ const rc=runningConfig; runningConfig=function(net,dv,c,header){ const L=rc.apply(this,arguments); if(!c||!c.ifs||!dv||fwOf(dv)||isHost(dv.type)||!Array.isArray(L)) return L;
+  Object.keys(c.ifs).forEach(function(n){ const f=c.ifs[n]; if(f.arpTo==null) return; const i=L.indexOf("interface "+n); if(i<0) return; let j=i+1; while(j<L.length&&/^ /.test(L[j])) j++; L.splice(j,0," arp timeout "+f.arpTo); });
+  return L; }; })();
+function migHms(sec){ const h=Math.floor(sec/3600), m=Math.floor(sec%3600/60), x=sec%60; return String(h).padStart(2,"0")+":"+String(m).padStart(2,"0")+":"+String(x).padStart(2,"0"); }
+(function(){ const s0=shInt; shInt=function(s,n){ const L=s0.apply(this,arguments); const f=(s.c.ifs||{})[n]; if(!f||f.arpTo==null||!Array.isArray(L)) return L;
+  return L.map(function(x){ return x.replace("ARP Timeout 04:00:00","ARP Timeout "+migHms(f.arpTo)); }); }; })();
+/* ASA / FTD: arp timeout <seconds> (global) and clear arp */
+fdef("asa ftd","G","arp timeout <n:60-4294967~Seconds>",function(s,a,neg){ if(neg||a[0]===14400) delete s.c.arpTo; else s.c.arpTo=a[0]; changed(s); },{neg:true});
+fdef("asa ftd","P","clear arp",function(s){ migForget(s.net,s.dv,function(){ return true; }); });
+fdef("asa ftd","P","clear arp <word~Interface_name>",function(s,a){ const n=Object.keys(s.c.ifs).find(function(k){ return fwName(s.c,k)===a[0]; }); if(!n) return ["ERROR: % Invalid input detected at '^' marker."]; migForget(s.net,s.dv,function(E){ return E.ifn===n; }); });
+(function(){ const rc=runningConfig; runningConfig=function(net,dv,c,header){ const L=rc.apply(this,arguments); const k=fwOf(dv); if((k!=="asa"&&k!=="ftd")||!c||c.arpTo==null||!Array.isArray(L)) return L;
+  const i=L.findIndex(function(l){ return /^(mtu |icmp |no failover|failover)/.test(l); }); L.splice(i>=0?i:L.length,0,"arp timeout "+c.arpTo); return L; }; })();
+/* walk explanation and the PDU tool */
+(function(){ const w0=walkWhy; walkWhy=function(w,net){ if(w&&w.why==="arpstale") return "ARP テーブルの MAC（"+(w.staleMac||"?")+"）がいまの持ち主の MAC と違う（入れ替える前の機器の MAC が残っている）→ その MAC の機器はいないので届かない"; return w0.apply(this,arguments); }; })();
+
+/* ---------- B. FortiGate ---------- */
+FG_CFG["firewall vip"].fields["gratuitous-arp-interval"]="num";
+function fgMac(m){ return String(m||"").replace(/\./g,"").replace(/(..)(?!$)/g,"$1:"); }
+(function(){ const f0=Net.prototype.fgtShow; Net.prototype.fgtShow=function(s,toks){ const join=toks.join(" ").toLowerCase(), d=s.id, self=this, rt=this.r(d);
+  if(/^get system arp$/.test(join)){ const A=rt.arp||{}, V=this.view||this.recompute(), L=["Address           Age(min)   Hardware Addr      Interface"];
+    Object.keys(A).map(function(k){ return A[k]; }).filter(function(a){ const e=V.epBy[d]&&V.epBy[d][a.ifn]; return e&&e.up; }).sort(function(a,b){ return a.ip-b.ip; })
+      .forEach(function(a){ L.push(padR(n2ip(a.ip),18)+padR(String(Math.floor((Date.now()-a.t)/60000)),11)+padR(fgMac(a.mac),19)+a.ifn); }); return L; }
+  if(/^diag(nose)? ip arp list$/.test(join)){ const A=rt.arp||{}, L=[]; let i=3; Object.keys(A).forEach(function(k){ const a=A[k], ag=Math.floor((Date.now()-a.t)/1000);
+      L.push("index="+(i++)+" ifname="+a.ifn+" "+n2ip(a.ip)+" "+fgMac(a.mac)+" state=00000002 use="+ag+" confirm="+ag+" update="+ag+" ref=2"); }); return L; }
+  const m=/^diag(nose)? debug (.*)$/.exec(join); if(m) return fgDbgCmd(this,s,m[2]);
+  return f0.apply(this,arguments); }; })();
+/* diagnose debug flow: filter → trace start N → debug enable; each packet that goes through prints its steps on the console */
+function fgDbgOf(net,d){ const rt=net.r(d); return rt.fgDbg||(rt.fgDbg={addr:[],proto:null,port:null,fn:false,left:0,on:false,tid:0,sid:0x1a2b0}); }
+function fgDbgCmd(net,s,rest){ const D=fgDbgOf(net,s.id); let m;
+  if(rest==="reset"){ D.addr=[]; D.proto=null; D.port=null; D.fn=false; D.left=0; D.on=false; return null; }
+  if(rest==="enable"){ D.on=true; return null; } if(rest==="disable"){ D.on=false; return null; }
+  if(/^console timestamp (enable|disable)$/.test(rest)) return null;
+  if(rest==="flow filter clear"){ D.addr=[]; D.proto=null; D.port=null; return null; }
+  if((m=/^flow filter addr (\S+)(?: (\S+))?$/.exec(rest))){ const a=ip2n(m[1]), b=m[2]?ip2n(m[2]):a; if(a==null||b==null) return ["Command fail. Return code -1"]; D.addr=[a,b]; return null; }
+  if((m=/^flow filter proto (\d+)$/.exec(rest))){ D.proto=+m[1]; return null; }
+  if((m=/^flow filter port (\d+)$/.exec(rest))){ D.port=+m[1]; return null; }
+  if(rest==="flow filter"){ return ["vf: any","proto: "+(D.proto==null?"any":D.proto),"Host addr: "+(D.addr.length?n2ip(D.addr[0])+"-"+n2ip(D.addr[1]):"any"),"Host saddr: any","Host daddr: any","port: "+(D.port==null?"any":D.port),"sport: any","dport: any"]; }
+  if((m=/^flow show (function-name|iprope) (enable|disable)$/.exec(rest))){ if(m[1]==="function-name") D.fn=m[2]==="enable"; if(m[1]==="iprope"&&m[2]==="enable") return ["show trace messages about iprope"]; return m[1]==="function-name"&&m[2]==="enable"?["show function name"]:null; }
+  if((m=/^flow trace start (\d+)$/.exec(rest))){ D.left=+m[1]; return null; } if(rest==="flow trace stop"){ D.left=0; return null; }
+  if(rest==="info"){ return ["debug output:           "+(D.on?"enable":"disable"),"console timestamp:      disable","console no user log message:    disable","CLI debug level:        3"]; }
+  return ["Command fail. Return code -1"]; }
+const FG_PROTO={icmp:1,tcp:6,udp:17};
+function fgDbgMatch(D,p){ if(!D.on||D.left<=0) return false; if(D.addr.length){ const inR=function(x){ return x>=D.addr[0]&&x<=D.addr[1]; }; if(!inR(p.src)&&!inR(p.dst)) return false; }
+  if(D.proto!=null&&FG_PROTO[p.proto]!==D.proto) return false; if(D.port!=null&&p.sport!==D.port&&p.dport!==D.port) return false; return true; }
+function fgDbgPrint(net,d,D,fn,line,msg){ const t="id=65308 trace_id="+D.tid+" func="+fn+" line="+line+' msg="'+msg+'"'; if(net.onLog) net.onLog(d,t,0); }
+function fgPk(p,rep){ const icmp=p.proto==="icmp"; return "proto="+(FG_PROTO[p.proto]||0)+", "+n2ip(p.src)+":"+(icmp?(p.id||1):p.sport)+"->"+n2ip(p.dst)+":"+(icmp?(rep?0:2048):p.dport)+")"; }
+function fgRecv(p,inIf,rep,seq){ const icmp=p.proto==="icmp"; return "vd-root:0 received a packet("+fgPk(p,rep)+" tun_id=0.0.0.0 from "+inIf+". "+(icmp?"type="+(rep?0:8)+", code=0, id="+(p.id||1)+", seq="+seq+".":(rep?"flag [S.], seq 2215894112, ack 3790154623, win 65160":"flag [S], seq 3790154622, ack 0, win 64240")); }
+(function(){ const fi=Net.prototype.fwIn; Net.prototype.fwIn=function(d,inIf,pkt,ctx,opt,hits){ const dv=this.dev(d);
+  if(!fgtDev(dv)||!(opt&&opt.learn)) return fi.apply(this,arguments); const D=fgDbgOf(this,d); if(!fgDbgMatch(D,pkt)) return fi.apply(this,arguments);
+  const self=this, p=cpk(pkt), n=Math.max(1,(opt&&opt.n)||1);
+  let sess=null; try{ sess=fwSessFind(ctx||{},d,pkt); }catch(e){}
+  D.tid++; D.left--; fgDbgPrint(this,d,D,"print_pkt_detail",5939,fgRecv(p,inIf,!!sess,1));
+  let sid;
+  if(sess){ sid=D.rsid||D.sid; fgDbgPrint(this,d,D,"resolve_ip_tuple_fast",5859,"Find an existing session, id-"+hex(sid,8)+", reply direction"); D.cur={reply:true}; }
+  else { D.sid++; sid=D.sid; D.rsid=sid; fgDbgPrint(this,d,D,"init_ip_session_common",6120,"allocate a new session-"+hex(sid,8)+", tun_id=0.0.0.0"); D.cur={reply:false,orig:p,inIf:inIf}; D.pend={tid:D.tid,src:p.src}; D.snat=null; }
+  const r=fi.apply(this,arguments); D.cur=null;
+  /* the simulator sends a ping's echoes as one walk: the next echoes (and their replies) find the session */
+  if(n>1&&!(r&&r.drop)){
+    if(!sess){ const Q=D.repQ={p:p,inIf:inIf,sid:sid,n:n,reply:null};
+      setTimeout(function(){ if(D.repQ===Q) D.repQ=null; for(let k=1;k<n&&D.on&&D.left>0;k++){ D.tid++; D.left--;
+          fgDbgPrint(self,d,D,"print_pkt_detail",5939,fgRecv(Q.p,Q.inIf,false,k+1)); fgDbgPrint(self,d,D,"resolve_ip_tuple_fast",5859,"Find an existing session, id-"+hex(Q.sid,8)+", original direction");
+          if(D.snat) fgDbgPrint(self,d,D,"__ip_session_run_tuple",3519,D.snat);
+          if(Q.reply&&D.left>0){ D.tid++; D.left--; fgDbgPrint(self,d,D,"print_pkt_detail",5939,fgRecv(Q.reply.p,Q.reply.inIf,true,k+1)); fgDbgPrint(self,d,D,"resolve_ip_tuple_fast",5859,"Find an existing session, id-"+hex(Q.sid,8)+", reply direction"); } } },1); }
+    else if(D.repQ&&D.repQ.sid===sid) D.repQ.reply={p:p,inIf:inIf}; }
+  return r; }; })();
+(function(){ const g0=Net.prototype.fgtIn; Net.prototype.fgtIn=function(d,inIf,p,ctx,opt,hits,notes,T){ const D=fgDbgOf(this,d), on=D.cur&&!D.cur.reply&&opt&&opt.learn, orig=cpk(p);
+  const r=g0.apply(this,arguments); if(!on) return r; const self=this, nt=(r&&r.notes)||notes||[];
+  const vip=nt.find(function(x){ return /^VIP /.test(x); });
+  /* VIP は使っていなくても作った時点で宛先 NAT の対象（ARP にも答える）。ポリシーで拒否されても DNAT の行は出る */
+  let vp=(vip&&r&&r.pkt)?r.pkt:null;
+  if(!vp){ try{ const P=FG(this.dev(d).cfg), V0=P.vip||{}, k=Object.keys(V0).find(function(k){ const v=V0[k]; return v.extip&&ip2n(String(v.extip))===orig.dst&&(!v.extintf||v.extintf==="any"||v.extintf===inIf); });
+      if(k){ const mi=ip2n(String(V0[k].mappedip).replace(/"/g,"").split(/[\s-]/)[0]); if(mi!=null){ vp=cpk(orig); vp.dst=mi; if(V0[k].portforward&&V0[k].mappedport) vp.dport=+V0[k].mappedport; } } }catch(e){} }
+  if(vp){ fgDbgPrint(this,d,D,"get_new_addr",1219,"find DNAT: IP-"+n2ip(vp.dst)+", port-"+(vp.proto==="icmp"?0:vp.dport)); }
+  if(vp&&vip&&r&&r.pkt){ const f0=this.fwd(d,vp.dst); fgDbgPrint(this,d,D,"fw_pre_route_handler",183,"VIP-"+n2ip(vp.dst)+":"+(vp.proto==="icmp"?0:vp.dport)+", outdev-"+(f0?f0.ifn:"unkown"));
+    fgDbgPrint(this,d,D,"__ip_session_run_tuple",3533,"DNAT "+n2ip(orig.dst)+":"+(orig.proto==="icmp"?8:orig.dport)+"->"+n2ip(vp.dst)+":"+(vp.proto==="icmp"?8:vp.dport)); }
+  const pk=vp||(r&&r.pkt)||p, f=this.fwd(d,pk.dst);
+  if(f) fgDbgPrint(this,d,D,"vf_ip_route_input_common",2612,"find a route: flag=04000000 gw-"+n2ip(f.nh!=null?f.nh:pk.dst)+" via "+f.ifn);
+  else fgDbgPrint(this,d,D,"vf_ip_route_input_common",2612,"find a route: flag=00000000 gw-0.0.0.0 via root");
+  if(r&&r.own) return r;
+  const acc=nt.find(function(x){ return /^ファイアウォールポリシー \d+/.test(x); }), den=nt.find(function(x){ return /暗黙の拒否|（action deny）で拒否/.test(x); });
+  if(acc){ const id=/^ファイアウォールポリシー (\d+)/.exec(acc)[1]; fgDbgPrint(this,d,D,"fw_forward_handler",997,"Allowed by Policy-"+id+":"+(/NAT あり/.test(acc)?" SNAT":"")); }
+  else if(den){ const m=/ポリシー (\d+)（action deny）/.exec(den); fgDbgPrint(this,d,D,"fw_forward_handler",815,"Denied by forward policy check (policy "+(m?m[1]:0)+")"); }
+  return r; }; })();
+/* FortiGate：VIP（static NAT、ポートフォワードなし）の実サーバーから外へ出る通信は、ポリシーの NAT が有効で、
+   出ていくインターフェースが VIP の extintf（または any）なら、VIP の外のアドレス（extip）で出る（IP プールを使うポリシーは IP プール） */
+function fgVipSnat(P,src,outIf){ const V=P.vip||{}; let hit=null;
+  Object.keys(V).some(function(k){ const v=V[k]; if(!v.extip||v.portforward===true||v.portforward==="enable") return false; if(v.extintf&&v.extintf!=="any"&&v.extintf!==outIf) return false;
+    const mr=String(v.mappedip||"").replace(/"/g,"").split("-"), m0=ip2n(mr[0]), m1=mr[1]?ip2n(mr[1]):m0, er=String(v.extip).split("-"), e0=ip2n(er[0]); if(m0==null||e0==null) return false;
+    if(src>=m0&&src<=m1){ hit={name:k,ip:(e0+(src-m0))>>>0}; return true; } return false; }); return hit; }
+(function(){ const o0=Net.prototype.fgtOut; Net.prototype.fgtOut=function(d,inIf,outIf,p,ctx,opt,hits,notes,T,st){ const dv=this.dev(d), P=FG(dv.cfg), pol=st&&st.policy;
+  if(!pol||!pol.nat||(pol.ippool&&pol.poolname&&pol.poolname.length)) return o0.apply(this,arguments);
+  const vh=fgVipSnat(P,p.src,outIf); if(!vh) return o0.apply(this,arguments);
+  const before=cpk(p); p.src=vh.ip; notes.push("送信元 NAT（VIP "+vh.name+" の外のアドレス）: "+n2ip(before.src)+" → "+n2ip(p.src));
+  if(opt&&opt.learn) this.fwXlate(d,{proto:p.proto,ri:st.ri,ro:outIf,real:before.src,rp:before.sport,map:p.src,mp:p.sport,stat:true,pat:false});
+  this.fwRecord(d,st,p,ctx,opt,st.ri,outIf); return {pkt:p,notes:notes}; }; })();
+(function(){ const o0=Net.prototype.fgtOut; Net.prototype.fgtOut=function(d,inIf,outIf,p,ctx,opt,hits,notes,T,st){ const D=fgDbgOf(this,d), before=cpk(p), on=opt&&opt.learn&&D.pend&&D.pend.tid===D.tid&&D.pend.src===before.src;
+  const r=o0.apply(this,arguments); if(on) D.pend=null; if(on&&r&&r.pkt&&r.pkt.src!==before.src){ D.snat="SNAT "+n2ip(before.src)+"->"+n2ip(r.pkt.src)+":"+(r.pkt.proto==="icmp"?60417:(r.pkt.sport||60417));
+    fgDbgPrint(this,d,D,"__ip_session_run_tuple",3519,D.snat); }
+  return r; }; })();
+/* curl from Linux to an address that a FW (ASA・FTD・FortiGate) translates with static NAT / VIP: the web server behind it answers
+   (before, the request took the older path and got the generic test page) */
+(function(){ const m0=svCurlMine; svCurlMine=function(net,dv,host,port,path,tls){ if(m0.apply(this,arguments)) return true;
+  try{ const dst=dv.lx?lxResolve(net,dv,host):ip2n(String(host)); if(dst==null) return false; const V=net.view||net.recompute(), al=(V.alias||[]).find(function(a){ return a.ip===dst&&(a.kind==="nat"||a.kind==="vip"||a.kind==="static"); }), od=al?net.dev(al.d):svOwnerOfIp(net,dst,dv.id), k=fwOf(od); if(k!=="asa"&&k!=="ftd"&&k!=="fgt") return false;
+    net.recompute(); const f=net.flow(dv.id,dst,port,false); if(!f||!f.ok) return false; const end=net.dev(f.end); if(!end||!end.lx||end.id===od.id) return false; const own=svTcpOwner(end,port); return !!(own&&SV_HTTP[own]); }catch(e){ return false; } }; })();
+/* FortiGate の show を本物の形に近づける（FortiOS 7.x）
+   - ポリシー・アドレス・VIP には uuid の行（値はラボ用。機器名と名前から決まる）
+   - ポリシーの set の並び：name, uuid, srcintf, dstintf, srcaddr, dstaddr, action, schedule, service, …, nat
+   - VIP の mappedip は "" で囲む
+   - show firewall policy|vip|address|addrgrp|ippool|service custom [名前] は config … end の形（get は一覧のまま）
+   - get router info routing-table all：Codes の見出し、Routing table for VRF=0、デフォルトルートの *（candidate default） */
+function fgUuid(seed){ let x=h32(seed); const h=function(){ x=h32(String(x>>>0)+"#"+seed+"#"+(x&255)); return ("00000000"+(x>>>0).toString(16)).slice(-8); }, a=h(), b=h(), c=h(), e=h();
+  return a+"-"+b.slice(0,4)+"-51"+b.slice(4,6)+"-"+c.slice(0,4)+"-"+c.slice(4)+e; }
+/* 選択肢から選ぶ値（enable/disable・accept など）は "" で囲まない。名前などの文字列は囲む */
+const FG_ENUM=["action","status","type","role","mode","allowaccess","logtraffic","protocol","inspection-mode","nat","portforward","utm-status"];
+function fgEnumUnq(b){ const m=/^(\s+set )(\S+) (.+)$/.exec(b); if(!m||FG_ENUM.indexOf(m[2])<0) return b; return m[1]+m[2]+" "+m[3].replace(/"([^"\s]*)"/g,"$1"); }
+const FG_POL_ORDER=["name","uuid","srcintf","dstintf","srcaddr","dstaddr","action","schedule","service","utm-status","ssl-ssh-profile","av-profile","ips-sensor","logtraffic","ippool","poolname","comments","status","nat"];
+(function(){ const r0=fgtRunCfg; fgtRunCfg=function(dv){ const L=r0.apply(this,arguments), host=(FG(dv.cfg).glob||{}).hostname||dv.id, out=[]; let sec=null;
+  for(let i=0;i<L.length;i++){ const x=L[i]; if(/^config /.test(x)){ sec=x.slice(7); out.push(x); continue; } if(x==="end"){ sec=null; out.push(x); continue; }
+    const m=/^    edit (.+)$/.exec(x);
+    if(m&&sec==="system interface"){ let j=i+1; const body=[]; while(j<L.length&&L[j]!=="    next"){ body.push(L[j]); j++; }
+      let top=body.filter(function(b){ return /^        set /.test(b); }); const sub=body.filter(function(b){ return !/^        set /.test(b); });
+      if(!top.some(function(b){ return /^        set vdom /.test(b); })) top.unshift('        set vdom "root"');
+      if(/^"port\d+"$/.test(m[1])&&!top.some(function(b){ return /^        set type /.test(b); })) top.push("        set type physical");
+      const IO=["vdom","mode","ip","allowaccess","type","alias","role"], k=function(b){ const p=IO.indexOf(/^        set (\S+)/.exec(b)[1]); return p<0?IO.length:p; };
+      top=top.map(function(b,n){ return {b:b,n:n}; }).sort(function(p,q){ return (k(p.b)-k(q.b))||(p.n-q.n); }).map(function(p){ return p.b; });
+      out.push(x); top.concat(sub).forEach(function(b){ out.push(fgEnumUnq(b)); }); out.push("    next"); i=j; continue; }
+    if(m&&(sec==="firewall policy"||sec==="firewall address"||sec==="firewall addrgrp"||sec==="firewall vip")){ let j=i+1; const body=[]; while(j<L.length&&L[j]!=="    next"){ body.push(L[j]); j++; }
+      const uu="        set uuid "+fgUuid(host+"|"+sec+"|"+m[1]);
+      let top=[], sub=[]; body.forEach(function(b){ if(/^        set /.test(b)&&!sub.length) top.push(b); else sub.push(b); });
+      if(sec==="firewall vip") top=top.map(function(b){ return b.replace(/^(        set mappedip )([^"].*)$/,'$1"$2"'); });
+      if(sec==="firewall policy"){ top.push(uu); const k=function(b){ const f=/^        set (\S+)/.exec(b)[1], p=FG_POL_ORDER.indexOf(f); return p<0?FG_POL_ORDER.length-1.5:p; };
+        top=top.map(function(b,n){ return {b:b,n:n}; }).sort(function(p,q){ return (k(p.b)-k(q.b))||(p.n-q.n); }).map(function(p){ return p.b; }); }
+      else top.unshift(uu);
+      out.push(x); top.concat(sub).forEach(function(b){ out.push(fgEnumUnq(b)); }); out.push("    next"); i=j; continue; }
+    out.push(fgEnumUnq(x)); }
+  return out.filter(function(x){ return !/^\s+set gratuitous-arp-interval 0$/.test(x); }); }; })(); /* show は初期値の行を出さない */
+(function(){ const f0=Net.prototype.fgtShow; Net.prototype.fgtShow=function(s,toks){ const raw=toks.join(" "), join=raw.toLowerCase();
+  const m=/^show (firewall (?:policy|vip|address|addrgrp|ippool|service custom)|system (?:interface|zone))(?: (.+))?$/.exec(join);
+  if(m){ const path=m[1], dv=this.dev(s.id), L=fgtRunCfg(dv), i=L.indexOf("config "+path); if(i<0) return ["config "+path,"end"];
+    let j=i+1; while(j<L.length&&L[j]!=="end") j++; const B=L.slice(i,j+1); if(!m[2]) return B;
+    const want=raw.split(/\s+/).slice(path==="firewall service custom"?4:3).join(" ").replace(/^"(.*)"$/,"$1"), out=[B[0]]; let on=false;
+    B.slice(1,-1).forEach(function(x){ const e=/^    edit (.+)$/.exec(x); if(e) on=e[1].replace(/^"(.*)"$/,"$1")===want; if(on) out.push(x); if(x==="    next") on=false; });
+    out.push("end"); return out; }
+  const r=f0.apply(this,arguments);
+  if(/^get router info routing-table( all)?$/.test(join)&&Array.isArray(r)&&r[0]==="Codes: C - connected, S - static"){
+    const H=["Codes: K - kernel, C - connected, S - static, R - RIP, B - BGP","       O - OSPF, IA - OSPF inter area","       N1 - OSPF NSSA external type 1, N2 - OSPF NSSA external type 2",
+      "       E1 - OSPF external type 1, E2 - OSPF external type 2","       i - IS-IS, L1 - IS-IS level-1, L2 - IS-IS level-2, ia - IS-IS inter area","       V - BGP VPNv4","       * - candidate default","","Routing table for VRF=0"];
+    return H.concat(r.slice(1).filter(function(x){ return x!==""; }).map(function(x){ const q=/^(\S+) {4}(.*)$/.exec(x); if(!q) return x; return padR(q[1]+(/^0\.0\.0\.0\/0 /.test(q[2])?"*":""),8)+q[2]; })); }
+  return r; }; })();
+
+/* =====================================================================
    CCNP Lab — guided labs (topology, preconfig, tasks with live checks)
    ===================================================================== */
 /* drop the "not supported yet" placeholders that a real command now covers */
@@ -44759,7 +44972,7 @@ function pduClick(id){ const net=App.net, dv=net.dev(id); if(!dv) return;
   if(sd.off||dv.off){ toast("電源が切れている機器があります"); return; }
   if(ip==null){ toast(dv.label+" に IP アドレスがありません"); return; }
   net.recompute(); const r=net.ping(src,ip,null,true); if(net.onPing) net.onPing(src,r);
-  const why={noroute:"経路がない",acl:"ACL で拒否",fw:"ファイアウォールのポリシーで破棄",rst:"負荷分散先がすべて停止（RST）",arp:"ARP が解決できない",down:"インターフェースがダウン","noroute-src":"送信元にルートがない（ゲートウェイ未設定など）",crypto:"IPsec のネゴシエーション失敗",urpf:"uRPF で破棄",copp:"CoPP で破棄",host:"ホストは転送しない",ttl:"TTL 切れ（ループ）",tun:"トンネルがダウン"};
+  const why={noroute:"経路がない",acl:"ACL で拒否",fw:"ファイアウォールのポリシーで破棄",rst:"負荷分散先がすべて停止（RST）",arp:"ARP が解決できない",arpstale:"ARP テーブルに入れ替える前の機器の MAC が残っている",down:"インターフェースがダウン","noroute-src":"送信元にルートがない（ゲートウェイ未設定など）",crypto:"IPsec のネゴシエーション失敗",urpf:"uRPF で破棄",copp:"CoPP で破棄",host:"ホストは転送しない",ttl:"TTL 切れ（ループ）",tun:"トンネルがダウン"};
   const back=!r.ok&&r.fw&&r.fw.ok, w=r.ok?null:(back?r.rv:r.fw)||{}, k=(w&&w.why)||r.why;
   const reason=back&&k==="noroute-src"?"宛先から送信元へ戻る経路がない":(why[k]||k||"");
   toast("PDU "+sd.label+" → "+dv.label+"（"+n2ip(ip)+"）："+(r.ok?"成功":(back?"要求は届いたが応答が戻れない — ":"失敗 — ")+reason+(w&&w.at&&net.dev(w.at)?"（"+net.dev(w.at).label+"）":"")),{label:"パケットを見る",fn:function(){ pkOpen(); hideToast(); }}); }
@@ -57892,6 +58105,148 @@ DZ_TPL.push(
  build:function(B){ tsAutoBase(B,"199"); },
  notes:odaiNote(-330,40,["お題 220 設計の比較","Jinja2＋Netmiko（A）と Ansible（B）","","A：cd ~/netauto → python3 deploy.py","B：cd ~/netops → ansible-playbook …","→ 2 回流す・まちがいを入れる","→ --dry-run と --check"])});
 TEMPLATES.push.apply(TEMPLATES,DZ_TPL);
+
+/* =====================================================================
+   Sandbox V17 — お題 221〜223「機器の入れ替え（移行）」
+   221 拠点のスイッチの入れ替え（Catalyst 2960 → Catalyst 9200）：みなと支店、10.221.x
+   222 インターネットの出口の FW の入れ替え（ASA → FortiGate）：本社、10.222.x と 203.0.113.0/29
+   223 切りかえのあとのトラブル（障害対応 223-1〜223-6）
+   ===================================================================== */
+const MIG_EN="Minato#En4ble", MIG_ADM="Minato#Adm1n";
+function migMgmt(host,ip){ return "hostname "+host+"\nenable secret "+MIG_EN+"\nusername netadmin privilege 15 secret "+MIG_ADM+"\nno ip domain-lookup\nip domain-name minato.local\ncrypto key generate rsa modulus 2048\nip ssh version 2\n"; }
+function migTail(ip){ return "interface Vlan99\n ip address "+ip+" 255.255.255.0\n no shutdown\nip default-gateway 10.221.99.1\nip access-list standard SNMP-RO\n permit 10.221.100.10\nsnmp-server community MINATO-RO RO SNMP-RO\nlogging host 10.221.100.10\nline vty 0 4\n login local\n transport input ssh\n"; }
+const MIG_VLANS="vlan 10\n name USER\nvlan 20\n name PRINTER\nvlan 30\n name CAMERA\nvlan 99\n name MGMT\n";
+function migAcc(ifn,desc,vlan,extra){ return "interface "+ifn+"\n description "+desc+"\n switchport mode access\n switchport access vlan "+vlan+"\n"+(extra||"")+" spanning-tree portfast\n"; }
+function migTrunk(ifn,desc,allowed,extra){ return "interface "+ifn+"\n description "+desc+"\n switchport mode trunk\n switchport trunk allowed vlan "+allowed+"\n"+(extra||""); }
+/* 2960（旧）の設定：いま動いているもの */
+const MIG_OLD1=migMgmt("BR-SW1")+"vtp domain MINATO-BR\nvtp version 2\nmls qos\nspanning-tree mode pvst\nspanning-tree vlan 1,10,20,30,99 priority 4096\n"+MIG_VLANS+
+  migAcc("FastEthernet0/1","PC1",10)+migAcc("FastEthernet0/2","PC2",10)+migAcc("FastEthernet0/3","PRN1",20," speed 100\n duplex full\n")+
+  "interface range FastEthernet0/4 - 8\n description unused\n shutdown\n"+
+  migTrunk("GigabitEthernet0/1","BR-RTR","10,20,30,99"," mls qos trust dscp\n")+migTrunk("GigabitEthernet0/2","BR-SW2","10,20,30,99"," mls qos trust dscp\n")+migTail("10.221.99.11");
+const MIG_SW2=migMgmt("BR-SW2")+"vtp domain MINATO-BR\nvtp version 2\nvtp mode client\nspanning-tree mode pvst\n"+
+  migAcc("FastEthernet0/1","PC3",10)+migAcc("FastEthernet0/2","CAM1",30)+"interface range FastEthernet0/3 - 8\n description unused\n shutdown\n"+
+  migTrunk("GigabitEthernet0/1","BR-SW1","10,20,30,99")+migTail("10.221.99.12");
+/* 9200（新）の設定：解答例。o で障害を入れる（noSpeed・allowed・noVtpReset） */
+function migNew1(o){ o=o||{}; const al=o.allowed||"10,20,30,99";
+  return "hostname BR-SW1\nenable secret "+MIG_EN+"\nusername netadmin privilege 15 secret "+MIG_ADM+"\nno ip domain lookup\nip domain name minato.local\ncrypto key generate rsa modulus 2048\nip ssh version 2\n"+
+  "vtp mode transparent\nspanning-tree mode pvst\nspanning-tree vlan 1,10,20,30,99 priority 4096\n"+MIG_VLANS+
+  migAcc("GigabitEthernet1/0/1","PC1",10)+migAcc("GigabitEthernet1/0/2","PC2",10)+migAcc("GigabitEthernet1/0/3","PRN1",20,o.noSpeed?"":" speed 100\n duplex full\n")+
+  "interface range GigabitEthernet1/0/4 - 8\n description unused\n shutdown\n"+
+  migTrunk("GigabitEthernet1/1/1","BR-RTR",al)+migTrunk("GigabitEthernet1/1/2","BR-SW2",al)+migTail("10.221.99.11"); }
+const MIG_RTR="hostname BR-RTR\nenable secret "+MIG_EN+"\nno ip domain-lookup\ninterface GigabitEthernet0/0\n description WAN-HQ\n ip address 10.221.255.2 255.255.255.252\n no shutdown\n"+
+  "interface GigabitEthernet0/1\n description BR-SW1\n no shutdown\n"+[10,20,30,99].map(function(v){ return "interface GigabitEthernet0/1."+v+"\n encapsulation dot1Q "+v+"\n ip address 10.221."+v+".1 255.255.255.0\n"; }).join("")+
+  "ip route 0.0.0.0 0.0.0.0 10.221.255.1\n";
+const MIG_HQ="hostname HQ-RTR\nenable secret "+MIG_EN+"\nno ip domain-lookup\ninterface GigabitEthernet0/0\n description WAN-BR\n ip address 10.221.255.1 255.255.255.252\n no shutdown\n"+
+  "interface GigabitEthernet0/1\n description HQ-SW\n ip address 10.221.100.1 255.255.255.0\n no shutdown\nip route 10.221.0.0 255.255.0.0 10.221.255.2\n";
+/* 221 の土台。stage: "old"（切りかえ前、新しい 9200 は箱から出しただけ）／"done"（切りかえ後、旧は電源を切って外した）
+   o.cut：done のときの 9200 の設定の障害、o.swap：PC2 と PRN1 のケーブルが入れ替わる、o.vtp：検証で VTP サーバーのまま試した 9200 をつなぐ */
+function migBase221(B,stage,o){ o=o||{}; const N=B.net;
+  B.dev("router","hqr","HQ-RTR",760,-200); B.dev("switch","hqs","HQ-SW",960,-200); B.linux("srv1","SRV1",1150,-200,"10.221.100.10","255.255.255.0","10.221.100.1");
+  B.dev("router","brr","BR-RTR",420,-60); B.dev("switch","osw","BR-SW1（旧）",260,130); B.c9200("nsw","BR-SW1（新）",700,130);
+  B.dev("switch","sw2","BR-SW2",560,300);
+  B.dev("pc","pc1","PC1",60,320); B.dev("pc","pc2","PC2",200,320); B.linux("prn","PRN1",340,320,"10.221.20.50","255.255.255.0","10.221.20.1");
+  B.dev("pc","pc3","PC3",470,470); B.linux("cam","CAM1",650,470,"10.221.30.21","255.255.255.0","10.221.30.1");
+  B.link("hqr","GigabitEthernet0/0","brr","GigabitEthernet0/0"); B.link("hqr","GigabitEthernet0/1","hqs","FastEthernet0/1"); B.link("hqs","FastEthernet0/2","srv1","Ethernet0");
+  B.link("sw2","FastEthernet0/1","pc3","Ethernet0"); B.link("sw2","FastEthernet0/2","cam","Ethernet0");
+  const sw=stage==="done"?"nsw":"osw", P=stage==="done"?{pc1:"GigabitEthernet1/0/1",pc2:"GigabitEthernet1/0/2",prn:"GigabitEthernet1/0/3",up:"GigabitEthernet1/1/1",dn:"GigabitEthernet1/1/2"}:{pc1:"FastEthernet0/1",pc2:"FastEthernet0/2",prn:"FastEthernet0/3",up:"GigabitEthernet0/1",dn:"GigabitEthernet0/2"};
+  if(o.swap){ const t=P.pc2; P.pc2=P.prn; P.prn=t; }
+  B.pc("pc1","10.221.10.11","255.255.255.0","10.221.10.1"); B.pc("pc2","10.221.10.12","255.255.255.0","10.221.10.1"); B.pc("pc3","10.221.10.13","255.255.255.0","10.221.10.1");
+  B.conf("hqr",MIG_HQ); B.conf("brr",MIG_RTR); B.conf("osw",MIG_OLD1); B.conf("sw2",MIG_SW2);
+  /* 旧の 2960 でつながっていた状態で VTP を合わせる（BR-SW2 は VLAN をもらう） */
+  B.link("brr","GigabitEthernet0/1","osw","GigabitEthernet0/1"); B.link("osw","GigabitEthernet0/2","sw2","GigabitEthernet0/1"); N.recompute(); N.recompute(); /* VTP は 2 回目の計算で配られる（リンクが up になってから） */
+  if(stage==="done"){
+    N.data.links.filter(function(l){ return l.a.d==="osw"||l.b.d==="osw"; }).map(function(l){ return l.id; }).forEach(function(id){ N.removeLink(id); });
+    if(o.vtp){ B.conf("nsw","hostname BR-SW1\nvtp domain MINATO-BR\nvtp version 2\n"+"vlan 10\n name USER\nvlan 99\n name MGMT\nvlan 100\n name TEST\nvlan 101\n name TEST2\nno vlan 100\nno vlan 101\n");
+      B.conf("nsw",migNew1(o.cut).replace("vtp mode transparent\n","").replace(MIG_VLANS,"vlan 10\n name USER\nvlan 99\n name MGMT\n")); N.dev("nsw").vtpRev=Math.max(14,(N.dev("sw2").vtpRev||0)+6); }
+    else { B.conf("nsw",migNew1(o.cut)); B.conf("nsw","vtp domain MINATO-BR\nvtp version 2\nvtp mode server\n"); }
+    N.recompute(); }
+  B.link(sw,P.pc1,"pc1","Ethernet0"); B.link(sw,P.pc2,"pc2","Ethernet0"); B.link(sw,P.prn,"prn","Ethernet0");
+  if(stage==="done"){ B.link("brr","GigabitEthernet0/1","nsw",P.up); B.link("nsw",P.dn,"sw2","GigabitEthernet0/1"); }
+  N.recompute();
+  /* サーバー：SRV1（本社の監視・ログ・録画）、PRN1（プリンター：100M 全二重に固定）、CAM1（防犯カメラ） */
+  B.lxPkgs("srv1",["net-snmp-utils","httpd","iperf3"]);
+  B.lx("srv1",["mkdir -p /var/log/network","cat > /etc/rsyslog.d/network.conf <<'EOF'","module(load=\"imudp\")","input(type=\"imudp\" port=\"514\")","if $fromhost-ip == '10.221.99.11' then /var/log/network/br-sw1.log","& stop","if $fromhost-ip == '10.221.99.12' then /var/log/network/br-sw2.log","& stop","EOF",
+    "firewall-cmd --add-port=514/udp --permanent","firewall-cmd --add-service=http --permanent","firewall-cmd --reload","systemctl restart rsyslog","echo 'SRV1（録画サーバー）' > /var/www/html/index.html","systemctl enable --now httpd"]);
+  B.lxPkgs("prn",["httpd","iperf3"]); B.lx("prn",["echo 'PRN1（プリンター）' > /var/www/html/index.html","systemctl enable --now httpd","firewall-cmd --add-service=http --permanent","firewall-cmd --add-port=5201/tcp --permanent","firewall-cmd --reload","iperf3 -s -D","ethtool -s eth0 speed 100 duplex full autoneg off"]);
+  B.lxPkgs("cam",["httpd"]); B.lx("cam",["echo 'CAM1（防犯カメラ）' > /var/www/html/index.html","systemctl enable --now httpd","firewall-cmd --add-service=http --permanent","firewall-cmd --reload"]);
+  if(stage==="done"){ N.powerOff("osw"); }
+  N.recompute(); }
+
+/* ---------- 222 本社のインターネットの出口：ASA → FortiGate ---------- */
+const MIG_ASA=["enable","configure terminal","hostname HQ-FW","enable password "+MIG_EN,"username admin password "+MIG_ADM+" privilege 15","aaa authentication ssh console LOCAL",
+  "interface Ethernet1/1"," nameif outside"," security-level 0"," ip address 203.0.113.2 255.255.255.248"," no shutdown",
+  "interface Ethernet1/2"," nameif inside"," security-level 100"," ip address 10.222.10.1 255.255.255.0"," no shutdown",
+  "interface Ethernet1/3"," nameif dmz"," security-level 50"," ip address 10.222.20.1 255.255.255.0"," no shutdown",
+  "object network INSIDE-NET"," subnet 10.222.10.0 255.255.255.0"," nat (inside,outside) dynamic interface",
+  "object network WEB"," host 10.222.20.10"," nat (dmz,outside) static 203.0.113.3",
+  "access-list OUTSIDE-IN extended permit tcp any object WEB eq www","access-group OUTSIDE-IN in interface outside",
+  "route outside 0.0.0.0 0.0.0.0 203.0.113.1","ssh 10.222.10.0 255.255.255.0 inside",
+  "policy-map global_policy"," class inspection_default","  inspect icmp","end","write memory"];
+/* FortiGate（新）の設定：解答例。o.vipReal：ポリシーの宛先を VIP ではなく実アドレスにした、o.noDmz：inside → dmz のポリシーがない */
+function migFgt(o){ o=o||{}; const L=["config system global","    set hostname \"HQ-FW\"","end",
+  "config system interface","    edit \"port1\"","        set alias \"outside\"","        set ip 203.0.113.2 255.255.255.248","        set allowaccess ping","        set role wan","    next",
+  "    edit \"port2\"","        set alias \"inside\"","        set ip 10.222.10.1 255.255.255.0","        set allowaccess ping https ssh","        set role lan","    next",
+  "    edit \"port3\"","        set alias \"dmz\"","        set ip 10.222.20.1 255.255.255.0","        set allowaccess ping","        set role dmz","    next","end",
+  "config system admin","    edit \"admin\"","        set accprofile \"super_admin\"","        set password "+MIG_ADM,"    next","end",
+  "config firewall address","    edit \"INSIDE-NET\"","        set subnet 10.222.10.0 255.255.255.0","    next","    edit \"WEB-REAL\"","        set subnet 10.222.20.10 255.255.255.255","    next","end",
+  "config firewall vip","    edit \"VIP-WEB\"","        set extip 203.0.113.3","        set mappedip \"10.222.20.10\"","        set extintf \"port1\"","    next","end",
+  "config firewall policy",
+  "    edit 1","        set name \"inside-to-internet\"","        set srcintf \"port2\"","        set dstintf \"port1\"","        set srcaddr \"INSIDE-NET\"","        set dstaddr \"all\"","        set action accept","        set schedule \"always\"","        set service \"ALL\"","        set nat enable","    next"];
+  if(!o.noDmz) L.push("    edit 2","        set name \"inside-to-dmz\"","        set srcintf \"port2\"","        set dstintf \"port3\"","        set srcaddr \"INSIDE-NET\"","        set dstaddr \"WEB-REAL\"","        set action accept","        set schedule \"always\"","        set service \"ALL\"","    next");
+  L.push("    edit 3","        set name \"dmz-to-internet\"","        set srcintf \"port3\"","        set dstintf \"port1\"","        set srcaddr \"WEB-REAL\"","        set dstaddr \"all\"","        set action accept","        set schedule \"always\"","        set service \"ALL\"","        set nat enable","    next",
+  "    edit 4","        set name \"internet-to-web\"","        set srcintf \"port1\"","        set dstintf \"port3\"","        set srcaddr \"all\"","        set dstaddr \""+(o.vipReal?"WEB-REAL":"VIP-WEB")+"\"","        set action accept","        set schedule \"always\"","        set service \"HTTP\"","    next","end",
+  "config router static","    edit 1","        set gateway 203.0.113.1","        set device \"port1\"","    next","end");
+  return L; }
+/* 222 の土台。stage: "old"（ASA で動いている、FortiGate は箱から出しただけ）／"done"（切りかえ後） */
+function migBase222(B,stage,o){ o=o||{}; const N=B.net;
+  B.dev("router","isp","ISP-RTR",560,-220); B.dev("switch","isw","ISP-SW",560,-90); B.dev("switch","esw","INET-SW",820,-220);
+  B.linux("ext","EXT-WEB",1000,-300,"198.51.100.10","255.255.255.0","198.51.100.1"); B.linux("cust","CUST",1000,-150,"198.51.100.20","255.255.255.0","198.51.100.1");
+  B.fw("asa","afw","HQ-FW（旧）",400,60); B.fgt("nfw","HQ-FW（新）",720,60);
+  B.dev("switch","isw2","IN-SW",360,230); B.dev("switch","dsw","DMZ-SW",760,230);
+  B.dev("pc","pc1","PC1",260,380); B.dev("pc","pc2","PC2",440,380); B.linux("web","WEB",760,380,"10.222.20.10","255.255.255.0","10.222.20.1");
+  B.link("isp","GigabitEthernet0/0","isw","FastEthernet0/1"); B.link("isp","GigabitEthernet0/1","esw","FastEthernet0/1"); B.link("esw","FastEthernet0/2","ext","Ethernet0"); B.link("esw","FastEthernet0/3","cust","Ethernet0");
+  B.link("isw2","FastEthernet0/2","pc1","Ethernet0"); B.link("isw2","FastEthernet0/3","pc2","Ethernet0"); B.link("dsw","FastEthernet0/2","web","Ethernet0");
+  B.pc("pc1","10.222.10.11","255.255.255.0","10.222.10.1"); B.pc("pc2","10.222.10.12","255.255.255.0","10.222.10.1");
+  B.conf("isp","hostname ISP-RTR\nno ip domain-lookup\ninterface GigabitEthernet0/0\n description CUSTOMER-HQ\n ip address 203.0.113.1 255.255.255.248\n no shutdown\ninterface GigabitEthernet0/1\n description INTERNET\n ip address 198.51.100.1 255.255.255.0\n no shutdown\n");
+  B.fwConf("afw",MIG_ASA,"");
+  const fw=stage==="done"?"nfw":"afw", P=stage==="done"?["port1","port2","port3"]:["Ethernet1/1","Ethernet1/2","Ethernet1/3"];
+  if(stage==="done"){ const s=new Session(N,"nfw"); s.silent=true; s.submit(""); migFgt(o.cut).forEach(function(l){ s.submit(l); }); }
+  B.link("isw","FastEthernet0/2",fw,P[0]); B.link(fw,P[1],"isw2","FastEthernet0/1"); B.link(fw,P[2],"dsw","FastEthernet0/1");
+  N.recompute();
+  B.lxPkgs("ext",["httpd"]); B.lx("ext",["echo 'EXT-WEB（インターネットのサイト）' > /var/www/html/index.html","systemctl enable --now httpd","firewall-cmd --add-service=http --permanent","firewall-cmd --reload"]);
+  B.lxPkgs("web",["httpd"]); B.lx("web",["echo 'WEB（みなと商事の公開サイト）' > /var/www/html/index.html","systemctl enable --now httpd","firewall-cmd --add-service=http --permanent","firewall-cmd --reload"]);
+  /* ISP-RTR は、ふだんの通信で HQ-FW（旧）の外側の MAC を覚えている（203.0.113.2 は FW 自身、.3 は公開サーバーの NAT を FW が proxy ARP で答える） */
+  if(stage==="old"){ const m=macOf("afw","Ethernet1/1"); N.dev("isp").arpSeed=[{ifn:"GigabitEthernet0/0",ip:"203.0.113.2",mac:m,age:3},{ifn:"GigabitEthernet0/0",ip:"203.0.113.3",mac:m,age:7}]; }
+  if(stage==="done"){ N.powerOff("afw"); }
+  N.recompute(); }
+
+const MIG_TPL=[
+{id:"odai221",name:"お題 221 拠点のスイッチの入れ替え（Catalyst 2960 → 9200）",tag:"お題",
+ desc:"みなと支店の BR-SW1（Catalyst 2960、保守切れ）を、新しい Catalyst 9200（BR-SW1（新）、箱から出して電源を入れただけ）に入れ替えます。いまの設定と配線を調べ、ポート対応表と新しい設定を作り、切りかえの手順書（切り戻しつき）を書いてから、ケーブルを差しかえます。",saved:true,
+ build:function(B){ migBase221(B,"old"); },
+ notes:odaiNote(-360,40,["お題 221 スイッチの入れ替え","BR-SW1（旧）2960 → BR-SW1（新）9200","","① 現行調査：show running-config","   show interfaces status・show vlan brief","   show cdp neighbors・show vtp status","② ポート対応表と新しい設定（変換）","③ 新しい 9200 に事前投入（コンソール）","④ 切りかえ：ケーブルを差しかえる","⑤ 前後比較：PC・プリンター・カメラ・監視"])},
+{id:"odai222",name:"お題 222 インターネットの出口の FW の入れ替え（ASA → FortiGate）",tag:"お題",
+ desc:"本社の HQ-FW（旧、ASA）を、新しい FortiGate 100F（HQ-FW（新）、箱から出して電源を入れただけ）に入れ替えます。ASA の設定（NAT・ACL・セキュリティレベル）を読み解いて FortiGate のポリシーに直し、切りかえの手順書（ISP への連絡と切り戻しつき）を書いてから、ケーブルを差しかえます。ISP-RTR・ISP-SW・INET-SW・EXT-WEB・CUST は ISP とインターネットの側です。",saved:true,
+ build:function(B){ migBase222(B,"old"); },
+ notes:odaiNote(-360,40,["お題 222 FW の入れ替え","HQ-FW（旧）ASA → HQ-FW（新）FortiGate","","① 現行調査：show running-config","   show nat・show access-list・show xlate","② 通っている通信の一覧（暗黙の許可も）","③ FortiGate のポリシーに直す","④ 切りかえ：ケーブルを 3 本差しかえる","⑤ 前後比較：社内 → インターネット","   外 → 公開 Web・社内 → DMZ"])}];
+/* 障害対応 223-1〜223-6：申告、土台、メモ */
+const MIG_TS=[
+["1","PC2 もプリンターも使えなくなった","昨夜、みなと支店の BR-SW1 を Catalyst 9200 に入れ替えた。けさ、PC2 の田中さんから「ネットワークにつながらない」、総務から「プリンター（PRN1）に印刷できない」と連絡があった。PC1 は使えている。作業記録：配線は夜間に業者さんがポート対応表を見ながら差しかえた（ケーブルのラベルは旧スイッチのポート番号）。",
+ function(B){ migBase221(B,"done",{swap:true}); },["PC2 とプリンターが使えない","","PC2：ipconfig・ping 10.221.10.1","BR-SW1：show interfaces status","show mac address-table","→ どのポートに、だれがいる？"]],
+["2","防犯カメラの映像が本社の録画サーバーに届かない","昨夜、みなと支店の BR-SW1 を Catalyst 9200 に入れ替えた。PC とプリンターは問題ないが、BR-SW2 につながっている防犯カメラ（CAM1）の映像が本社の SRV1 に届かない。作業記録：新しいスイッチの設定は、手もとの設計書（2 年前に作ったもの）をもとに作った。",
+ function(B){ migBase221(B,"done",{cut:{allowed:"10,20,99"}}); },["カメラ（VLAN 30）だけ届かない","","CAM1：ping 10.221.30.1","BR-SW1：show interfaces trunk","BR-SW2：show interfaces trunk","→ VLAN 30 はどこで止まる？"]],
+["3","プリンターの印刷がとても遅い","昨夜、みなと支店の BR-SW1 を Catalyst 9200 に入れ替えた。けさから「印刷にとても時間がかかる。大きい資料だと途中で止まる」と苦情が出ている。プリンター（PRN1）そのものは変えていない。前のスイッチでは問題なかった。",
+ function(B){ migBase221(B,"done",{cut:{noSpeed:true}}); },["プリンターが遅い","","BR-SW1：show interfaces status","show interfaces Gi1/0/3","PC1：iperf3 -c 10.221.20.50","→ 前のスイッチの設定と比べる"]],
+["4","防犯カメラの映像が届かない（つないだ直後から）","昨夜、みなと支店の BR-SW1 を Catalyst 9200 に入れ替えた。けさ、防犯カメラ（CAM1）の映像が本社の SRV1 に届いていない。PC とプリンターは使える。作業記録：新しいスイッチは、先週、検証室で VTP と VLAN の作り方をいろいろ試してから持ってきた。インターフェースの設定は解答例どおりに入れなおしてある（トランクの allowed vlan も 10,20,30,99 で確認ずみ）。",
+ function(B){ migBase221(B,"done",{vtp:true}); },["カメラの映像が届かない","","BR-SW2：show interfaces status（inactive？）","BR-SW1・BR-SW2：show vlan brief","show vtp status（Revision は？）","→ VLAN 30 はどこへ？"]],
+["5","外から公開 Web が見えない（社内からは見える）","先週、本社のインターネットの出口の FW を ASA から FortiGate に入れ替えた（ISP に ARP の消去も依頼済みで、切りかえの日は外から見えていた）。きのう、ポリシーの名前と並びをそろえる作業をしたら、外のお客さん（CUST）から公開サイト（http://203.0.113.3）が見えなくなった。社内からインターネットには出られる。",
+ function(B){ migBase222(B,"done",{cut:{vipReal:true}}); },["外から公開 Web が見えない","","CUST：curl -m 5 http://203.0.113.3","HQ-FW（新）：show firewall policy","show firewall vip","diagnose debug flow（filter addr 198.51.100.20）","→ どのポリシーに当たる？"]],
+["6","社内から公開サーバーが見えない","先週、本社のインターネットの出口の FW を ASA から FortiGate に入れ替えた。外のお客さんからの公開サイトも、社内からインターネットも問題ない。ところが、社内の PC から公開サーバー（WEB、http://10.222.20.10）のページを開けない（更新の確認ができない）。ASA のときは開けた。",
+ function(B){ migBase222(B,"done",{cut:{noDmz:true}}); },["社内 → DMZ だけ通らない","","PC1：ping 10.222.20.10","HQ-FW（新）：show firewall policy","ASA の設定（お題 222）と比べる","→ ASA では何が許していた？"]]];
+MIG_TS.forEach(function(x){ const no="223-"+x[0];
+  MIG_TPL.push({id:"ts223_"+x[0],name:"お題 "+no+" "+x[1]+"（障害あり）",tag:"障害対応",desc:"お題集のお題 "+no+"。"+x[2]+"［お題 "+(+x[0]<=4?"221":"222")+"（入れ替え）の完成形に、この申告の原因となる障害を入れてあります］",
+    saved:true,tsNo:no,tsTicket:x[2],tsLive:[],build:function(B){ x[3](B); B.net.recompute(); },notes:odaiNote(-360,40,["お題 "+no+" "+x[1],"障害対応：お題集の「お題 "+no+"」",""].concat(x[4]))}); });
+TS_TPL.push.apply(TS_TPL,MIG_TPL.filter(function(T){ return /^ts/.test(T.id); })); TEMPLATES.push.apply(TEMPLATES,MIG_TPL);
 
 /* ---------------- boot ---------------- */
 function boot(snap){

@@ -5,7 +5,7 @@
 
 このチャットが受け持つ場所（ほかのチャットの場所には書かない）：
   src/統合サンドボックス/ネットワーク サンドボックスのソース/   ← lab のソース一式（ミラー：消えたファイルは消す）
-  src/統合サンドボックス/統合サンドボックス（ビルド済みの HTML）/ ← --built DIR の 5 本（公開中の版を Artifact read したもの）
+  src/統合サンドボックス/統合サンドボックス（ビルド済みの HTML）/ ← --built DIR の 7 本（公開中の版を読んだもの。win.html・wlan.html は 12/22 からほかのチャットが足したもの）
   artifacts/07_お題系/                                         ← --deliver DIR（NW検証環境 と同じ並び。追加・上書きだけ）
   docs/お題/                                                   ← --md お題集/15_Azure.md=/path/to/export.md など
   docs/01_ネットワーク サンドボックスとお題集（このチャット）.txt ← --md で指定したときだけ
@@ -20,7 +20,7 @@ ART = os.path.join(REPO, "artifacts", "07_お題系")
 DOCS = os.path.join(REPO, "docs")
 EXTRA = ["drawio_open/関連付けを解除する.vbs", "drawio_open/drawioで開く.vbs", "drawio_open/関連付けを設定する.vbs",
          "cfn/network.yaml", "cfn/app.yaml", "snapall.sh"]
-BUILT_FILES = ["index.html", "lab.html", "srv.html", "aws.html", "jp1.html"]
+BUILT_FILES = ["index.html", "lab.html", "srv.html", "aws.html", "jp1.html", "win.html", "wlan.html"]
 
 
 def git(*a, check=True):
@@ -54,7 +54,7 @@ def put(src, dst, changed):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--msg", required=True)
-    ap.add_argument("--built", help="公開中の統合サンドボックスの 5 本があるフォルダ")
+    ap.add_argument("--built", help="公開中の統合サンドボックスの 7 本があるフォルダ")
     ap.add_argument("--deliver", action="append", default=[], help="NW検証環境 と同じ並びのフォルダ（何度でも）")
     ap.add_argument("--md", action="append", default=[], help="docs の下の宛先=元のファイル")
     ap.add_argument("--push", action="store_true")
