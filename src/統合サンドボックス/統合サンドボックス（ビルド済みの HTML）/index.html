@@ -720,6 +720,7 @@ details.guide .in p{margin:0 0 8px}
       <div class="tile" data-type="m365" draggable="true" title="Microsoft 365 のテナント（Microsoft Entra ID。管理センターの画面でドメイン・ユーザー・条件付きアクセス。PC のブラウザーでサインイン）をキャンバスへ"><svg viewBox="0 0 64 64" id="tileM365"></svg><b>M365</b><span>Entra ID</span></div>
       <div class="tile" data-type="sse" draggable="true" title="Cisco Secure Access のデータセンター（SASE・SSE。ダッシュボードでネットワーク トンネル グループと Internet Access のルール。支店のルーターから IKEv2 のトンネル）をキャンバスへ"><svg viewBox="0 0 64 64" id="tileSse"></svg><b>Secure Access</b><span>SASE</span></div>
       <div class="tile" data-type="secep" draggable="true" title="Cisco Secure Endpoint のクラウド（APJC のコンソール。ポリシー・グループ・Outbreak Control・分離・Secure Malware Analytics のファイル解析。PC にコネクターを入れる）をキャンバスへ"><svg viewBox="0 0 64 64" id="tileSecep"></svg><b>Secure Endpoint</b><span>EDR</span></div>
+      <div class="tile" data-type="esa" draggable="true" title="Cisco Secure Email Gateway（メールのセキュリティ。HAT と Talos の評価・RAT・SMTP Routes・アンチスパム・AMP・Message Tracking・Commit Changes。CLI は mail_logs）をキャンバスへ"><svg viewBox="0 0 64 64" id="tileEsa"></svg><b>Secure Email</b><span>ESA</span></div>
       <div class="tile" data-type="awsvpc" draggable="true" title="AWS の VPC（サブネット・ルートテーブル・セキュリティグループ）をキャンバスへ"><svg viewBox="0 0 64 64" id="tileVpc"></svg><b>VPC</b><span>AWS</span></div>
       <div class="tile" data-type="awsigw" draggable="true" title="AWS のインターネットゲートウェイ（Elastic IP の NAT）をキャンバスへ"><svg viewBox="0 0 64 64" id="tileIgw"></svg><b>IGW</b><span>AWS</span></div>
       <div class="tile" data-type="awsvgw" draggable="true" title="AWS の仮想プライベートゲートウェイ（Site-to-Site VPN＋BGP）をキャンバスへ"><svg viewBox="0 0 64 64" id="tileVgw"></svg><b>VGW</b><span>AWS VPN</span></div>
@@ -32927,7 +32928,7 @@ function pfExpandRcpt(L,C,addr,seen){ seen=seen||{}; const a=String(addr).toLowe
 /* ---------- the message and the queue ---------- */
 function pfQ(L){ return L.pfq||(L.pfq=[]); }
 function pfMsgText(net,dv,M,rcpt){ const L=lxOf(dv), now=new Date(), C=pfCfg(dv); const d=lxDate(L,Date.now()); const ds=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][d.getUTCDay()]+", "+d.getUTCDate()+" "+MON[d.getUTCMonth()]+" "+d.getUTCFullYear()+" "+p2(d.getUTCHours())+":"+p2(d.getUTCMinutes())+":"+p2(d.getUTCSeconds())+" +0900 (JST)";
-  return ["Return-Path: <"+M.from+">","X-Original-To: "+(rcpt.orig||rcpt.addr),"Delivered-To: "+rcpt.addr].concat(M.recv||[]).concat(["Date: "+(M.date||ds),"To: "+M.toHdr,"Subject: "+(M.subj||""),"Message-Id: <"+M.msgid+">","From: "+M.fromHdr,""]).concat(String(M.body||"").replace(/\n$/,"").split("\n")).join("\n")+"\n"; }
+  return ["Return-Path: <"+M.from+">","X-Original-To: "+(rcpt.orig||rcpt.addr),"Delivered-To: "+rcpt.addr].concat(M.recv||[]).concat(["Date: "+(M.date||ds),"To: "+M.toHdr,"Subject: "+(M.subj||""),"Message-Id: <"+M.msgid+">","From: "+M.fromHdr,""]).concat(String(M.body||"").replace(/\n$/,"").split("\n")).concat((M.att||[]).map(function(a){ return "（シミュレーター）添付ファイル："+a.name+"（"+String(a.content||"").length+" バイト）"; })).join("\n")+"\n"; }
 function pfDeliverLocal(net,dv,M,r){ const L=lxOf(dv), C=pfCfg(dv), U=svUser(L,r.user); const t0=(Date.now()-M.t)/1000;
   if(!U){ return {ok:false,dsn:"5.1.1",why:"unknown user: \""+r.user+"\""}; }
   const text=pfMsgText(net,dv,M,r);
@@ -32966,10 +32967,10 @@ function pfRun(net,dv,M,depth){ const L=lxOf(dv), C=pfCfg(dv), Q=pfQ(L); depth=d
         else { pfLog(net,dv,"local",M.qid+": to=<"+r.addr+">, relay=local, delay="+t+", delays=0.02/0.01/0/0, dsn="+x.dsn+", status=bounced ("+x.why+")"); bounces.push({r:r.addr,why:x.why}); } return; }
       const R=pfRoute(net,dv,C,r.dom); if(!R.ok){ pfLog(net,dv,"smtp",M.qid+": to=<"+r.addr+">, relay=none, delay="+t+", delays=0.02/0.01/0.5/0, dsn="+(R.tmp?"4.4.3":"5.4.4")+", status="+(R.tmp?"deferred":"bounced")+" ("+R.why+")"); if(R.tmp) left.push({r:r.addr,why:R.why}); else bounces.push({r:r.addr,why:R.why}); return; }
       net.recompute(); const f=net.flow(dv.id,R.ip,R.port,true), sd=f.ok?net.dev(f.end):null, rname=R.name+"["+n2ip(R.ip)+"]:"+R.port;
-      if(!f.ok||!sd||!sd.lx||!lxUp(sd,"postfix")){ const why=f.ok?"connect to "+rname+": Connection refused":(svWhy(f)==="refused"?"connect to "+rname+": Connection refused":svWhy(f)==="acl"?"connect to "+rname+": No route to host":"connect to "+rname+": Connection timed out"); pfLog(net,dv,"smtp",M.qid+": to=<"+r.addr+">, relay=none, delay="+(+t+30).toFixed(0)+", delays=0.02/0.01/30/0, dsn=4.4.1, status=deferred ("+why+")"); left.push({r:r.addr,why:why}); return; }
-      const me=lxIp(dv), mn=pfHostName(net,me)||C.host; const res=pfSmtpIn(net,sd,me,mn,Object.assign({},M,{helo:C.host}),[r.addr],depth);
-      if(res.ok.length) pfLog(net,dv,"smtp",M.qid+": to=<"+r.addr+">, relay="+R.name+"["+n2ip(R.ip)+"]:"+R.port+", delay="+t+", delays=0.02/0.01/0.03/0.04, dsn=2.0.0, status=sent (250 2.0.0 Ok: queued as "+res.qid+")");
-      else { const j=res.rej[0], tmp=/^4/.test(j.code); pfLog(net,dv,"smtp",M.qid+": to=<"+r.addr+">, relay="+R.name+"["+n2ip(R.ip)+"]:"+R.port+", delay="+t+", delays=0.02/0.01/0.03/0.01, dsn="+j.code.split(" ")[1]+", status="+(tmp?"deferred":"bounced")+" (host "+R.name+"["+n2ip(R.ip)+"] said: "+j.code+" "+j.msg+" (in reply to RCPT TO command))"); if(tmp) left.push({r:r.addr,why:"host "+R.name+"["+n2ip(R.ip)+"] said: "+j.code+" "+j.msg+" (in reply to RCPT TO command)"}); else bounces.push({r:r.addr,why:"host "+R.name+"["+n2ip(R.ip)+"] said: "+j.code+" "+j.msg}); } }); });
+      if(!f.ok||!sd||!(typeof esaDev==="function"&&esaDev(sd)&&!sd.off)&&(!sd.lx||!lxUp(sd,"postfix"))){ const why=f.ok?"connect to "+rname+": Connection refused":(svWhy(f)==="refused"?"connect to "+rname+": Connection refused":svWhy(f)==="acl"?"connect to "+rname+": No route to host":"connect to "+rname+": Connection timed out"); pfLog(net,dv,"smtp",M.qid+": to=<"+r.addr+">, relay=none, delay="+(+t+30).toFixed(0)+", delays=0.02/0.01/30/0, dsn=4.4.1, status=deferred ("+why+")"); left.push({r:r.addr,why:why}); return; }
+      const me=lxIp(dv), mn=pfHostName(net,me)||C.host; const res=(typeof esaDev==="function"&&esaDev(sd)?esaSmtpIn:pfSmtpIn)(net,sd,me,mn,Object.assign({},M,{helo:C.host}),[r.addr],depth);
+      if(res.ok.length) pfLog(net,dv,"smtp",M.qid+": to=<"+r.addr+">, relay="+R.name+"["+n2ip(R.ip)+"]:"+R.port+", delay="+t+", delays=0.02/0.01/0.03/0.04, dsn=2.0.0, status=sent (250 "+(res.resp||"2.0.0 Ok: queued as "+res.qid)+")");
+      else { const j=res.rej[0], tmp=/^4/.test(j.code); pfLog(net,dv,"smtp",M.qid+": to=<"+r.addr+">, relay="+R.name+"["+n2ip(R.ip)+"]:"+R.port+", delay="+t+", delays=0.02/0.01/0.03/0.01, dsn="+(j.code.split(" ")[1]||(/^#?(\d\.\d\.\d+)/.exec(String(j.msg||""))||[])[1]||j.code.charAt(0)+".0.0")+", status="+(tmp?"deferred":"bounced")+" (host "+R.name+"["+n2ip(R.ip)+"] said: "+j.code+" "+j.msg+" (in reply to RCPT TO command))"); if(tmp) left.push({r:r.addr,why:"host "+R.name+"["+n2ip(R.ip)+"] said: "+j.code+" "+j.msg+" (in reply to RCPT TO command)"}); else bounces.push({r:r.addr,why:"host "+R.name+"["+n2ip(R.ip)+"] said: "+j.code+" "+j.msg}); } }); });
   for(let i=Q.length-1;i>=0;i--) if(Q[i].qid===M.qid) Q.splice(i,1);
   if(left.length){ Q.push(Object.assign({},M,{to:left.map(function(x){ return x.r; }),why:left[0].why,deferred:true})); }
   if(bounces.length&&M.from&&M.from!=="MAILER-DAEMON"){ const bq=pfQid(); pfLog(net,dv,"bounce",M.qid+": sender non-delivery notification: "+bq); const B={qid:bq,t:Date.now(),from:"MAILER-DAEMON",fromHdr:"MAILER-DAEMON@"+C.host+" (Mail Delivery System)",to:[M.from],toHdr:M.from,subj:"Undelivered Mail Returned to Sender",msgid:pfStamp()+"."+bq+"@"+C.host,
@@ -32978,7 +32979,7 @@ function pfRun(net,dv,M,depth){ const L=lxOf(dv), C=pfCfg(dv), Q=pfQ(L); depth=d
   if(!left.length) pfLog(net,dv,"qmgr",M.qid+": removed"); }
 /* a message posted on this host (sendmail / mail) */
 function pfSubmit(net,dv,user,to,subj,body,hdr){ const L=lxOf(dv), C=pfCfg(dv,!lxUp(dv,"postfix")), qid=pfQid(); const from=(hdr&&hdr.from)||(user+"@"+C.origin);
-  const M={qid:qid,t:Date.now(),from:from,fromHdr:(hdr&&hdr.fromHdr)||(user==="root"?"root <"+from+">":from),to:to.map(function(x){ return x.indexOf("@")<0?x+"@"+C.origin:x; }),toHdr:(hdr&&hdr.toHdr)||to.join(", "),subj:subj,body:body,msgid:pfStamp()+"."+qid+"@"+C.host,uid:user==="root"?0:(svUser(L,user)||{uid:1000}).uid};
+  const M={qid:qid,t:Date.now(),from:from,fromHdr:(hdr&&hdr.fromHdr)||(user==="root"?"root <"+from+">":from),to:to.map(function(x){ return x.indexOf("@")<0?x+"@"+C.origin:x; }),toHdr:(hdr&&hdr.toHdr)||to.join(", "),subj:subj,body:body,att:(hdr&&hdr.att)||null,msgid:pfStamp()+"."+qid+"@"+C.host,uid:user==="root"?0:(svUser(L,user)||{uid:1000}).uid};
   if(!lxUp(dv,"postfix")){ (L.pfdrop=L.pfdrop||[]).push(M); return {queued:true,down:true}; }
   pfLog(net,dv,"pickup",qid+": uid="+M.uid+" from=<"+user+">"); pfLog(net,dv,"cleanup",qid+": message-id=<"+M.msgid+">"); pfLog(net,dv,"qmgr",qid+": from=<"+from+">, size="+(String(body||"").length+380)+", nrcpt="+M.to.length+" (queue active)");
   pfRun(net,dv,M,0); return {queued:true}; }
@@ -33036,7 +33037,8 @@ lxCmd("mail mailx s-nail",function(sh,a,io){ if(!lxHas(sh.L,"s-nail")){ io.err("
     if(hi<0) io.out(["（シミュレーター：対話の操作は省略しています。本文は cat "+path+" で見られます）"]); return 0; }
   if(!rc.length){ io.err("s-nail: No recipients specified"); return 1; }
   const body=io.stdin!=null?io.stdin:""; if(io.stdin==null) io.out(["（シミュレーター：本文はパイプで渡します。例：echo \"本文\" | mail -s \"件名\" "+rc[0]+"）"]);
-  const r=pfSubmit(sh.net,sh.dv,svWho(sh),rc,subj,body,ri>=0?{from:a[ri+1],fromHdr:a[ri+1]}:null); if(r.down) io.err("postdrop: warning: unable to look up public/pickup: No such file or directory"); return 0; });
+  const ai=a.indexOf("-a"); let att=null; if(ai>=0){ const ap=sh.path(a[ai+1]||""), at=lxRead(sh.net,sh.dv,ap); if(at==null){ io.err(a[ai+1]+": No such file or directory"); return 1; } att=[{name:ap.split("/").pop(),content:String(at)}]; }
+  const hd=ri>=0?{from:a[ri+1],fromHdr:a[ri+1]}:null; const r=pfSubmit(sh.net,sh.dv,svWho(sh),rc,subj,body,att?Object.assign({},hd||{},{att:att}):hd); if(r.down) io.err("postdrop: warning: unable to look up public/pickup: No such file or directory"); return 0; });
 /* Windows: Send-MailMessage (SMTP to the server) */
 winDef("Send-MailMessage",{p:["To","From","Subject","Body","SmtpServer","Port","Cc","Credential","Encoding"],sw:["UseSsl","BodyAsHtml"],f:function(c,a){ const net=c.net, dv=c.dv, W=c.W, srv=a.smtpserver?winStr(a.smtpserver):null, port=+(a.port||25);
   const fail=function(m){ throw new WinErr("Send-MailMessage",m,"InvalidOperation: (System.Net.Mail.SmtpClient:SmtpClient) [Send-MailMessage], SmtpException","SmtpException,Microsoft.PowerShell.Commands.SendMailMessage"); };
@@ -48681,6 +48683,146 @@ Builder.prototype.se=function(id,label,x,y,ip,mask,gw,kind){ this.net.addDevice(
 Builder.prototype.seDo=function(id,act,o){ const r=seAct(this.net,this.net.dev(id),act,o); if(!r.ok) throw new Error("seDo "+act+": "+r.msg); return r; };
 
 /* =====================================================================
+   #240-2 — Cisco Secure Email Gateway（ESA。AsyncOS）エンジン＋Talos の評価（SBRS）＋Secure Malware Analytics（File Reputation）
+     機器：type server＋dv.esa、設定は cfg.esa。画面で変えた設定は「まだ反映していない設定（stg）」に入り、Commit で「動いている設定（cur）」になる。
+     受け取り（リスナー IncomingMail、TCP 25）：HAT（送信元グループ＝IP・CIDR・ドメイン・SBRS の範囲、上から順）→ Mail Flow Policy
+       （TRUSTED・ACCEPTED・THROTTLED・BLOCKED・RELAYED）→ RAT（受け取るドメイン。既定は REJECT）→ Incoming Mail Policy の
+       アンチスパム（キーワードで判定するラボのエンジン）・アンチウイルス・AMP（添付の SHA-256 を SE_DISP で判定）→ SMTP Routes か MX で配送。
+     Postfix のモデル（add_sv10.js の pfRun・pfSmtpIn）とつながる：送る側の pfRun が esaSmtpIn を呼び、ESA は pfSmtpIn で渡す。
+     mail_logs の行は Cisco の文書の例の形（New SMTP ICID … / ICID n REJECT SG … match sbrs[…] SBRS … / Rejected by RAT / Message done DCID …）。
+     形を確かめられなかった行は「（シミュレーター）」を付けて日本語にした。
+   ===================================================================== */
+var ESA_SBRS={"198.51.100.25":3.5,"192.0.2.66":-7.8,"198.51.100.40":-2.1};   /* Talos の評価（ラボの値）。ないものは None */
+var ESA_POOR="Your access to this mail system has been rejected due to the sending MTA's poor reputation. If you believe that this failure is in error, please contact the intended recipient via alternate means.";
+var ESA_SPAMW=["当選","無料プレゼント","今すぐクリック","winner","free gift","act now"];
+var ESA_POLS=["TRUSTED","ACCEPTED","THROTTLED","BLOCKED","RELAYED"];
+function esaDev(d){ return !!(d&&d.esa); }
+function esaDefCfg(){ return {hat:[{name:"RELAYLIST",pol:"RELAYED",snd:[]},{name:"ALLOWED_LIST",pol:"TRUSTED",snd:[]},{name:"BLOCKED_LIST",pol:"BLOCKED",snd:["sbrs[-10.0:-3.0]"]},
+    {name:"SUSPECTLIST",pol:"THROTTLED",snd:["sbrs[-3.0:-1.0]"]},{name:"UNKNOWNLIST",pol:"ACCEPTED",snd:["sbrs[-1.0:10.0]"]}],
+  rat:[], routes:[], pol:{as:true,asAct:"deliver",av:true,amp:false,ampAct:"drop"}}; }
+function esaFactory(){ const c=esaDefCfg(); return {host:"esa.minato.example",cur:c,stg:JSON.parse(JSON.stringify(c)),dirty:false,commitAt:null,icid:100,mid:200,dcid:50,logs:[],trk:[],q:[],quar:[],rdns:{}}; }
+function ESAC(c){ return c.esa||(c.esa=esaFactory()); }
+function esaOf(dv){ return dv&&dv.esa?ESAC(dv.cfg):null; }
+function esaTs(t){ const d=new Date((t||Date.now())+9*3600000); return ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][d.getUTCDay()]+" "+MON[d.getUTCMonth()]+" "+String(d.getUTCDate()).padStart(2," ")+" "+p2(d.getUTCHours())+":"+p2(d.getUTCMinutes())+":"+p2(d.getUTCSeconds())+" "+d.getUTCFullYear(); }
+function esaLog(T,msg){ T.logs.push(esaTs()+" Info: "+msg); if(T.logs.length>400) T.logs.splice(0,T.logs.length-400); }
+function esaSbrs(ip){ const n=ip2n(ip); if(n==null) return null; const a=n>>>24, b=(n>>>16)&255; if(a===10||(a===172&&b>=16&&b<=31)||(a===192&&b===168)) return "rfc1918"; return ESA_SBRS[n2ip(n)]!=null?ESA_SBRS[n2ip(n)]:null; }
+function esaSbTxt(sb){ return sb==="rfc1918"?"rfc1918":sb==null?"None":(sb>=0?"":"")+sb.toFixed(1); }
+/* 送信元の書き方：IP・CIDR・ドメイン（.partner.example で下も）・sbrs[a:b]・sbrs[none] */
+function esaSndOk(s){ s=String(s||"").trim().toLowerCase(); if(/^sbrs\[none\]$/.test(s)) return s; const m=/^sbrs\[(-?\d+(?:\.\d+)?):(-?\d+(?:\.\d+)?)\]$/.exec(s);
+  if(m){ const a=+m[1], b=+m[2]; if(a<-10||b>10||a>b) return null; return "sbrs["+a.toFixed(1)+":"+b.toFixed(1)+"]"; }
+  if(/^\d{1,3}(\.\d{1,3}){3}(\/\d{1,2})?$/.test(s)){ const c=m365Cidr(s.indexOf("/")<0?s+"/32":s); return c?(s.indexOf("/")<0?s:c.txt):null; }
+  if(/^\.?([a-z0-9-]+\.)+[a-z]{2,}$/.test(s)) return s; return null; }
+function esaSndHit(s,ip,host,sb){ if(s==="sbrs[none]") return sb==null; const m=/^sbrs\[(-?[\d.]+):(-?[\d.]+)\]$/.exec(s); if(m) return typeof sb==="number"&&sb>=+m[1]&&sb<=+m[2];
+  if(/^\d/.test(s)) return s.indexOf("/")<0?s===ip:m365InCidr(ip2n(ip),s);
+  if(!host) return false; host=host.toLowerCase(); return s.charAt(0)==="."?host.slice(-s.length)===s:host===s; }
+function esaHat(C,ip,host,sb){ for(let i=0;i<C.hat.length;i++){ const G=C.hat[i]; for(let j=0;j<G.snd.length;j++) if(esaSndHit(G.snd[j],ip,host,sb)) return {g:G.name,pol:G.pol,rule:G.snd[j]}; } return {g:null,pol:"ACCEPTED",rule:"ALL"}; }
+function esaRatOk(C,dom){ dom=String(dom||"").toLowerCase(); return C.rat.some(function(r){ const d=r.dom.toLowerCase(); return r.act==="accept"&&(dom===d||(d.charAt(0)==="."&&dom.slice(-d.length)===d)); }); }
+function esaSpam(M){ const t=(String(M.subj||"")+"\n"+String(M.body||"")).toLowerCase(); return ESA_SPAMW.some(function(w){ return t.indexOf(w.toLowerCase())>=0; }); }
+function esaTrk(T,e){ T.trk.unshift(Object.assign({ts:Date.now()},e)); if(T.trk.length>80) T.trk.length=80; }
+
+/* ---------- 画面の操作（画面とテストで共通） ---------- */
+function esaAct(net,dv,act,o){ const T=esaOf(dv); o=o||{}; const R=function(ok,msg,x){ return Object.assign({ok:ok,msg:msg},x||{}); }; if(!T) return R(false,"Secure Email Gateway ではありません");
+  const S=T.stg, chg=function(msg){ T.dirty=JSON.stringify(T.stg)!==JSON.stringify(T.cur); return R(true,msg+(T.dirty?"（まだ反映していません。Commit Changes で反映します）":"")); };
+  if(act==="ratAdd"){ const d=String(o.dom||"").trim().toLowerCase(); if(!/^\.?([a-z0-9-]+\.)+[a-z]{2,}$/.test(d)) return R(false,"ドメインの形が正しくありません（例 minato.example）"); if(S.rat.some(function(r){ return r.dom===d; })) return R(false,"同じドメインがあります");
+    S.rat.push({dom:d,act:o.reject?"reject":"accept"}); return chg("RAT に "+d+"（"+(o.reject?"Reject":"Accept")+"）を足しました"); }
+  if(act==="ratDel"){ const d=String(o.dom||"").toLowerCase(); S.rat=S.rat.filter(function(r){ return r.dom!==d; }); return chg("RAT から "+d+" を外しました"); }
+  if(act==="routeAdd"){ const d=String(o.dom||"").trim().toLowerCase(), h=String(o.dest||"").trim(); if(!/^([a-z0-9-]+\.)+[a-z]{2,}$/.test(d)) return R(false,"ドメインの形が正しくありません"); if(ip2n(h)==null&&!/^([a-z0-9-]+\.)+[a-z]{2,}$/i.test(h)) return R(false,"宛先は IP アドレスかホスト名");
+    S.routes=S.routes.filter(function(r){ return r.dom!==d; }); S.routes.push({dom:d,dest:h}); return chg("SMTP Routes：　"+d+" → "+h); }
+  if(act==="routeDel"){ const d=String(o.dom||"").toLowerCase(); S.routes=S.routes.filter(function(r){ return r.dom!==d; }); return chg("SMTP Routes から "+d+" を外しました"); }
+  if(act==="sndAdd"||act==="sndDel"){ const G=S.hat.filter(function(g){ return g.name===o.group; })[0]; if(!G) return R(false,"その送信元グループはありません"); const s=esaSndOk(o.snd);
+    if(act==="sndAdd"){ if(!s) return R(false,"送信元は IP・CIDR・ドメイン・sbrs[-10.0:-3.0]・sbrs[none] の形で入れます"); if(G.snd.indexOf(s)>=0) return R(false,"同じものがあります"); G.snd.push(s); return chg(G.name+" に "+s+" を足しました"); }
+    G.snd=G.snd.filter(function(x){ return x!==String(o.snd||"").toLowerCase()&&x!==s; }); return chg(G.name+" から外しました"); }
+  if(act==="polSet"){ const P=S.pol; if(o.as!=null) P.as=!!o.as; if(o.asAct!=null){ if(["deliver","tag","quarantine","drop"].indexOf(o.asAct)<0) return R(false,"スパムの動作を選びます"); P.asAct=o.asAct; }
+    if(o.av!=null) P.av=!!o.av; if(o.amp!=null) P.amp=!!o.amp; if(o.ampAct!=null){ if(["drop","deliver"].indexOf(o.ampAct)<0) return R(false,"AMP の動作を選びます"); P.ampAct=o.ampAct; } return chg("Incoming Mail Policies（Default Policy）を保存しました"); }
+  if(act==="commit"){ if(!T.dirty) return R(false,"反映していない変更はありません"); T.cur=JSON.parse(JSON.stringify(T.stg)); T.dirty=false; T.commitAt=Date.now(); return R(true,"Changes committed: "+esaTs(T.commitAt)); }
+  if(act==="clear"){ T.stg=JSON.parse(JSON.stringify(T.cur)); T.dirty=false; return R(true,"反映していない変更を取り消しました"); }
+  if(act==="flush"){ const n=esaFlush(net,dv); return R(true,"配送待ちの "+n.tried+" 通を送り直しました（届いたもの "+n.sent+"）",n); }
+  if(act==="quarRel"||act==="quarDel"){ const i=T.quar.findIndex(function(x){ return String(x.mid)===String(o.mid); }); if(i<0) return R(false,"そのメッセージはありません"); const X=T.quar.splice(i,1)[0];
+    if(act==="quarDel"){ esaLog(T,"（シミュレーター）MID "+X.mid+" をスパムの隔離から削除"); return R(true,"MID "+X.mid+" を削除しました"); }
+    esaLog(T,"（シミュレーター）MID "+X.mid+" をスパムの隔離から解放して配送"); esaDeliver(net,dv,X,0); return R(true,"MID "+X.mid+" を解放して配送しました"); }
+  return R(false,"（シミュレーター）この操作はありません："+act); }
+
+/* ---------- 受け取り ---------- */
+function esaSmtpIn(net,dv,cip,cname,M,rcpts,depth){ const T=esaOf(dv), C=T.cur, icid=++T.icid, ip=n2ip(cip), host=T.rdns[ip]||null, sb=esaSbrs(ip);
+  esaLog(T,"New SMTP ICID "+icid+" interface Data 1 ("+dv.cfg.ip+") address "+ip+" reverse dns host "+(host||"unknown")+" verified "+(host?"yes":"no"));
+  const H=esaHat(C,ip,host,sb), act=H.pol==="BLOCKED"?"REJECT":H.pol==="RELAYED"?"RELAY":"ACCEPT";
+  esaLog(T,"ICID "+icid+" "+act+" SG "+(H.g||"None")+" match "+H.rule+" SBRS "+esaSbTxt(sb));
+  if(act==="REJECT"){ esaLog(T,"ICID "+icid+" close"); esaTrk(T,{kind:"conn",icid:icid,ip:ip,sg:H.g,pol:H.pol,sbrs:esaSbTxt(sb),from:M.from,to:rcpts.join(", "),status:"接続を拒否（HAT）"});
+    return {ok:[],rej:rcpts.map(function(r){ return {r:r,code:"554",msg:ESA_POOR}; })}; }
+  const mid=++T.mid, ok=[], rej=[]; esaLog(T,"Start MID "+mid+" ICID "+icid); esaLog(T,"MID "+mid+" ICID "+icid+" From: <"+M.from+">");
+  rcpts.forEach(function(r){ const dom=String(r).split("@")[1]||""; if(act==="RELAY"||esaRatOk(C,dom)){ esaLog(T,"MID "+mid+" ICID "+icid+" RID "+ok.length+" To: <"+r+">"); ok.push(r); }
+    else { esaLog(T,"MID "+mid+" ICID "+icid+" To: <"+r+"> Rejected by RAT"); rej.push({r:r,code:"550",msg:"#5.1.0 Address rejected."}); } });
+  const base={mid:mid,icid:icid,ip:ip,sg:H.g||"ALL",pol:H.pol,sbrs:esaSbTxt(sb),from:M.from,subj:M.subj||"",dir:act==="RELAY"?"outbound":"inbound"};
+  if(!ok.length){ esaLog(T,"（シミュレーター）MID "+mid+" 宛先がすべて RAT で拒否された（メッセージは受け取らない）"); esaLog(T,"ICID "+icid+" close"); esaTrk(T,Object.assign({kind:"msg",to:rcpts.join(", "),status:"宛先を拒否（RAT）"},base)); return {ok:[],rej:rej}; }
+  const size=String(M.body||"").length+400+(M.att||[]).reduce(function(a,x){ return a+String(x.content||"").length; },0);
+  esaLog(T,"MID "+mid+" Message-ID '<"+M.msgid+">'"); esaLog(T,"MID "+mid+" Subject '"+(M.subj||"")+"'"); esaLog(T,"MID "+mid+" ready "+size+" bytes from <"+M.from+">");
+  esaLog(T,"MID "+mid+" matched all recipients for per-recipient policy DEFAULT in the "+base.dir+" table"); esaLog(T,"ICID "+icid+" close");
+  const X=Object.assign({},M,{to:ok,mid:mid,icid:icid,ver:{}}); let fate="deliver";
+  if(base.dir==="inbound"){
+    if(C.pol.as&&H.pol!=="TRUSTED"){ const pos=esaSpam(M); X.ver.as=pos?"positive":"negative"; esaLog(T,"MID "+mid+" using engine: CASE spam "+X.ver.as);
+      if(pos){ if(C.pol.asAct==="drop") fate="drop-spam"; else if(C.pol.asAct==="quarantine") fate="quarantine"; else if(C.pol.asAct==="tag") X.subj="[SPAM] "+(X.subj||""); } }
+    else if(H.pol==="TRUSTED") X.ver.as="skipped（TRUSTED）";
+    if(C.pol.av){ X.ver.av="negative"; esaLog(T,"MID "+mid+" antivirus negative"); }
+    if(C.pol.amp&&(M.att||[]).length){ const bad=M.att.filter(function(a){ const D=SE_DISP[sha256hex(String(a.content||""))]; return D&&D.disp==="Malicious"; });
+      X.ver.amp=bad.length?"MALICIOUS（"+bad.map(function(a){ return a.name; }).join(", ")+"）":"UNKNOWN";
+      esaLog(T,"（シミュレーター）MID "+mid+" AMP（File Reputation）の判定："+X.ver.amp); if(bad.length&&C.pol.ampAct==="drop"&&fate==="deliver") fate="drop-amp"; } }
+  if(fate==="drop-spam"||fate==="drop-amp"){ esaLog(T,"（シミュレーター）MID "+mid+" "+(fate==="drop-amp"?"AMP で悪いファイルが見つかったので":"スパムと判定したので")+"メッセージを捨てた"); esaLog(T,"Message finished MID "+mid+" done");
+    esaTrk(T,Object.assign({kind:"msg",to:ok.join(", "),ver:X.ver,status:fate==="drop-amp"?"捨てた（AMP：悪いファイル）":"捨てた（スパム）"},base)); }
+  else if(fate==="quarantine"){ esaLog(T,"（シミュレーター）MID "+mid+" スパムと判定したので Spam Quarantine に入れた"); T.quar.unshift(X); esaTrk(T,Object.assign({kind:"msg",to:ok.join(", "),ver:X.ver,status:"Spam Quarantine に入れた"},base)); }
+  else { esaLog(T,"MID "+mid+" queued for delivery"); const r=esaDeliver(net,dv,X,(depth||0)+1); esaTrk(T,Object.assign({kind:"msg",to:ok.join(", "),ver:X.ver,subj:X.subj,status:r.sent===r.n?"配送した（"+r.dest.join(", ")+"）":r.sent?"一部を配送した":"配送待ち（"+r.why+"）"},base)); }
+  return {ok:ok,rej:rej,qid:String(mid),resp:"ok:  Message "+mid+" accepted"}; }
+/* ---------- 配送（SMTP Routes → なければ MX） ---------- */
+function esaRoute(net,dv,dom){ const T=esaOf(dv), C=T.cur, R=C.routes.filter(function(r){ return r.dom===dom; })[0];
+  if(R){ const ip=ip2n(R.dest)!=null?ip2n(R.dest):lxResolveDns(net,dv,R.dest); return ip==null?{ok:false,why:"宛先の名前を引けない（"+R.dest+"）"}:{ok:true,ip:ip,name:R.dest}; }
+  const r=svLookup(net,dv,dom,"MX"); if(r.status==="ok"&&r.resp.rcode==="NOERROR"){ const M=r.resp.ans.filter(function(x){ return x.type==="MX"; }).map(function(x){ const p=String(x.data).split(/\s+/); return {pref:+p[0],h:String(p[1]||"").replace(/\.$/,"")}; }).sort(function(a,b){ return a.pref-b.pref; })[0];
+    if(M){ const a=lxResolveDns(net,dv,M.h); if(a!=null) return {ok:true,ip:a,name:M.h}; } }
+  return {ok:false,why:"MX を引けない（"+dom+"）"}; }
+function esaDeliver(net,dv,X,depth){ const T=esaOf(dv), out={n:X.to.length,sent:0,dest:[],why:""}, left=[]; if((depth||0)>6){ out.why="ループ"; return out; }
+  const byDom={}; X.to.forEach(function(r){ const d=(String(r).split("@")[1]||"").toLowerCase(); (byDom[d]||(byDom[d]=[])).push(r); });
+  Object.keys(byDom).forEach(function(dom){ const rc=byDom[dom], R=esaRoute(net,dv,dom); if(!R.ok){ esaLog(T,"（シミュレーター）MID "+X.mid+" 配送できない："+R.why); out.why=R.why; left.push.apply(left,rc); return; }
+    const dcid=++T.dcid; net.recompute(); const f=net.flow(dv.id,R.ip,25,true), sd=f.ok?net.dev(f.end):null;
+    esaLog(T,"New SMTP DCID "+dcid+" interface "+dv.cfg.ip+" address "+n2ip(R.ip)+" port 25");
+    if(!f.ok||!sd||sd.off||(!(sd.lx&&lxUp(sd,"postfix"))&&!esaDev(sd))){ const why=!f.ok?(svWhy(f)==="refused"?"connection refused":"timeout"):"connection refused"; esaLog(T,"（シミュレーター）DCID "+dcid+" "+n2ip(R.ip)+":25 につながらない（"+why+"）。配送待ちにする"); esaLog(T,"DCID "+dcid+" close"); out.why=n2ip(R.ip)+":25 "+why; left.push.apply(left,rc); return; }
+    rc.forEach(function(r,i){ esaLog(T,"Delivery start DCID "+dcid+" MID "+X.mid+" to RID ["+i+"]"); });
+    const src=f.seenSrc!=null?f.seenSrc:ip2n(dv.cfg.ip), res=(esaDev(sd)?esaSmtpIn:pfSmtpIn)(net,sd,src,T.host,Object.assign({},X,{helo:T.host,to:rc}),rc,depth);
+    rc.forEach(function(r,i){ if(res.ok.indexOf(r)>=0){ esaLog(T,"Message done DCID "+dcid+" MID "+X.mid+" to RID ["+i+"]"); esaLog(T,"MID "+X.mid+" RID ["+i+"] Response '"+(res.resp||"2.0.0 Ok: queued as "+res.qid)+"'"); out.sent++; }
+      else { const j=res.rej.filter(function(x){ return x.r===r; })[0]||{code:"550",msg:""}; esaLog(T,"（シミュレーター）MID "+X.mid+" RID ["+i+"] 相手が拒否："+j.code+" "+j.msg); out.why=j.code+" "+j.msg; } });
+    if(res.ok.length) out.dest.push(R.name+"["+n2ip(R.ip)+"]"); esaLog(T,"DCID "+dcid+" close"); });
+  if(left.length){ T.q=T.q.filter(function(q){ return q.mid!==X.mid; }); T.q.push(Object.assign({},X,{to:left,why:out.why})); } else { T.q=T.q.filter(function(q){ return q.mid!==X.mid; }); esaLog(T,"Message finished MID "+X.mid+" done"); }
+  return out; }
+function esaFlush(net,dv){ const T=esaOf(dv), Q=T.q.slice(); let sent=0; Q.forEach(function(X){ const r=esaDeliver(net,dv,X,1); sent+=r.sent; const E=T.trk.filter(function(e){ return e.mid===X.mid; })[0]; if(E&&r.sent===r.n) E.status="配送した（送り直し："+r.dest.join(", ")+"）"; }); return {tried:Q.length,sent:sent}; }
+/* ESA は 25 を受ける（GUI の HTTPS は使わない） */
+(function(){ const l0=Net.prototype.listens; Net.prototype.listens=function(d,port){ const dv=this.dev(d); if(esaDev(dv)) return !dv.off&&port===25?"ok":"refused"; return l0.apply(this,arguments); }; })();
+
+/* ---------- CLI（AsyncOS をまねた、少しのコマンド） ---------- */
+function EsaShell(net,id){ this.net=net; this.id=id; this.buf=[]; this.hist=[]; this.busy=false; this.abort=false; this.onUpdate=null; this.pend=null; this.queue=[]; this.mode="esa";
+  const T=esaOf(net.dev(id)); this.print(["AsyncOS（シミュレーター）","Last login: "+esaTs()+" from 10.245.10.100","Copyright (c) Cisco Systems, Inc."]); }
+EsaShell.prototype=Object.create(PcShell.prototype);
+EsaShell.prototype.prompt=function(){ if(this.pend) return this.pend.prompt; const T=esaOf(this.net.dev(this.id)); return (T?T.host:"esa")+"> "; };
+var ESA_CMDS=["tail","grep","status","commit","clearchanges","deliverynow","help","version"];
+EsaShell.prototype.help=function(input){ this.print(this.prompt()+input+"?"); this.print([ESA_CMDS.join(" ")]); return input; };
+EsaShell.prototype.complete=function(input){ if(/\s/.test(input)) return input; const w=ESA_CMDS.filter(function(x){ return x.indexOf(input)===0; }); return w.length===1?w[0]+" ":input; };
+EsaShell.prototype.submit=function(raw){ if(this.busy) return; const dv=this.net.dev(this.id); if(dv.off){ this.emit(); return; } this.print(this.prompt()+raw); const line=String(raw).trim(); if(!line){ this.emit(); return; }
+  if(this.hist[this.hist.length-1]!==raw) this.hist.push(raw); const out=this.run(line); if(out&&out.length) this.print(out); this.emit(); };
+EsaShell.prototype.run=function(line){ const net=this.net, dv=net.dev(this.id), T=esaOf(dv), a=line.match(/"[^"]*"|\S+/g)||[], c=(a[0]||"").toLowerCase(), uq=function(s){ return String(s||"").replace(/^"|"$/g,""); };
+  const note="（シミュレーター）mail_logs の行は、Cisco の文書の例の形にそろえた。形を確かめられなかった行は（シミュレーター）を付けた";
+  if(c==="tail"){ if(uq(a[1])!=="mail_logs") return ["（シミュレーター）このラボのログは mail_logs だけです（例 tail mail_logs）"]; const n=+(a[2]||30)||30; return [note,"Press Ctrl-C to stop.（シミュレーター：最後の "+n+" 行を出して止まります）"].concat(T.logs.slice(-n)); }
+  if(c==="grep"){ const pat=uq(a[1]); if(!pat||uq(a[2])!=="mail_logs") return ["（シミュレーター）grep \"文字\" mail_logs の形で使います"]; const L=T.logs.filter(function(l){ return l.toLowerCase().indexOf(pat.toLowerCase())>=0; }); return L.length?[note].concat(L):["（シミュレーター）見つかりませんでした"]; }
+  if(c==="commit"){ const r=esaAct(net,dv,"commit"); if(!r.ok) return ["There are no changes to commit."]; return ["Please enter some comments describing your changes:","[]> ","（シミュレーター：コメントの入力は省略）",r.msg]; }
+  if(c==="clearchanges"){ const r=esaAct(net,dv,"clear"); return [r.ok?"Changes cleared: "+esaTs():"There are no changes to clear."]; }
+  if(c==="deliverynow"){ const r=esaAct(net,dv,"flush"); return ["（シミュレーター）"+r.msg]; }
+  if(c==="status"){ return ["（シミュレーター）Status as of: "+esaTs(),"Up since: "+esaTs(Date.now()-86400000),"Last counter reset: Never","System status: Online","Counters:",
+      "  Messages Received          "+(T.mid-200),"  Messages in delivery queue "+T.q.length,"  Messages in Spam Quarantine "+T.quar.length,"  Uncommitted changes        "+(T.dirty?"yes":"no")]; }
+  if(c==="version") return ["（シミュレーター）Cisco Secure Email Gateway（AsyncOS）。版の数字はこのラボでは出しません"];
+  if(c==="help") return [ESA_CMDS.join(" "),"（シミュレーター）このラボで動く CLI のコマンドはこれだけです。設定は右のペインの画面（GUI）で行います"];
+  return ["（シミュレーター）このラボの CLI にないコマンドです："+c+"（help で一覧。設定は右のペインの画面で行います）"]; };
+
+/* ---------- 置く・テンプレート ---------- */
+Net.prototype.makeEsa=function(id){ const dv=this.dev(id); if(!dv) return null; dv.esa={v:1}; ESAC(dv.cfg); return dv; };
+Builder.prototype.esa=function(id,label,x,y,ip,mask,gw,dns){ const d=this.net.addDevice("server",x,y,{id:id,label:label,host:label}); this.net.makeEsa(id); this.pc(id,ip,mask,gw); d.cfg.dns=[].concat(dns||[]); return this; };
+Builder.prototype.esaDo=function(id,act,o){ const r=esaAct(this.net,this.net.dev(id),act,o); if(!r.ok) throw new Error("esaDo "+act+": "+r.msg); return r; };
+
+/* =====================================================================
    CCNP Lab — guided labs (topology, preconfig, tasks with live checks)
    ===================================================================== */
 /* drop the "not supported yet" placeholders that a real command now covers */
@@ -49506,7 +49648,7 @@ function renderDevPane(){
   h+=powerHtml(dv);
   if(dv.lx) h+=lxPaneHtml(dv);
   if(dv.win) h+=winPaneHtml(dv);
-  if(dv.type==="server"&&!dv.lx&&!dv.win&&!dv.m365&&!dv.secep){
+  if(dv.type==="server"&&!dv.lx&&!dv.win&&!dv.m365&&!dv.secep&&!dv.esa){
     h+='<div class="h3">サービス</div><div class="row" style="gap:18px;margin-bottom:6px"><label class="chk"><input type="checkbox" id="fHttp"'+(dv.cfg.http!==false?" checked":"")+'>HTTP（80）</label><label class="chk"><input type="checkbox" id="fHttps"'+(dv.cfg.https!==false?" checked":"")+'>HTTPS（443）</label></div>';
     const SL=(net.r(dv.id).syslog||[]).slice(-8).reverse();
     h+='<div class="h3">Syslog（受信 UDP 514）<span>'+SL.length+' 件</span></div>';
@@ -63589,6 +63731,134 @@ SE_TS.forEach(function(x){ const no="244-"+x[0];
   SE_TPL.push({id:"ts244_"+x[0],_renum:1,name:"お題 "+no+" "+x[1]+"（障害あり）",tag:"障害対応",desc:"お題集のお題 "+no+"。"+x[2]+"［お題 243（本社の PC に Cisco Secure Endpoint を入れる）を終えた形に、この申告の障害を入れてあります］",
     saved:true,tsNo:no,tsTicket:x[2],tsLive:[],tsLiveFn:null,build:function(B){ x[3](B); B.net.recompute(); },notes:odaiNote(-330,-40,["お題 "+no+" "+x[1],"障害対応：お題集の「お題 "+no+"」",""].concat(x[4]))}); });
 TS_TPL.push.apply(TS_TPL,SE_TPL.filter(function(T){ return /^ts/.test(T.id); })); TEMPLATES.push.apply(TEMPLATES,SE_TPL);
+
+/* =====================================================================
+   #240-2 GUI — Cisco Secure Email Gateway：アイコン・パレット、GUI の画面
+     （概要・Network・HAT・RAT・Incoming Mail Policies・Message Tracking・Spam Quarantine・Talos）と Commit Changes。CLI は add_esa.js の EsaShell
+   ===================================================================== */
+ICON.esa='<rect x="10" y="20" width="44" height="26" rx="3" class="d1"/><path d="M12 22l20 14 20-14" style="fill:none;stroke:#049fd9;stroke-width:2.4"/><path d="M40 38l5 2.5v3c0 3-2 5-5 6-3-1-5-3-5-6v-3z" style="fill:#049fd9"/>';
+try{ const e=$("tileEsa"); if(e) e.innerHTML=ICON.esa; }catch(e){}
+(function(){ const i0=devIcon, k0=devKind, m0=devModel; devIcon=function(d){ if(esaDev(d)) return "esa"; return i0(d); };
+  devKind=function(d){ if(esaDev(d)) return "メールのセキュリティ（Cisco Secure Email Gateway）"; return k0(d); };
+  devModel=function(d){ if(esaDev(d)) return "Secure Email Gateway（AsyncOS）"; return m0.apply(this,arguments); }; })();
+(function(){ const a0=addDevice; addDevice=function(type,x,y){ if(type!=="esa") return a0.apply(this,arguments);
+  const d=a0.call(this,"server",x,y); try{ const N=App.net; d.label="ESA"; N.makeEsa(d.id); N.recompute(); renderCanvas(); renderDevPane();
+    toast("Cisco Secure Email Gateway を置きました。IP アドレスと DNS サーバーを入れ、右のペインの画面で RAT・SMTP Routes・HAT を設定して Commit Changes で反映します"); }catch(e){ if(typeof console!=="undefined") console.error(e); } return d; }; })();
+(function(){ const s0=sess; sess=function(id){ const d=App.net.dev(id); if(d&&esaDev(d)){ let s=App.S[id]; if(s&&s instanceof EsaShell) return s; s=new EsaShell(App.net,id); s.onUpdate=function(){ if(App.act===id) scheduleTerm(); }; App.S[id]=s; return s; } return s0.apply(this,arguments); }; })();
+(function(){ const r0=runShow; runShow=function(id,cmd){ const dv=App.net.dev(id); if(dv&&esaDev(dv)){ const s=new EsaShell(App.net,id); let out=[]; try{ out=s.run(cmd)||[]; }catch(e){ out=[String(e.message)]; } return out; } return r0.apply(this,arguments); }; })();
+(function(){ const i0=inspectOpts; inspectOpts=function(dv){ if(esaDev(dv)) return [["tail mail_logs","mail_logs の最後"],["status","状態"]]; return i0(dv); }; })();
+var ESA_ASLBL={deliver:"Deliver（そのまま届ける）",tag:"Deliver（件名の前に [SPAM] を付ける）",quarantine:"Spam Quarantine（隔離する）",drop:"Drop（捨てる）"};
+function esaPaneHtml(dv){ const net=App.net, T=ESAC(dv.cfg), S=T.stg, C=T.cur, tab=(App.esatab||{})[dv.id]||"ov";
+  const tabs=[["ov","概要"],["net","Network"],["hat","HAT"],["rat","RAT"],["pol","Incoming Mail Policies"],["trk","Message Tracking"],["quar","Spam Quarantine"],["talos","Talos"]];
+  let h='<div class="h3">Secure Email Gateway の GUI<span>'+esc(T.host)+'</span></div><p class="sylog-empty" style="margin-top:0">（シミュレーター）実際の GUI を簡単にした画面です。項目の名前は実機に合わせていますが、並びや見た目、細かい言葉は違います。</p>'+
+    '<div class="m3box" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">'+(T.dirty?m3Tag(false,"Uncommitted Changes（まだ反映していない変更があります）",true):m3Tag(true,"No Changes Pending"))+'<button class="btn sm '+(T.dirty?"pri":"")+'" data-esa="commit">Commit Changes</button>'+(T.dirty?'<button class="btn sm" data-esa="clear">Abandon Changes</button>':'')+'<small>最後の Commit：'+esc(T.commitAt?esaTs(T.commitAt):"—")+'</small></div>'+
+    '<div class="m3tabs" role="tablist">'+tabs.map(function(t){ return '<button class="btn sm" data-esat="'+t[0]+'" aria-pressed="'+(t[0]===tab)+'">'+t[1]+'</button>'; }).join("")+'</div>'+
+    ((App.esamsg||{})[dv.id]?'<p class="sylog-empty" style="margin:4px 0;color:'+(App.esamsg[dv.id].ok?"var(--ok)":"var(--ng)")+'">'+esc(App.esamsg[dv.id].msg)+'</p>':'');
+  if(tab==="ov"){ h+='<table class="addr iftbl m3tbl"><tbody>'+[["ホスト名",T.host],["IP アドレス（Data 1）",dv.cfg.ip||"（なし）"],["DNS サーバー",(dv.cfg.dns||[]).join(", ")||"（なし）"],["リスナー","IncomingMail（Public・TCP 25・Data 1）"],
+      ["受け取ったメッセージ",String(T.mid-200)],["配送待ち",T.q.length+" 通"],["Spam Quarantine",T.quar.length+" 通"]].map(function(r){ return '<tr><th style="white-space:nowrap">'+esc(r[0])+'</th><td>'+esc(r[1])+'</td></tr>'; }).join("")+'</tbody></table>'+
+      (T.q.length?'<div class="m3box"><b>配送待ち（Delivery Queue）</b><div style="font-size:12px;margin:4px 0">'+T.q.map(function(q){ return "MID "+q.mid+"："+esc(q.to.join(", "))+"（"+esc(q.why||"")+"）"; }).join("<br>")+'</div><button class="btn sm" data-esa="flush">Deliver Now（送り直す）</button></div>':'')+
+      '<p class="sylog-empty">画面で変えた設定は、Commit Changes を押すまで動きに反映されません（CLI の commit でも同じ）。</p>'; }
+  if(tab==="net"){ h+='<div class="m3box"><b>Listeners</b><div style="font-size:12px;margin:4px 0">IncomingMail：Public、Data 1（'+esc(dv.cfg.ip||"")+'）、TCP 25。HAT と RAT はこのリスナーのもの</div></div>'+
+      '<div class="m3box"><b>SMTP Routes</b>（受け取ったメールの渡し先。ないドメインは MX で探す）<div style="font-size:12px;margin:4px 0">'+(S.routes.length?S.routes.map(function(r){ return esc(r.dom)+" → "+esc(r.dest)+' <button class="btn sm" data-esa="routeDel" data-d="'+esc(r.dom)+'">外す</button>'; }).join("<br>"):"（ALL → MX で配送）")+'</div>'+
+      '<div class="m3fm"><input type="text" id="esaRD" placeholder="ドメイン（例 minato.example）" aria-label="ドメイン"><input type="text" id="esaRH" placeholder="宛先（例 10.245.10.25）" aria-label="宛先"><button class="btn sm pri" data-esa="routeAdd">足す</button></div></div>'; }
+  if(tab==="hat"){ h+=S.hat.map(function(G){ return '<div class="m3box"><b>'+esc(G.name)+'</b> → $'+esc(G.pol)+'<div style="font-size:12px;margin:4px 0">'+(G.snd.length?G.snd.map(function(x){ return esc(x)+' <button class="btn sm" data-esa="sndDel" data-g="'+esc(G.name)+'" data-s="'+esc(x)+'">外す</button>'; }).join("　"):"（送信元はありません）")+'</div>'+
+      '<div class="m3fm"><input type="text" id="esaS_'+esc(G.name)+'" placeholder="IP・CIDR・ドメイン・sbrs[-10.0:-3.0]・sbrs[none]" aria-label="送信元"><button class="btn sm pri" data-esa="sndAdd" data-g="'+esc(G.name)+'">足す</button></div></div>'; }).join("")+
+      '<div class="m3box"><b>ALL</b>（どれにも当たらない送信元）→ $ACCEPTED</div><p class="sylog-empty">送信元グループは上から順に見て、最初に当たったグループの Mail Flow Policy になります。$BLOCKED は接続を拒否（554）、$RELAYED は外への中継を許します（RAT を見ない）、$TRUSTED はアンチスパムを通しません。SBRS は Talos の評価（-10.0〜+10.0）。</p>'; }
+  if(tab==="rat"){ h+='<div class="m3box"><b>Recipient Access Table（IncomingMail）</b><div style="font-size:12px;margin:4px 0">'+(S.rat.length?S.rat.map(function(r){ return esc(r.dom)+"："+(r.act==="accept"?"Accept":"Reject")+' <button class="btn sm" data-esa="ratDel" data-d="'+esc(r.dom)+'">外す</button>'; }).join("<br>"):"（ドメインはありません）")+'<br>All Other Recipients：Reject</div>'+
+      '<div class="m3fm"><input type="text" id="esaRat" placeholder="受け取るドメイン（例 minato.example）" aria-label="ドメイン"><button class="btn sm pri" data-esa="ratAdd">Accept で足す</button></div></div><p class="sylog-empty">RAT にないドメインあてのメールは「550 #5.1.0 Address rejected.」で断ります（オープン リレーにしないため）。</p>'; }
+  if(tab==="pol"){ const P=S.pol; h+='<div class="m3box"><b>Default Policy（Incoming）</b>'+
+      '<div class="m3fm">Anti-Spam <select id="esaAS" aria-label="アンチスパム">'+m3Opt([["on","Enabled"],["off","Disabled"]],P.as?"on":"off")+'</select> Positively-Identified Spam <select id="esaASA" aria-label="スパムの動作">'+m3Opt(Object.keys(ESA_ASLBL).map(function(k){ return [k,ESA_ASLBL[k]]; }),P.asAct)+'</select></div>'+
+      '<div class="m3fm">Anti-Virus <select id="esaAV" aria-label="アンチウイルス">'+m3Opt([["on","Enabled"],["off","Disabled"]],P.av?"on":"off")+'</select> Advanced Malware Protection（File Reputation） <select id="esaAMP" aria-label="AMP">'+m3Opt([["on","Enabled"],["off","Disabled"]],P.amp?"on":"off")+'</select> 悪いファイル <select id="esaAMPA" aria-label="AMP の動作">'+m3Opt([["drop","Drop Message（捨てる）"],["deliver","Deliver（届ける）"]],P.ampAct)+'</select></div>'+
+      '<div class="m3fm"><button class="btn sm pri" data-esa="polSet">保存</button></div></div><p class="sylog-empty">（シミュレーター）アンチスパムはキーワードで判定するラボのエンジンです。AMP の判定は、Secure Endpoint のお題と同じ架空の検体の SHA-256 を使います。アンチウイルスはこのラボでは何も見つけません。</p>'; }
+  if(tab==="trk"){ const L=T.trk.slice(0,30); h+=L.length?L.map(function(e){ return '<div class="m3box"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">'+m3Tag(/配送した/.test(e.status),e.status,/隔離|待ち/.test(e.status))+'<small>'+esc(esaTs(e.ts))+'</small></div>'+
+      '<div style="font-size:12px;margin-top:3px">'+(e.mid?"MID "+e.mid+"・":"")+"ICID "+e.icid+"・送信元 "+esc(e.ip)+"（SBRS "+esc(e.sbrs)+"・"+esc(e.sg||"ALL")+" → $"+esc(e.pol)+"）<br>From "+esc(e.from||"")+" → To "+esc(e.to||"")+(e.subj!=null&&e.kind==="msg"?"<br>Subject "+esc(e.subj):"")+(e.ver&&Object.keys(e.ver).length?"<br>判定："+Object.keys(e.ver).map(function(k){ return {as:"Anti-Spam",av:"Anti-Virus",amp:"AMP"}[k]+" "+esc(e.ver[k]); }).join("・"):"")+'</div></div>'; }).join(""):'<p class="sylog-empty">（まだありません）</p>'; }
+  if(tab==="quar"){ h+=T.quar.length?T.quar.map(function(X){ return '<div class="m3box"><b>MID '+X.mid+'</b> '+esc(X.subj||"")+'<div style="font-size:12px;margin:4px 0">From '+esc(X.from)+' → '+esc(X.to.join(", "))+'</div><button class="btn sm" data-esa="quarRel" data-m="'+X.mid+'">Release（届ける）</button><button class="btn sm danger" data-esa="quarDel" data-m="'+X.mid+'">Delete</button></div>'; }).join(""):'<p class="sylog-empty">（Spam Quarantine は空です）</p>'; }
+  if(tab==="talos"){ const ips=Object.keys(ESA_SBRS); h+='<div class="m3box"><b>Talos の評価（SBRS）</b><div style="font-size:12px;margin:4px 0">'+ips.map(function(ip){ return esc(ip)+"："+esaSbTxt(ESA_SBRS[ip]); }).join("<br>")+'<br>それ以外の公開アドレス：None（評価なし）・プライベート アドレス：rfc1918</div></div>'+
+      '<p class="sylog-empty">（シミュレーター）Talos（Cisco の脅威インテリジェンス）が送信元の IP ごとにつけた評価の、このラボの値です。実際は talosintelligence.com で調べられます。HAT の sbrs[…] の範囲で使います。</p>'; }
+  return h; }
+function esaClick(b,dv){ const net=App.net, a=b.dataset.esa, say=function(r){ (App.esamsg||(App.esamsg={}))[dv.id]=r; if(r.msg) toast(r.msg); net.recompute(); renderDevPane(); renderCanvas(); scheduleSave(); return true; };
+  if(b.dataset.esat){ (App.esatab||(App.esatab={}))[dv.id]=b.dataset.esat; if(App.esamsg) delete App.esamsg[dv.id]; renderDevPane(); return true; }
+  if(a==="commit"||a==="clear"||a==="flush") return say(esaAct(net,dv,a));
+  if(a==="routeAdd") return say(esaAct(net,dv,a,{dom:m3V("esaRD"),dest:m3V("esaRH")}));
+  if(a==="routeDel"||a==="ratDel") return say(esaAct(net,dv,a,{dom:b.dataset.d}));
+  if(a==="ratAdd") return say(esaAct(net,dv,a,{dom:m3V("esaRat")}));
+  if(a==="sndAdd") return say(esaAct(net,dv,a,{group:b.dataset.g,snd:m3V("esaS_"+b.dataset.g)}));
+  if(a==="sndDel") return say(esaAct(net,dv,a,{group:b.dataset.g,snd:b.dataset.s}));
+  if(a==="polSet") return say(esaAct(net,dv,a,{as:m3V("esaAS")==="on",asAct:m3V("esaASA"),av:m3V("esaAV")==="on",amp:m3V("esaAMP")==="on",ampAct:m3V("esaAMPA")}));
+  if(a==="quarRel"||a==="quarDel") return say(esaAct(net,dv,a,{mid:b.dataset.m}));
+  return false; }
+(function(){ const p0=powerHtml; powerHtml=function(dv){ if(!esaDev(dv)) return p0.apply(this,arguments); let h=p0.apply(this,arguments); try{ if(!dv.off) h+=esaPaneHtml(dv); }catch(e){ if(typeof console!=="undefined") console.error(e); } return h; }; })();
+(function(){ const c0=moreClick; moreClick=function(b){ const dv=App.sel?App.net.dev(App.sel):null; if(dv&&esaDev(dv)&&(b.dataset.esa||b.dataset.esat)){ if(esaClick(b,dv)) return true; } return c0(b); }; })();
+
+/* =====================================================================
+   #240-2 テンプレート — お題 245（本社のメールを Cisco Secure Email Gateway で守る：Talos の評価・Secure Malware Analytics）と障害対応 246-1〜5
+     本社（HQ-RT・SW1・ESA・MAIL01）、インターネット（INET・PUB-DNS・PARTNER＝取引先・STARTUP＝初めての相手・SPAMMER）
+     新しい番号で作ったテンプレートなので、_renum:1
+   ===================================================================== */
+function esaHqRt(o){ o=o||{}; return "hostname HQ-RT\nno ip domain-lookup\nip access-list standard NAT-IN\n permit 10.245.10.0 0.0.0.255\n"+
+  "interface GigabitEthernet0/0\n description to INET\n ip address 203.0.113.2 255.255.255.248\n ip nat outside\n no shutdown\n"+
+  "interface GigabitEthernet0/1\n description HQ-LAN\n ip address 10.245.10.1 255.255.255.0\n ip nat inside\n no shutdown\n"+
+  (o.noMailNat?"":"ip nat inside source static 10.245.10.25 203.0.113.4\n")+(o.esaNat?"ip nat inside source static 10.245.10.10 203.0.113.3\n":"")+
+  "ip nat inside source list NAT-IN interface GigabitEthernet0/0 overload\nip route 0.0.0.0 0.0.0.0 203.0.113.1\n"; }
+function esaMta(B,id,label,x,y,ip,host,dom,user){ B.linux(id,label,x,y,ip,"255.255.255.0",ip.replace(/\.\d+$/,".1")); B.lxSet(id,{host:host}); B.net.dev(id).cfg.dns=["192.0.2.53"]; B.lxPkgs(id,["postfix","s-nail"]);
+  B.lx(id,["useradd -m "+user,"postconf -e 'inet_interfaces = all'","postconf -e 'mydomain = "+dom+"'","postconf -e 'mydestination = $myhostname, localhost.$mydomain, localhost, "+dom+"'","systemctl enable --now postfix","firewall-cmd --permanent --add-service=smtp","firewall-cmd --reload"]); }
+function esaBase(B,o){ o=o||{}; const N=B.net;
+  B.dev("router","inet","INET",470,40); B.dev("switch","swp","SW-NET1",760,40); B.dev("switch","swd","SW-NET2",200,40); B.dev("router","hq","HQ-RT",470,230); B.dev("switch","sw1","SW1",470,380);
+  B.win("pdns","PUB-DNS",40,0,"192.0.2.53","255.255.255.0","192.0.2.1","srv",["127.0.0.1"]);
+  esaMta(B,"spam","SPAMMER",200,170,"192.0.2.66","mx.cheap-deals.example","cheap-deals.example","promo");
+  esaMta(B,"part","PARTNER",760,170,"198.51.100.25","mx.partner.example","partner.example","tanaka");
+  esaMta(B,"start","STARTUP",920,170,"198.51.100.99","mx.startup.example","startup.example","sales");
+  B.esa("esa","ESA",330,520,"10.245.10.10","255.255.255.0","10.245.10.1",["192.0.2.53"]);
+  B.linux("mail","MAIL01",610,520,"10.245.10.25","255.255.255.0","10.245.10.1"); B.lxSet("mail",{host:"mail.minato.example"}); N.dev("mail").cfg.dns=["192.0.2.53"]; B.lxPkgs("mail",["postfix","s-nail"]);
+  B.lx("mail",["useradd -m yamada","useradd -m suzuki","postconf -e 'inet_interfaces = all'","postconf -e 'mydomain = minato.example'","postconf -e 'mydestination = $myhostname, localhost.$mydomain, localhost, minato.example'",
+    "postconf -e 'mynetworks = 127.0.0.0/8, 10.245.10.0/24'"].concat(o.relay?["postconf -e 'relayhost = [10.245.10.10]'"]:[]).concat(["systemctl enable --now postfix","firewall-cmd --permanent --add-service=smtp","firewall-cmd --reload"]));
+  B.link("inet","GigabitEthernet0/0","hq","GigabitEthernet0/0"); B.link("inet","GigabitEthernet0/1","swp","GigabitEthernet0/1"); B.link("inet","GigabitEthernet0/2","swd","GigabitEthernet0/1");
+  B.link("swd","FastEthernet0/1","pdns","Ethernet0"); B.link("swd","FastEthernet0/2","spam","Ethernet0"); B.link("swp","FastEthernet0/1","part","Ethernet0"); B.link("swp","FastEthernet0/2","start","Ethernet0");
+  B.link("hq","GigabitEthernet0/1","sw1","GigabitEthernet0/1"); B.link("sw1","FastEthernet0/1","esa","Ethernet0"); B.link("sw1","FastEthernet0/2","mail","Ethernet0");
+  B.conf("inet","hostname INET\nno ip domain-lookup\ninterface GigabitEthernet0/0\n description HQ\n ip address 203.0.113.1 255.255.255.248\n no shutdown\ninterface GigabitEthernet0/1\n description PARTNERS\n ip address 198.51.100.1 255.255.255.0\n no shutdown\n"+
+    "interface GigabitEthernet0/2\n description SERVERS\n ip address 192.0.2.1 255.255.255.0\n no shutdown\n");
+  B.conf("hq",esaHqRt(o)); B.winSet("pdns",{host:"PUB-DNS",tz:"Tokyo Standard Time",feat:{"DNS":true,"RSAT-DNS-Server":true}}); N.recompute();
+  const Z=function(z,recs){ return ["Add-DnsServerPrimaryZone -Name "+z+" -ZoneFile "+z+".dns"].concat(recs); };
+  B.winPs("pdns",Z("minato.example",["Add-DnsServerResourceRecordA -ZoneName minato.example -Name mail -IPv4Address 203.0.113.4","Add-DnsServerResourceRecordA -ZoneName minato.example -Name esa -IPv4Address 203.0.113.3",
+      "Add-DnsServerResourceRecordMX -ZoneName minato.example -Name \"@\" -MailExchange "+(o.mxEsa?"esa":"mail")+".minato.example -Preference 10"].concat(o.mx2?["Add-DnsServerResourceRecordMX -ZoneName minato.example -Name \"@\" -MailExchange mail.minato.example -Preference 20"]:[]))
+    .concat(Z("partner.example",["Add-DnsServerResourceRecordA -ZoneName partner.example -Name mx -IPv4Address 198.51.100.25","Add-DnsServerResourceRecordMX -ZoneName partner.example -Name \"@\" -MailExchange mx.partner.example -Preference 10"]))
+    .concat(Z("startup.example",["Add-DnsServerResourceRecordA -ZoneName startup.example -Name mx -IPv4Address 198.51.100.99","Add-DnsServerResourceRecordMX -ZoneName startup.example -Name \"@\" -MailExchange mx.startup.example -Preference 10"]))
+    .concat(Z("cheap-deals.example",["Add-DnsServerResourceRecordA -ZoneName cheap-deals.example -Name mx -IPv4Address 192.0.2.66","Add-DnsServerResourceRecordMX -ZoneName cheap-deals.example -Name \"@\" -MailExchange mx.cheap-deals.example -Preference 10"])));
+  const T=ESAC(N.dev("esa").cfg); T.rdns={"198.51.100.25":"mx.partner.example","198.51.100.99":"mx.startup.example","192.0.2.66":"mx.cheap-deals.example","10.245.10.25":"mail.minato.example"};
+  /* 取引先の手元に、添付で送る請求書（架空の検体：お題 243 の invoice_2026.exe と同じ中身）と、ふつうの PDF */
+  B.lxFile("part","/home/tanaka/invoice_2026.exe",SE_SAMPLES["/tools/invoice_2026.exe"]); B.lxFile("part","/home/tanaka/report_q3.pdf",SE_SAMPLES["/tools/report_q3.pdf"]);
+  N.recompute(); }
+/* お題 245 を終えた形。o で 1 か所だけ崩す */
+function esaDone(B,o){ o=o||{}; esaBase(B,{esaNat:true,mxEsa:true,relay:!o.noRelayhost,noMailNat:!o.mailNat,mx2:!!o.mx2}); const N=B.net, E="esa";
+  if(!o.noRat) B.esaDo(E,"ratAdd",{dom:"minato.example"});
+  B.esaDo(E,"routeAdd",{dom:"minato.example",dest:o.routeTypo||"10.245.10.25"});
+  if(!o.noRelaylist) B.esaDo(E,"sndAdd",{group:"RELAYLIST",snd:"10.245.10.25"});
+  if(o.blockPartner) B.esaDo(E,"sndAdd",{group:"BLOCKED_LIST",snd:"198.51.100.0/24"});
+  B.esaDo(E,"polSet",{as:true,asAct:"quarantine",av:true,amp:true,ampAct:"drop"});
+  if(!o.noCommit) B.esaDo(E,"commit");
+  N.recompute(); }
+var ESA_TPL=[
+{id:"odai245",_renum:1,name:"お題 245 本社のメールを Cisco Secure Email Gateway で守る（Talos の評価・Secure Malware Analytics）",tag:"お題",
+ desc:"本社（東京）のメールは、いまは外から MAIL01（Postfix、mail.minato.example＝203.0.113.4 の静的 NAT）に直接届いています。間に Cisco Secure Email Gateway（ESA、10.245.10.10、公開は 203.0.113.3）を入れます。"+
+  "HQ-RT に ESA の静的 NAT を足し、PUB-DNS の MX を esa.minato.example に変え、ESA で RAT（minato.example）・SMTP Routes（MAIL01）・RELAYLIST（MAIL01）・Incoming Mail Policy（スパムは隔離、AMP で悪い添付は捨てる）を設定して Commit。MAIL01 は外へのメールを ESA に中継（relayhost）し、MAIL01 の公開の NAT は外します。"+
+  "取引先のメールは届き、評価の悪い SPAMMER は 554 で断られ、悪い添付のメールは捨てられ、スパムは Spam Quarantine に入り、MAIL01 から取引先へのメールが ESA を通れば完成です。",
+ build:function(B){ esaBase(B,{}); },
+ notes:odaiNote(-330,-40,["お題 245 Cisco Secure Email Gateway","","① HQ-RT：ip nat inside source static 10.245.10.10 203.0.113.3","② PUB-DNS：minato.example の MX を esa.minato.example に","③ ESA：RAT・SMTP Routes・RELAYLIST・Incoming Mail Policy","   → Commit Changes（CLI の commit でも）","④ PARTNER・SPAMMER・STARTUP から yamada@minato.example へ","   （echo 本文 | mail -s 件名 [-a 添付] 宛先）","⑤ ESA：Message Tracking・tail mail_logs・Spam Quarantine","⑥ MAIL01：relayhost = [10.245.10.10] → 取引先へ","⑦ HQ-RT：MAIL01 の静的 NAT を外す"])}];
+var ESA_TS=[
+["1","外からのメールが、全部返ってくる","取引先から：「御社あてのメールが全部返ってくる。エラーは 550 #5.1.0 Address rejected.」。情報システムのメモ：「昨夜、ESA の画面で RAT に minato.example を足して保存した」。",
+ function(B){ esaDone(B,{noRat:true}); B.esaDo("esa","ratAdd",{dom:"minato.example"}); },["PARTNER：tail /var/log/maillog（相手の返事）","ESA：画面の上の Uncommitted Changes・RAT","ESA：grep \"Rejected by RAT\" mail_logs"]],
+["2","取引先のメールが届かない（返っても来ない）","取引先から：「昨日送ったメールが届いていないと言われた。こちらにはエラーが返ってきていない」。ESA の Message Tracking では、取引先のメールは「配送待ち」。担当のメモ：「SMTP Routes を見直して入れ直した」。",
+ function(B){ esaDone(B,{routeTypo:"10.245.10.52"}); },["ESA：Message Tracking・Network の SMTP Routes","ESA：tail mail_logs（DCID の行）","ESA：deliverynow"]],
+["3","外へのメールが、全部返ってくる","社員から：「取引先に送ったメールが返ってきた。エラーは 550 #5.1.0 Address rejected.」。外からのメールは届いている。担当のメモ：「ESA を入れ直したときに、送信元グループを初期の形に戻した」。",
+ function(B){ esaDone(B,{noRelaylist:true}); },["MAIL01：tail /var/log/maillog","ESA：grep \"10.245.10.25\" mail_logs（ICID の SG）","ESA：HAT の RELAYLIST"]],
+["4","取引先のメールだけ、断られる","取引先の田中さんから：「御社にだけメールが送れない。エラーは 554 Your access to this mail system has been rejected …」。ほかの会社には送れている。セキュリティの担当のメモ：「先週、迷惑メールの多い 198.51.100.0/24 を止めた」。",
+ function(B){ esaDone(B,{blockPartner:true}); },["PARTNER：tail /var/log/maillog","ESA：grep \"198.51.100.25\" mail_logs（SG と SBRS）","ESA：HAT の BLOCKED_LIST・Talos"]],
+["5","ESA を入れたのに、スパムが届く","社員から：「cheap-deals.example からの迷惑メールが、いまも MAIL01 に届く」。ESA の Message Tracking には、そのメールがない。ネットワークの担当のメモ：「MAIL01 は予備の受け口として残してある」。",
+ function(B){ esaDone(B,{mx2:true,mailNat:true}); B.lx("spam",["postconf -e 'relayhost = mail.minato.example'","systemctl reload postfix"]); },["PUB-DNS：Resolve-DnsName minato.example -Type MX","HQ-RT：show ip nat translations・show running-config | include nat","MAIL01：tail /var/log/maillog（どこから来たか）"]]];
+ESA_TS.forEach(function(x){ const no="246-"+x[0];
+  ESA_TPL.push({id:"ts246_"+x[0],_renum:1,name:"お題 "+no+" "+x[1]+"（障害あり）",tag:"障害対応",desc:"お題集のお題 "+no+"。"+x[2]+"［お題 245（本社のメールを Cisco Secure Email Gateway で守る）を終えた形に、この申告の障害を入れてあります］",
+    saved:true,tsNo:no,tsTicket:x[2],tsLive:[],tsLiveFn:null,build:function(B){ x[3](B); B.net.recompute(); },notes:odaiNote(-330,-40,["お題 "+no+" "+x[1],"障害対応：お題集の「お題 "+no+"」",""].concat(x[4]))}); });
+TS_TPL.push.apply(TS_TPL,ESA_TPL.filter(function(T){ return /^ts/.test(T.id); })); TEMPLATES.push.apply(TEMPLATES,ESA_TPL);
 
 /* ======================================================================
    12/24 お題の番号の振り直し（旧 → 新。お題集のタブの順に、構築 → 障害対応の順で 1〜243。12/24 に総合演習を 255 に移した）
