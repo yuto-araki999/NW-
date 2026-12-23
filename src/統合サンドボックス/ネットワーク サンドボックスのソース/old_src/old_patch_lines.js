@@ -7,3 +7,5 @@ const RENUM_MAP={"1":1,"7":2,"8":3,"19":4,"28":5,"36":6,"63":7,"66":8,"14":9,"23
   if(dv.type==="server"&&!dv.lx&&!dv.win&&!dv.m365&&!dv.secep){
 /* V30 の形 */
   if(dv.type==="server"&&!dv.lx&&!dv.win&&!dv.m365&&!dv.secep&&!dv.esa){
+/* V31 の形 */
+  if(dv.type==="server"&&!dv.lx&&!dv.win&&!dv.m365&&!dv.secep&&!dv.esa&&!dv.wsa&&!dv.wsaweb){

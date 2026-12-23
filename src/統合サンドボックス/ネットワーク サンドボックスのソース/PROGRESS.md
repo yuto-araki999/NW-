@@ -507,3 +507,12 @@
   - 回帰 out/reg31（reg30 の本数＋t_wsa）：すべて rc=0。
   - 統合サンドボックス Version 31（1798067618-8fd0）。直前に V30 のまま・7 本ともほかのチャットの変更なしを確認、out/v30/built/index.html から make_integrated（相手の追加・変更 182 行で V27 から作ったものと同じ）。index.html だけ更新、sha256 が期待値と一致（de911bf8…、15548031 バイト）。テンプレート 650・お題 627 が番号の順、タイル 53、エラーなし。
   - 次：#240-4 Meraki（add_mk.js・add_mk_gui.js・add_mk_tpl.js、shiken/ft/t_mk.py。build_next.py で sandbox_mk.html を作って試験はすべて OK）。
+- 12/24 #240-4 Cisco Meraki（ダッシュボード・MX・MS・Auto VPN）お題 249・250（統合サンドボックス Version 32）：
+  - add_mk.js（エンジン）：クラウド＝server＋dv.mkcloud（ダッシュボードの状態は cfg.mk：Organization・Networks・Inventory・Event log）、MX＝router＋dv.mk、MS＝switch＋dv.mk（シリアル・モデル・ローカルの設定）。機器はネットワークに入っていて、ローカルの DNS（TCP 53）とクラウド 192.0.2.40（TCP 443）に届けばオンライン。オンラインのときだけ、ダッシュボードの設定から IOS の設定を作って当てる（mkGenMx：WAN と NAT、VLAN 1 はネイティブ・ほかはサブインターフェース、L3 Firewall＝ACL MX-FW、Auto VPN＝GRE の Tunnel と相手の Use VPN のサブネットへのルート、NAT から VPN を外す。mkGenMs：VLAN・SVI・ポート）。サブネットが重なると VPN に入れない（Subnet conflict）。Net.prototype.recompute のあとに 1 回 mkSync（マイクロタスク）。
+  - add_mk_gui.js（ダッシュボード：Network の切り替え、Organization・Inventory・Addressing & VLANs・Firewall・Site-to-site VPN・Switch ports・Event log。MX・MS をクリックするとローカル ステータス ページ）、add_mk_tpl.js（odai249・ts250_1〜5。_renum:1）。パレットに Meraki MX・Meraki MS（置くとクラウドも置く）。
+  - 調べたこと：クラウドとの通信（新しいファームウェアは TCP 443、前は UDP 7351。Help › Firewall info）、DNS と NTP が要る、Auto VPN のレジストリは UDP 9350〜9381、拠点どうしのサブネットの重なりは VPN の障害の原因（Meraki の文書）。
+  - 試験 shiken/ft/t_mk.py（249：変更課題 Guest・故障試験（支店の回線が切れる）を含む、250-1〜5）すべて OK。
+  - 文書：お題集に新しいタブ（file 563f121f-4ce7 / node 7ed07d21-d23d、order b0999999999）、解答例（お題 255 の前）、はじめに（表の行 .30148・ロードマップ 249・250）、機器ガイドの節（Linux の節の前、見出し mcrvfw69f8w.175119）。試験項目一覧_Meraki.xlsx（shiken/gen_shiken_mk.py、16 件）、Meraki 設定シート.xlsx（shiken/gen_mk_sheet.py：使い方・VLAN とポート（本社と重なるサブネット・ない VLAN の警告）・Firewall と VPN（すべてを止めるルール・Hub のない Spoke・VPN の先の DNS・MS のゲートウェイ・入れるネットワーク）・作業の手順）。PDF：お題集_33（7 ページ）・解答例 Meraki・00_はじめに（25）・機器ガイド（152）。
+  - 回帰 out/reg32（reg31 の本数＋t_mk）：すべて rc=0（82 本）。
+  - 統合サンドボックス Version 32（1798069270-fd4d）。直前に V31 のまま・7 本ともほかのチャットの変更なしを確認、out/v31/built/index.html から make_integrated（相手の追加・変更 182 行で V27 から作っても同じ）、integ_smoke（タイル 55・テンプレート 656・お題 633・並び OK・エラー 0）、index.html だけ更新、返ってくる版の sha（614f5dd1…）が予想と同じ。out/v32/built に 7 本。
+  - 次：#240-5 Secure Network Analytics（add_sna*.js・t_sna.py・docs/sna はできている。build.py に入れる）と #240-6 ThousandEyes（add_te.js・add_te_gui.js・add_te_tpl.js・shiken/ft/t_te.py を作っている。build_te.py で sandbox_te.html を作って試している）。
