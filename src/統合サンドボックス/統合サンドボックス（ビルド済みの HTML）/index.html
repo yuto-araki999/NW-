@@ -6343,7 +6343,7 @@ function runningConfig(net,dv,c,header){
         if(f.sw.acc!==1) L.push(" switchport access vlan "+f.sw.acc);
         if(t==="l3switch"&&f.sw.enc==="dot1q") L.push(" switchport trunk encapsulation dot1q");
         if(f.sw.nat!==1) L.push(" switchport trunk native vlan "+f.sw.nat);
-        if(f.sw.allow!=null) L.push(" switchport trunk allowed vlan "+vlistStr(f.sw.allow));
+        if(f.sw.allow!=null) L.push(" switchport trunk allowed vlan "+(f.sw.allow.length?vlistStr(f.sw.allow):"none"));
         if(f.sw.mode!=="dynamic auto") L.push(" switchport mode "+f.sw.mode);
         if(f.sw.noneg) L.push(" switchport nonegotiate");
       }
@@ -6498,7 +6498,7 @@ function shIntTrunk(s){
   const L=["","Port        Mode             Encapsulation  Status        Native vlan"];
   T.forEach(function(n){ const o=V.oper[s.id+"|"+n]; L.push(padR(shortIf(n),12)+padR(o.how,17)+padR(o.enc,15)+padR("trunking",14)+o.nat); });
   L.push("","Port        Vlans allowed on trunk");
-  T.forEach(function(n){ const o=V.oper[s.id+"|"+n]; L.push(padR(shortIf(n),12)+vlistStr(o.allow)); });
+  T.forEach(function(n){ const o=V.oper[s.id+"|"+n]; L.push(padR(shortIf(n),12)+(o.allow==null?"1-4094":o.allow.length?vlistStr(o.allow):"none")); });
   const act=function(o){ return Object.keys(s.dv.vlans).map(Number).filter(function(v){ return (v<1002||v>1005)&&(o.allow==null||o.allow.indexOf(v)>=0); }); };
   L.push("","Port        Vlans allowed and active in management domain");
   T.forEach(function(n){ L.push(padR(shortIf(n),12)+(vlistStr(act(V.oper[s.id+"|"+n]))||"none")); });
@@ -44976,6 +44976,201 @@ function xeVerMap(X,l){ const R=XE_REL[X.run.ver]||XE_REL["17.06.04"];
   return ex.apply(this,arguments); }; })();
 
 /* =====================================================================
+   Sandbox V19 — 設定のレビューと安全な変更（IOS・IOS XE のルーター・スイッチ）
+   copy running-config|startup-config flash:名前（作業前の控え）・dir/more/delete flash:（Catalyst 9000 以外）・copy flash:名前 running-config
+   show archive config differences [ファイル1 [ファイル2]]（!Contextual Config Diffs:、+ は 2 つめにだけある行、- は 1 つめにだけある行）
+   configure replace ファイル [list] [force]（いまの設定を、そのファイルの内容に置きかえる）
+   reload in [hh:]mm [理由]・reload cancel・show reload（指定の時間がたつと保存した設定で起動しなおす。作業の保険）
+   表示は Cisco のコマンドリファレンスと実機の出力例（ipSpace・コミュニティ）に合わせた。
+   ===================================================================== */
+function rvDev(dv){ return !!dv&&!dv.lx&&(dv.type==="router"||dv.type==="switch"||dv.type==="l3switch"); }
+function rvC9k(dv){ return typeof xeDev==="function"&&xeDev(dv); }
+function rvFlash(dv){ return dv.flash||(dv.flash={}); }
+/* ファイルの指定：system:running-config・nvram:startup-config・flash:名前（bootflash:・flash-N: も flash: とみなす） */
+function rvRef(p){ const t=String(p||"").trim(); let m;
+  if(/^system:\/?running-config$/i.test(t)) return {k:"run",shown:"system:running-config"};
+  if(/^nvram:\/?startup-config$/i.test(t)) return {k:"start",shown:"nvram:startup-config"};
+  if((m=/^(flash|bootflash)(?:-\d+)?:\/?(.*)$/i.exec(t))) return {k:"file",name:m[2],shown:"flash:"+m[2]};
+  return null; }
+function rvCfgLines(net,dv,c){ return runningConfig(net,dv,c,false); }
+function rvTextOf(net,dv,R){ if(R.k==="run") return rvCfgLines(net,dv,dv.cfg).join("\n")+"\n";
+  if(R.k==="start") return dv.start?rvCfgLines(net,dv,dv.start).join("\n")+"\n":null;
+  const f=rvFlash(dv)[R.name]; return f?String(f.text):null; }
+function rvOpenErr(R,raw){ return R&&R.k==="start"?"%Error opening nvram:startup-config (No such file or directory)":"%Error opening "+(R?R.shown:raw)+" (No such file or directory)"; }
+
+/* ---------- 文脈つきの差分（IOS の Contextual Config Diffs と同じ見せ方） ---------- */
+function rvBlocks(text){ const B=[], idx={}; let cur=null;
+  String(text).split(/\r?\n/).forEach(function(l){ const r=l.replace(/\s+$/,"");
+    if(!r.trim()||/^\s*!/.test(r)||/^(Building configuration|Current configuration|end$)/.test(r.trim())) return;
+    if(/^\S/.test(r)){ let k=r, n=2; while(idx[k]) k=r+"\u0000"+(n++); cur={k:k,line:r,ch:[]}; idx[k]=cur; B.push(cur); }
+    else if(cur) cur.ch.push(" "+r.trim()); else { cur={k:r,line:r.trim(),ch:[]}; idx[cur.k]=cur; B.push(cur); } });
+  return {B:B,idx:idx}; }
+function rvDiff(t1,t2){ const A=rvBlocks(t1), Bb=rvBlocks(t2), add=[], del=[];
+  Bb.B.forEach(function(b){ const a=A.idx[b.k]; if(!a){ add.push("+"+b.line); b.ch.forEach(function(c){ add.push(" +"+c.trim()); }); return; }
+    const miss=b.ch.filter(function(c){ return a.ch.indexOf(c)<0; }); if(miss.length){ add.push(b.line); miss.forEach(function(c){ add.push(" +"+c.trim()); }); } });
+  A.B.forEach(function(a){ const b=Bb.idx[a.k]; if(!b){ del.push("-"+a.line); a.ch.forEach(function(c){ del.push(" -"+c.trim()); }); return; }
+    const miss=a.ch.filter(function(c){ return b.ch.indexOf(c)<0; }); if(miss.length){ del.push(a.line); miss.forEach(function(c){ del.push(" -"+c.trim()); }); } });
+  /* 順番に意味がある行（ACL）：同じ行どうしの順番が変わったら、最後に「re-ordered」の注記（IOS の書き方。どの行を出すかは近い形） */
+  const ro=[]; Bb.B.forEach(function(b){ const a=A.idx[b.k]; if(!a||!/^(ip|ipv6) access-list /.test(b.line)) return;
+    const x=a.ch.filter(function(c){ return b.ch.indexOf(c)>=0; }), y=b.ch.filter(function(c){ return a.ch.indexOf(c)>=0; });
+    if(x.join("\n")===y.join("\n")) return;
+    const n=x.length, m=y.length, T=[]; for(let i=0;i<=n;i++){ T.push(new Array(m+1).fill(0)); }
+    for(let i=n-1;i>=0;i--) for(let j=m-1;j>=0;j--) T[i][j]=x[i]===y[j]?T[i+1][j+1]+1:Math.max(T[i+1][j],T[i][j+1]);
+    const keep={}; let i=0, j=0; while(i<n&&j<m){ if(x[i]===y[j]){ keep[j]=1; i++; j++; } else if(T[i+1][j]>=T[i][j+1]) i++; else j++; }
+    ro.push("!"+b.line); y.forEach(function(c,k){ if(!keep[k]) ro.push("! "+c.trim()); }); });
+  return {add:add,del:del,ro:ro}; }
+function rvShowDiff(s,a1,a2){ const net=s.net, dv=s.dv;
+  let R1, R2; if(a1==null){ R1={k:"run",shown:"system:running-config"}; R2={k:"start",shown:"nvram:startup-config"}; }
+  else if(a2==null){ R1={k:"run",shown:"system:running-config"}; R2=rvRef(a1); if(!R2) return ["% （シミュレータ）ファイルは system:running-config・nvram:startup-config・flash:名前 のどれかで書きます（running-config だけでは受け付けません）"]; }
+  else { R1=rvRef(a1); R2=rvRef(a2); if(!R1||!R2) return ["% （シミュレータ）ファイルは system:running-config・nvram:startup-config・flash:名前 のどれかで書きます（running-config だけでは受け付けません）"]; }
+  const t1=rvTextOf(net,dv,R1); if(t1==null) return [rvOpenErr(R1,a1)]; const t2=rvTextOf(net,dv,R2); if(t2==null) return [rvOpenErr(R2,a2)];
+  const D=rvDiff(t1,t2), L=["!Contextual Config Diffs:"]; if(!D.add.length&&!D.del.length&&!D.ro.length) L.push("!No changes were found"); else L.push.apply(L,D.add.concat(D.del));
+  if(D.ro.length) L.push("!","!The following order-dependent line(s) were re-ordered"); L.push.apply(L,D.ro); return L; }
+
+/* ---------- flash の控え（Catalyst 9000 以外はここで dir・more・delete） ---------- */
+const RV_T0=Date.UTC(2025,3,2,1,20,0);
+function rvSysFiles(net,dv){ const c=dv.start?runningConfig(net,dv,dv.start,false).join("\n").length:0;
+  if(dv.type==="switch") return [{name:"c2960-lanbasek9-mz.150-2.SE4.bin",sz:11833856,t:RV_T0},{name:"vlan.dat",sz:916+Object.keys(dv.vlans||{}).length*192,t:RV_T0+86400000},{name:"config.text",sz:c||1915,t:RV_T0+90000000},{name:"private-config.text",sz:5,t:RV_T0+90000000},{name:"multiple-fs",sz:2072,t:RV_T0+90000000}];
+  if(dv.type==="l3switch") return [{name:"vlan.dat",sz:916+Object.keys(dv.vlans||{}).length*192,t:RV_T0+86400000}];
+  return []; }
+function rvTotal(dv){ return dv.type==="switch"?64016384:dv.type==="l3switch"?122185728:2142715904; }
+function rvDirTime(dv,t){ const tz=dv.cfg.tz, off=tz?(tz.h*60+(tz.h<0?-tz.m:tz.m))*60000:0, d=new Date(t+off), o=Math.abs(off/60000);
+  return MON[d.getUTCMonth()]+" "+padL(d.getUTCDate(),2)+" "+d.getUTCFullYear()+" "+p2(d.getUTCHours())+":"+p2(d.getUTCMinutes())+":"+p2(d.getUTCSeconds())+" "+(off<0?"-":"+")+p2(Math.floor(o/60))+":"+p2(o%60); }
+function rvDir(s,pat){ const dv=s.dv, F=rvFlash(dv), rows=rvSysFiles(s.net,dv).concat(Object.keys(F).map(function(k){ return {name:k,sz:String(F[k].text||"").length,t:F[k].t||Date.now()}; }));
+  let sel=rows; if(pat){ if(pat.indexOf("*")>=0){ const re=new RegExp("^"+pat.replace(/[.+^${}()|[\]\\]/g,"\\$&").replace(/\*/g,".*")+"$"); sel=rows.filter(function(r){ return re.test(r.name); }); } else { sel=rows.filter(function(r){ return r.name===pat; }); if(!sel.length) return ["%Error opening flash:/"+pat+" (No such file or directory)"]; } }
+  const used=rows.reduce(function(a,r){ return a+r.sz; },0), L=["Directory of flash:/",""];
+  sel.forEach(function(r,i){ L.push(padL(String(2+((h32(r.name)%900)+i)),6)+"  -rwx"+padL(r.sz,12)+"  "+rvDirTime(dv,r.t)+"  "+r.name); });
+  if(!sel.length) L.push("No files in directory");
+  L.push("",rvTotal(dv)+" bytes total ("+(rvTotal(dv)-used-(dv.type==="router"?0:20961280))+" bytes free)"); return L; }
+function rvCopyOut(s,which,dst){ const dv=s.dv, R=rvRef(dst), def=R&&R.name||(which==="start"?"startup-config":"running-config");
+  if(which==="start"&&!dv.start) return ["%% Non-volatile configuration memory has not been set up"];
+  s.ask("Destination filename ["+def+"]? ",function(x){ const name=(x.trim()||def).replace(/^\/+/,""); const text=rvCfgLines(s.net,dv,which==="start"?dv.start:dv.cfg).join("\n")+"\n";
+    const go=function(){ rvFlash(dv)[name]={text:text,t:Date.now()}; if(which==="run") s.print("Building configuration..."); const secs=0.04+(text.length%97)/1000;
+      s.print([text.length+" bytes copied in "+secs.toFixed(3)+" secs ("+Math.round(text.length/secs)+" bytes/sec)"]); };
+    if(rvFlash(dv)[name]){ s.print("%Warning:There is a file already existing with this name"); s.ask("Do you want to over write? [confirm]",function(y){ if(/^n/i.test(y.trim())) return; go(); }); return; }
+    go(); });
+  return null; }
+function rvCopyIn(s,src,into){ const dv=s.dv, R=rvRef(src), f=R&&R.k==="file"?rvFlash(dv)[R.name]:null; if(!f) return [rvOpenErr(R,src)];
+  s.ask("Destination filename ["+(into==="start"?"startup-config":"running-config")+"]? ",function(){ const text=String(f.text);
+    if(into==="start"){ const keep=dv.cfg; dv.cfg=newCfgDev(dv,DT[dv.type].host); rvKeep(keep,dv.cfg); applyCfgText(s.net,s.id,text); rvUnshut(dv,text); dv.start=clone(dv.cfg); dv.cfg=keep; s.print(["[OK]",text.length+" bytes copied in 0.0"+(40+text.length%50)+" secs"]); return; }
+    applyCfgText(s.net,s.id,text); changed(s); s.net.recompute(); if(s.net.onChange) s.net.onChange(s.id);
+    s.print(text.length+" bytes copied in 0.0"+(40+text.length%50)+" secs ("+Math.round(text.length/0.06)+" bytes/sec)"); });
+  return null; }
+
+/* ---------- 暗号化された行を読み戻す（控えのファイルや configure replace で入れるとき） ----------
+   username … secret 5 <ハッシュ>・password 7 <文字>・password 0 <文字>、enable secret 5・enable password 7、line の password 7。
+   type 7 は元に戻せる。type 5 は元に戻せないので、このシミュレーターが作ったハッシュを覚えておき、同じハッシュなら同じパスワードとみなす */
+const RV_T5={};
+(function(){ const t0=type5; type5=function(pw){ const h=t0(pw); RV_T5[h]=pw; return h; }; })();
+function rvDec7(x){ const m=/^(\d\d)([0-9A-Fa-f]*)$/.exec(String(x||"")); if(!m||m[2].length%2) return null; const seed=+m[1]; let out="";
+  for(let i=0;i<m[2].length/2;i++) out+=String.fromCharCode(parseInt(m[2].substr(i*2,2),16)^XLAT.charCodeAt((seed+i)%XLAT.length)); return out; }
+function rvUn5(net,h){ if(RV_T5[h]!=null) return RV_T5[h];
+  (net&&net.data&&net.data.devs||[]).forEach(function(dv){ [dv.cfg,dv.start].forEach(function(c){ if(!c) return; if(c.secret) type5(c.secret); Object.keys(c.users||{}).forEach(function(u){ if(c.users[u]&&c.users[u].pw) type5(c.users[u].pw); }); }); });
+  return RV_T5[h]!=null?RV_T5[h]:"\u0000"+h; }
+def("G","username <word~User_name> secret 5 <word~The_ENCRYPTED_user_secret>",function(s,a,neg){ userCmd(s,[a[0],rvUn5(s.net,a[1])],neg,1,"secret"); },{neg:true});
+def("G","username <word> privilege <n:0-15> secret 5 <word>",function(s,a,neg){ userCmd(s,[a[0],a[1],rvUn5(s.net,a[2])],neg,a[1],"secret"); },{neg:true});
+def("G","username <word> password 0 <word~The_UNENCRYPTED_(cleartext)_user_password>",function(s,a,neg){ userCmd(s,[a[0],a[1]],neg,1,"password"); },{neg:true});
+def("G","username <word> password 7 <word~The_HIDDEN_user_password>",function(s,a,neg){ const p=rvDec7(a[1]); if(p==null) return ["% Invalid encrypted password: "+a[1]]; userCmd(s,[a[0],p],neg,1,"password"); },{neg:true});
+def("G","username <word> privilege <n:0-15> password 0 <word>",function(s,a,neg){ userCmd(s,[a[0],a[1],a[2]],neg,a[1],"password"); },{neg:true});
+def("G","username <word> privilege <n:0-15> password 7 <word>",function(s,a,neg){ const p=rvDec7(a[2]); if(p==null) return ["% Invalid encrypted password: "+a[2]]; userCmd(s,[a[0],a[1],p],neg,a[1],"password"); },{neg:true});
+def("G","enable secret 5 <word~The_ENCRYPTED_'enable'_secret_string>",function(s,a){ s.c.secret=rvUn5(s.net,a[0]); changed(s); });
+def("G","enable secret 0 <word~The_UNENCRYPTED_(cleartext)_'enable'_secret>",function(s,a){ s.c.secret=a[0]; changed(s); });
+def("G","enable password 7 <word~The_HIDDEN_'enable'_password_string>",function(s,a){ const p=rvDec7(a[0]); if(p==null) return ["% Invalid encrypted password: "+a[0]]; s.c.enpw=p; changed(s); });
+def("G","enable password 0 <word~The_UNENCRYPTED_(cleartext)_'enable'_password>",function(s,a){ s.c.enpw=a[0]; changed(s); });
+def("L","password 7 <word~The_HIDDEN_line_password_string>",function(s,a){ const p=rvDec7(a[0]); if(p==null) return ["% Invalid encrypted password: "+a[0]]; LN(s).pw=p; s.cfgChanged(); });
+def("L","password 0 <word~The_UNENCRYPTED_(cleartext)_line_password>",function(s,a){ LN(s).pw=a[0]; s.cfgChanged(); });
+/* 文字の設定を空の設定に入れたとき：running-config に shutdown がないインターフェースは、上がっている（no shutdown） */
+function rvUnshut(dv,text){ rvBlocks(text).B.forEach(function(b){ const m=/^interface (\S+)$/.exec(b.line); if(!m) return; const f=dv.cfg.ifs[m[1]]; if(f&&b.ch.indexOf(" shutdown")<0) f.shut=false; }); }
+
+/* ---------- configure replace ---------- */
+/* 設定の文字に出ないもの（RSA の鍵・ライセンス）は置きかえても残す */
+function rvKeep(oldC,newC){ ["rsa","lic","rsaAt"].forEach(function(k){ if(oldC&&oldC[k]!=null&&newC[k]==null) newC[k]=clone(oldC[k]); }); }
+function rvReplace(s,ref,o){ const net=s.net, dv=s.dv, R=rvRef(ref); if(!R||R.k==="run") return ["% （シミュレータ）置きかえに使うファイルは nvram:startup-config か flash:名前 です"];
+  const text=rvTextOf(net,dv,R); if(text==null) return [rvOpenErr(R,ref)];
+  const go=function(){ const cur=rvCfgLines(net,dv,dv.cfg).join("\n"), D=rvDiff(cur,text), keep=dv.cfg;
+    if(R.k==="start") dv.cfg=clone(dv.start); else { dv.cfg=newCfgDev(dv,DT[dv.type].host); rvKeep(keep,dv.cfg); applyCfgText(net,s.id,text); rvUnshut(dv,text); }
+    rvKeep(keep,dv.cfg); changed(s); net.recompute(); if(net.onChange) net.onChange(s.id);
+    const L=[]; if(o.list){ L.push("!List of commands:");
+      /* 消す行の打ち消し：「no X」は「X」、バナーは no banner motd、まるごと消せるブロック（ACL など）は親だけ。2 回同じ行は出さない */
+      const neg=function(t){ t=t.trim(); return /^no\s+/.test(t)?t.replace(/^no\s+/,""):/^banner (\S+)/.test(t)?"no banner "+/^banner (\S+)/.exec(t)[1]:"no "+t; }, seen={}, put=function(x){ if(seen[x]) return; seen[x]=1; L.push(x); };
+      let skip=false; D.del.forEach(function(l){ if(/^-/.test(l)){ skip=!/^-(interface|line|router|controller) /.test(l); put(neg(l.slice(1))); }
+        else if(/^ -/.test(l)){ if(!skip) L.push(" "+neg(l.slice(2))); } else { skip=false; L.push(l); } });
+      D.add.forEach(function(l){ if(/^\+/.test(l)) put(l.slice(1)); else if(/^ \+/.test(l)) L.push(" "+l.slice(2)); else L.push(l); }); L.push("end"); }
+    L.push("","Total number of passes: 1","Rollback Done",""); s.print(L); net.log(s.id,"%SYS-5-CONFIG_I: Configured from "+R.shown+" by console",100); };
+  if(o.force){ go(); return null; }
+  s.print(["This will apply all necessary additions and deletions","to replace the current running configuration with the","contents of the specified configuration file, which is","assumed to be a complete configuration, not a partial"]);
+  s.ask("configuration. Enter Y if you are sure you want to proceed. ? [no]: ",function(x){ if(!/^y/i.test(x.trim())) return; go(); });
+  return null; }
+
+/* ---------- reload in・reload cancel・show reload ---------- */
+function rvBy(s){ return s.vty?(s.aaaUser?s.aaaUser+" on ":"")+"vty0 ("+(s.srcAddr||"")+")":"console"; }
+function rvHM(ms){ let m=Math.max(0,Math.round(ms/60000)); const h=Math.floor(m/60); m%=60;
+  return (h?h+" hour"+(h>1?"s":"")+(m?" and ":""):"")+(m||!h?m+" minute"+(m!==1?"s":""):""); }
+function rvLeft(ms){ let sec=Math.max(0,Math.floor(ms/1000)); const h=Math.floor(sec/3600), m=Math.floor(sec/60)%60; sec%=60;
+  const P=[]; if(h) P.push(h+" hour"+(h>1?"s":"")); if(m) P.push(m+" minute"+(m>1?"s":"")); if(sec||!P.length) P.push(sec+" second"+(sec!==1?"s":"")); return P.join(" and ").replace(/ and (?=.* and )/,", "); }
+function rvClock(dv,t){ const tz=dv.cfg.tz, off=tz?(tz.h*60+(tz.h<0?-tz.m:tz.m))*60000:0, d=new Date(t+off);
+  return p2(d.getUTCHours())+":"+p2(d.getUTCMinutes())+":"+p2(d.getUTCSeconds())+" "+(tz?tz.name:"UTC")+" "+DOW[d.getUTCDay()]+" "+MON[d.getUTCMonth()]+" "+d.getUTCDate()+" "+d.getUTCFullYear(); }
+function rvReloadIn(s,spec){ const dv=s.dv, m=/^(?:(\d{1,3}):)?(\d{1,2})(?:\s+(.+))?$/.exec(String(spec).trim()); if(!m) return ["% Invalid input detected at '^' marker."];
+  const mins=(m[1]?+m[1]*60:0)+(+m[2]); if(!mins||mins>34560) return ["% Invalid input detected at '^' marker."]; const reason=m[3]?m[3].replace(/^"|"$/g,""):"Reload Command";
+  const sched=function(){ const at=Date.now()+mins*60000; s.print(["Reload scheduled in "+rvHM(mins*60000)+" by "+rvBy(s),"Reload reason: "+reason]);
+    s.ask("Proceed with reload? [confirm]",function(x){ if(/^n/i.test(x.trim())) return; dv.rlS={at:at,by:rvBy(s),reason:reason,set:Date.now(),w:{}};
+      s.net.log(s.id,"%SYS-5-SCHEDULED_RELOAD: Reload requested for "+rvClock(dv,at)+" at "+rvClock(dv,Date.now())+" by "+rvBy(s)+".",50); }); };
+  const same=dv.start&&cfgSig(dv.cfg)===cfgSig(dv.start);
+  if(!same){ s.ask("System configuration has been modified. Save? [yes/no]: ",function(x){ const v=x.trim().toLowerCase();
+    if(isPre(v,"yes")){ saveCfg(s); s.print(["Building configuration...","[OK]"]); sched(); } else if(isPre(v,"no")) sched(); else s.print("% Please answer 'yes' or 'no'."); }); return null; }
+  sched(); return null; }
+function rvCancel(s){ const dv=s.dv; if(!dv.rlS) return ["% （シミュレータ）予約されている reload はありません（show reload で確かめられます）"]; delete dv.rlS;
+  s.print(["","***","*** --- SHUTDOWN ABORTED ---","***",""]); s.net.log(s.id,"%SYS-5-SCHEDULED_RELOAD_CANCELLED: Scheduled reload cancelled at "+rvClock(dv,Date.now()),30); return null; }
+function rvShow(s){ const dv=s.dv; if(!dv.rlS) return ["No reload is scheduled."]; return ["Reload scheduled in "+rvLeft(dv.rlS.at-Date.now())+" by "+dv.rlS.by,"Reload reason: "+dv.rlS.reason]; }
+/* 時間が来たら：5 分前・1 分前に知らせ、0 で保存した設定から起動しなおす */
+function rvTickDev(net,dv,s){ const R=dv.rlS; if(!R||dv.off) return false; const left=R.at-Date.now(), sh=function(L){ if(s) s.print(L); };
+  [[3600000,"1:00:00"],[1800000,"0:30:00"],[300000,"0:05:00"],[60000,"0:01:00"]].forEach(function(w){ if(left<=w[0]&&left>w[0]-60000&&!R.w[w[1]]&&R.at-R.set>w[0]){ R.w[w[1]]=1; sh(["","","***","*** --- SHUTDOWN in "+w[1]+" ---","***",""]); } });
+  if(left>0) return false;
+  delete dv.rlS; sh(["","","***","*** --- SHUTDOWN NOW ---","***",""]);
+  if(s){ doReload(s); } else { net.reloadDev(dv.id); if(net.onChange) net.onChange(dv.id); }
+  return true; }
+function rvTick(net,getSess){ (net.data.devs||[]).forEach(function(dv){ if(dv.rlS) try{ rvTickDev(net,dv,getSess?getSess(dv.id):null); }catch(e){ if(typeof console!=="undefined") console.error(e); } }); }
+/* 起動しなおしたら予約は消える */
+(function(){ const r0=Net.prototype.reloadDev; Net.prototype.reloadDev=function(d){ const dv=this.dev(d); if(dv){ delete dv.rlS; delete dv.rvPwr; } return r0.apply(this,arguments); }; })();
+(function(){ const r0=doReload; doReload=function(s){ if(s&&s.dv){ delete s.dv.rlS; delete s.dv.rvPwr; } return r0.apply(this,arguments); }; })();
+
+(function(){ const D=function(m,p,fn,o){ def(m,p,function(s,a){ if(!rvDev(s.dv)) return ["% Invalid input detected at '^' marker."]; try{ rvTickDev(s.net,s.dv,s); }catch(e){} return fn(s,a); },Object.assign({types:["router","switch","l3switch"]},o||{})); };
+  D("P","reload in <line~[hh:]mm__Delay_before_reload>",function(s,a){ return rvReloadIn(s,a[0]); });
+  D("P","reload cancel",function(s){ return rvCancel(s); });
+  D("U P","show reload",function(s){ return rvShow(s); },{user:true});
+  D("P","configure replace <word~Configuration_file_URL>",function(s,a){ return rvReplace(s,a[0],{}); });
+  D("P","configure replace <word> list",function(s,a){ return rvReplace(s,a[0],{list:true}); });
+  D("P","configure replace <word> force",function(s,a){ return rvReplace(s,a[0],{force:true}); });
+  D("P","configure replace <word> list force",function(s,a){ return rvReplace(s,a[0],{list:true,force:true}); });
+  D("P","configure replace <word> force list",function(s,a){ return rvReplace(s,a[0],{list:true,force:true}); });
+  Object.assign(KWP,{"reload in":"Reload after a time interval","reload cancel":"Cancel pending reload","show reload":"Scheduled reload information","configure replace":"Replace the running-config with a new config file",
+    "configure replace * list":"List the commands applied","configure replace * force":"Do not prompt for confirmation","configure replace * list force":"Do not prompt for confirmation","configure replace * force list":"List the commands applied",
+    "show archive config":"Configuration","show archive config differences":"Show differences between configurations"}); })();
+
+/* ---------- exec の前で受ける：差分・控えのコピー・flash の操作 ---------- */
+(function(){ const ex=Session.prototype.exec; Session.prototype.exec=function(raw,forceMode){ const s=this;
+  if(typeof raw==="string"&&!forceMode&&(s.mode==="P"||s.mode==="U")&&rvDev(s.dv)){
+    try{ if(s.dv.rlS&&rvTickDev(s.net,s.dv,s)) return; }catch(e){}
+    let line=raw, filt=null; const pm=/\s\|\s*(\S+)\s*(.*)$/.exec(raw); if(pm){ line=raw.slice(0,pm.index); filt={k:pm[1].toLowerCase(),re:pm[2]}; }
+    const t=line.trim(), out=function(L){ if(L) s.print(filt?applyFilter(L,filt):L); }; let m;
+    if((m=/^sh(?:o(?:w)?)?\s+arch\S*\s+conf\S*\s+diff\S*(?:\s+(\S+))?(?:\s+(\S+))?$/i.exec(t))){ if(s.mode!=="P"){ s.print(["% Invalid input detected at '^' marker.",""]); return; } out(rvShowDiff(s,m[1],m[2])); return; }
+    if(s.mode==="P"&&(m=/^copy\s+(system:\/?running-config|running-config|nvram:\/?startup-config|startup-config)\s+((?:flash|bootflash)(?:-\d+)?:\S*)$/i.exec(t))){ out(rvCopyOut(s,/start/i.test(m[1])?"start":"run",m[2])); return; }
+    if(s.mode==="P"&&(m=/^copy\s+((?:flash|bootflash)(?:-\d+)?:\S+)\s+(system:\/?running-config|running-config|nvram:\/?startup-config|startup-config)$/i.exec(t))){
+      const R=rvRef(m[1]); if(R&&rvFlash(s.dv)[R.name]!=null){ out(rvCopyIn(s,m[1],/start/i.test(m[2])?"start":"run")); return; } }
+    if(!rvC9k(s.dv)){
+      if((m=/^dir(?:\s+(?:\/\S+\s+)*((?:flash|bootflash):\S*))?$/i.exec(t))||(m=/^sh(?:o(?:w)?)?\s+((?:flash|bootflash):\S*)$/i.exec(t))){ const P=rvRef(m[1]||"flash:"); out(rvDir(s,P?P.name:"")); return; }
+      if((m=/^more\s+(?:\/\S+\s+)*((?:flash|bootflash):\S+)$/i.exec(t))){ const R=rvRef(m[1]), f=R&&rvFlash(s.dv)[R.name]; out(f?String(f.text).replace(/\n$/,"").split("\n"):["%Error opening "+(R?R.shown:m[1])+" (No such file or directory)"]); return; }
+      if(s.mode==="P"&&(m=/^del(?:e(?:t(?:e)?)?)?\s+(?:\/\S+\s+)*((?:flash|bootflash):\S+)$/i.exec(t))){ const R=rvRef(m[1]), F=rvFlash(s.dv);
+        s.ask("Delete filename ["+R.name+"]? ",function(x){ const nm=(x.trim()||R.name).replace(/^\/+/,""); if(!F[nm]){ s.print("%Error deleting flash:/"+nm+" (No such file or directory)"); return; }
+          s.ask("Delete flash:/"+nm+"? [confirm]",function(y){ if(/^n/i.test(y.trim())) return; delete F[nm]; }); }); return; }
+    }
+  }
+  return ex.apply(this,arguments); }; })();
+/* 停電のあとの起動（お題 227-4）：dv.rvPwr のとき show version は「power-on」 */
+(function(){ const v0=shVer; shVer=function(s){ const L=v0.apply(this,arguments); if(!s.dv||!s.dv.rvPwr||!Array.isArray(L)) return L;
+  return L.map(function(l){ return l==="System returned to ROM by reload"?"System returned to ROM by power-on":l; }); }; })();
+
+/* =====================================================================
    CCNP Lab — guided labs (topology, preconfig, tasks with live checks)
    ===================================================================== */
 /* drop the "not supported yet" placeholders that a real command now covers */
@@ -58705,6 +58900,100 @@ TS_TPL.push.apply(TS_TPL,XE_TPL.filter(function(T){ return /^ts/.test(T.id); }))
   return h; }; })();
 /* 自動ロールバックのタイマー：1 秒ごとに見る */
 setInterval(function(){ try{ if(App.net&&App.net.data) xeTick(App.net,function(id){ return App.S&&App.S[id]||null; }); }catch(e){} },1000);
+
+/* =====================================================================
+   Sandbox V19 — お題 226・227「設定のレビュー（まちがい探し）」
+   226 業者が作った新宿支店の設定をレビューして直す（SJ-RTR・SJ-SW1・SJ-SW2）。作業前の控え（copy running-config flash:）・
+       保険（reload in）・差分（show archive config differences）・戻し方（configure replace）を使って安全に直す
+   227 レビューしないで入れた変更のトラブル（障害対応 227-1〜227-5）
+   みなと商事 新宿支店：10.226.0.0/16（VLAN 10 ユーザー・99 管理・40 会議室）、本社の管理 LAN 10.226.100.0/24
+   ===================================================================== */
+const RV_EN="Minato#En4ble", RV_ADM="Minato#Adm1n";
+const RV_HQ="hostname HQ-RTR\nclock timezone JST 9 0\nservice timestamps log datetime msec localtime show-timezone\nenable secret "+RV_EN+"\nno ip domain lookup\n"+
+  "interface GigabitEthernet0/0\n description SJ-RTR\n ip address 10.226.255.1 255.255.255.252\n no shutdown\ninterface GigabitEthernet0/1\n description HQ-SW\n ip address 10.226.100.1 255.255.255.0\n no shutdown\n"+
+  "ip route 10.226.0.0 255.255.128.0 10.226.255.2\n";
+/* 業者の設定（レビュー前）。まちがい：平文のパスワード・telnet・vty の制限なし・exec-timeout 0・SNMP public RW・ip http server・ACL の順番・
+   スイッチの共通パスワード・使っていないポート・DTP・ポートの説明・SJ-SW2 が STP のルート・BPDU ガードなし・ログと時刻・バナー */
+function rvVendRtr(o){ o=o||{}; return "hostname SJ-RTR\nenable password Sj#2026\nusername admin password Admin#26\nip domain name minato.local\ncrypto key generate rsa modulus 2048\nip ssh version 2\n"+
+  "interface GigabitEthernet0/0\n description HQ-RTR\n ip address 10.226.255.2 255.255.255.252\n no shutdown\ninterface GigabitEthernet0/1\n description SJ-SW1\n no shutdown\n"+
+  "interface GigabitEthernet0/1.10\n description USER\n encapsulation dot1Q 10\n ip address 10.226.10.1 255.255.255.0\n ip access-group USER-IN in\n"+
+  "interface GigabitEthernet0/1.99\n description MGMT\n encapsulation dot1Q 99\n ip address 10.226.99.1 255.255.255.0\n"+
+  "ip route 0.0.0.0 0.0.0.0 10.226.255.1\nip http server\n"+
+  "ip access-list extended USER-IN\n remark USER VLAN must not reach MGMT VLAN\n permit ip any any\n deny ip 10.226.10.0 0.0.0.255 10.226.99.0 0.0.0.255\n"+
+  "snmp-server community public RW\nline vty 0 4\n exec-timeout 0 0\n login local\n transport input telnet ssh\n"; }
+function rvVendSw(n){ const one=n===1, h="SJ-SW"+n;
+  return "hostname "+h+"\nenable password Sj#2026\nvlan 10\n name USER\nvlan 99\n name MGMT\n"+(one?"":"spanning-tree vlan 1,10,99 priority 4096\n")+
+  (one?"interface FastEthernet0/1\n description PC1\n switchport mode access\n switchport access vlan 10\n spanning-tree portfast\ninterface FastEthernet0/2\n description PC2\n switchport mode access\n switchport access vlan 10\n spanning-tree portfast\n"+
+       "interface GigabitEthernet0/1\n description SJ-RTR\n switchport mode trunk\ninterface GigabitEthernet0/2\n description SJ-RTR\n switchport mode dynamic desirable\n"
+      :"interface FastEthernet0/1\n description PC3\n switchport mode access\n switchport access vlan 10\n spanning-tree portfast\ninterface GigabitEthernet0/1\n description SJ-SW1\n")+
+  "interface Vlan99\n ip address 10.226.99."+(10+n)+" 255.255.255.0\n no shutdown\nip default-gateway 10.226.99.1\nsnmp-server community public RO\nline vty 0 4\n password cisco\n login\n"; }
+/* 直したあと（解答例）。ACL の remark も番号を 1 つ使う（10 remark・20 deny・30 permit）。社内の決まり（enable secret・netadmin・SSH だけ・本社の管理 LAN だけ・10 分で切る・SNMP は MON だけ・ログと NTP は MON・バナー） */
+const RV_COMMON="clock timezone JST 9 0\nservice timestamps log datetime msec localtime show-timezone\nservice password-encryption\nno enable password\nenable secret "+RV_EN+"\n"+
+  "no username admin\nusername netadmin privilege 15 secret "+RV_ADM+"\nno ip domain lookup\n";
+const RV_TAIL="ip access-list standard VTY-MGMT\n permit 10.226.100.0 0.0.0.255\nip access-list standard SNMP-RO\n permit host 10.226.100.10\nno snmp-server community public\nsnmp-server community MINATO-RO RO SNMP-RO\n"+
+  "logging host 10.226.100.10\nlogging trap informational\nntp server 10.226.100.10\nbanner motd ^Authorized access only. All activity is logged.^\n"+
+  "line vty 0 4\n no password\n access-class VTY-MGMT in\n exec-timeout 10 0\n login local\n transport input ssh\n";
+function rvFixRtr(){ return RV_COMMON+"no ip http server\nno ip http secure-server\nno ip access-list extended USER-IN\nip access-list extended USER-IN\n remark USER VLAN must not reach MGMT VLAN\n deny ip 10.226.10.0 0.0.0.255 10.226.99.0 0.0.0.255\n permit ip any any\n"+RV_TAIL; }
+function rvFixSw(n){ const one=n===1;
+  return RV_COMMON+"ip domain name minato.local\ncrypto key generate rsa modulus 2048\nip ssh version 2\nvlan 999\n name UNUSED\n"+(one?"spanning-tree vlan 1,10,99 priority 4096\n":"no spanning-tree vlan 1,10,99 priority 4096\n")+
+  (one?"interface range FastEthernet0/1 - 2\n spanning-tree bpduguard enable\ninterface range FastEthernet0/3 - 8\n description UNUSED\n switchport mode access\n switchport access vlan 999\n shutdown\n"+
+       "interface GigabitEthernet0/1\n switchport trunk allowed vlan 10,99\n switchport nonegotiate\ninterface GigabitEthernet0/2\n description SJ-SW2\n switchport mode trunk\n switchport trunk allowed vlan 10,99\n switchport nonegotiate\n"
+      :"interface FastEthernet0/1\n spanning-tree bpduguard enable\ninterface range FastEthernet0/2 - 8 , GigabitEthernet0/2\n description UNUSED\n switchport mode access\n switchport access vlan 999\n shutdown\n"+
+       "interface GigabitEthernet0/1\n switchport mode trunk\n switchport trunk allowed vlan 10,99\n switchport nonegotiate\n")+RV_TAIL; }
+/* 変更課題：会議室（VLAN 40、SJ-SW1 の Fa0/5 に PC4） */
+function rvVlan40(){ return {rtr:"interface GigabitEthernet0/1.40\n description MEETING\n encapsulation dot1Q 40\n ip address 10.226.40.1 255.255.255.0\n ip access-group USER-IN in\nip access-list extended USER-IN\n 25 deny ip 10.226.40.0 0.0.0.255 10.226.99.0 0.0.0.255\n",
+  sw1:"vlan 40\n name MEETING\ninterface FastEthernet0/5\n description PC4\n switchport access vlan 40\n spanning-tree portfast\n spanning-tree bpduguard enable\n no shutdown\ninterface GigabitEthernet0/1\n switchport trunk allowed vlan add 40\n"}; }
+/* 土台。stage：vendor（レビュー前）／fixed（直したあと）。o.v40：会議室の VLAN 40 あり、o.v40rtrUnsaved：ルーターの VLAN 40 だけ保存していなかった（停電のあと） */
+function rvBase226(B,stage,o){ o=o||{}; const N=B.net;
+  B.dev("router","hqr","HQ-RTR",160,40); B.dev("switch","hqs","HQ-SW",160,220); B.dev("pc","adm","ADMIN-PC",20,400); B.linux("mon","MON",300,400,"10.226.100.10","255.255.255.0","10.226.100.1");
+  B.dev("router","sjr","SJ-RTR",560,40); B.dev("switch","sw1","SJ-SW1",560,220); B.dev("switch","sw2","SJ-SW2",860,220);
+  B.dev("pc","pc1","PC1",440,400); B.dev("pc","pc2","PC2",600,400); B.dev("pc","pc3","PC3",860,400);
+  B.link("hqr","GigabitEthernet0/0","sjr","GigabitEthernet0/0"); B.link("hqr","GigabitEthernet0/1","hqs","GigabitEthernet0/1"); B.link("hqs","FastEthernet0/1","adm","Ethernet0"); B.link("hqs","FastEthernet0/2","mon","Ethernet0");
+  B.link("sjr","GigabitEthernet0/1","sw1","GigabitEthernet0/1"); B.link("sw1","GigabitEthernet0/2","sw2","GigabitEthernet0/1");
+  B.link("sw1","FastEthernet0/1","pc1","Ethernet0"); B.link("sw1","FastEthernet0/2","pc2","Ethernet0"); B.link("sw2","FastEthernet0/1","pc3","Ethernet0");
+  B.pc("adm","10.226.100.50","255.255.255.0","10.226.100.1"); [["pc1",11],["pc2",12],["pc3",13]].forEach(function(p){ B.pc(p[0],"10.226.10."+p[1],"255.255.255.0","10.226.10.1"); });
+  B.conf("hqr",RV_HQ); B.conf("hqs","hostname HQ-SW\nno ip domain-lookup\n");
+  /* Builder.conf は毎回 enable から入るので、1 台の設定は 1 回で流す（2 回目は enable のパスワードで止まる） */
+  const F=stage==="fixed", V=rvVlan40();
+  B.conf("sjr",rvVendRtr()+(F?rvFixRtr():"")+(o.v40&&!o.v40rtrUnsaved?V.rtr:"")); B.conf("sw1",rvVendSw(1)+(F?rvFixSw(1):"")+(o.v40?V.sw1:"")); B.conf("sw2",rvVendSw(2)+(F?rvFixSw(2):""));
+  if(o.v40||stage==="vendor"){ B.dev("pc","pc4","PC4",720,400); B.link("sw1","FastEthernet0/5","pc4","Ethernet0"); B.pc("pc4","10.226.40.14","255.255.255.0","10.226.40.1"); }
+  /* MON：syslog（機器ごとのファイル）・SNMP のマネージャー・NTP（ローカルの時計で stratum 8）・監視の Web 画面 */
+  B.lxPkgs("mon",["net-snmp-utils","httpd"]);
+  B.lx("mon",["mkdir -p /var/log/network","cat > /etc/rsyslog.d/network.conf <<'EOF'","module(load=\"imudp\")","input(type=\"imudp\" port=\"514\")",
+    "if $fromhost-ip == '10.226.255.2' or $fromhost-ip == '10.226.99.1' or $fromhost-ip == '10.226.10.1' then /var/log/network/sj-rtr.log","& stop",
+    "if $fromhost-ip == '10.226.99.11' then /var/log/network/sj-sw1.log","& stop","if $fromhost-ip == '10.226.99.12' then /var/log/network/sj-sw2.log","& stop","EOF",
+    "cat > /etc/chrony.conf <<'EOF'","local stratum 8","allow 10.226.0.0/16","driftfile /var/lib/chrony/drift","EOF",
+    "echo 'MON（監視サーバー）' > /var/www/html/index.html","systemctl enable --now httpd","systemctl restart chronyd","systemctl restart rsyslog",
+    "firewall-cmd --add-port=514/udp --permanent","firewall-cmd --add-service=ntp --permanent","firewall-cmd --add-service=http --permanent","firewall-cmd --reload"]);
+  N.recompute(); N.recompute(); }
+
+const RV_TPL=[
+{id:"odai226",name:"お題 226 設定のレビュー（新宿支店の業者の設定）",tag:"お題",
+ desc:"業者が作った新宿支店（SJ-RTR・SJ-SW1・SJ-SW2）の設定を、引きわたしの前にレビューします。社内の決まり（パスワード・SSH・SNMP・ログ・時刻）と、ポート・トランク・STP・ACL の作り方を見て、まちがいと危ないところをレビュー記録シートに書き、重さを付けて直します。直すときは、作業前の控え（copy running-config flash:）・保険（reload in）・差分の確認（show archive config differences）を使います。",saved:true,
+ build:function(B){ rvBase226(B,"vendor"); },
+ notes:odaiNote(-360,40,["お題 226 設定のレビュー","業者が作った新宿支店の設定","","① 3 台の show running-config を読む","   社内の決まり（お題集）と比べる","② 動かして確かめる（PC・MON・ADMIN-PC）","③ レビュー記録シートに書く（重さ）","④ 控え：copy running-config flash:","⑤ 保険：reload in 15 → 直す → reload cancel","⑥ show archive config differences","   → write memory"])}];
+const RV_TS=[
+["1","2 階が全部つながらなくなった（VLAN 40 を延ばしたあと）","2 階にも会議室をつくることになり、会議室用の VLAN 40 を 2 階（SJ-SW2）まで延ばす作業をした。作業のあと、2 階の PC3 が本社にもどこにもつながらず、SJ-SW2 の管理（10.226.99.12）にも入れない。作業記録：SJ-SW1 の Gi0/2 と SJ-SW2 の Gi0/1 で switchport trunk allowed vlan 40 を入れ、SJ-SW2 に vlan 40 を作った。",
+ function(B){ rvBase226(B,"fixed",{v40:true}); },["2 階が全部つながらない","","PC3：ping 10.226.10.1","SJ-SW1：show interfaces trunk","（Vlans allowed on trunk は？）","→ allowed vlan と allowed vlan add のちがい"],
+ [["sw1",["configure terminal","interface GigabitEthernet0/2"," switchport trunk allowed vlan 40","end","write memory"]],["sw2",["configure terminal","vlan 40"," name MEETING","interface GigabitEthernet0/1"," switchport trunk allowed vlan 40","end","write memory"]]]],
+["2","SSH でだれも入れない（vty を絞った直後から）","レビューの指摘で、SJ-RTR に SSH で入れるのを本社の管理 LAN（10.226.100.0/24）だけに絞った。作業者は本社の ADMIN-PC から SSH で作業し、access-class を入れて write memory をしてから抜けた。そのあと、本社からもだれも SSH で入れない（% Connection refused by remote host）。支店には人がいるので、コンソールはつなげる。",
+ function(B){ rvBase226(B,"fixed"); },["SSH で入れない","","ADMIN-PC：ssh -l netadmin 10.226.255.2","SJ-RTR（コンソール）：show access-lists","（wildcard bits は？）","→ サブネットマスクと wildcard"],
+ [["sjr",["configure terminal","no ip access-list standard VTY-MGMT","ip access-list standard VTY-MGMT"," permit 10.226.100.0 255.255.255.0","end","write memory"]]]],
+["3","止めたはずの通信が止まっていない","セキュリティの担当から「新宿支店の利用者 PC からは、本社の監視サーバー（MON）の Web 画面を見られないようにしてほしい」と依頼があり、SJ-RTR の USER-IN に 1 行足した（write memory もした）。ところが、PC1 からはいまも http://10.226.100.10 が開ける。作業記録：ip access-list extended USER-IN に deny tcp 10.226.10.0 0.0.0.255 host 10.226.100.10 eq www を入れた。",
+ function(B){ rvBase226(B,"fixed"); },["止めたはずの Web が開ける","","PC1：curl http://10.226.100.10","SJ-RTR：show access-lists USER-IN","（どの行に matches が付く？）","→ ACL は上から順に見る"],
+ [["sjr",["configure terminal","ip access-list extended USER-IN"," deny tcp 10.226.10.0 0.0.0.255 host 10.226.100.10 eq www","end","write memory"]]]],
+["4","停電のあと、会議室の PC だけつながらない","先週、新宿支店に会議室（VLAN 40、SJ-SW1 の Fa0/5 に PC4）を足した。作業のあとで PC4 から本社につながるのも確かめた。きのうの夜、ビルの停電で支店の機器が全部再起動した。けさ、会議室の PC4 だけがつながらない（ほかの PC は使える）。作業記録の「保存（write memory）」の欄は、SJ-SW1 だけ記入がある。",
+ function(B){ rvBase226(B,"fixed",{v40:true,v40rtrUnsaved:true}); },["会議室の PC4 だけ","","PC4：ping 10.226.40.1","SJ-RTR：show ip interface brief","show running-config | section 0/1.40","→ 作業記録と比べる"],[],
+ function(N){ const t=Date.now()-(7*3600000+12*60000); ["sjr","sw1","sw2"].forEach(function(d,i){ N.r(d).boot=t+i*41000; N.dev(d).rvPwr=1; }); }],
+["5","BPDU ガードを入れたら 2 階がつながらなくなった","レビューの指摘（利用者のポートに BPDU ガードを入れる）を、2 階の SJ-SW2 にも入れることになった。支店で SJ-SW2 のコンソールにつなぎ、「念のため全部のポートに」と interface range でまとめて入れて、write memory もした。そのあと、2 階の PC3 がどこにもつながらず、本社から SJ-SW2 の管理（10.226.99.12）にも入れない。1 階の PC1・PC2 は使える。",
+ function(B){ rvBase226(B,"fixed"); },["2 階がつながらない","","SJ-SW2（コンソール）：show interfaces status","show interfaces status err-disabled","show logging | include BPDU","→ BPDU が来るのはどのポート？"],
+ [["sw2",["configure terminal","interface range FastEthernet0/1 - 8 , GigabitEthernet0/1 - 2"," spanning-tree bpduguard enable","end","write memory"]]]]];
+RV_TS.forEach(function(x){ const no="227-"+x[0];
+  RV_TPL.push({id:"ts227_"+x[0],name:"お題 "+no+" "+x[1]+"（障害あり）",tag:"障害対応",desc:"お題集のお題 "+no+"。"+x[2]+"［お題 226（設定のレビュー）を直したあとの形に、この申告の原因となる障害を入れてあります］",
+    saved:true,tsNo:no,tsTicket:x[2],tsLive:x[5]||[],tsLiveFn:x[6]||null,build:function(B){ x[3](B); B.net.recompute(); },notes:odaiNote(-360,40,["お題 "+no+" "+x[1],"障害対応：お題集の「お題 "+no+"」",""].concat(x[4]))}); });
+TS_TPL.push.apply(TS_TPL,RV_TPL.filter(function(T){ return /^ts/.test(T.id); })); TEMPLATES.push.apply(TEMPLATES,RV_TPL);
+/* 予約した reload：1 秒ごとに見る */
+setInterval(function(){ try{ if(App.net&&App.net.data) rvTick(App.net,function(id){ return App.S&&App.S[id]||null; }); }catch(e){} },1000);
 
 /* ---------------- boot ---------------- */
 function boot(snap){
