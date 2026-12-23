@@ -693,6 +693,7 @@ details.guide .in p{margin:0 0 8px}
       <div class="tile" data-type="x230" draggable="true" title="アライドテレシス CentreCOM x230（AlliedWare Plus の L2 スイッチ。VLAN・LACP。copy running-config startup-config で保存）をキャンバスへ"><svg viewBox="0 0 64 64" id="tileAwp"></svg><b>アライド</b><span>x230</span></div>
       <div class="tile" data-type="srx300" draggable="true" title="Juniper SRX300（Junos。ゾーン・ポリシー・NAT。commit するまで動かない）をキャンバスへ"><svg viewBox="0 0 64 64" id="tileSrx"></svg><b>Juniper</b><span>SRX300</span></div>
       <div class="tile" data-type="ex2300" draggable="true" title="Juniper EX2300（Junos の L2 スイッチ。vlans・interface-range。commit するまで動かない）をキャンバスへ"><svg viewBox="0 0 64 64" id="tileEx"></svg><b>Juniper</b><span>EX2300</span></div>
+      <div class="tile" data-type="n9k" draggable="true" title="Cisco Nexus 9000（NX-OS。vPC・VXLAN EVPN。ポートは工場出荷でレイヤー 3。copy running-config startup-config で保存）をキャンバスへ"><svg viewBox="0 0 64 64" id="tileNx"></svg><b>Nexus</b><span>9000</span></div>
       <div class="tile" data-type="l3switch" draggable="true" title="L3 スイッチ Catalyst 9400（スーパーバイザー 2 枚・SSO）をキャンバスへ"><svg viewBox="0 0 64 64" id="tileL3"></svg><b>L3 スイッチ</b><span>C9400·SSO</span></div>
       <div class="tile" data-type="switch" draggable="true" title="L2 スイッチ 2960 をキャンバスへ"><svg viewBox="0 0 64 64" id="tileL2"></svg><b>L2 スイッチ</b><span>2960</span></div>
       <div class="tile" data-type="stack" draggable="true" title="スイッチスタック（Catalyst 9300 × 2・StackWise）をキャンバスへ"><svg viewBox="0 0 64 64" id="tileStk"></svg><b>スタック</b><span>9300×2</span></div>
@@ -47105,6 +47106,1007 @@ JunShell.prototype.cfg=function(line,pr){ const net=this.net, dv=net.dev(this.id
     if(++tries>=3){ r.print("Received disconnect from "+addr+" port 22:2: Too many authentication failures"); r.closeRemote(); return; } r.print("Permission denied, please try again."); ask(); }}; };
   s.remote=r; ask(); s.emit(); }; })();
 
+/* ===== Cisco Nexus 9000（NX-OS）：設定のモデル・コマンド・running-config =====
+   お題 238・239（vPC と VXLAN EVPN）。N9K-C93180YC-FX（Ethernet1/1〜48 は 25G、1/49〜54 は 100G、mgmt0）。
+   設定は cfg.nx の run（すぐ動く）と saved（copy running-config startup-config）。
+   実機で確かめたもの（Cisco のドキュメント 118978・217989・設定ガイド）：
+     ・ポートは工場出荷でレイヤー 3（N9K の設定ガイド「By default, all ports on the device are Layer 3 ports」）。switchport で L2 にする
+     ・feature で機能を入れないと、その機能のコマンドは使えない
+     ・vlan N → vn-segment、interface nve1（host-reachability protocol bgp・source-interface・member vni・associate-vrf）、evpn → vni N l2 → rd・route-target
+     ・vrf context（vni・rd auto・address-family ipv4 unicast・route-target both auto／auto evpn）、fabric forwarding anycast-gateway-mac、SVI の fabric forwarding mode anycast-gateway
+     ・router bgp（template peer・inherit peer・update-source・address-family l2vpn evpn・send-community extended・route-reflector-client）
+     ・vpc domain（role priority・peer-keepalive destination … source … vrf management・peer-switch・peer-gateway・delay restore）、vpc peer-link、vpc N
+   確かめられなかったもの（（シミュレータ）の注記で知らせる）：機能を入れていないときのエラーの文言、L2／L3 のちがうポートへのコマンドのエラーの文言、既定の shutdown の向き */
+var NX_VER="10.3(4a)", NX_MODEL="N9K-C93180YC-FX";
+var NX_PORTS=(function(){ const a=[]; for(let i=1;i<=54;i++) a.push("Ethernet1/"+i); a.push("mgmt0"); return a; })();
+var NX_SPINE_MODEL="N9K-C9336C-FX2";
+function nxPortsOf(model){ const a=[]; if(model===NX_SPINE_MODEL){ for(let i=1;i<=36;i++) a.push("Ethernet1/"+i); } else { for(let i=1;i<=54;i++) a.push("Ethernet1/"+i); } a.push("mgmt0"); return a; }
+function nxDev(dv){ return !!(dv&&dv.nx); }
+function nxIsIp(s){ const m=/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(String(s||"")); return !!m&&m.slice(1).every(function(x){ return +x<=255; }); }
+function nxClone(o){ return JSON.parse(JSON.stringify(o)); }
+function nxSim(t){ return "% （シミュレータ）"+t; }
+var NX_FEATS=["ospf","bgp","pim","fabric forwarding","interface-vlan","vn-segment-vlan-based","lacp","vpc","nv overlay"];
+function nxFactory(){ return {host:"switch",feat:{},nvEvpn:false,agw:null,infra:null,users:{admin:{pw:"admin",role:"network-admin"}},vlans:{"1":{name:null,vni:null}},
+  vrfs:{},ifs:{},nve:null,evpn:null,ospf:{},bgp:null,vpc:null,routes:[]}; }
+function NXC(c){ if(!c.nx){ c.nx={run:nxFactory(),saved:null}; c.nx.saved=nxClone(c.nx.run); } return c.nx; }
+function nxDirty(c){ const X=NXC(c); return JSON.stringify(X.run)!==JSON.stringify(X.saved); }
+/* パスワードの hash（ラボ用。$5$ の形に似せた決まった文字列） */
+function nxHash(name,pw){ const a="./0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"; let s="", h=h32(name+"|"+pw), k=h32(pw+"#"+name); for(let i=0;i<52;i++){ h=(Math.imul(h,1103515245)+12345+k)>>>0; s+=a[h%64]; if(i===7) s+="$"; } return "$5$"+s; }
+/* ---------- 名前 ---------- */
+/* インタフェースの名前を NX-OS の正式な形に（e1/1・eth1/1・ethernet 1/1 → Ethernet1/1、po11 → port-channel11、lo0 → loopback0、vlan10 → Vlan10） */
+function nxIfName(s){ s=String(s||"").replace(/\s+/g,""); let m;
+  if((m=/^e(?:t(?:h(?:e(?:r(?:n(?:e(?:t)?)?)?)?)?)?)?(\d+\/\d+)$/i.exec(s))) return "Ethernet"+m[1];
+  if((m=/^po(?:r(?:t(?:-(?:c(?:h(?:a(?:n(?:n(?:e(?:l)?)?)?)?)?)?)?)?)?)?(\d+)$/i.exec(s))) return "port-channel"+(+m[1]);
+  if((m=/^lo(?:o(?:p(?:b(?:a(?:c(?:k)?)?)?)?)?)?(\d+)$/i.exec(s))) return "loopback"+(+m[1]);
+  if((m=/^vl(?:a(?:n)?)?(\d+)$/i.exec(s))) return "Vlan"+(+m[1]);
+  if((m=/^nve(\d+)$/i.exec(s))) return "nve"+(+m[1]);
+  if((m=/^mgmt(\d+)$/i.exec(s))) return "mgmt"+(+m[1]);
+  return null; }
+/* interface の引数（範囲・カンマ） → 名前の配列。e1/53-54・ethernet 1/1-2,ethernet 1/5 */
+function nxIfList(spec){ const out=[]; const parts=String(spec).split(","); for(let p of parts){ p=p.trim().replace(/\s+/g,""); let m;
+    if((m=/^(e[a-z]*)(\d+)\/(\d+)-(\d+)$/i.exec(p))){ const a=+m[3], b=+m[4]; if(b<a) return null; for(let i=a;i<=b;i++) out.push("Ethernet"+m[2]+"/"+i); continue; }
+    if((m=/^(\d+)\/(\d+)-(\d+)$/.exec(p))&&out.length){ for(let i=+m[2];i<=+m[3];i++) out.push("Ethernet"+m[1]+"/"+i); continue; }
+    if((m=/^(\d+)\/(\d+)$/.exec(p))&&out.length){ out.push("Ethernet"+m[1]+"/"+m[2]); continue; }
+    const n=nxIfName(p); if(!n) return null; out.push(n); }
+  return out.length?out:null; }
+function nxIfKind(n){ return /^Ethernet/.test(n)?"eth":/^port-channel/.test(n)?"po":/^loopback/.test(n)?"lo":/^Vlan/.test(n)?"svi":/^nve/.test(n)?"nve":/^mgmt/.test(n)?"mgmt":null; }
+function nxShort(n){ return String(n).replace(/^Ethernet/,"Eth").replace(/^port-channel/,"Po").replace(/^loopback/,"Lo").replace(/^Vlan/,"Vlan"); }
+function nxIfOk(n){ const k=nxIfKind(n); if(k==="eth"){ const m=/^Ethernet1\/(\d+)$/.exec(n); return !!m&&+m[1]>=1&&+m[1]<=54; } if(k==="mgmt") return n==="mgmt0"; if(k==="nve") return n==="nve1"; if(k==="po") return +n.slice(12)>=1&&+n.slice(12)<=4096; if(k==="svi") return +n.slice(4)>=1&&+n.slice(4)<=4094; if(k==="lo") return +n.slice(8)<=1023; return false; }
+function nxVlist(s){ const out=[]; for(const p of String(s).split(",")){ const m=/^(\d+)(?:-(\d+))?$/.exec(p.trim()); if(!m) return null; const a=+m[1], b=m[2]!=null?+m[2]:a; if(a<1||b>4094||b<a) return null; for(let i=a;i<=b;i++) out.push(i); } return out; }
+function nxVstr(L){ const a=Array.from(new Set(L)).sort(function(x,y){ return x-y; }), o=[]; for(let i=0;i<a.length;i++){ let j=i; while(j+1<a.length&&a[j+1]===a[j]+1) j++; o.push(j>i?a[i]+"-"+a[j]:String(a[i])); i=j; } return o.join(","); }
+function nxPfx(s){ const m=/^(\d+\.\d+\.\d+\.\d+)\/(\d+)$/.exec(String(s||"")); if(!m||!nxIsIp(m[1])||+m[2]>32) return null; return {ip:m[1],len:+m[2]}; }
+function nxMac(s){ const m=/^([0-9a-f]{4})\.([0-9a-f]{4})\.([0-9a-f]{4})$/i.exec(String(s||"")); return m?m[0].toLowerCase():null; }
+/* ---------- 省略の展開 ---------- */
+var NX_ALIAS={sh:"show",sho:"show",conf:"configure",config:"configure",t:"terminal",term:"terminal",int:"interface",inter:"interface",run:"running-config","running":"running-config",start:"startup-config",
+  br:"brief",bri:"brief",ro:"route",rou:"route",nei:"neighbors",neigh:"neighbors",neighbor:"neighbors",sum:"summary",summ:"summary",cons:"consistency-parameters",glob:"global",
+  "port-ch":"port-channel","port-c":"port-channel",po:"port-channel",nv:"nv",ver:"version",vers:"version",feat:"feature",mac:"mac",add:"add",ena:"enable",ad:"address",addr:"address",
+  "address-tab":"address-table","address-t":"address-table",l2r:"l2route",evp:"evpn",l2v:"l2vpn",peer:"peers",pe:"peers",ip:"ip",vr:"vrf",all:"all",ex:"exit",sw:"switchport",swi:"switchport",switchp:"switchport",
+  desc:"description",descr:"description",shut:"shutdown",sh_:"show",cop:"copy",wr:"write",rel:"reload",pin:"ping",cou:"count",sou:"source",det:"detail",vl:"vlan",vla:"vlan",int_:"interface"};
+var NX_KW=["configure","terminal","show","running-config","startup-config","interface","brief","ip","route","vrf","all","ospf","neighbors","vpc","consistency-parameters","global","port-channel","summary",
+  "nve","peers","vni","bgp","l2vpn","evpn","l2route","mac","mac-ip","address-table","vlan","version","feature","copy","reload","ping","count","source","detail","arp","role","peer-keepalive","spanning-tree"];
+function nxExpandShow(t){ const w=t.split(" "); for(let i=0;i<w.length;i++){ const x=w[i]; if(!x||/[0-9\/.:]/.test(x)&&!/^[a-z-]+$/.test(x)) continue;
+    if(NX_ALIAS[x]){ w[i]=NX_ALIAS[x]; continue; } if(NX_KW.indexOf(x)>=0) continue; const c=NX_KW.filter(function(k){ return k.indexOf(x)===0; }); if(c.length===1) w[i]=c[0]; }
+  return w.join(" "); }
+/* ---------- インタフェースの既定 ---------- */
+function nxIfDef(n){ const k=nxIfKind(n);
+  const B={desc:null,l2:false,swx:false,mode:"access",acc:1,allow:null,nat:1,chg:null,mtu:null,ip:null,sec:[],ospf:null,onet:null,shut:true,vrf:null,vpc:null,agw:false,ipfwd:false,noRedir:false,stp:null,speed:null,medium:null};
+  if(k==="lo"||k==="mgmt"){ B.shut=false; } if(k==="mgmt") B.vrf="management"; if(k==="po") B.shut=false;
+  if(k==="nve"){ B.shut=true; B.hr=false; B.src=null; B.mem={}; B.vrmac=false; }
+  return B; }
+function nxIf(X,n){ if(!X.ifs[n]) X.ifs[n]=nxIfDef(n); return X.ifs[n]; }
+function nxIfGet(X,n){ return X.ifs[n]||nxIfDef(n); }
+function nxMembers(X,po){ const g=+String(po).replace(/^port-channel/,""); return Object.keys(X.ifs).filter(function(n){ const B=X.ifs[n]; return nxIfKind(n)==="eth"&&B.chg&&+B.chg.g===g; }).sort(nxIfCmp); }
+function nxIfCmp(a,b){ const ka=["Vlan","port-channel","nve","Ethernet","mgmt","loopback"], ia=ka.findIndex(function(p){ return a.indexOf(p)===0; }), ib=ka.findIndex(function(p){ return b.indexOf(p)===0; });
+  if(ia!==ib) return ia-ib; const na=(a.match(/\d+/g)||[]).map(Number), nb=(b.match(/\d+/g)||[]).map(Number); for(let i=0;i<Math.max(na.length,nb.length);i++){ const d=(na[i]||0)-(nb[i]||0); if(d) return d; } return 0; }
+var NX_L2KEYS=["l2","mode","acc","allow","nat","stp"];
+function nxSyncPo(X,po){ const P=X.ifs[po]; if(!P) return; nxMembers(X,po).forEach(function(n){ const B=X.ifs[n]; NX_L2KEYS.forEach(function(k){ B[k]=nxClone(P[k]); }); if(P.mtu) B.mtu=P.mtu; }); }
+/* ---------- モードとプロンプト ---------- */
+var NX_PROMPT={exec:"#",config:"(config)#",if:"(config-if)#",ifr:"(config-if-range)#",vlan:"(config-vlan)#",vrf:"(config-vrf)#",vrfaf:"(config-vrf-af-ipv4)#",ospf:"(config-router)#",bgp:"(config-router)#",
+  bgpaf:"(config-router-af)#",bgpnbr:"(config-router-neighbor)#",bgpnbraf:"(config-router-neighbor-af)#",bgptpl:"(config-router-ptmp)#",bgptplaf:"(config-router-ptmp-af)#",bgpvrf:"(config-router-vrf)#",
+  bgpvrfaf:"(config-router-vrf-af)#",evpn:"(config-evpn)#",evi:"(config-evpn-evi)#",vpc:"(config-vpc-domain)#",nve:"(config-if-nve)#",nvevni:"(config-if-nve-vni)#"};
+var NX_PARENT={if:"config",ifr:"config",vlan:"config",vrf:"config",vrfaf:"vrf",ospf:"config",bgp:"config",bgpaf:"bgp",bgpnbr:"bgp",bgpnbraf:"bgpnbr",bgptpl:"bgp",bgptplaf:"bgptpl",bgpvrf:"bgp",bgpvrfaf:"bgpvrf",
+  evpn:"config",evi:"evpn",vpc:"config",nve:"config",nvevni:"nve"};
+/* 機能が入っているか（入っていないときの注記） */
+function nxNeed(X,f){ if(X.feat[f]) return null; return {sim:"この行は feature "+f+" を入れてから使えます（実機では、機能を入れていないと、このコマンド自体が見つからないエラーになります）"}; }
+/* ---------- 設定のコマンド（1 行）。sh={mode,cur,ctx}。戻り値：[] 成功 ／ {bad:単語} 文法のまちがい ／ {inc:true} 足りない ／ {sim:文} 注記 ／ {err:[行]} */
+function nxCfg(X,sh,line){ let t=String(line).trim().replace(/\s+/g," "); if(!t) return [];
+  let neg=false; if(/^no /.test(t)){ neg=true; t=t.slice(3); }
+  const w=t.split(" "); let m;
+  /* どのモードからでも：上のモードのコマンドなら、そこへ戻って入れる（NX-OS も IOS と同じく、サブモードでグローバルのコマンドを入れると上に戻る） */
+  if(t==="end"&&!neg){ sh.mode="exec"; sh.cur=null; sh.ctx={}; return []; }
+  if(t==="exit"&&!neg){ sh.mode=NX_PARENT[sh.mode]||(sh.mode==="config"?"exec":"exec"); if(sh.mode==="config"){ sh.cur=null; } if(sh.mode==="exec") sh.ctx={}; return []; }
+  const md=sh.mode, C=sh.ctx||(sh.ctx={});
+  const tryMode=function(mode){ const fn=NX_MODE_FN[mode]; return fn?fn(X,sh,t,w,neg,C):null; };
+  let r=tryMode(md);
+  /* そのモードにないコマンドは、親のモードで試す（入ったら、そのモードに移る） */
+  let p=NX_PARENT[md]; while(r==null&&p){ const save=sh.mode; sh.mode=p; r=tryMode(p); if(r==null) sh.mode=save; p=NX_PARENT[p]; }
+  if(r==null) return {bad:w[0]};
+  return r; }
+var NX_MODE_FN={};
+/* --- グローバル --- */
+NX_MODE_FN.config=function(X,sh,t,w,neg,C){ let m;
+  if((m=/^hostname (\S+)$/.exec(t))){ X.host=neg?"switch":m[1]; return []; }
+  if(neg&&t==="hostname"){ X.host="switch"; return []; }
+  if((m=/^feature (.+)$/.exec(t))){ let f=m[1]; if(f==="nv overlay"||f==="interface-vlan"||NX_FEATS.indexOf(f)>=0){ if(neg){ delete X.feat[f]; nxFeatOff(X,f); } else X.feat[f]=true; return []; } return {bad:w[1]}; }
+  if(t==="nv overlay evpn"){ X.nvEvpn=!neg; return []; }
+  if((m=/^fabric forwarding anycast-gateway-mac (\S+)$/.exec(t))||(neg&&/^fabric forwarding anycast-gateway-mac/.test(t))){ const n=nxNeed(X,"fabric forwarding"); if(n&&!neg) return n; if(neg){ X.agw=null; return []; } const mac=nxMac(m[1]); if(!mac) return {bad:m[1]}; X.agw=mac; return []; }
+  if((m=/^system nve infra-vlans (\S+)$/.exec(t))){ const n=nxNeed(X,"nv overlay"); if(n) return n; if(neg){ X.infra=null; return []; } if(!nxVlist(m[1])) return {bad:m[1]}; X.infra=nxVstr(nxVlist(m[1])); return []; }
+  if((m=/^username (\S+) password (?:0 )?(\S+)(?: role (\S+))?$/.exec(t))){ X.users[m[1]]={pw:m[2],role:m[3]||"network-operator"}; return []; }
+  if(neg&&(m=/^username (\S+)$/.exec(t))){ delete X.users[m[1]]; return []; }
+  if((m=/^vlan (\S+)$/.exec(t))){ const L=nxVlist(m[1]); if(!L) return {bad:m[1]}; if(neg){ L.forEach(function(v){ if(v!==1) delete X.vlans[v]; }); return []; }
+    L.forEach(function(v){ if(!X.vlans[v]) X.vlans[v]={name:null,vni:null}; }); sh.mode="vlan"; sh.cur=L; return {enter:true,out:[]}; }
+  if((m=/^vrf context (\S+)$/.exec(t))){ if(neg){ if(m[1]==="management") return {err:["ERROR: Deletion of VRF management not allowed"]}; delete X.vrfs[m[1]]; return []; } if(!X.vrfs[m[1]]&&m[1]!=="management") X.vrfs[m[1]]={vni:null,rd:null,af4:null};
+    if(m[1]==="management"&&!X.vrfs.management) X.vrfs.management={vni:null,rd:null,af4:null,mgmt:true}; sh.mode="vrf"; sh.cur=m[1]; return {enter:true,out:[]}; }
+  if((m=/^interface (.+)$/.exec(t))){ const L=nxIfList(m[1]); if(!L) return {bad:w[1]}; for(const n of L){ if(!nxIfOk(n)) return {err:["Invalid interface format at '^' marker."]};
+      const k=nxIfKind(n); if(k==="svi"){ const q=nxNeed(X,"interface-vlan"); if(q) return q; } if(k==="nve"){ const q=nxNeed(X,"nv overlay"); if(q) return q; } }
+    if(neg){ for(const n of L){ const k=nxIfKind(n); if(k==="eth"||k==="mgmt") X.ifs[n]=nxIfDef(n); else { if(k==="po") nxMembers(X,n).forEach(function(mm){ X.ifs[mm].chg=null; }); delete X.ifs[n]; } } return []; }
+    L.forEach(function(n){ const B=nxIf(X,n); if(nxIfKind(n)==="nve"&&!B.mem){ B.mem={}; } }); sh.cur=L; sh.mode=L.length>1?"ifr":(nxIfKind(L[0])==="nve"?"nve":"if"); return {enter:true,out:[]}; }
+  if((m=/^router ospf (\S+)$/.exec(t))){ const q=nxNeed(X,"ospf"); if(q) return q; if(neg){ delete X.ospf[m[1]]; return []; } if(!X.ospf[m[1]]) X.ospf[m[1]]={rid:null}; sh.mode="ospf"; sh.cur=m[1]; return {enter:true,out:[]}; }
+  if((m=/^router bgp (\d+)$/.exec(t))){ const q=nxNeed(X,"bgp"); if(q) return q; if(neg){ X.bgp=null; return []; } if(X.bgp&&String(X.bgp.asn)!==m[1]) return {err:["% BGP is already running; AS is "+X.bgp.asn]};
+    if(!X.bgp) X.bgp={asn:+m[1],rid:null,l2:null,nbr:{},tpl:{},vrf:{}}; sh.mode="bgp"; return {enter:true,out:[]}; }
+  if(t==="evpn"){ const q=nxNeed(X,"nv overlay"); if(q) return q; if(!X.nvEvpn) return {sim:"evpn は nv overlay evpn を入れてから使えます"}; if(neg){ X.evpn=null; return []; } if(!X.evpn) X.evpn={vni:{}}; sh.mode="evpn"; return {enter:true,out:[]}; }
+  if((m=/^vpc domain (\d+)$/.exec(t))){ const q=nxNeed(X,"vpc"); if(q) return q; if(neg){ X.vpc=null; return []; } if(X.vpc&&X.vpc.dom!==+m[1]) return {err:["ERROR: Cannot change the domain id. Please remove the existing domain first"]};
+    if(!X.vpc) X.vpc={dom:+m[1],prio:null,ka:null,psw:false,pgw:false,delay:null,arp:false,ar:false}; sh.mode="vpc"; return {enter:true,out:[]}; }
+  if((m=/^ip route (\S+) (\S+)(?: vrf (\S+))?$/.exec(t))){ const p=nxPfx(m[1]); if(!p) return {bad:m[1]}; if(!nxIsIp(m[2])) return {bad:m[2]}; const vrf=m[3]||sh.vrfCtx||null;
+    X.routes=X.routes.filter(function(r){ return !(r.pfx===m[1]&&r.nh===m[2]&&(r.vrf||null)===vrf); }); if(!neg) X.routes.push({pfx:m[1],nh:m[2],vrf:vrf}); return []; }
+  if(/^(spanning-tree|ip domain-lookup|no ip domain-lookup|cli alias|logging|ntp|clock|line|boot|copp|snmp-server|ip domain-name|ssh|banner)\b/.test(t)) return {sim:"このコマンドはシミュレータでは使えません（お題には要りません）"};
+  return null; };
+function nxFeatOff(X,f){ /* 機能を外すと、その機能の設定は消える（実機も同じく消える） */
+  if(f==="bgp") X.bgp=null; if(f==="ospf"){ X.ospf={}; Object.keys(X.ifs).forEach(function(n){ X.ifs[n].ospf=null; X.ifs[n].onet=null; }); }
+  if(f==="vpc"){ X.vpc=null; Object.keys(X.ifs).forEach(function(n){ X.ifs[n].vpc=null; }); }
+  if(f==="interface-vlan") Object.keys(X.ifs).forEach(function(n){ if(nxIfKind(n)==="svi") delete X.ifs[n]; });
+  if(f==="nv overlay"){ delete X.ifs.nve1; X.evpn=null; X.nvEvpn=false; X.infra=null; }
+  if(f==="vn-segment-vlan-based") Object.keys(X.vlans).forEach(function(v){ X.vlans[v].vni=null; });
+  if(f==="fabric forwarding"){ X.agw=null; Object.keys(X.ifs).forEach(function(n){ X.ifs[n].agw=false; }); }
+  if(f==="lacp") Object.keys(X.ifs).forEach(function(n){ const B=X.ifs[n]; if(B.chg&&B.chg.m!=="on") B.chg.m="on"; }); }
+/* --- vlan --- */
+NX_MODE_FN.vlan=function(X,sh,t,w,neg,C){ let m; const L=sh.cur||[];
+  if((m=/^name (\S+)$/.exec(t))||(neg&&t==="name")){ L.forEach(function(v){ X.vlans[v].name=neg?null:m[1]; }); return []; }
+  if((m=/^vn-segment (\d+)$/.exec(t))||(neg&&t==="vn-segment")){ const q=nxNeed(X,"vn-segment-vlan-based"); if(q) return q; if(neg){ L.forEach(function(v){ X.vlans[v].vni=null; }); return []; }
+    const vni=+m[1]; if(vni<4096||vni>16773119) return {bad:m[1]}; if(L.length>1) return {sim:"vn-segment は VLAN を 1 つずつ設定します"};
+    const other=Object.keys(X.vlans).find(function(v){ return +v!==L[0]&&X.vlans[v].vni===vni; }); if(other) return {err:["ERROR: vni "+vni+" is already mapped to vlan "+other]};
+    X.vlans[L[0]].vni=vni; return []; }
+  return null; };
+/* --- vrf context --- */
+NX_MODE_FN.vrf=function(X,sh,t,w,neg,C){ let m; const V=X.vrfs[sh.cur]||(X.vrfs[sh.cur]={vni:null,rd:null,af4:null});
+  if((m=/^vni (\d+)$/.exec(t))||(neg&&t==="vni")){ V.vni=neg?null:+m[1]; return []; }
+  if(t==="rd auto"){ V.rd=neg?null:"auto"; return []; }
+  if((m=/^rd (\S+)$/.exec(t))){ V.rd=neg?null:m[1]; return []; }
+  if(t==="address-family ipv4 unicast"){ if(neg){ V.af4=null; return []; } if(!V.af4) V.af4={rt:[]}; sh.mode="vrfaf"; return {enter:true,out:[]}; }
+  if((m=/^ip route (\S+) (\S+)$/.exec(t))){ const p=nxPfx(m[1]); if(!p) return {bad:m[1]}; if(!nxIsIp(m[2])) return {bad:m[2]}; const vrf=sh.cur;
+    X.routes=X.routes.filter(function(r){ return !(r.pfx===m[1]&&r.nh===m[2]&&r.vrf===vrf); }); if(!neg) X.routes.push({pfx:m[1],nh:m[2],vrf:vrf}); return []; }
+  return null; };
+NX_MODE_FN.vrfaf=function(X,sh,t,w,neg,C){ let m; const V=X.vrfs[sh.cur]; if(!V||!V.af4) return null;
+  if((m=/^route-target (both|import|export) (auto|\d+:\d+)( evpn)?$/.exec(t))){ const k=m[1]+" "+m[2]+(m[3]||""); V.af4.rt=V.af4.rt.filter(function(x){ return x!==k; }); if(!neg) V.af4.rt.push(k); return []; }
+  return null; };
+/* --- interface --- */
+NX_MODE_FN.ifr=function(X,sh,t,w,neg,C){ return NX_MODE_FN.if(X,sh,t,w,neg,C); };
+NX_MODE_FN.if=function(X,sh,t,w,neg,C){ let m; const L=sh.cur||[]; if(!L.length) return null; const K=L.map(nxIfKind);
+  const each=function(fn){ let res=[]; for(const n of L){ const r=fn(nxIf(X,n),n,nxIfKind(n)); if(r&&!Array.isArray(r)) return r; } return res; };
+  if((m=/^description (.+)$/.exec(t))||(neg&&t==="description")){ return each(function(B){ B.desc=neg?null:m[1]; }); }
+  if(t==="shutdown"){ return each(function(B){ B.shut=!neg; }); }
+  if(t==="switchport"){ return each(function(B,n,k){ if(k!=="eth"&&k!=="po") return {bad:"switchport"}; if(neg===!B.l2){ B.swx=true; return; } if(!neg&&B.chg&&nxIfKind(n)==="eth"){ /* メンバーは port-channel に合わせる */ }
+      const keep={desc:B.desc,shut:B.shut,chg:B.chg,speed:B.speed,mtu:B.mtu}; Object.assign(B,nxIfDef(n),keep); B.l2=!neg; B.swx=true; if(k==="po") nxSyncPo(X,n); }); }
+  if((m=/^switchport (mode|access|trunk)\b/.exec(t))){
+    for(const n of L){ const B=nxIf(X,n), k=nxIfKind(n); if(k!=="eth"&&k!=="po") return {bad:"switchport"}; if(!B.l2) return {sim:n+" はレイヤー 3 のポートです（工場出荷の N9K のポートはレイヤー 3）。先に switchport を入れます"}; }
+    let r=null;
+    if((m=/^switchport mode (access|trunk)$/.exec(t))) r=function(B){ B.mode=neg?"access":m[1]; };
+    else if(neg&&t==="switchport mode") r=function(B){ B.mode="access"; };
+    else if((m=/^switchport access vlan (\d+)$/.exec(t))||(neg&&t==="switchport access vlan")) r=function(B){ B.acc=neg?1:+m[1]; };
+    else if((m=/^switchport trunk native vlan (\d+)$/.exec(t))||(neg&&t==="switchport trunk native vlan")) r=function(B){ B.nat=neg?1:+m[1]; };
+    else if((m=/^switchport trunk allowed vlan (add |remove |except )?(\S+)$/.exec(t))){ const op=(m[1]||"").trim(); let V=null;
+      if(m[2]==="all"&&!op) V="all"; else if(m[2]==="none"&&!op) V="none"; else { V=nxVlist(m[2]); if(!V) return {bad:m[2]}; }
+      r=function(B){ let cur=B.allow==null?null:B.allow.slice(); if(V==="all"){ B.allow=null; return; } if(V==="none"){ B.allow=[]; return; }
+        if(!op){ B.allow=V.slice(); return; } if(op==="add"){ if(cur==null) return; B.allow=Array.from(new Set(cur.concat(V))).sort(function(a,b){ return a-b; }); return; }
+        if(op==="remove"){ if(cur==null){ cur=[]; for(let i=1;i<=4094;i++) cur.push(i); } B.allow=cur.filter(function(v){ return V.indexOf(v)<0; }); return; }
+        if(op==="except"){ const a=[]; for(let i=1;i<=4094;i++) if(V.indexOf(i)<0) a.push(i); B.allow=a; } }; }
+    else if(neg&&t==="switchport trunk allowed vlan") r=function(B){ B.allow=null; };
+    if(!r) return null;
+    L.forEach(function(n){ r(nxIf(X,n)); if(nxIfKind(n)==="po") nxSyncPo(X,n); }); return []; }
+  if((m=/^channel-group (\d+)(?: mode (active|passive|on))?$/.exec(t))||(neg&&t==="channel-group")){
+    if(K.some(function(k){ return k!=="eth"; })) return {bad:"channel-group"};
+    if(neg){ L.forEach(function(n){ const B=nxIf(X,n), g=B.chg&&B.chg.g; B.chg=null; if(g&&!nxMembers(X,"port-channel"+g).length){ /* port-channel は残る（実機も残る） */ } }); return []; }
+    const mode=m[2]||"on"; if(mode!=="on"){ const q=nxNeed(X,"lacp"); if(q) return q; }
+    const po="port-channel"+(+m[1]); const P=X.ifs[po];
+    for(const n of L){ const B=nxIf(X,n); if(P&&P.l2!==B.l2) return {err:["command failed: port not compatible [Ethernet Layer]"]}; }
+    if(!P){ const B0=nxIf(X,L[0]), Pn=nxIf(X,po); NX_L2KEYS.forEach(function(k){ Pn[k]=nxClone(B0[k]); }); Pn.shut=false; }
+    L.forEach(function(n){ nxIf(X,n).chg={g:+m[1],m:mode}; }); nxSyncPo(X,po); return []; }
+  if((m=/^mtu (\d+)$/.exec(t))||(neg&&t==="mtu")){ return each(function(B,n){ B.mtu=neg?null:+m[1]; if(nxIfKind(n)==="po") nxSyncPo(X,n); }); }
+  if((m=/^speed (\S+)$/.exec(t))){ return each(function(B){ B.speed=neg?null:m[1]; }); }
+  if(t==="medium p2p"||(neg&&t==="medium")){ return each(function(B,n,k){ if(k!=="eth"&&k!=="svi") return {bad:"medium"}; B.medium=neg?null:"p2p"; }); }
+  if((m=/^ip address (\S+)( secondary)?$/.exec(t))||(neg&&/^ip address/.test(t))){
+    for(const n of L){ const B=nxIf(X,n), k=nxIfKind(n); if((k==="eth"||k==="po")&&B.l2) return {sim:n+" はレイヤー 2（switchport）です。アドレスを付けるなら no switchport にします"}; if(k==="nve") return {bad:"ip"}; }
+    if(neg){ return each(function(B){ if(m&&m[2]){ B.sec=B.sec.filter(function(x){ return x!==m[1]; }); return; } if(m&&m[1]&&B.ip!==m[1]&&B.sec.indexOf(m[1])>=0){ B.sec=B.sec.filter(function(x){ return x!==m[1]; }); return; } B.ip=null; B.sec=[]; }); }
+    const p=nxPfx(m[1]); if(!p) return {bad:m[1]}; if(p.len===0) return {bad:m[1]};
+    return each(function(B){ if(m[2]){ if(!B.ip) return {err:["% Configuring secondary address without primary is not allowed"]}; if(B.sec.indexOf(m[1])<0) B.sec.push(m[1]); return; } B.ip=m[1]; }); }
+  if((m=/^ip router ospf (\S+) area (\S+)$/.exec(t))||(neg&&/^ip router ospf/.test(t))){ const q=nxNeed(X,"ospf"); if(q) return q;
+    if(neg) return each(function(B){ B.ospf=null; }); let a=m[2]; if(/^\d+$/.test(a)) a=n2ip(+a); if(!nxIsIp(a)) return {bad:m[2]}; return each(function(B){ B.ospf={tag:m[1],area:a}; }); }
+  if(t==="ip ospf network point-to-point"||(neg&&t==="ip ospf network")){ const q=nxNeed(X,"ospf"); if(q) return q; return each(function(B){ B.onet=neg?null:"point-to-point"; }); }
+  if(t==="ip redirects"){ return each(function(B){ B.noRedir=neg; }); }
+  if(t==="ip forward"){ return each(function(B,n,k){ if(k!=="svi") return {bad:"ip"}; B.ipfwd=!neg; }); }
+  if((m=/^vrf member (\S+)$/.exec(t))||(neg&&/^vrf member/.test(t))){ const nm=m?m[1]:null; if(!neg&&nm!=="management"&&!X.vrfs[nm]) return {err:["% VRF "+nm+" not found"]};
+    return each(function(B){ B.vrf=neg?null:nm; B.ip=null; B.sec=[]; B.ospf=null; }); }
+  if(t==="fabric forwarding mode anycast-gateway"){ const q=nxNeed(X,"fabric forwarding"); if(q) return q; return each(function(B,n,k){ if(k!=="svi") return {bad:"fabric"}; B.agw=!neg; }); }
+  if((m=/^spanning-tree port type (network|edge|edge trunk)$/.exec(t))||(neg&&/^spanning-tree port type/.test(t))){ return each(function(B){ B.stp=neg?null:m[1]; }); }
+  if((m=/^vpc (\d+)$/.exec(t))||t==="vpc peer-link"||(neg&&/^vpc/.test(t))){ const q=nxNeed(X,"vpc"); if(q) return q; if(K.some(function(k){ return k!=="po"; })) return {sim:"vpc は port-channel のインタフェースに入れます"};
+    if(neg) return each(function(B){ B.vpc=null; });
+    const val=t==="vpc peer-link"?"peer-link":+m[1]; if(val==="peer-link"&&!X.vpc) return {err:["ERROR: vPC domain is not configured"]};
+    if(val!=="peer-link"&&Object.keys(X.ifs).some(function(n){ return n!==L[0]&&X.ifs[n].vpc===val; })) return {err:["ERROR: vPC "+val+" is already configured on another interface"]};
+    return each(function(B){ B.vpc=val; }); }
+  return null; };
+/* --- nve --- */
+NX_MODE_FN.nve=function(X,sh,t,w,neg,C){ let m; const B=nxIf(X,"nve1");
+  if(t==="shutdown"){ B.shut=!neg; return []; }
+  if((m=/^description (.+)$/.exec(t))||(neg&&t==="description")){ B.desc=neg?null:m[1]; return []; }
+  if(t==="host-reachability protocol bgp"){ B.hr=!neg; return []; }
+  if((m=/^source-interface (\S+)$/.exec(t))||(neg&&t==="source-interface")){ if(neg){ B.src=null; return []; } const n=nxIfName(m[1]); if(!n||nxIfKind(n)!=="lo") return {bad:m[1]}; B.src=n; return []; }
+  if(t==="advertise virtual-rmac"){ B.vrmac=!neg; return []; }
+  if((m=/^member vni (\d+)( associate-vrf)?$/.exec(t))){ const v=+m[1]; if(neg){ delete B.mem[v]; return []; }
+    if(m[2]&&!X.nvEvpn) return {sim:"associate-vrf は nv overlay evpn を入れてから使えます"}; if(B.mem[v]&&!!B.mem[v].l3!==!!m[2]) return {err:["ERROR: VNI "+v+" is already configured "+(B.mem[v].l3?"as L3 VNI":"as L2 VNI")]};
+    if(!B.mem[v]) B.mem[v]={l3:!!m[2],ir:false,sarp:false,mc:null}; if(m[2]) return []; sh.mode="nvevni"; sh.ctx.vni=v; return {enter:true,out:[]}; }
+  return null; };
+NX_MODE_FN.nvevni=function(X,sh,t,w,neg,C){ let m; const B=nxIf(X,"nve1"), M=B.mem[sh.ctx.vni]; if(!M) return null;
+  if(t==="ingress-replication protocol bgp"){ M.ir=!neg; if(!neg) M.mc=null; return []; }
+  if(t==="suppress-arp"){ M.sarp=!neg; return []; }
+  if((m=/^mcast-group (\S+)$/.exec(t))||(neg&&t==="mcast-group")){ if(neg){ M.mc=null; return []; } if(!nxIsIp(m[1])) return {bad:m[1]}; M.mc=m[1]; M.ir=false; return []; }
+  return null; };
+/* --- router ospf --- */
+NX_MODE_FN.ospf=function(X,sh,t,w,neg,C){ let m; const O=X.ospf[sh.cur]; if(!O) return null;
+  if((m=/^router-id (\S+)$/.exec(t))||(neg&&t==="router-id")){ if(neg){ O.rid=null; return []; } if(!nxIsIp(m[1])) return {bad:m[1]}; O.rid=m[1]; return []; }
+  if(/^(log-adjacency-changes|auto-cost|passive-interface|area|timers|maximum-paths|bfd)/.test(t)) return {sim:"このコマンドはシミュレータでは使えません（お題には要りません）"};
+  return null; };
+/* --- router bgp --- */
+function nxBgpPeer(){ return {ras:null,us:null,inh:null,desc:null,af:{}}; }
+NX_MODE_FN.bgp=function(X,sh,t,w,neg,C){ let m; const G=X.bgp; if(!G) return null;
+  if((m=/^router-id (\S+)$/.exec(t))||(neg&&t==="router-id")){ if(neg){ G.rid=null; return []; } if(!nxIsIp(m[1])) return {bad:m[1]}; G.rid=m[1]; return []; }
+  if(t==="address-family l2vpn evpn"){ if(neg){ G.l2=null; return []; } if(!X.nvEvpn) return {sim:"address-family l2vpn evpn は nv overlay evpn を入れてから使えます"}; if(!G.l2) G.l2={pip:false}; sh.mode="bgpaf"; return {enter:true,out:[]}; }
+  if((m=/^template peer (\S+)$/.exec(t))){ if(neg){ delete G.tpl[m[1]]; return []; } if(!G.tpl[m[1]]) G.tpl[m[1]]=nxBgpPeer(); sh.mode="bgptpl"; sh.ctx.peer=m[1]; return {enter:true,out:[]}; }
+  if((m=/^neighbor (\S+)(?: remote-as (\d+))?$/.exec(t))){ if(!nxIsIp(m[1])) return {bad:m[1]}; if(neg){ delete G.nbr[m[1]]; return []; } if(!G.nbr[m[1]]) G.nbr[m[1]]=nxBgpPeer(); if(m[2]) G.nbr[m[1]].ras=+m[2];
+    sh.mode="bgpnbr"; sh.ctx.peer=m[1]; return {enter:true,out:[]}; }
+  if((m=/^vrf (\S+)$/.exec(t))){ if(neg){ delete G.vrf[m[1]]; return []; } if(!X.vrfs[m[1]]) return {err:["% VRF "+m[1]+" not found"]}; if(!G.vrf[m[1]]) G.vrf[m[1]]={af4:null}; sh.mode="bgpvrf"; sh.ctx.vrf=m[1]; return {enter:true,out:[]}; }
+  if(/^(log-neighbor-changes|bestpath|timers|graceful-restart)/.test(t)) return {sim:"このコマンドはシミュレータでは使えません（お題には要りません）"};
+  return null; };
+NX_MODE_FN.bgpaf=function(X,sh,t,w,neg,C){ const G=X.bgp; if(!G||!G.l2) return null; if(t==="advertise-pip"){ G.l2.pip=!neg; return []; } if(/^(maximum-paths|retain)/.test(t)) return {sim:"このコマンドはシミュレータでは使えません（お題には要りません）"}; return null; };
+function nxPeerFn(kind){ return function(X,sh,t,w,neg,C){ let m; const G=X.bgp; if(!G) return null; const P=(kind==="tpl"?G.tpl:G.nbr)[sh.ctx.peer]; if(!P) return null;
+  if((m=/^remote-as (\d+)$/.exec(t))||(neg&&t==="remote-as")){ P.ras=neg?null:+m[1]; return []; }
+  if((m=/^update-source (\S+)$/.exec(t))||(neg&&t==="update-source")){ if(neg){ P.us=null; return []; } const n=nxIfName(m[1]); if(!n) return {bad:m[1]}; P.us=n; return []; }
+  if((m=/^description (.+)$/.exec(t))||(neg&&t==="description")){ P.desc=neg?null:m[1]; return []; }
+  if(kind==="nbr"&&((m=/^inherit peer (\S+)$/.exec(t))||(neg&&/^inherit peer/.test(t)))){ if(neg){ P.inh=null; return []; } if(!G.tpl[m[1]]) return {err:["% Template "+m[1]+" does not exist"]}; P.inh=m[1]; return []; }
+  if(t==="address-family l2vpn evpn"){ if(neg){ delete P.af.l2; return []; } if(!X.nvEvpn) return {sim:"address-family l2vpn evpn は nv overlay evpn を入れてから使えます"}; if(kind==="nbr"&&P.ras==null&&!(P.inh&&G.tpl[P.inh]&&G.tpl[P.inh].ras!=null)) return {err:["% Neighbor remote-as is not configured"]};
+    if(!P.af.l2) P.af.l2={sc:false,sce:false,rrc:false}; sh.mode=kind==="tpl"?"bgptplaf":"bgpnbraf"; return {enter:true,out:[]}; }
+  if(/^(timers|bfd|password|ebgp-multihop|shutdown)/.test(t)) return {sim:"このコマンドはシミュレータでは使えません（お題には要りません）"};
+  return null; }; }
+function nxPeerAfFn(kind){ return function(X,sh,t,w,neg,C){ const G=X.bgp; if(!G) return null; const P=(kind==="tpl"?G.tpl:G.nbr)[sh.ctx.peer]; if(!P||!P.af.l2) return null; const A=P.af.l2;
+  if(t==="send-community"){ A.sc=!neg; return []; } if(t==="send-community extended"){ A.sce=!neg; return []; } if(t==="send-community both"){ A.sc=A.sce=!neg; return []; }
+  if(t==="route-reflector-client"){ A.rrc=!neg; return []; }
+  if(/^(route-map|next-hop-self|allowas-in|soft-reconfiguration)/.test(t)) return {sim:"このコマンドはシミュレータでは使えません（お題には要りません）"};
+  return null; }; }
+NX_MODE_FN.bgpnbr=nxPeerFn("nbr"); NX_MODE_FN.bgptpl=nxPeerFn("tpl"); NX_MODE_FN.bgpnbraf=nxPeerAfFn("nbr"); NX_MODE_FN.bgptplaf=nxPeerAfFn("tpl");
+NX_MODE_FN.bgpvrf=function(X,sh,t,w,neg,C){ const G=X.bgp; if(!G) return null; const R=G.vrf[sh.ctx.vrf]; if(!R) return null;
+  if(t==="address-family ipv4 unicast"){ if(neg){ R.af4=null; return []; } if(!R.af4) R.af4={adv:false}; sh.mode="bgpvrfaf"; return {enter:true,out:[]}; }
+  return null; };
+NX_MODE_FN.bgpvrfaf=function(X,sh,t,w,neg,C){ const G=X.bgp; if(!G) return null; const R=G.vrf[sh.ctx.vrf]; if(!R||!R.af4) return null;
+  if(t==="advertise l2vpn evpn"){ R.af4.adv=!neg; return []; }
+  if(/^(redistribute|network|maximum-paths)/.test(t)) return {sim:"このコマンドはシミュレータでは使えません（お題では、ホストの経路（タイプ 2）だけを使います）"};
+  return null; };
+/* --- evpn --- */
+NX_MODE_FN.evpn=function(X,sh,t,w,neg,C){ let m; const E=X.evpn; if(!E) return null;
+  if((m=/^vni (\d+) l2$/.exec(t))){ const v=+m[1]; if(neg){ delete E.vni[v]; return []; } if(!E.vni[v]) E.vni[v]={rd:null,rt:[]}; sh.mode="evi"; sh.ctx.evi=v; return {enter:true,out:[]}; }
+  return null; };
+NX_MODE_FN.evi=function(X,sh,t,w,neg,C){ let m; const E=X.evpn&&X.evpn.vni[sh.ctx.evi]; if(!E) return null;
+  if(t==="rd auto"){ E.rd=neg?null:"auto"; return []; } if((m=/^rd (\S+)$/.exec(t))){ E.rd=neg?null:m[1]; return []; }
+  if((m=/^route-target (both|import|export) (auto|\d+:\d+)$/.exec(t))){ const k=m[1]+" "+m[2]; E.rt=E.rt.filter(function(x){ return x!==k; }); if(!neg) E.rt.push(k); return []; }
+  return null; };
+/* --- vpc domain --- */
+NX_MODE_FN.vpc=function(X,sh,t,w,neg,C){ let m; const D=X.vpc; if(!D) return null;
+  if((m=/^role priority (\d+)$/.exec(t))||(neg&&t==="role priority")){ D.prio=neg?null:+m[1]; return []; }
+  if((m=/^peer-keepalive destination (\S+)(?: source (\S+))?(?: vrf (\S+))?$/.exec(t))||(neg&&/^peer-keepalive/.test(t))){ if(neg){ D.ka=null; return []; } if(!nxIsIp(m[1])) return {bad:m[1]}; if(m[2]&&!nxIsIp(m[2])) return {bad:m[2]};
+    D.ka={dst:m[1],src:m[2]||null,vrf:m[3]||"management"}; return []; }
+  if(t==="peer-switch"){ D.psw=!neg; return []; } if(t==="peer-gateway"){ D.pgw=!neg; return []; }
+  if((m=/^delay restore (\d+)$/.exec(t))||(neg&&t==="delay restore")){ D.delay=neg?null:+m[1]; return []; }
+  if(t==="ip arp synchronize"){ D.arp=!neg; return []; } if(t==="auto-recovery"){ D.ar=!neg; return []; }
+  if(/^(system-priority|system-mac|ipv6 nd synchronize|layer3 peer-router)/.test(t)) return {sim:"このコマンドはシミュレータでは使えません（お題には要りません）"};
+  return null; };
+/* 設定の文字列をまとめて入れる（テンプレート用）。字下げは無視して、モードを上から順にたどる */
+function nxLoad(X,text){ const sh={mode:"config",cur:null,ctx:{}}, bad=[]; String(text).split("\n").forEach(function(l){ if(!l.trim()||/^\s*!/.test(l)) return;
+    const r=nxCfg(X,sh,l); if(r&&!Array.isArray(r)&&!r.enter) bad.push(l.trim()+" → "+JSON.stringify(r)); if(sh.mode==="exec") sh.mode="config"; }); return bad; }
+/* ---------- running-config ---------- */
+function nxIfLines(X,n){ const B=nxIfGet(X,n), k=nxIfKind(n), L=[];
+  if(k==="nve"){ if(B.desc) L.push("  description "+B.desc); if(!B.shut) L.push("  no shutdown"); if(B.hr) L.push("  host-reachability protocol bgp"); if(B.vrmac) L.push("  advertise virtual-rmac");
+    if(B.src) L.push("  source-interface "+B.src); Object.keys(B.mem||{}).map(Number).sort(function(a,b){ return a-b; }).forEach(function(v){ const M=B.mem[v];
+      if(M.l3){ L.push("  member vni "+v+" associate-vrf"); return; } L.push("  member vni "+v); if(M.sarp) L.push("    suppress-arp"); if(M.ir) L.push("    ingress-replication protocol bgp"); if(M.mc) L.push("    mcast-group "+M.mc); }); return L; }
+  if(B.desc) L.push("  description "+B.desc);
+  if(k==="svi"){ if(!B.shut) L.push("  no shutdown"); if(B.mtu) L.push("  mtu "+B.mtu); if(B.vrf) L.push("  vrf member "+B.vrf); if(B.noRedir) L.push("  no ip redirects");
+    if(B.ip) L.push("  ip address "+B.ip); B.sec.forEach(function(x){ L.push("  ip address "+x+" secondary"); }); if(B.ospf) L.push("  ip router ospf "+B.ospf.tag+" area "+B.ospf.area);
+    if(B.ipfwd) L.push("  ip forward"); if(B.agw) L.push("  fabric forwarding mode anycast-gateway"); return L; }
+  if(k==="eth"||k==="po"){ if(B.l2){ L.push("  switchport"); if(B.mode==="trunk") L.push("  switchport mode trunk"); if(B.mode==="access"&&B.acc!==1) L.push("  switchport access vlan "+B.acc);
+      if(B.mode==="trunk"&&B.nat!==1) L.push("  switchport trunk native vlan "+B.nat); if(B.mode==="trunk"&&B.allow!=null) L.push("  switchport trunk allowed vlan "+(B.allow.length?nxVstr(B.allow):"none")); }
+    else if(B.swx||B.ip) L.push("  no switchport"); }
+  if(B.stp) L.push("  spanning-tree port type "+B.stp);
+  if(B.mtu) L.push("  mtu "+B.mtu); if(B.speed) L.push("  speed "+B.speed); if(B.medium) L.push("  medium "+B.medium);
+  if(B.vpc!=null) L.push(B.vpc==="peer-link"?"  vpc peer-link":"  vpc "+B.vpc);
+  if(B.chg) L.push("  channel-group "+B.chg.g+(B.chg.m!=="on"?" mode "+B.chg.m:""));
+  if(B.vrf) L.push("  vrf member "+B.vrf);
+  if(B.noRedir) L.push("  no ip redirects");
+  if(B.ip) L.push("  ip address "+B.ip); B.sec.forEach(function(x){ L.push("  ip address "+x+" secondary"); });
+  if(B.onet) L.push("  ip ospf network "+B.onet);
+  if(B.ospf) L.push("  ip router ospf "+B.ospf.tag+" area "+B.ospf.area);
+  if(k==="eth"&&!B.shut) L.push("  no shutdown");
+  if(k==="po"&&B.shut) L.push("  shutdown");
+  if(k==="lo"&&B.shut) L.push("  shutdown");
+  if(k==="mgmt"&&B.shut) L.push("  shutdown");
+  return L; }
+function nxRunCfg(X,o){ o=o||{}; const L=[], F=X.feat;
+  L.push("version "+NX_VER+" Bios:version 05.47"); L.push("hostname "+X.host);
+  if(X.nvEvpn) L.push("nv overlay evpn");
+  NX_FEATS.forEach(function(f){ if(F[f]) L.push("feature "+f); });
+  L.push("");
+  Object.keys(X.users).sort().forEach(function(u){ L.push("username "+u+" password 5 "+nxHash(u,X.users[u].pw)+"  role "+X.users[u].role); });
+  if(X.infra) L.push("system nve infra-vlans "+X.infra);
+  if(X.agw) L.push("fabric forwarding anycast-gateway-mac "+X.agw);
+  const vl=Object.keys(X.vlans).map(Number).sort(function(a,b){ return a-b; }); L.push("vlan "+nxVstr(vl));
+  vl.forEach(function(v){ const V=X.vlans[v]; if(!V.name&&V.vni==null) return; L.push("vlan "+v); if(V.name) L.push("  name "+V.name); if(V.vni!=null) L.push("  vn-segment "+V.vni); });
+  L.push("");
+  const vrfLines=function(nm,V){ L.push("vrf context "+nm); if(V.vni!=null) L.push("  vni "+V.vni); if(V.rd) L.push("  rd "+V.rd);
+    X.routes.filter(function(r){ return r.vrf===nm; }).forEach(function(r){ L.push("  ip route "+r.pfx+" "+r.nh); });
+    if(V.af4){ L.push("  address-family ipv4 unicast"); V.af4.rt.forEach(function(x){ L.push("    route-target "+x); }); } };
+  Object.keys(X.vrfs).filter(function(n){ return n!=="management"; }).sort().forEach(function(n){ vrfLines(n,X.vrfs[n]); });
+  vrfLines("management",X.vrfs.management||{vni:null,rd:null,af4:null});
+  X.routes.filter(function(r){ return !r.vrf; }).forEach(function(r){ L.push("ip route "+r.pfx+" "+r.nh); });
+  if(X.vpc){ const D=X.vpc; L.push("vpc domain "+D.dom); if(D.psw) L.push("  peer-switch"); if(D.prio!=null) L.push("  role priority "+D.prio);
+    if(D.ka) L.push("  peer-keepalive destination "+D.ka.dst+(D.ka.src?" source "+D.ka.src:"")+(D.ka.vrf&&D.ka.vrf!=="management"?" vrf "+D.ka.vrf:" vrf management"));
+    if(D.delay!=null) L.push("  delay restore "+D.delay); if(D.pgw) L.push("  peer-gateway"); if(D.ar) L.push("  auto-recovery"); if(D.arp) L.push("  ip arp synchronize"); }
+  L.push("");
+  const names=Object.keys(X.ifs).filter(function(n){ const k=nxIfKind(n); return k!=="eth"&&k!=="mgmt"; }).concat(nxPortsOf(X.model)).filter(function(n,i,a){ return a.indexOf(n)===i; }).sort(nxIfCmp);
+  if(F["interface-vlan"]&&!X.ifs.Vlan1) names.unshift("Vlan1");
+  names.sort(nxIfCmp).forEach(function(n){ L.push("interface "+n); if(n==="Vlan1"&&!X.ifs.Vlan1){ L.push(""); return; } nxIfLines(X,n).forEach(function(x){ L.push(x); }); L.push(""); });
+  L.push("line console"); L.push("line vty");
+  Object.keys(X.ospf).sort().forEach(function(tg){ L.push("router ospf "+tg); if(X.ospf[tg].rid) L.push("  router-id "+X.ospf[tg].rid); });
+  if(X.bgp){ const G=X.bgp; L.push("router bgp "+G.asn); if(G.rid) L.push("  router-id "+G.rid); if(G.l2){ L.push("  address-family l2vpn evpn"); if(G.l2.pip) L.push("    advertise-pip"); }
+    const peer=function(head,P,ind,tpl){ L.push(ind+head); if(P.inh) L.push(ind+"  inherit peer "+P.inh); if(P.ras!=null) L.push(ind+"  remote-as "+P.ras); if(P.desc) L.push(ind+"  description "+P.desc); if(P.us) L.push(ind+"  update-source "+P.us);
+      if(P.af.l2){ L.push(ind+"  address-family l2vpn evpn"); if(P.af.l2.sc) L.push(ind+"    send-community"); if(P.af.l2.sce) L.push(ind+"    send-community extended"); if(P.af.l2.rrc) L.push(ind+"    route-reflector-client"); } };
+    Object.keys(G.tpl).sort().forEach(function(n){ peer("template peer "+n,G.tpl[n],"  ",true); });
+    Object.keys(G.nbr).sort(function(a,b){ return ip2n(a)-ip2n(b); }).forEach(function(n){ peer("neighbor "+n,G.nbr[n],"  ",false); });
+    Object.keys(G.vrf).sort().forEach(function(n){ L.push("  vrf "+n); const R=G.vrf[n]; if(R.af4){ L.push("    address-family ipv4 unicast"); if(R.af4.adv) L.push("      advertise l2vpn evpn"); } }); }
+  if(X.evpn){ L.push("evpn"); Object.keys(X.evpn.vni).map(Number).sort(function(a,b){ return a-b; }).forEach(function(v){ const E=X.evpn.vni[v]; L.push("  vni "+v+" l2"); if(E.rd) L.push("    rd "+E.rd); E.rt.forEach(function(x){ L.push("    route-target "+x); }); }); }
+  return L; }
+/* ---------- モデル（動きに使う形） ---------- */
+function nxPeerEff(G,ip){ const P=G.nbr[ip]; if(!P) return null; const T=P.inh?G.tpl[P.inh]:null; const pick=function(k){ return P[k]!=null?P[k]:(T?T[k]:null); };
+  const af=P.af.l2||(T&&T.af.l2)||null; return {ip:ip,ras:pick("ras"),us:pick("us"),desc:pick("desc"),af:af?{sc:!!af.sc,sce:!!af.sce,rrc:!!af.rrc}:null}; }
+function nxModel(X){ const M={host:X.host,feat:X.feat,users:X.users,vlans:{},vrfs:{},ifs:{},nve:null,l2vni:{},l3vni:{},evi:{},bgp:null,ospf:X.ospf,vpc:X.vpc,agw:X.agw,nvEvpn:X.nvEvpn,routes:X.routes};
+  Object.keys(X.vlans).forEach(function(v){ M.vlans[v]={name:X.vlans[v].name||("VLAN"+("000"+v).slice(-4)),vni:X.feat["vn-segment-vlan-based"]?X.vlans[v].vni:null}; });
+  nxPortsOf(X.model).concat(Object.keys(X.ifs)).forEach(function(n){ if(!M.ifs[n]) M.ifs[n]=nxIfGet(X,n); });
+  Object.keys(X.vrfs).forEach(function(n){ M.vrfs[n]=X.vrfs[n]; });
+  const N=X.ifs.nve1; if(N&&X.feat["nv overlay"]) M.nve=N;
+  if(M.nve) Object.keys(M.nve.mem||{}).forEach(function(v){ const mm=M.nve.mem[v]; const vlan=Object.keys(M.vlans).find(function(x){ return M.vlans[x].vni===+v; });
+    if(mm.l3){ const vrf=Object.keys(M.vrfs).find(function(x){ return M.vrfs[x].vni===+v; }); M.l3vni[v]={vni:+v,vlan:vlan!=null?+vlan:null,vrf:vrf||null}; }
+    else M.l2vni[v]={vni:+v,vlan:vlan!=null?+vlan:null,ir:!!mm.ir,mc:mm.mc,sarp:!!mm.sarp}; });
+  if(X.evpn) Object.keys(X.evpn.vni).forEach(function(v){ M.evi[v]=X.evpn.vni[v]; });
+  if(X.bgp&&X.feat.bgp){ const G=X.bgp; M.bgp={asn:G.asn,rid:G.rid,l2:G.l2,nbr:{},vrf:G.vrf}; Object.keys(G.nbr).forEach(function(ip){ M.bgp.nbr[ip]=nxPeerEff(G,ip); }); }
+  return M; }
+/* route-target の auto の値（ASN:VNI） */
+function nxRtSet(list,asn,vni,dir){ const out=[]; (list||[]).forEach(function(x){ const p=x.split(" "); if(p[0]!=="both"&&p[0]!==dir) return; out.push(p[1]==="auto"?(asn+":"+vni):p[1]); }); return out; }
+
+/* ===== Nexus：モデル → エンジンの形・vPC と VXLAN EVPN の評価 =====
+   recompute のたびに、まず vPC と VXLAN なしで 1 回計算し（下回り＝OSPF とリンク）、その結果で
+     ・vPC（ピアリンク・キープアライブ・役割・vPC ごとの整合）
+     ・VTEP（nve1 とループバック）と BGP EVPN のセッション（update-source・remote-as・address-family・send-community extended・route-reflector-client）
+     ・EVPN の経路（タイプ 3＝VNI ごとの VTEP、タイプ 2＝MAC と IP）の広告と取り込み（route-target）
+   を決めてから、本番の計算をする。
+   L2VNI は、たがいにタイプ 3 を取りこんだ VTEP どうしの VLAN をつなぐ。L3VNI は、タイプ 2 のホストの経路（/32）を VRF に入れ、
+   見えないトンネル（Tunnel-vx-<VNI>-<相手の VTEP>）で相手のリーフへ運ぶ。エニーキャスト ゲートウェイは、ホストから L2 で近いリーフが答える。
+   簡単にしたところ：ホストは通信しなくても学習済みとあつかう（実機は通信で学習）。BUM はイングレス レプリケーション（BGP）だけ。
+   タイプ 5（プレフィックスの経路）・ARP 抑制・マルチキャストのアンダーレイは作っていない。 */
+function nxBw(model,n){ if(n==="mgmt0") return 1000000; const m=/^Ethernet1\/(\d+)$/.exec(n); if(!m) return 25000000; if(model===NX_SPINE_MODEL) return 100000000; return +m[1]>=49?100000000:25000000; }
+function nxIosName(n){ const k=nxIfKind(n); if(k==="po") return "Port-channel"+n.slice(12); if(k==="lo") return "Loopback"+n.slice(8); return n; }
+function nxFromIos(n){ let m; if((m=/^Port-channel(\d+)$/.exec(n))) return "port-channel"+m[1]; if((m=/^Loopback(\d+)$/.exec(n))) return +m[1]>=4000?null:"loopback"+m[1]; return n; }
+function nxIpOf(p){ const q=nxPfx(p); return q?q.ip:null; }
+Net.prototype.nxM=function(d){ const rt=this.r(d); if(!rt.nxM){ const dv=this.dev(d); rt.nxM=nxModel(NXC(dv.cfg).run); } return rt.nxM; };
+/* ---------- モデル → cfg ---------- */
+Net.prototype.nxCompile=function(dv,M,S){ const c=dv.cfg, X=NXC(c).run, model=X.model||NX_MODEL, SD=S&&S.dev[dv.id];
+  c.host=M.host; c.routing=true; c.stp="rapid-pvst"; c.cdp=true; c.lookup=false;
+  const vl={}; Object.keys(M.vlans).forEach(function(v){ vl[v]=+v===1?"default":M.vlans[v].name; }); dv.vlans=vl;
+  const ifs={}, susp=(SD&&SD.susp)||{}, vkey=(SD&&SD.vkey)||{};
+  const swOf=function(B){ if(!B.l2) return {mode:"access",acc:1,nat:1,allow:null,enc:"dot1q",noneg:true,routed:true,pf:false};
+    return {mode:B.mode,acc:B.acc,nat:B.nat,allow:B.allow?B.allow.slice():null,enc:"dot1q",noneg:true,routed:false,pf:!!(B.stp&&/^edge/.test(B.stp))}; };
+  const ipSet=function(f,p){ const q=nxPfx(p); if(!q) return; f.ip=q.ip; f.mask=n2ip(len2mask(q.len)); };
+  const ospfSet=function(f,B){ if(B.ospf&&M.feat.ospf&&M.ospf[B.ospf.tag]) f.ospf={pid:B.ospf.tag,area:B.ospf.area,net:B.onet||undefined}; else f.ospf={}; };
+  nxPortsOf(model).forEach(function(n){ const B=M.ifs[n]||nxIfDef(n), f=newIf("l3switch",n); f.shut=!!B.shut; f.desc=B.desc; f.bw=nxBw(model,n); f.cdp=true;
+    if(n==="mgmt0"){ f.sw={mode:"access",acc:1,nat:1,allow:null,enc:"dot1q",noneg:true,routed:true,pf:false}; f.vrf="management"; if(B.ip) ipSet(f,B.ip); ifs[n]=f; return; }
+    f.sw=swOf(B); if(!B.l2){ if(B.ip) ipSet(f,B.ip); if(B.vrf) f.vrf=B.vrf; ospfSet(f,B); }
+    if(B.chg){ f.chg={grp:B.chg.g,mode:B.chg.m}; if(vkey[B.chg.g]) f.chg.vpc=vkey[B.chg.g]; if(susp["port-channel"+B.chg.g]) f.nxSusp=susp["port-channel"+B.chg.g]; }
+    ifs[n]=f; });
+  Object.keys(M.ifs).forEach(function(n){ const B=M.ifs[n], k=nxIfKind(n);
+    if(k==="po"){ const f=newIf("l3switch",nxIosName(n)); f.shut=!!B.shut; f.desc=B.desc; f.sw=swOf(B); if(!B.l2){ if(B.ip) ipSet(f,B.ip); if(B.vrf) f.vrf=B.vrf; ospfSet(f,B); }
+      const mem=Object.keys(M.ifs).filter(function(x){ return nxIfKind(x)==="eth"&&M.ifs[x].chg&&"port-channel"+M.ifs[x].chg.g===n; }); f.bw=mem.reduce(function(a,x){ return a+nxBw(model,x); },0)||nxBw(model,"Ethernet1/1"); ifs[nxIosName(n)]=f; }
+    if(k==="svi"&&M.feat["interface-vlan"]){ const f=newIf("l3switch",n); f.shut=!!B.shut; f.desc=B.desc; if(B.ip) ipSet(f,B.ip); if(B.vrf) f.vrf=B.vrf; f.nxAgw=!!(B.agw&&M.agw&&M.feat["fabric forwarding"]); ospfSet(f,B); ifs[n]=f; }
+    if(k==="lo"){ const f=newIf("l3switch",nxIosName(n)); f.shut=!!B.shut; f.desc=B.desc; if(B.ip) ipSet(f,B.ip); if(B.vrf) f.vrf=B.vrf; ospfSet(f,B); ifs[nxIosName(n)]=f;
+      (B.sec||[]).forEach(function(sx,i){ const nm="Loopback"+(4000+(+n.slice(8))*8+i), g=newIf("l3switch",nm); g.shut=!!B.shut; ipSet(g,sx); if(B.vrf) g.vrf=B.vrf; ospfSet(g,B); g.nxHidden=true; g.nxSecOf=n; ifs[nm]=g; }); } });
+  /* L3VNI の見えないトンネル：受け口（Tunnel-vx-VNI）と相手ごとの出口（Tunnel-vx-VNI-VTEP） */
+  if(SD&&SD.l3) Object.keys(SD.l3).forEach(function(vni){ const L=SD.l3[vni]; const mk=function(nm){ const f=newIf("l3switch",nm); f.vrf=L.vrf; f.shut=false; f.nxHidden=true; f.cdp=false; ifs[nm]=f; };
+    mk("Tunnel-vx-"+vni); (L.peers||[]).forEach(function(ip){ mk("Tunnel-vx-"+vni+"-"+ip); }); });
+  c.ifs=ifs;
+  c.ospf={}; if(M.feat.ospf) Object.keys(M.ospf).forEach(function(tg){ c.ospf[tg]={rid:M.ospf[tg].rid,nets:[],passive:[],pdef:false,nopass:[],dio:false,dioAlways:false,refbw:40000,redis:{}}; });
+  c.vrfs={management:{rd:null}}; Object.keys(M.vrfs).forEach(function(v){ c.vrfs[v]={rd:M.vrfs[v].rd||null}; });
+  c.routes=(M.routes||[]).map(function(r){ const q=nxPfx(r.pfx); return {net:n2ip(band(ip2n(q.ip),len2mask(q.len))),mask:n2ip(len2mask(q.len)),nh:r.nh,ifn:null,ad:1,vrf:r.vrf||null}; });
+  c.bgp=null; c.eigrp={}; c.dgw=null; };
+/* ---------- 2 回の計算 ---------- */
+(function(){ const rc=Net.prototype.recompute; Net.prototype.recompute=function(){ const self=this, nx=this.data.devs.filter(nxDev);
+  if(!nx.length){ this._nxS=null; return rc.apply(this,arguments); }
+  nx.forEach(function(dv){ const rt=self.r(dv.id); rt.nxM=null; self.nxCompile(dv,self.nxM(dv.id),null); });
+  this._nxS=null; this.dry=true; this.negCache={}; let VA, S=null; const pv=this.view;
+  try{ VA=this.computeView(null); this.view=VA; S=this.nxEval(VA); }catch(e){ if(typeof console!=="undefined") console.error(e); S=null; } finally{ this.dry=false; }
+  this.view=pv; this._nxS=S; this._nxVA=VA;
+  nx.forEach(function(dv){ self.nxCompile(dv,self.nxM(dv.id),S); });
+  return rc.apply(this,arguments); }; })();
+/* 下回りで届くか（送信元を決めて ping。VA の上で） */
+Net.prototype.nxReach=function(a,src,dst,vrf){ const k=a+"|"+src+"|"+dst+"|"+(vrf||""), C=this._nxRc||(this._nxRc={}); if(C[k]!=null) return C[k];
+  let ok=false; try{ const r=this.ping(a,ip2n(dst),src!=null?ip2n(src):null,false,1,vrf||null); ok=!!r.ok; }catch(e){ ok=false; } C[k]=ok; return ok; };
+Net.prototype.nxOwner=function(V,ip,vrf){ const n=ip2n(ip); for(const e of V.eps){ if(e.up&&e.ip===n&&(e.vrf||null)===(vrf||null)) return e.d; } return null; };
+Net.prototype.nxEval=function(V){ const self=this, D=this.data.devs.filter(function(dv){ return nxDev(dv)&&!dv.off; }), S={dev:{},vpc:{},routes:[],l2u:[],tun:{},ul:{},bgp:{}}; this._nxRc={};
+  const Mof={}; D.forEach(function(dv){ Mof[dv.id]=self.nxM(dv.id); S.dev[dv.id]={susp:{},vkey:{},l3:{},macs:[],hr:{},peers:{},nveUp:false,why:null}; });
+  const loIp=function(d,n){ const B=Mof[d].ifs[n]; return B&&B.ip&&!B.shut?nxIpOf(B.ip):null; };
+  const up=function(d,ifn){ const e=V.ifs[d]&&V.ifs[d][ifn]; return !!(e&&e.pr); };
+  /* --- vPC --- */
+  D.forEach(function(dv){ const M=Mof[dv.id]; if(!M.feat.vpc||!M.vpc||S.vpc[dv.id]) return;
+    const pl=Object.keys(M.ifs).find(function(n){ return nxIfKind(n)==="po"&&M.ifs[n].vpc==="peer-link"; });
+    const st={dom:M.vpc.dom,pl:pl||null,peer:null,plUp:false,ka:false,role:"none established",ok:false,vpcs:{},why:null};
+    S.vpc[dv.id]=st;
+    if(!pl){ st.why="peer-link"; return; }
+    const g=+pl.slice(12), mem=Object.keys(M.ifs).filter(function(n){ return nxIfKind(n)==="eth"&&M.ifs[n].chg&&M.ifs[n].chg.g===g; });
+    let peer=null; mem.forEach(function(n){ const p=self.peerOf(dv.id,n); if(p&&nxDev(self.dev(p.d))) peer=p.d; });
+    st.plUp=up(dv.id,"Port-channel"+g);
+    if(peer){ const PM=Mof[peer]; if(PM&&PM.feat.vpc&&PM.vpc){ const ppl=Object.keys(PM.ifs).find(function(n){ return nxIfKind(n)==="po"&&PM.ifs[n].vpc==="peer-link"; });
+      st.peer=peer; st.plUp=st.plUp&&!!ppl&&up(peer,nxIosName(ppl)); if(PM.vpc.dom!==M.vpc.dom){ st.plUp=false; st.why="domain"; } } else peer=null; }
+    /* キープアライブ */
+    const kaOk=function(d,MM){ const K=MM.vpc&&MM.vpc.ka; if(!K) return false; const own=self.nxOwner(V,K.dst,K.vrf||"management"); if(!own||own===d) return false;
+      const PK=Mof[own]&&Mof[own].vpc&&Mof[own].vpc.ka; if(!PK) return false; return self.nxReach(d,K.src,K.dst,K.vrf||"management"); };
+    st.ka=kaOk(dv.id,M);
+    if(peer){ const ps={dom:Mof[peer].vpc.dom,pl:Object.keys(Mof[peer].ifs).find(function(n){ return nxIfKind(n)==="po"&&Mof[peer].ifs[n].vpc==="peer-link"; })||null,peer:dv.id,plUp:st.plUp,ka:kaOk(peer,Mof[peer]),role:"none established",ok:false,vpcs:{},why:st.why};
+      S.vpc[peer]=ps;
+      /* 役割：role priority の小さいほう（既定 32667）、同じならシステムの MAC の小さいほう */
+      const pa=M.vpc.prio!=null?M.vpc.prio:32667, pb=Mof[peer].vpc.prio!=null?Mof[peer].vpc.prio:32667;
+      const aPri=pa<pb||(pa===pb&&self.bridgeMac(dv.id)<self.bridgeMac(peer));
+      if(st.plUp){ st.role=aPri?"primary":"secondary"; ps.role=aPri?"secondary":"primary"; st.ok=ps.ok=true; }
+      else if(st.ka&&ps.ka){ /* ピアリンクだけ落ちた：セカンダリは vPC を止める */ st.role=aPri?"primary":"secondary"; ps.role=aPri?"secondary":"primary"; st.why=ps.why=st.why||"peer-link"; }
+      else { st.role=ps.role="primary"; st.why=ps.why=st.why||(st.plUp?null:"dual"); }
+      /* vPC ごと */
+      const vpcsOf=function(MM){ const o={}; Object.keys(MM.ifs).forEach(function(n){ const B=MM.ifs[n]; if(nxIfKind(n)==="po"&&B.vpc!=null&&B.vpc!=="peer-link") o[B.vpc]=n; }); return o; };
+      const A=vpcsOf(M), B2=vpcsOf(Mof[peer]), key="nxvpc|"+[dv.id,peer].sort().join("+");
+      const one=function(d,MM,mine,other,OM,role,stx){ Object.keys(mine).forEach(function(N){ const po=mine[N], P=MM.ifs[po], q=other[N]; const r={po:po,st:"down",cons:"failed",why:"",act:[]};
+          const vlans=function(B,MX){ if(!B.l2) return []; if(B.mode==="access") return MX.vlans[B.acc]?[B.acc]:[]; return Object.keys(MX.vlans).map(Number).filter(function(v){ return B.allow==null||B.allow.indexOf(v)>=0; }); };
+          const memUp=Object.keys(MM.ifs).some(function(n){ const B=MM.ifs[n]; return nxIfKind(n)==="eth"&&B.chg&&"port-channel"+B.chg.g===po&&up(d,n); });
+          if(!stx.plUp&&stx.why!=="dual"){ r.cons="failed"; r.why="Peer-link is down"; r.st=role==="secondary"?"down":(memUp?"up":"down"); if(role==="secondary") S.dev[d].susp[po]="peer-link"; r.act=r.st==="up"?vlans(P,MM):[]; stx.vpcs[N]=r; return; }
+          if(stx.why==="dual"){ r.cons="success"; r.why="success"; r.st=memUp?"up":"down"; r.act=vlans(P,MM); S.dev[d].vkey[P.chg?P.chg.g:+po.slice(12)]=key+"|"+N; stx.vpcs[N]=r; return; }
+          if(!q){ r.cons="failed"; r.why="Consistency Check Not Performed"; r.st=memUp?"up":"down"; r.act=r.st==="up"?vlans(P,MM):[]; stx.vpcs[N]=r; return; }
+          const Q=OM.ifs[q]; let bad=null;
+          if(P.l2!==Q.l2) bad="Switchport mode"; else if(P.l2&&P.mode!==Q.mode) bad="Mode"; else if(P.l2&&P.mode==="trunk"&&P.nat!==Q.nat) bad="Native Vlan"; else if((P.mtu||1500)!==(Q.mtu||1500)) bad="mtu";
+          if(!bad){ const lm=function(MX,pn){ const m=Object.keys(MX.ifs).find(function(n){ const B=MX.ifs[n]; return nxIfKind(n)==="eth"&&B.chg&&"port-channel"+B.chg.g===pn; }); return m?MX.ifs[m].chg.m:null; };
+            const a=lm(MM,po), b=lm(OM,q); if(a&&b&&((a==="on")!==(b==="on"))) bad="lag-id"; }
+          if(bad){ r.cons="failed"; r.why="vPC type-1 configuration incompatible - "+bad+" inconsistent"; r.bad=bad; r.st=role==="secondary"?"down":(memUp?"up":"down"); if(role==="secondary") S.dev[d].susp[po]="type1"; r.act=r.st==="up"?vlans(P,MM):[]; stx.vpcs[N]=r; return; }
+          const va=vlans(P,MM), vb=vlans(Q,OM), both=va.filter(function(v){ return vb.indexOf(v)>=0; });
+          r.cons="success"; r.why="success"; r.st=memUp?"up":"down"; r.act=r.st==="up"?both:[]; r.vmis=va.length!==both.length||vb.length!==both.length;
+          S.dev[d].vkey[+po.slice(12)]=key+"|"+N; stx.vpcs[N]=r; }); };
+      one(dv.id,M,A,B2,Mof[peer],st.role,st); one(peer,Mof[peer],B2,A,M,ps.role,ps);
+      st.pair=ps.pair=key; st.secondary=st.role==="secondary"&&!st.plUp; ps.secondary=ps.role==="secondary"&&!ps.plUp; }
+  });
+  /* --- VTEP --- */
+  D.forEach(function(dv){ const M=Mof[dv.id], SD=S.dev[dv.id]; const N=M.nve; if(!N){ SD.why="nve"; return; }
+    if(N.shut){ SD.why="shut"; return; } const src=N.src; const ip=src?loIp(dv.id,src):null; if(!src||!ip){ SD.why="src"; return; }
+    if(!up(dv.id,nxIosName(src))){ SD.why="src"; return; }
+    const vs=S.vpc[dv.id]; if(vs&&vs.secondary){ SD.why="vpc"; return; }
+    SD.nveUp=true; SD.vtep=ip; const B=M.ifs[src]; SD.vip=(vs&&vs.ok&&B.sec&&B.sec.length)?nxIpOf(B.sec[0]):null; SD.adv=SD.vip||ip; SD.cp=!!N.hr; });
+  /* --- BGP EVPN のセッション --- */
+  const srcFor=function(d,M,P){ if(P.us){ return loIp(d,P.us); } const f=(function(){ try{ return self.fwd(d,ip2n(P.ip)); }catch(e){ return null; } })(); const e=f&&V.epBy[d][f.ifn]; return e&&e.ip!=null?n2ip(e.ip):null; };
+  D.forEach(function(dv){ const M=Mof[dv.id]; if(!M.bgp||!M.feat.bgp) return; S.bgp[dv.id]={};
+    Object.keys(M.bgp.nbr).forEach(function(ip){ const P=M.bgp.nbr[ip]; const st={ip:ip,up:false,r:null,st:"Idle",src:srcFor(dv.id,M,P),af:!!P.af,peer:P};
+      S.bgp[dv.id][ip]=st; if(P.ras==null) return; const R=self.nxOwner(V,ip,null); if(!R||!Mof[R]||!Mof[R].bgp) { st.st="Active"; return; } st.r=R;
+      const RM=Mof[R], Q=st.src?RM.bgp.nbr[st.src]:null; if(!Q){ st.st="Active"; return; }
+      const rsrc=srcFor(R,RM,Q); if(rsrc!==ip){ st.st="Active"; return; }
+      if(P.ras!==RM.bgp.asn||Q.ras!==M.bgp.asn){ st.st="Idle"; return; }
+      if(!self.nxReach(dv.id,st.src,ip,null)){ st.st="Active"; return; }
+      if(!P.af||!Q.af){ st.st="Idle"; st.noaf=true; return; }
+      st.up=true; st.st="Established"; st.rp=Q; }); });
+  /* --- EVPN の経路 --- */
+  const rts=[];
+  const hostsLocal=function(d,vlan){ const seg=V.root["S|"+d+"|"+vlan]; if(!seg) return []; return V.eps.filter(function(e){ const hd=self.dev(e.d); return hd&&isHost(hd.type)&&e.up&&e.seg===seg; }); };
+  const l3For=function(d,M,vlan){ const svi=M.ifs["Vlan"+vlan]; if(!svi||svi.shut||!svi.vrf||!M.feat["interface-vlan"]) return null; const V2=M.vrfs[svi.vrf]; if(!V2||V2.vni==null) return null;
+    const L=M.l3vni[V2.vni]; if(!L||L.vlan==null) return null; const s3=M.ifs["Vlan"+L.vlan]; if(!s3||s3.shut||s3.vrf!==svi.vrf) return null;
+    const rt=nxRtSet((V2.af4&&V2.af4.rt||[]).filter(function(x){ return / evpn$/.test(x); }).map(function(x){ return x.replace(/ evpn$/,""); }),M.bgp.asn,V2.vni,"export");
+    return {vrf:svi.vrf,vni:V2.vni,rt:rt}; };
+  D.forEach(function(dv){ const M=Mof[dv.id], SD=S.dev[dv.id]; if(!SD.nveUp||!SD.cp||!M.bgp||!M.nvEvpn) return;
+    /* L3VNI の受け口 */
+    Object.keys(M.l3vni).forEach(function(v){ const L=M.l3vni[v]; if(!L.vrf||L.vlan==null) return; const s3=M.ifs["Vlan"+L.vlan]; if(!s3||s3.shut||s3.vrf!==L.vrf||!M.feat["interface-vlan"]) return;
+      SD.l3[v]={vrf:L.vrf,vlan:L.vlan,peers:[]}; });
+    Object.keys(M.l2vni).forEach(function(v){ const L=M.l2vni[v]; if(L.vlan==null) return; const E=M.evi[v]; if(!E||!E.rd) return;
+      const ex=nxRtSet(E.rt,M.bgp.asn,+v,"export"); if(L.ir) rts.push({t:3,vni:+v,vtep:SD.adv,rt:ex,o:dv.id});
+      const L3=l3For(dv.id,M,L.vlan), L3up=L3&&SD.l3[L3.vni];
+      hostsLocal(dv.id,L.vlan).forEach(function(e){ const hc=self.dev(e.d).cfg; rts.push({t:2,vni:+v,vlan:L.vlan,mac:macOf(e.d,"Ethernet0"),ip:e.ip!=null?n2ip(e.ip):null,h:e.d,vtep:SD.adv,
+        rt:ex.concat(L3up?L3.rt:[]),l3:L3up?L3.vni:null,vrf:L3up?L3.vrf:null,o:dv.id}); }); }); });
+  /* 広告：送る側の send-community extended がないと route-target がつかない。ルートリフレクターは、クライアントから受けたものをほかのピアへ */
+  const rib={}; D.forEach(function(dv){ rib[dv.id]=[]; });
+  const send=function(from,to,r,via){ const s=S.bgp[from]&&Object.keys(S.bgp[from]).map(function(k){ return S.bgp[from][k]; }).find(function(x){ return x.r===to&&x.up; }); if(!s) return;
+    const sce=!!(s.peer.af&&s.peer.af.sce); const c=Object.assign({},r,{rt:sce?r.rt.slice():[],from:from,via:via||null}); rib[to].push(c); return c; };
+  rts.forEach(function(r){ const o=r.o; if(!S.bgp[o]) return; Object.keys(S.bgp[o]).forEach(function(k){ const s=S.bgp[o][k]; if(!s.up) return; const got=send(o,s.r,r,null); if(!got) return;
+      /* 受けた側がルートリフレクター（相手をクライアントにしている）なら、ほかへ反射 */
+      const RS=S.bgp[s.r]&&Object.keys(S.bgp[s.r]).map(function(x){ return S.bgp[s.r][x]; }).find(function(x){ return x.r===o&&x.up; });
+      if(!RS||!(RS.peer.af&&RS.peer.af.rrc)) return;
+      Object.keys(S.bgp[s.r]).forEach(function(k2){ const s2=S.bgp[s.r][k2]; if(!s2.up||s2.r===o) return; send(s.r,s2.r,got,o); }); }); });
+  S.rib=rib; S.orig=rts;
+  /* 取りこみ */
+  D.forEach(function(dv){ const M=Mof[dv.id], SD=S.dev[dv.id]; if(!SD.nveUp||!M.bgp) return; const imp={};
+    Object.keys(M.l2vni).forEach(function(v){ const E=M.evi[v]; if(!E) return; nxRtSet(E.rt,M.bgp.asn,+v,"import").forEach(function(x){ (imp[x]||(imp[x]=[])).push({k:"l2",vni:+v}); }); });
+    Object.keys(SD.l3).forEach(function(v){ const L=SD.l3[v], V2=M.vrfs[L.vrf]; nxRtSet((V2.af4&&V2.af4.rt||[]).filter(function(x){ return / evpn$/.test(x); }).map(function(x){ return x.replace(/ evpn$/,""); }),M.bgp.asn,+v,"import").forEach(function(x){ (imp[x]||(imp[x]=[])).push({k:"l3",vni:+v}); }); });
+    const seen={}; SD.imp=[]; SD.bad=[];
+    (rib[dv.id]||[]).forEach(function(r){ if(r.vtep===SD.adv||r.vtep===SD.vtep) return; const key=r.t+"|"+r.vni+"|"+(r.mac||"")+"|"+r.vtep; if(seen[key]) return; seen[key]=1;
+      const nh=(function(){ try{ return self.fwd(dv.id,ip2n(r.vtep)); }catch(e){ return null; } })(); if(!nh||nh.ifn==="Null0"){ SD.bad.push(Object.assign({nh:"unreach"},r)); return; }
+      let l2=null, l3=null; r.rt.forEach(function(x){ (imp[x]||[]).forEach(function(y){ if(y.k==="l2") l2=y.vni; if(y.k==="l3"&&r.l3===y.vni) l3=y.vni; }); });
+      if(l2==null&&l3==null){ SD.bad.push(Object.assign({nh:"rt"},r)); return; }
+      SD.imp.push(Object.assign({l2vni:l2,l3vni:l3},r));
+      SD.peers[r.vtep]=SD.peers[r.vtep]||{ip:r.vtep,o:r.o};
+      if(r.t===2&&l2!=null){ const L=M.l2vni[l2]; if(L&&L.vlan!=null) SD.macs.push({vlan:L.vlan,mac:r.mac,vtep:r.vtep,vni:l2,ip:r.ip}); }
+      if(r.t===2&&l3!=null&&r.ip){ const L=SD.l3[l3]; (SD.hr[L.vrf]||(SD.hr[L.vrf]=[])).push({ip:r.ip,vtep:r.vtep,vni:l3,mac:r.mac}); if(L.peers.indexOf(r.vtep)<0) L.peers.push(r.vtep); } }); });
+  /* L2VNI：たがいにタイプ 3 を取りこんだ VTEP の VLAN をつなぐ */
+  D.forEach(function(dv){ const SD=S.dev[dv.id]; (SD.imp||[]).forEach(function(r){ if(r.t!==3||r.l2vni==null) return; const O=r.o, OD=S.dev[O]; if(!OD||!OD.imp) return;
+      const back=OD.imp.some(function(x){ return x.t===3&&x.l2vni!=null&&(x.o===dv.id||x.vtep===SD.adv); });
+      if(!back) return; const va=Mof[dv.id].l2vni[r.l2vni].vlan, ob=Mof[O].l2vni[r.vni];
+      if(!ob||ob.vlan==null||va==null) return; S.l2u.push([dv.id,va,O,ob.vlan,r.l2vni]);
+      /* vPC の相手も同じ VIP から広告しているので、そちらもつなぐ */
+      Object.keys(S.dev).forEach(function(o2){ if(o2===O||o2===dv.id) return; const D2=S.dev[o2]; if(D2.adv!==r.vtep) return; const M2=Mof[o2], v2=M2.l2vni[r.vni]; if(v2&&v2.vlan!=null) S.l2u.push([dv.id,va,o2,v2.vlan,r.l2vni]); }); }); });
+  /* 下回りの道（トンネルの行き先とアニメーション） */
+  D.forEach(function(dv){ const SD=S.dev[dv.id]; if(!SD.nveUp) return; Object.keys(SD.peers).forEach(function(ip){ try{ const w=self.walk(dv.id,{proto:"udp",src:ip2n(SD.vtep),dst:ip2n(ip),sport:49152+(h32(dv.id+ip)%1000),dport:4789},{});
+        S.tun[dv.id+"|"+ip]={d:w.ok?w.end:null,anim:w.anim||[]}; }catch(e){ S.tun[dv.id+"|"+ip]={d:null,anim:[]}; } }); });
+  return S; };
+function nxVniOfVlan(M,vlan){ const k=Object.keys(M.l2vni).find(function(v){ return M.l2vni[v].vlan===vlan; }); return k!=null?+k:null; }
+/* ---------- フック ---------- */
+/* LACP：NX-OS は相手から LACP が来ないメンバーを止める（lacp suspend-individual が既定）。vPC を止めたセカンダリのメンバーも止める */
+(function(){ const cc=Net.prototype.computeChannels; Net.prototype.computeChannels=function(V){ const r=cc.apply(this,arguments), self=this;
+  this.data.devs.forEach(function(dv){ if(!nxDev(dv)) return; const c=dv.cfg; const touched={};
+    Object.keys(c.ifs).forEach(function(n){ const f=c.ifs[n]; if(!f.chg) return; const k=dv.id+"|"+n, co=V.chOf[k]; if(!co) return;
+      if(f.nxSusp){ co.flag="s"; V.chWhy[k]=f.nxSusp; V.ifs[dv.id][n]={st:"susp",pr:false}; touched[co.po]=1; return; }
+      if(co.flag==="I"&&(f.chg.mode==="active"||f.chg.mode==="passive")){ co.flag="s"; V.chWhy[k]="lacp"; V.ifs[dv.id][n]={st:"susp",pr:false}; touched[co.po]=1; } });
+    Object.keys(touched).forEach(function(po){ const info=V.ch[dv.id+"|"+po]; if(!info) return; info.members.forEach(function(x){ const co=V.chOf[dv.id+"|"+x.n]; if(co) x.flag=co.flag; });
+      const any=info.members.some(function(x){ return x.flag==="P"; }); info.up=any; const pf=c.ifs[po]; if(pf) V.ifs[dv.id][po]={st:pf.shut?"admin":(any?"up":"down"),pr:!pf.shut&&any}; }); });
+  /* 相手（Nexus）のメンバーを止めたら、こちら（Catalyst など）のメンバーも束ねない */
+  this.data.devs.forEach(function(dv){ if(nxDev(dv)||isHost(dv.type)) return; const c=dv.cfg; Object.keys(c.ifs||{}).forEach(function(n){ const f=c.ifs[n]; if(!f||!f.chg) return; const k=dv.id+"|"+n, co=V.chOf[k]; if(!co||co.flag!=="P") return;
+      const p=self.peerOf(dv.id,n); if(!p||!nxDev(self.dev(p.d))) return; const pc=V.chOf[p.d+"|"+p.i]; if(pc&&pc.flag==="s"){ co.flag="I"; const info=V.ch[dv.id+"|"+co.po]; if(info){ info.members.forEach(function(x){ if(x.n===n) x.flag="I"; }); const any=info.members.some(function(x){ return x.flag==="P"; }); info.up=any; const pf=c.ifs[co.po]; if(pf) V.ifs[dv.id][co.po]={st:pf.shut?"admin":(any?"up":"down"),pr:!pf.shut&&any}; } } }); });
+  return r; }; })();
+/* STP：正常な vPC のピアリンクと vPC のポート、その向こうの port-channel はブロックしない */
+(function(){ const cs=Net.prototype.computeStp; Net.prototype.computeStp=function(V){ const r=cs.apply(this,arguments), S=this._nxS, self=this; if(!S||!V.stp) return r;
+  Object.keys(S.vpc).forEach(function(d){ const st=S.vpc[d]; if(!st.ok&&st.why!=="dual") return; const dv=self.dev(d); if(!dv) return; const names=[];
+    Object.keys(dv.cfg.ifs).forEach(function(n){ if(ifKind(n)!=="po") return; const M=self.nxM(d), B=M.ifs[nxFromIos(n)]; if(B&&B.vpc!=null) names.push(n); });
+    const far=[]; names.forEach(function(po){ Object.keys(dv.cfg.ifs).forEach(function(n){ const f=dv.cfg.ifs[n]; if(!f.chg||"Port-channel"+f.chg.grp!==po) return; const p=self.peerOf(d,n); if(!p) return; const co=V.chOf&&V.chOf[p.d+"|"+p.i]; far.push({d:p.d,n:co&&co.flag==="P"?co.po:p.i}); }); });
+    Object.keys(V.stp).forEach(function(v){ const T=V.stp[v]; if(!T||!T.br) return; const fix=function(dd,n){ const B=T.br[dd], P=B&&B.ports&&B.ports[n]; if(P&&P.sts==="BLK"){ P.sts="FWD"; P.role=P.role==="Altn"?"Desg":P.role; } };
+      names.forEach(function(n){ fix(d,n); }); far.forEach(function(x){ fix(x.d,x.n); }); }); });
+  return r; }; })();
+/* L2VNI：VLAN の区切りをつなぐ */
+(function(){ const pu=Net.prototype.pvUnion; Net.prototype.pvUnion=function(union){ if(pu) pu.apply(this,arguments); const S=this._nxS; if(!S) return;
+  S.l2u.forEach(function(u){ union("S|"+u[0]+"|"+u[1],"S|"+u[2]+"|"+u[3]); }); }; })();
+/* SVI（VNI につながる VLAN の SVI は、nve が動いていれば up）・見えないトンネル・エニーキャストの重複の警告を消す */
+(function(){ const p0=Net.prototype.postL2; Net.prototype.postL2=function(V){ const S=this._nxS, self=this;
+  if(S) this.data.devs.forEach(function(dv){ if(!nxDev(dv)) return; const SD=S.dev[dv.id], M=self.nxM(dv.id); if(!SD) return; const E=V.epBy[dv.id]||{};
+    Object.keys(dv.cfg.ifs).forEach(function(n){ const f=dv.cfg.ifs[n], k=ifKind(n), e=E[n]; if(!e) return;
+      if(k==="svi"&&SD.nveUp){ const v=+n.slice(4), vni=M.vlans[v]&&M.vlans[v].vni; const onNve=vni!=null&&(M.l2vni[vni]||M.l3vni[vni]); if(onNve&&!f.shut&&dv.vlans[v]){ e.up=true; V.ifs[dv.id][n]={st:"up",pr:true}; } }
+      if(/^Tunnel-vx-/.test(n)){ const vni=n.split("-")[2]; const ok=!!(SD.l3&&SD.l3[vni]); e.up=ok; e.vrf=f.vrf||null; V.ifs[dv.id][n]={st:ok?"up":"down",pr:ok}; } }); });
+  V.dup=(V.dup||[]).filter(function(p){ return !(nxAgwEp(self,p[0])&&nxAgwEp(self,p[1])); });
+  return p0.apply(this,arguments); }; })();
+function nxAgwEp(net,e){ const dv=net.dev(e.d); if(!nxDev(dv)) return false; const f=dv.cfg.ifs[e.n]; return !!(f&&f.nxAgw); }
+function nxAgwMac(net,d){ const M=net.nxM(d); return M.agw||"2020.0000.00aa"; }
+/* L2 でたどれるか（リンクだけ。VXLAN のつなぎはたどらない） */
+Net.prototype.nxL2Path=function(V,from,to,seg){ const self=this, prev={}; prev[from]={p:null,l:null}; const q=[from];
+  while(q.length){ const u=q.shift(); if(u===to) break; const du=self.dev(u); if(u!==from&&(!du||!isSw(du.type))) continue;
+    self.data.links.forEach(function(l){ if(l.a.d!==u&&l.b.d!==u) return; const r=V.linkRoots[l.id]; if(!r||!r[seg]) return; const v=l.a.d===u?l.b.d:l.a.d; if(prev[v]) return; prev[v]={p:u,l:l.id}; q.push(v); }); }
+  if(!prev[to]) return null; const st=[]; let c=to; while(c!==from){ const p=prev[c]; st.unshift({a:p.p,b:c,l:p.l}); c=p.p; } return st; };
+/* エニーキャスト ゲートウェイ：L2 で近いリーフが答える（MAC は anycast-gateway-mac） */
+(function(){ const at0=Net.prototype.arpTarget; Net.prototype.arpTarget=function(seg,ip,selfD,selfN){ const t=at0.apply(this,arguments); const V=this.view, self=this; if(!t||!this._nxS||!V) return t;
+  const te=V.epBy[t.d]&&V.epBy[t.d][t.n]; if(!te||!nxAgwEp(this,te)) return t;
+  const cands=V.eps.filter(function(x){ return x.seg===seg&&x.ip===ip&&x.up&&nxAgwEp(self,x)&&!(x.d===selfD&&x.n===selfN); }); if(!cands.length) return t;
+  let best=null, bl=1e9; cands.forEach(function(c){ const p=self.nxL2Path(V,selfD,c.d,seg); if(p&&p.length<bl){ best=c; bl=p.length; } });
+  if(!best) best=cands[0];
+  return {d:best.d,n:best.n,ip:best.ip,mac:nxAgwMac(this,best.d)}; }; })();
+/* VXLAN をまたぐ L2 の道（アニメーション）：近い VTEP → 下回り → 向こうの VTEP → あて先 */
+(function(){ const l0=Net.prototype.l2path; Net.prototype.l2path=function(from,fromIf,to,toIf,seg){ const r=l0.apply(this,arguments); const S=this._nxS, V=this.view, self=this;
+  if(!S||!V||!(r.length===0||(r.length===1&&r[0].l===null))||from===to) return r;
+  const leaves=Object.keys(S.dev).filter(function(d){ const dv=self.dev(d); return S.dev[d].nveUp&&dv&&Object.keys(dv.vlans||{}).some(function(v){ return V.root["S|"+d+"|"+v]===seg; }); });
+  let best=null; leaves.forEach(function(a){ const pa=a===from?[]:self.nxL2Path(V,from,a,seg); if(pa==null) return; leaves.forEach(function(b){ if(b===a) return; const pb=b===to?[]:self.nxL2Path(V,b,to,seg); if(pb==null) return;
+      const T=S.tun[a+"|"+S.dev[b].adv]||S.tun[a+"|"+S.dev[b].vtep]; if(!T) return; const n=pa.length+(T.anim||[]).length+pb.length; if(!best||n<best.n) best={n:n,s:pa.concat((T.anim||[]).map(function(x){ return {a:x.a,b:x.b,l:x.l}; }),pb)}; }); });
+  return best?best.s:r; }; })();
+/* L3VNI のトンネル */
+(function(){ const tp0=Net.prototype.tunPeer; Net.prototype.tunPeer=function(d,n,v6){ if(!/^Tunnel-vx-/.test(n)) return tp0.apply(this,arguments); const S=this._nxS, V=this.view; if(!S||!V) return null;
+  const p=n.split("-"), vni=p[2], ip=p.slice(3).join("-"); if(!ip) return null; const T=S.tun[d+"|"+ip]; if(!T||!T.d) return null; const E=S.dev[T.d]; if(!E||!E.l3||!E.l3[vni]) return null;
+  const J="Tunnel-vx-"+vni, e=V.epBy[T.d]&&V.epBy[T.d][J]; if(!e||!e.up) return null;
+  return {d:T.d,n:J,ip:null,anim:T.anim||[],I:{d:d,n:n,mode:"vxlan",src:S.dev[d].vtep,dst:ip},J:{d:T.d,n:J}}; }; })();
+/* EVPN のホストの経路を VRF の経路表へ */
+(function(){ const p0=Net.prototype.postRib; Net.prototype.postRib=function(V){ const r=p0.apply(this,arguments), S=this._nxS, self=this; if(!S) return r;
+  Object.keys(S.dev).forEach(function(d){ const SD=S.dev[d]; Object.keys(SD.hr||{}).forEach(function(vrf){ const key=d+"#"+vrf, R=V.rib[key]; if(!R) return;
+      const keep=R.filter(function(x){ return !x.evpn; });
+      SD.hr[vrf].forEach(function(h){ const net=ip2n(h.ip), k=pfx(net,32); if(keep.some(function(x){ return x.k===k&&x.ad<200; })) return; const ifn="Tunnel-vx-"+h.vni+"-"+h.vtep; const e=V.epBy[d]&&V.epBy[d][ifn]; if(!e||!e.up) return;
+        if(keep.some(function(x){ return x.k===k&&x.evpn; })) return; keep.push({k:k,net:net,len:32,code:"B",ad:200,m:0,paths:[{nh:ip2n(h.vtep),ifn:ifn}],src:"bgp",evpn:{vni:h.vni,vtep:h.vtep}}); });
+      V.rib[key]=keep; }); });
+  return r; }; })();
+/* 型・起動・保存 */
+(function(){ const dm=devModel; devModel=function(d){ if(nxDev(d)) return (NXC(d.cfg).run.model||NX_MODEL); return dm.apply(this,arguments); }; })();
+(function(){ const b0=bootLines; bootLines=function(d){ if(nxDev(d)) return []; return b0.apply(this,arguments); }; })();
+(function(){ const rc=runningConfig; runningConfig=function(net,dv,c,header){ if(nxDev(dv)&&c) return nxRunCfg(NXC(dv.cfg).run); return rc.apply(this,arguments); }; })();
+(function(){ const l0=Net.prototype.listens; Net.prototype.listens=function(d,port,fromIp,hits){ const dv=this.dev(d); if(!nxDev(dv)) return l0.apply(this,arguments); return port===22?"ok":"refused"; }; })();
+Net.prototype.nxSave=function(d){ const dv=this.dev(d), X=NXC(dv.cfg); X.saved=nxClone(X.run); dv.start=nxClone(dv.cfg); dv.start.nx={run:nxClone(X.run),saved:nxClone(X.run)}; };
+(function(){ const r0=Net.prototype.reloadDev; Net.prototype.reloadDev=function(d){ const dv=this.dev(d); const isNx=dv&&nxDev(dv);
+  const sv=isNx?nxClone(NXC(dv.cfg).saved||NXC(dv.cfg).run):null; const r=r0.apply(this,arguments);
+  try{ if(isNx){ const dv2=this.dev(d); const X=NXC(dv2.cfg); X.run=nxClone(sv); X.saved=nxClone(sv); dv2.nxBoot=Date.now(); this.r(d).nxM=null; this.recompute(); } }catch(e){} return r; }; })();
+/* ---------- 置く ---------- */
+Net.prototype.makeNx=function(id,model){ const dv=this.dev(id); if(!dv||dv.type!=="l3switch") return null; model=model||NX_MODEL; dv.nx={model:model}; dv.ports=nxPortsOf(model);
+  const X=NXC(dv.cfg); X.run.model=model; X.saved=nxClone(X.run); this.recompute(); return dv; };
+Builder.prototype.nx=function(id,label,x,y,model){ const d=this.dev("l3switch",id,label,x,y); this.net.makeNx(d.id,model); return d; };
+/* 設定の文字列を入れる（o.save で保存まで） */
+Builder.prototype.nxConf=function(id,text,o){ o=o||{}; const dv=this.net.dev(id), C=NXC(dv.cfg); if(o.reset){ const md=C.run.model; C.run=nxFactory(); C.run.model=md; }
+  const bad=nxLoad(C.run,text); if(bad.length&&typeof console!=="undefined") console.warn("nxConf "+id+": "+bad.join(" / "));
+  if(o.save!==false) C.saved=nxClone(C.run); this.net.r(id).nxM=null; return bad; };
+/* ストームの検出：正常な vPC のペアは 1 台のスイッチとみなす（ピアリンクで受けたフレームは vPC のポートへ出さないので、ループにならない） */
+(function(){ const sf=Net.prototype.stormFind; Net.prototype.stormFind=function(V){ const out=sf.apply(this,arguments), S=this._nxS, self=this; if(!S||!out) return out;
+  const grp={}; Object.keys(S.vpc).forEach(function(d){ const st=S.vpc[d]; if((st.ok||st.why==="dual")&&st.pair) grp[d]=st.pair; });
+  if(!Object.keys(grp).length) return out; const node=function(d){ return grp[d]||d; };
+  Object.keys(out).forEach(function(seg){ const par={}, find=function(x){ while(par[x]!=null&&par[x]!==x) x=par[x]; return x; }, seen={}; let loop=false;
+    self.data.links.forEach(function(l){ if(loop) return; const R=V.linkRoots[l.id]; if(!R||!R[seg]) return; const a=node(l.a.d), b=node(l.b.d); if(a===b) return;
+      const ok=function(e){ const st=V.ifs[e.d]&&V.ifs[e.d][e.i]; if(!st||st.st!=="up") return false; return !stpBlkV(self,V,e.d,e.i,seg); }; if(!ok(l.a)||!ok(l.b)) return;
+      const ca=V.chOf&&V.chOf[l.a.d+"|"+l.a.i], cb=V.chOf&&V.chOf[l.b.d+"|"+l.b.i]; const ka=a+"|"+(ca&&ca.flag==="P"&&!ca.l3?(grp[l.a.d]?"po"+ca.po:ca.po):l.a.i), kb=b+"|"+(cb&&cb.flag==="P"&&!cb.l3?(grp[l.b.d]?"po"+cb.po:cb.po):l.b.i);
+      const ek=[ka,kb].sort().join("~"); if(seen[ek]) return; seen[ek]=1; if(par[a]==null) par[a]=a; if(par[b]==null) par[b]=b; const x=find(a), y=find(b); if(x===y){ loop=true; return; } par[x]=y; });
+    if(!loop) delete out[seg]; });
+  return out; }; })();
+/* エニーキャスト ゲートウェイの SVI の MAC は anycast-gateway-mac（リーフからの ARP も、この MAC から出る） */
+var NX_NET=null;
+(function(){ const c0=Net.prototype.nxCompile; Net.prototype.nxCompile=function(dv){ NX_NET=this; return c0.apply(this,arguments); }; })();
+(function(){ const m0=macOf; macOf=function(d,n){ if(NX_NET&&n&&/^Vlan\d+$/.test(n)){ const dv=NX_NET.dev(d); if(dv&&nxDev(dv)){ const f=dv.cfg.ifs[n]; if(f&&f.nxAgw) return nxAgwMac(NX_NET,d); } } return m0.apply(this,arguments); }; })();
+
+/* ===== Nexus：show・ping・シェル =====
+   出力の形は Cisco のドキュメント（118978・217989・NX-API の CLI 出力例）で確かめたもの。列の幅は近い形にした（要確認）。 */
+function nxAge(ms){ let s=Math.max(0,Math.floor(ms/1000)); const d=Math.floor(s/86400); if(d>=7) return Math.floor(d/7)+"w"+(d%7)+"d"; if(d>0) return d+"d"+("0"+Math.floor((s%86400)/3600)).slice(-2)+"h";
+  const h=Math.floor(s/3600), m=Math.floor((s%3600)/60); s=s%60; return ("0"+h).slice(-2)+":"+("0"+m).slice(-2)+":"+("0"+s).slice(-2); }
+function nxPad(s,n){ s=String(s); return s.length>=n?s+" ":s+" ".repeat(n-s.length); }
+function nxPadL(s,n){ s=String(s); return s.length>=n?s:" ".repeat(n-s.length)+s; }
+function nxDt(t){ const d=new Date(t), W=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"], Mo=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  return W[d.getDay()]+" "+Mo[d.getMonth()]+" "+("0"+d.getDate()).slice(-2)+" "+("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2)+":"+("0"+d.getSeconds()).slice(-2)+" "+d.getFullYear(); }
+function nxMacDot(m){ const h=String(m).replace(/[^0-9a-f]/gi,"").toLowerCase(); return h.slice(0,4)+"."+h.slice(4,8)+"."+h.slice(8,12); }
+function nxIfShortIos(n){ const m=/^Loopback(\d+)$/.exec(n); if(m) return "Lo"+m[1]; const p=/^Port-channel(\d+)$/.exec(n); if(p) return "Po"+p[1]; return nxShort(n); }
+function nxVis(dv,n){ const f=dv.cfg.ifs[n]; if(!f) return null; if(f.nxSecOf) return nxIosName(f.nxSecOf); if(f.nxHidden) return null; return n; }
+function nxSt(net,d,n){ const V=net.view, e=V&&V.ifs&&V.ifs[d]?V.ifs[d][n]:null; return e||{st:"down",pr:false}; }
+function nxVrfId(M,v){ if(!v||v==="default") return 1; if(v==="management") return 2; const L=Object.keys(M.vrfs).filter(function(x){ return x!=="management"; }).sort(); return 3+L.indexOf(v); }
+/* ---------- show running-config ---------- */
+function nxShowRun(net,dv,arg,start){ const C=NXC(dv.cfg), X=start?C.saved||C.run:C.run, rt=net.r(dv.id);
+  const head=["!Command: show "+(start?"startup-config":"running-config")+(arg?" "+arg:""),start?"!Startup config saved at: "+nxDt(rt.nxSaved||dv.nxBoot||Date.now()):"!Running configuration last done at: "+nxDt(rt.nxChg||dv.nxBoot||Date.now()),"!Time: "+nxDt(Date.now()),""];
+  if(!arg) return head.concat(nxRunCfg(X));
+  let m;
+  if((m=/^interface (.+)$/.exec(arg))){ const L=nxIfList(m[1]); if(!L) return null; const out=head.concat(["version "+NX_VER+" Bios:version 05.47",""]);
+    L.forEach(function(n){ if(!nxIfOk(n)) return; out.push("interface "+n); nxIfLines(X,n).forEach(function(x){ out.push(x); }); out.push(""); }); return out; }
+  const all=nxRunCfg(X);
+  const sec=function(re){ const out=head.concat(["version "+NX_VER+" Bios:version 05.47"]); let on=false; all.forEach(function(l){ if(/^\S/.test(l)) on=re.test(l); if(on) out.push(l); }); return out; };
+  if(arg==="bgp") return sec(/^(feature bgp|router bgp)/);
+  if(arg==="vpc") return sec(/^(feature vpc|vpc domain)/);
+  if(arg==="ospf") return sec(/^(feature ospf|router ospf)/);
+  if(arg==="vlan") return sec(/^vlan /);
+  if(arg==="nv overlay") return sec(/^(nv overlay evpn|feature nv overlay|interface nve|evpn)/);
+  return null; }
+/* ---------- show interface brief ---------- */
+function nxShowIfBrief(net,dv){ const M=net.nxM(dv.id), V=net.view, d=dv.id, L=[], model=NXC(dv.cfg).run.model||NX_MODEL;
+  const reason=function(n,B,st){ if(B.shut) return "Administratively down"; if(st.st==="susp"){ const w=V.chWhy&&V.chWhy[d+"|"+n]; return w==="peer-link"?"vpc peerlink is down":"suspended(no LACP PDUs)"; } if(st.st==="up") return "none"; if(!net.linkAt(d,n)) return "Link not connected"; return "Link not connected"; };
+  const mg=M.ifs.mgmt0, ms=nxSt(net,d,"mgmt0");
+  L.push("","--------------------------------------------------------------------------------","Port   VRF          Status IP Address                              Speed    MTU","--------------------------------------------------------------------------------");
+  L.push(nxPad("mgmt0",7)+nxPad("--",13)+nxPad(mg.shut?"down":(ms.st==="up"?"up":"down"),7)+nxPad(mg.ip?nxIpOf(mg.ip):"--",40)+nxPad("1000",9)+"1500","");
+  L.push("--------------------------------------------------------------------------------","Ethernet      VLAN    Type Mode   Status  Reason                   Speed     Port","Interface                                                                    Ch #","--------------------------------------------------------------------------------");
+  nxPortsOf(model).filter(function(n){ return n!=="mgmt0"; }).forEach(function(n){ const B=M.ifs[n], st=nxSt(net,d,n), up=st.st==="up";
+    const sp=nxBw(model,n)>=100000000?"100G":"25G";
+    L.push(nxPad(nxShort(n),14)+nxPad(B.l2?(B.mode==="trunk"?B.nat:B.acc):"--",8)+nxPad("eth",5)+nxPad(B.l2?B.mode:"routed",7)+nxPad(B.shut?"down":(st.st==="susp"?"suspnd":(up?"up":"down")),8)+nxPad(reason(n,B,st),25)+nxPadL((up?sp:"auto")+"(D)",9)+" "+(B.chg?B.chg.g:"--")); });
+  const pos=Object.keys(M.ifs).filter(function(n){ return nxIfKind(n)==="po"; }).sort(nxIfCmp);
+  if(pos.length){ L.push("","--------------------------------------------------------------------------------","Port-channel VLAN    Type Mode   Status  Reason                    Speed   Protocol","Interface","--------------------------------------------------------------------------------");
+    pos.forEach(function(n){ const B=M.ifs[n], st=nxSt(net,d,nxIosName(n)), up=st.st==="up", mem=nxMembers(NXC(dv.cfg).run,n); const lacp=mem.some(function(x){ return M.ifs[x].chg.m!=="on"; });
+      const sp=mem.length?(nxBw(model,mem[0])>=100000000?"100G":"25G"):"auto";
+      L.push(nxPad(nxShort(n),13)+nxPad(B.l2?(B.mode==="trunk"?B.nat:B.acc):"--",8)+nxPad("eth",5)+nxPad(B.l2?B.mode:"routed",7)+nxPad(B.shut?"down":(up?"up":"down"),8)+nxPad(B.shut?"Administratively down":(up?"none":"No operational members"),26)+nxPad(up?"a-"+sp+"(S)":"auto(I)",8)+(lacp?"lacp":"none")); }); }
+  const svis=Object.keys(M.ifs).filter(function(n){ return nxIfKind(n)==="svi"; }).sort(nxIfCmp);
+  if(M.feat["interface-vlan"]){ if(svis.indexOf("Vlan1")<0) svis.unshift("Vlan1");
+    L.push("","--------------------------------------------------------------------------------","Interface     Secondary VLAN(Type)                    Status Reason","--------------------------------------------------------------------------------");
+    svis.forEach(function(n){ const B=nxIfGet(NXC(dv.cfg).run,n), st=nxSt(net,d,n), up=!!st.pr; L.push(nxPad(n,14)+nxPad("--",40)+nxPad(B.shut?"down":(up?"up":"down"),7)+(B.shut?"Administratively down":(up?"--":"VLAN/BD is down"))); }); }
+  const los=Object.keys(M.ifs).filter(function(n){ return nxIfKind(n)==="lo"; }).sort(nxIfCmp);
+  if(los.length){ L.push("","--------------------------------------------------------------------------------","Interface     Status     Description","--------------------------------------------------------------------------------");
+    los.forEach(function(n){ const B=M.ifs[n]; L.push(nxPad(nxShort(n),14)+nxPad(B.shut?"down":"up",11)+(B.desc||"--")); }); }
+  if(M.nve){ const S=net._nxS, SD=S&&S.dev[d]; L.push("","--------------------------------------------------------------------------------","Interface     Status     Description","--------------------------------------------------------------------------------");
+    L.push(nxPad("nve1",14)+nxPad(SD&&SD.nveUp?"up":"down",11)+(M.nve.desc||"--")); }
+  L.push(""); return L; }
+/* ---------- show ip interface brief ---------- */
+function nxShowIpIfBrief(net,dv,vrf){ const M=net.nxM(dv.id), d=dv.id, V=net.view, out=[]; const vrfs=vrf==="all"?["default","management"].concat(Object.keys(M.vrfs).filter(function(x){ return x!=="management"; }).sort()):[vrf||"default"];
+  vrfs.forEach(function(vf){ if(vf!=="default"&&vf!=="management"&&!M.vrfs[vf]){ out.push("% VRF "+vf+" not found"); return; }
+    out.push("IP Interface Status for VRF \""+vf+"\"("+nxVrfId(M,vf)+")","Interface            IP Address      Interface Status");
+    Object.keys(M.ifs).sort(nxIfCmp).forEach(function(n){ const B=M.ifs[n]; if(!B.ip) return; if((B.vrf||"default")!==vf) return; const k=nxIfKind(n); if((k==="eth"||k==="po")&&B.l2) return;
+      const st=nxSt(net,d,nxIosName(n)), lk=k==="lo"?!B.shut:(st.st==="up"||!!st.pr), pr=k==="lo"?!B.shut:!!st.pr;
+      out.push(nxPad(nxShort(n),21)+nxPad(nxIpOf(B.ip),16)+"protocol-"+(pr?"up":"down")+"/link-"+(lk?"up":"down")+"/admin-"+(B.shut?"down":"up")); });
+    out.push(""); });
+  return out; }
+/* ---------- show vlan ---------- */
+function nxShowVlan(net,dv,brief){ const M=net.nxM(dv.id), V=net.view, d=dv.id, L=["","VLAN Name                             Status    Ports","---- -------------------------------- --------- -------------------------------"];
+  const portsOf=function(v){ const out=[]; Object.keys(M.ifs).sort(nxIfCmp).forEach(function(n){ const B=M.ifs[n], k=nxIfKind(n); if((k!=="eth"&&k!=="po")||!B.l2) return;
+      if(k==="eth"&&B.chg) return; const st=nxSt(net,d,nxIosName(n)); if(st.st!=="up") return; const has=B.mode==="trunk"?(B.allow==null||B.allow.indexOf(v)>=0):B.acc===v; if(has) out.push(nxShort(n)); });
+    Object.keys(M.ifs).sort(nxIfCmp).forEach(function(n){ const B=M.ifs[n]; if(nxIfKind(n)!=="eth"||!B.chg||!B.l2) return; const st=nxSt(net,d,n); if(st.st!=="up") return; const has=B.mode==="trunk"?(B.allow==null||B.allow.indexOf(v)>=0):B.acc===v; if(has) out.push(nxShort(n)); });
+    const vni=M.vlans[v]&&M.vlans[v].vni; const S=net._nxS, SD=S&&S.dev[d]; if(vni!=null&&SD&&SD.nveUp&&(M.l2vni[vni]||M.l3vni[vni])) out.splice(out.filter(function(x){ return /^Po/.test(x); }).length,0,"nve1");
+    return out; };
+  Object.keys(M.vlans).map(Number).sort(function(a,b){ return a-b; }).forEach(function(v){ const P=portsOf(v); const first=nxPad(v,5)+nxPad(+v===1?"default":M.vlans[v].name,33)+nxPad("active",10);
+    if(!P.length){ L.push(first); return; } const rows=[]; let cur=[]; P.forEach(function(p){ if(cur.join(", ").length+p.length+2>31&&cur.length){ rows.push(cur); cur=[]; } cur.push(p); }); if(cur.length) rows.push(cur);
+    rows.forEach(function(r,i){ L.push((i===0?first:" ".repeat(48))+r.join(", ")+(i<rows.length-1?",":"")); }); });
+  if(!brief){ L.push("","VLAN Type         Vlan-mode","---- -----        ----------"); Object.keys(M.vlans).map(Number).sort(function(a,b){ return a-b; }).forEach(function(v){ L.push(nxPad(v,5)+nxPad("enet",13)+"CE"); }); }
+  L.push(""); return L; }
+/* ---------- show port-channel summary ---------- */
+function nxShowPoSum(net,dv){ const M=net.nxM(dv.id), V=net.view, d=dv.id, X=NXC(dv.cfg).run;
+  const L=["Flags:  D - Down        P - Up in port-channel (members)","        I - Individual  H - Hot-standby (LACP only)","        s - Suspended   r - Module-removed","        b - BFD Session Wait","        S - Switched    R - Routed","        U - Up (port-channel)","        p - Up in delay-lacp mode (member)","        M - Not in use. Min-links not met",
+    "--------------------------------------------------------------------------------","Group Port-       Type     Protocol  Member Ports","      Channel","--------------------------------------------------------------------------------"];
+  Object.keys(M.ifs).filter(function(n){ return nxIfKind(n)==="po"; }).sort(nxIfCmp).forEach(function(n){ const B=M.ifs[n], g=+n.slice(12), st=nxSt(net,d,nxIosName(n)), mem=nxMembers(X,n);
+    const lacp=mem.some(function(x){ return M.ifs[x].chg.m!=="on"; }); const fl=(B.l2?"S":"R")+(st.pr?"U":"D");
+    const ms=mem.map(function(x){ const co=V.chOf&&V.chOf[d+"|"+x]; let f=co?co.flag:"D"; if(f==="P"&&nxSt(net,d,x).st!=="up") f="D"; return nxShort(x)+"("+f+")"; });
+    L.push(nxPad(g,6)+nxPad("Po"+g+"("+fl+")",12)+nxPad("Eth",9)+nxPad(lacp?"LACP":"NONE",10)+ms.join("   ")); });
+  return L; }
+/* ---------- show vpc ---------- */
+function nxShowVpc(net,dv){ const M=net.nxM(dv.id), S=net._nxS, st=S&&S.vpc[dv.id], X=NXC(dv.cfg).run;
+  if(!M.feat.vpc) return null;
+  const L=["Legend:","                (*) - local vPC is down, forwarding via vPC peer-link",""];
+  const f=function(k,v){ L.push(nxPad(k,34)+": "+v); };
+  if(!M.vpc){ f("vPC domain id","Not configured"); return L; }
+  const D=M.vpc; f("vPC domain id",D.dom);
+  const plConf=!!(st&&st.pl);
+  if(!st||!plConf) f("Peer status","peer link not configured"); else f("Peer status",st.plUp?"peer adjacency formed ok":"peer link is down");
+  f("vPC keep-alive status",!D.ka?"peer-keepalive not configured":(st&&st.ka?"peer is alive":"peer is not reachable through peer-keepalive"));
+  const vp=st?Object.keys(st.vpcs).map(function(k){ return st.vpcs[k]; }):[];
+  const badG=null;
+  if(st&&st.plUp){ f("Configuration consistency status","success"); f("Per-vlan consistency status","success"); f("Type-2 consistency status","success"); }
+  else { f("Configuration consistency status","failed"); f("Per-vlan consistency status","failed"); L.push(nxPad("Configuration inconsistency reason",34)+": Consistency Check Not Performed"); f("Type-2 consistency status","failed"); L.push(nxPad("Type-2 inconsistency reason",34)+": Consistency Check Not Performed"); }
+  f("vPC role",st&&st.plUp?st.role:(st&&st.role!=="none established"?st.role:"none established"));
+  f("Number of vPCs configured",Object.keys(M.ifs).filter(function(n){ return nxIfKind(n)==="po"&&M.ifs[n].vpc!=null&&M.ifs[n].vpc!=="peer-link"; }).length);
+  f("Peer Gateway",D.pgw?"Enabled":"Disabled"); f("Dual-active excluded VLANs","-"); f("Graceful Consistency Check","Enabled");
+  f("Auto-recovery status",D.ar?"Enabled, timer is off.(timeout = 240s)":"Disabled"); f("Delay-restore status","Timer is off.(timeout = "+(D.delay!=null?D.delay:30)+"s)"); f("Delay-restore SVI status","Timer is off.(timeout = 10s)");
+  f("Operational Layer3 Peer-router","Disabled"); f("Virtual-peerlink mode","Disabled");
+  L.push("","vPC Peer-link status","---------------------------------------------------------------------","id    Port   Status Active vlans","--    ----   ------ -------------------------------------------------");
+  if(st&&st.pl){ const B=M.ifs[st.pl], act=st.plUp?(B.mode==="trunk"?Object.keys(M.vlans).map(Number).filter(function(v){ return B.allow==null||B.allow.indexOf(v)>=0; }):[B.acc]):[];
+    L.push(nxPad("1",6)+nxPad(nxShort(st.pl),7)+nxPad(st.plUp?"up":"down",7)+(act.length?nxVstr(act):"-")); }
+  L.push("","vPC status","----------------------------------------------------------------------------","Id    Port          Status Consistency Reason                Active vlans","--    ------------  ------ ----------- ------                ---------------");
+  Object.keys(M.ifs).filter(function(n){ return nxIfKind(n)==="po"&&M.ifs[n].vpc!=null&&M.ifs[n].vpc!=="peer-link"; }).sort(function(a,b){ return M.ifs[a].vpc-M.ifs[b].vpc; }).forEach(function(n){ const N=M.ifs[n].vpc, r=st&&st.vpcs[N];
+    const peerUp=(function(){ const P=st&&st.peer&&S.vpc[st.peer]; const q=P&&P.vpcs[N]; return !!(q&&q.st==="up"); })();
+    const stat=r?(r.st==="up"?"up":(peerUp&&st.plUp?"down*":"down")):"down";
+    const cons=r?(r.cons==="success"?"success":(r.why==="Consistency Check Not Performed"?"failed":"failed")):"failed", why=r?r.why:"Consistency Check Not Performed";
+    const act=r&&r.act&&r.act.length?nxVstr(r.act):"-";
+    if(why.length>21){ const w=why.split(" "); let a="", b=""; w.forEach(function(x){ if((a+" "+x).trim().length<=21&&!b) a=(a+" "+x).trim(); else b=(b+" "+x).trim(); });
+      L.push(nxPad(N,6)+nxPad(n.replace("port-channel","Po"),14)+nxPad(stat,7)+nxPad(cons,12)+nxPad(a,22)+act); L.push(" ".repeat(39)+b); }
+    else L.push(nxPad(N,6)+nxPad(n.replace("port-channel","Po"),14)+nxPad(stat,7)+nxPad(cons,12)+nxPad(why,22)+act); });
+  L.push("","Please check \"show vpc consistency-parameters vpc <vpc-num>\" for the ","consistency reason of down vpc and for type-2 consistency reasons for ","any vpc.");
+  return L; }
+function nxShowVpcCons(net,dv,arg){ const M=net.nxM(dv.id), S=net._nxS, st=S&&S.vpc[dv.id]; if(!M.feat.vpc) return null;
+  const L=["","    Legend:","        Type 1 : vPC will be suspended in case of mismatch","","Name                        Type  Local Value            Peer Value","-------------               ----  ---------------------- -----------------------"];
+  const row=function(n,t,a,b){ L.push(nxPad(n,28)+nxPad(t,6)+nxPad(a,23)+b); };
+  const P=st&&st.peer?net.nxM(st.peer):null; const ok=st&&st.plUp;
+  if(arg==="global"){ row("STP Mode","1","Rapid-PVST",ok?"Rapid-PVST":""); row("STP Disabled","1","None",ok?"None":""); row("STP MST Region Name","1","\"\"",ok?"\"\"":"");
+    const svi=function(MM){ return Object.keys(MM.ifs).filter(function(n){ return nxIfKind(n)==="svi"&&!MM.ifs[n].shut; }).map(function(n){ return +n.slice(4); }); };
+    const vl=function(MM){ return Object.keys(MM.vlans).map(Number); };
+    row("Interface-vlan admin up","2",nxVstr(svi(M))||"-",ok&&P?(nxVstr(svi(P))||"-"):""); row("Interface-vlan routing","2",nxVstr(svi(M))||"-",ok&&P?(nxVstr(svi(P))||"-"):"");
+    const vmap=function(MM){ return Object.keys(MM.vlans).filter(function(v){ return MM.vlans[v].vni!=null; }).map(function(v){ return v+"-"+MM.vlans[v].vni; }).join(","); };
+    row("Vlan to Vn-segment Map","1",vmap(M)||"-",ok&&P?(vmap(P)||"-"):"");
+    row("Allowed VLANs","-",nxVstr(vl(M)),ok&&P?nxVstr(vl(P)):""); row("Local suspended VLANs","-","-",ok?"-":"");
+    L.push(nxSim("show vpc consistency-parameters global の項目の一部だけを出しています")); return L; }
+  let N=null, m; if((m=/^vpc (\d+)$/.exec(arg))) N=+m[1]; else if((m=/^interface port-channel ?(\d+)$/.exec(arg))){ const po="port-channel"+m[1]; N=M.ifs[po]&&M.ifs[po].vpc; if(N==null||N==="peer-link") return [nxSim("その port-channel には vpc が設定されていません")]; }
+  if(N==null) return null; const po=Object.keys(M.ifs).find(function(n){ return nxIfKind(n)==="po"&&M.ifs[n].vpc===N; }); if(!po) return ["% vPC "+N+" not configured"];
+  const B=M.ifs[po], q=P?Object.keys(P.ifs).find(function(n){ return nxIfKind(n)==="po"&&P.ifs[n].vpc===N; }):null, Q=q&&ok?P.ifs[q]:null;
+  const lmode=function(MM,pn){ const x=Object.keys(MM.ifs).find(function(n){ const b=MM.ifs[n]; return nxIfKind(n)==="eth"&&b.chg&&"port-channel"+b.chg.g===pn; }); return x?MM.ifs[x].chg.m:"-"; };
+  const al=function(BB,MM){ if(!BB.l2) return "-"; if(BB.mode==="access") return String(BB.acc); return nxVstr(Object.keys(MM.vlans).map(Number).filter(function(v){ return BB.allow==null||BB.allow.indexOf(v)>=0; }))||"-"; };
+  row("Shut Lan","1","No",Q?"No":""); row("STP Port Type","1",B.stp==="network"?"Network":B.stp?"Edge Trunk Port":"Default",Q?(Q.stp==="network"?"Network":Q.stp?"Edge Trunk Port":"Default"):"");
+  row("mode","1",lmode(M,po),Q?lmode(P,q):""); row("Speed","1","25 Gb/s",Q?"25 Gb/s":""); row("Duplex","1","full",Q?"full":"");
+  row("Port Mode","1",B.l2?B.mode:"routed",Q?(Q.l2?Q.mode:"routed"):""); row("Native Vlan","1",B.l2&&B.mode==="trunk"?B.nat:"1",Q?(Q.l2&&Q.mode==="trunk"?Q.nat:"1"):""); row("MTU","1",B.mtu||1500,Q?(Q.mtu||1500):"");
+  row("Admin port mode","1",B.l2?B.mode:"routed",""); row("Allowed VLANs","-",al(B,M),Q?al(Q,P):""); row("Local suspended VLANs","-","-",Q?"-":"");
+  return L; }
+/* ---------- show mac address-table ---------- */
+function nxShowMac(net,dv,vlanOnly){ const M=net.nxM(dv.id), V=net.view, S=net._nxS, SD=S&&S.dev[dv.id], d=dv.id;
+  const L=["Legend: ","        * - primary entry, G - Gateway MAC, (R) - Routed MAC, O - Overlay MAC","        age - seconds since last seen,+ - primary entry using vPC Peer-Link,","        (T) - True, (F) - False, C - ControlPlane MAC, ~ - vsan,","        (NA)- Not Applicable",
+    "   VLAN     MAC Address      Type      age     Secure NTFY Ports","---------+-----------------+--------+---------+------+----+------------------"];
+  const rows=[];
+  Object.keys(M.vlans).map(Number).sort(function(a,b){ return a-b; }).forEach(function(v){ if(vlanOnly!=null&&v!==vlanOnly) return; const seg=V.root["S|"+d+"|"+v]; if(!seg) return;
+    V.eps.forEach(function(e){ const hd=net.dev(e.d); if(!hd||!isHost(hd.type)||!e.up||e.seg!==seg) return; const p=net.nxL2Path(V,d,e.d,seg); if(!p||!p.length) return;
+      const l=net.data.links.find(function(x){ return x.id===p[0].l; }); if(!l) return; const n=l.a.d===d?l.a.i:l.b.i; const co=V.chOf&&V.chOf[d+"|"+n]; const port=co&&co.flag==="P"?co.po.replace("Port-channel","Po"):nxShort(n);
+      const viaPeer=(function(){ const st=S&&S.vpc[d]; if(!st||!st.pl) return false; return port===nxShort(st.pl); })();
+      rows.push({v:v,mac:nxMacDot(macOf(e.d,"Ethernet0")),f:viaPeer?"+":"*",port:port}); }); });
+  if(SD) (SD.macs||[]).forEach(function(x){ if(vlanOnly!=null&&x.vlan!==vlanOnly) return; if(rows.some(function(r){ return r.v===x.vlan&&r.mac===nxMacDot(x.mac); })) return; rows.push({v:x.vlan,mac:nxMacDot(x.mac),f:"C",port:"nve1("+x.vtep+")"}); });
+  rows.sort(function(a,b){ return a.v-b.v||(a.mac<b.mac?-1:1); }).forEach(function(r){ L.push(nxPad(r.f,4)+nxPad(r.v,7)+nxPad(r.mac,17)+nxPad("dynamic",9)+nxPad("0",10)+nxPad("F",7)+nxPad("F",5)+r.port); });
+  if(vlanOnly==null){ if(M.agw&&M.feat["fabric forwarding"]) L.push(nxPad("G",4)+nxPad("-",7)+nxPad(M.agw,17)+nxPad("static",9)+nxPad("-",10)+nxPad("F",7)+nxPad("F",5)+"sup-eth1(R)");
+    L.push(nxPad("G",4)+nxPad("-",7)+nxPad(nxMacDot(net.bridgeMac(d)),17)+nxPad("static",9)+nxPad("-",10)+nxPad("F",7)+nxPad("F",5)+"sup-eth1(R)"); }
+  return L; }
+/* ---------- show ip route ---------- */
+function nxShowRoute(net,dv,vrf,only){ const M=net.nxM(dv.id), V=net.view, d=dv.id, now=Date.now(), out=[]; vrf=vrf||"default";
+  if(vrf!=="default"&&vrf!=="management"&&!M.vrfs[vrf]) return ["% VRF "+vrf+" not found"];
+  out.push("IP Route Table for VRF \""+vrf+"\"","'*' denotes best ucast next-hop","'**' denotes best mcast next-hop","'[x/y]' denotes [preference/metric]","'%<string>' in via output denotes VRF <string>","");
+  const R=(V.rib[vrf==="default"?d:d+"#"+vrf]||[]).slice();
+  const vis=function(n){ return nxVis(dv,n); };
+  const rows={}; R.forEach(function(r){ const k=r.k; (rows[k]||(rows[k]={net:r.net,len:r.len,list:[]})).list.push(r); });
+  let keys=Object.keys(rows).sort(function(a,b){ const x=rows[a], y=rows[b]; return x.net-y.net||x.len-y.len; });
+  if(only!=null){ const hit=lpm(R,only); keys=hit?[hit.k]:[]; if(!hit) return out.concat(["Route not found"]); }
+  keys.forEach(function(k){ const G=rows[k]; const vias=[]; let att=false;
+    G.list.forEach(function(r){ const age=nxAge(now-(r.t||now));
+      if(r.code==="C"){ att=true; r.paths.forEach(function(p){ const n=vis(p.ifn); if(!n) return; const e=V.epBy[d][p.ifn]; const ip=e&&e.ip!=null?n2ip(e.ip):"0.0.0.0";
+          if(G.len===32){ vias.push("    *via "+ip+", "+nxIfShortIos(n)+", [0/0], "+age+", local"); vias.push("    *via "+ip+", "+nxIfShortIos(n)+", [0/0], "+age+", direct"); } else vias.push("    *via "+ip+", "+nxIfShortIos(n)+", [0/0], "+age+", direct"); }); return; }
+      if(r.code==="L"){ att=true; r.paths.forEach(function(p){ const n=vis(p.ifn); if(!n) return; vias.push("    *via "+n2ip(r.net)+", "+nxIfShortIos(n)+", [0/0], "+age+", local"); }); return; }
+      if(r.evpn){ vias.push("    *via "+r.evpn.vtep+"%default, [200/0], "+age+", bgp-"+(M.bgp?M.bgp.asn:""+"")+", internal, tag "+(M.bgp?M.bgp.asn:"")+", segid: "+r.evpn.vni+" tunnelid: 0x"+(ip2n(r.evpn.vtep)>>>0).toString(16)+" encap: VXLAN"); vias.push(""); return; }
+      if(r.src==="static"){ r.paths.forEach(function(p){ vias.push("    *via "+(p.nh!=null?n2ip(p.nh):"0.0.0.0")+(p.ifn?", "+nxIfShortIos(vis(p.ifn)||p.ifn):"")+", ["+r.ad+"/0], "+age+", static"); }); return; }
+      if(/^O/.test(r.code)||r.src==="ospf"){ const pc=(dv.cfg.ospf&&Object.keys(dv.cfg.ospf)[0])||"1"; r.paths.forEach(function(p){ vias.push("    *via "+(p.nh!=null?n2ip(p.nh):"0.0.0.0")+", "+nxIfShortIos(vis(p.ifn)||p.ifn)+", ["+r.ad+"/"+r.m+"], "+age+", ospf-"+pc+", "+(r.code==="O"?"intra":r.code==="O IA"?"inter":"type-2")); }); return; }
+      r.paths.forEach(function(p){ vias.push("    *via "+(p.nh!=null?n2ip(p.nh):"0.0.0.0")+(p.ifn?", "+nxIfShortIos(vis(p.ifn)||p.ifn):"")+", ["+r.ad+"/"+r.m+"], "+age+", "+r.src); }); });
+    if(!vias.length) return; const nvia=vias.filter(function(x){ return x; }).length;
+    out.push(pfx(G.net,G.len)+", ubest/mbest: "+nvia+"/0"+(att?", attached":"")); vias.forEach(function(x){ if(x) out.push(x); }); });
+  out.push(""); return out; }
+/* ---------- show ip ospf neighbors ---------- */
+function nxShowOspfNbr(net,dv){ const M=net.nxM(dv.id), V=net.view, d=dv.id, rt=net.r(d), up=rt.nxOspfUp||(rt.nxOspfUp={}), now=Date.now(), out=[];
+  Object.keys(M.ospf).forEach(function(tg){ const N=(V.ospf&&V.ospf.nbr[d])||[]; out.push(" OSPF Process ID "+tg+" VRF default"," Total number of neighbors: "+N.length," Neighbor ID     Pri State            Up Time  Address         Interface");
+    N.forEach(function(x){ const k=x.rid+"|"+x.ifn; if(!up[k]) up[k]=now; const st=x.full?(/\//.test(x.state)&&/-/.test(x.state)?"FULL/ -":x.state.replace(/\s+/g," ")):x.state;
+      out.push(" "+nxPad(n2ip(x.rid),15)+nxPadL(x.prio,4)+" "+nxPad(st,17)+nxPad(nxAge(now-up[k]),9)+nxPad(n2ip(x.addr),16)+nxIfShortIos(nxVis(dv,x.ifn)||x.ifn)); }); });
+  return out; }
+/* ---------- BGP EVPN ---------- */
+function nxRdAuto(rid,vlan){ return rid+":"+(32767+vlan); }
+function nxRid(net,d){ const M=net.nxM(d); if(M.bgp&&M.bgp.rid) return M.bgp.rid; const B=M.ifs.loopback0; return B&&B.ip?nxIpOf(B.ip):"0.0.0.0"; }
+function nxShowBgpSum(net,dv){ const M=net.nxM(dv.id), S=net._nxS, B=S&&S.bgp[dv.id]; if(!M.feat.bgp) return null; if(!M.bgp) return ["BGP process is not running"];
+  const rt=net.r(dv.id), up=rt.nxBgpUp||(rt.nxBgpUp={}), now=Date.now(); const P=Object.keys(M.bgp.nbr).filter(function(ip){ return M.bgp.nbr[ip].af; });
+  const cap=P.filter(function(ip){ return B&&B[ip]&&B[ip].up; }).length; const ver=10+(S?S.orig.length*2:0);
+  const L=["BGP summary information for VRF default, address family L2VPN EVPN","BGP router identifier "+nxRid(net,dv.id)+", local AS number "+M.bgp.asn,"BGP table version is "+ver+", L2VPN EVPN config peers "+P.length+", capable peers "+cap,"",
+    "Neighbor        V    AS    MsgRcvd    MsgSent   TblVer  InQ OutQ Up/Down  State/PfxRcd"];
+  P.sort(function(a,b){ return ip2n(a)-ip2n(b); }).forEach(function(ip){ const s=B&&B[ip], P2=M.bgp.nbr[ip]; const k=ip; if(s&&s.up){ if(!up[k]) up[k]=now; } else delete up[k];
+    const age=s&&s.up?nxAge(now-up[k]):"00:00:00"; const sec=s&&s.up?Math.floor((now-up[k])/1000):0, msg=s&&s.up?3+Math.floor(sec/60):0;
+    const SDx=S&&S.dev[dv.id], keep=function(r){ if(!SDx||!SDx.imp) return true; const same=function(x){ return x.vtep===r.vtep&&x.vni===r.vni&&x.t===r.t&&(x.mac||"")===(r.mac||""); }; return SDx.imp.some(same)||(SDx.bad||[]).some(function(x){ return x.nh==="unreach"&&same(x); }); };
+    const pr=s&&s.up?(S.rib[dv.id]||[]).filter(function(r){ return r.from===s.r&&(!SDx||!SDx.nveUp||keep(r))&&!(SDx&&(r.vtep===SDx.adv||r.vtep===SDx.vtep)); }).length:null;
+    L.push(nxPad(ip,16)+"4"+nxPadL(P2.ras!=null?P2.ras:"",6)+nxPadL(msg,11)+nxPadL(msg,11)+nxPadL(s&&s.up?ver:0,9)+nxPadL(0,5)+nxPadL(0,5)+" "+nxPad(age,9)+(s&&s.up?pr:(s?s.st:"Idle"))); });
+  return L; }
+function nxShowBgpEvpn(net,dv){ const M=net.nxM(dv.id), S=net._nxS; if(!M.feat.bgp) return null; if(!M.bgp) return ["BGP process is not running"];
+  const SD=S&&S.dev[dv.id], rid=nxRid(net,dv.id), asn=M.bgp.asn, L=["BGP routing table information for VRF default, address family L2VPN EVPN","BGP table version is "+(10+(S?S.orig.length*2:0))+", Local Router ID is "+rid,
+    "Status: s-suppressed, x-deleted, S-stale, d-dampened, h-history, *-valid, >-best","Path type: i-internal, e-external, c-confed, l-local, a-aggregate, r-redist, I-injected","Origin codes: i - IGP, e - EGP, ? - incomplete, | - multipath, & - backup, 2 - best2","",
+    "   Network            Next Hop            Metric     LocPrf     Weight Path"];
+  if(!S) return L;
+  const nlri=function(r){ return r.t===3?"[3]:[0]:[32]:["+r.vtep+"]/88":(r.ip&&r.l3?"[2]:[0]:[0]:[48]:["+nxMacDot(r.mac)+"]:[32]:["+r.ip+"]/272":"[2]:[0]:[0]:[48]:["+nxMacDot(r.mac)+"]:[0]:[0.0.0.0]/216"); };
+  const line=function(code,r,nh,lp,w){ L.push(code+nlri(r)); L.push(" ".repeat(22)+nxPad(nh,36)+nxPadL(lp,3)+nxPadL(w,11)+" i"); };
+  const groups={};
+  /* 自分が出したもの（自分の RD） */
+  S.orig.filter(function(r){ return r.o===dv.id; }).forEach(function(r){ const vl=Mof_vlan(M,r.vni); const rd=nxRdAuto(rid,vl); (groups[rd+"|L2VNI "+r.vni]||(groups[rd+"|L2VNI "+r.vni]=[])).push({c:"*>l",r:r,nh:r.vtep,lp:100,w:32768}); });
+  /* 受けたもの（出した側の RD） */
+  const seen={}; (S.rib[dv.id]||[]).forEach(function(r){ if(SD&&(r.vtep===SD.adv||r.vtep===SD.vtep)) return; const key=r.t+"|"+r.vni+"|"+(r.mac||"")+"|"+r.vtep+"|"+r.o; if(seen[key]) return; seen[key]=1; const vl=Mof_vlan(net.nxM(r.o),r.vni); const rd=nxRdAuto(nxRid(net,r.o),vl);
+    const same=function(x){ return x.vtep===r.vtep&&x.vni===r.vni&&x.t===r.t&&(x.mac||"")===(r.mac||""); };
+    const reach=!(SD&&SD.bad&&SD.bad.some(function(x){ return x.nh==="unreach"&&same(x); }));
+    /* route-target が合わない経路は捨てる（リーフは retain route-target all がないと残さない） */
+    if(reach&&SD&&!(SD.imp||[]).some(same)) return;
+    (groups[rd+"|"]||(groups[rd+"|"]=[])).push({c:reach?"*>i":"  i",r:r,nh:r.vtep,lp:100,w:0}); });
+  /* 取りこんだもの（自分の L2VNI の RD の下） */
+  if(SD) (SD.imp||[]).forEach(function(r){ if(r.l2vni==null) return; const vl=Mof_vlan(M,r.l2vni); const rd=nxRdAuto(rid,vl); (groups[rd+"|L2VNI "+r.l2vni]||(groups[rd+"|L2VNI "+r.l2vni]=[])).push({c:"*>i",r:r,nh:r.vtep,lp:100,w:0}); });
+  Object.keys(groups).sort().forEach(function(k){ const p=k.split("|"); L.push("Route Distinguisher: "+p[0]+(p[1]?"    ("+p[1]+")":"")); groups[k].forEach(function(x){ line(x.c,x.r,x.nh,x.lp,x.w); }); L.push(""); });
+  return L; }
+function Mof_vlan(M,vni){ const v=Object.keys(M.vlans).find(function(x){ return M.vlans[x].vni===+vni; }); return v!=null?+v:0; }
+/* ---------- nve ---------- */
+function nxShowNvePeers(net,dv){ const M=net.nxM(dv.id), S=net._nxS, SD=S&&S.dev[dv.id]; if(!M.feat["nv overlay"]) return null; const rt=net.r(dv.id), up=rt.nxNveUp||(rt.nxNveUp={}), now=Date.now();
+  const L=["Interface Peer-IP                                 State LearnType Uptime   Router-Mac","--------- --------------------------------------  ----- --------- -------- -----------------"];
+  if(SD&&SD.nveUp) Object.keys(SD.peers).sort(function(a,b){ return ip2n(a)-ip2n(b); }).forEach(function(ip){ if(!up[ip]) up[ip]=now; const o=SD.peers[ip].o; const l3=Object.keys(SD.l3||{}).some(function(v){ return (SD.l3[v].peers||[]).indexOf(ip)>=0; });
+      L.push(nxPad("nve1",10)+nxPad(ip,40)+nxPad("Up",6)+nxPad("CP",10)+nxPad(nxAge(now-up[ip]),9)+(l3?nxMacDot(net.bridgeMac(o)):"n/a")); });
+  return L; }
+function nxShowNveVni(net,dv){ const M=net.nxM(dv.id), S=net._nxS, SD=S&&S.dev[dv.id]; if(!M.feat["nv overlay"]) return null;
+  const L=["Codes: CP - Control Plane        DP - Data Plane","       UC - Unconfigured         SA - Suppress ARP","       S-ND - Suppress ND","       SU - Suppress Unknown Unicast","       Xconn - Crossconnect","       MS-IR - Multisite Ingress Replication","       HYB - Hybrid IRB mode","",
+    "Interface VNI      Multicast-group   State Mode Type [BD/VRF]      Flags","--------- -------- ----------------- ----- ---- ------------------ -----"];
+  if(!M.nve) return L; const N=M.nve;
+  Object.keys(N.mem||{}).map(Number).sort(function(a,b){ return a-b; }).forEach(function(v){ const mm=N.mem[v], up=!!(SD&&SD.nveUp);
+    if(mm.l3){ const L3=M.l3vni[v], ok=up&&SD.l3&&SD.l3[v]; L.push(nxPad("nve1",10)+nxPad(v,9)+nxPad("n/a",18)+nxPad(ok?"Up":"Down",6)+nxPad(N.hr?"CP":"DP",5)+nxPad("L3 ["+(L3&&L3.vrf?L3.vrf:"")+"]",19)); return; }
+    const L2=M.l2vni[v], vlan=L2&&L2.vlan; const ok=up&&vlan!=null&&!!M.evi[v];
+    L.push(nxPad("nve1",10)+nxPad(v,9)+nxPad(mm.ir?"UnicastBGP":(mm.mc||"n/a"),18)+nxPad(vlan==null?"Down":(ok?"Up":"Down"),6)+nxPad(N.hr?"CP":"DP",5)+nxPad("L2 ["+(vlan!=null?vlan:"")+"]",19)+(mm.sarp?"SA":"")); });
+  return L; }
+function nxShowNveIf(net,dv){ const M=net.nxM(dv.id), S=net._nxS, SD=S&&S.dev[dv.id]; if(!M.feat["nv overlay"]) return null; if(!M.nve) return ["ERROR: Interface nve1 not found"];
+  const N=M.nve, src=N.src, B=src?M.ifs[src]:null, st=S&&S.vpc[dv.id];
+  return ["Interface: nve1, State: "+(SD&&SD.nveUp?"Up":"Down")+", encapsulation: VXLAN","VPC Capability: "+(st&&st.ok?"VPC-VIP-Only [notified]":"VPC-VIP-Only [not-notified]"),"Local Router MAC: "+nxMacDot(net.bridgeMac(dv.id)),"Host Learning Mode: "+(N.hr?"Control-Plane":"Data-Plane"),
+    "Source-Interface: "+(src||"-")+(B&&B.ip?" (primary: "+nxIpOf(B.ip)+(B.sec&&B.sec.length?", secondary: "+nxIpOf(B.sec[0]):", secondary: 0.0.0.0")+")":""),"Source Interface State: "+(B&&!B.shut&&B.ip?"Up":"Down"),
+    "Virtual RMAC Advertisement: "+(N.vrmac?"Yes":"No"),"NVE Flags:","Interface Handle: 0x49000001","Source Interface hold-down-time: 180","Source Interface hold-up-time: 30","Remaining hold-down time: 0 seconds","Virtual Router MAC: "+(st&&st.ok?"0200."+nxMacDot("0a00"+("0000"+((st.dom||0)*16).toString(16)).slice(-4)).slice(5):"N/A")]; }
+function nxShowL2route(net,dv){ const M=net.nxM(dv.id), S=net._nxS, SD=S&&S.dev[dv.id], V=net.view, d=dv.id;
+  const L=["","Flags -(Rmac):Router MAC (Stt):Static (L):Local (R):Remote (V):vPC link ","(Dup):Duplicate (Spl):Split (Rcv):Recv (AD):Auto-Delete (D):Del Pending","(S):Stale (C):Clear, (Ps):Peer Sync (O):Re-Originated (Nho):NH-Override","(Pf):Permanently-Frozen, (Orp): Orphan","",
+    "Topology    Mac Address    Prod   Flags         Seq No     Next-Hops","----------- -------------- ------ ------------- ---------- ----------------"];
+  if(!S||!SD) return L; const rows=[];
+  Object.keys(M.l2vni).forEach(function(vni){ const vl=M.l2vni[vni].vlan; if(vl==null) return; const seg=V.root["S|"+d+"|"+vl]; if(!seg) return;
+    V.eps.forEach(function(e){ const hd=net.dev(e.d); if(!hd||!isHost(hd.type)||!e.up||e.seg!==seg) return; const p=net.nxL2Path(V,d,e.d,seg); if(!p||!p.length) return;
+      const l=net.data.links.find(function(x){ return x.id===p[0].l; }); if(!l) return; const n=l.a.d===d?l.a.i:l.b.i; const co=V.chOf&&V.chOf[d+"|"+n]; const port=co&&co.flag==="P"?co.po.replace("Port-channel","Po"):nxShort(n);
+      const st=S.vpc[d]; if(st&&st.pl&&port===nxShort(st.pl)) return;
+      rows.push({v:vl,mac:nxMacDot(macOf(e.d,"Ethernet0")),p:"Local",f:"L,",nh:port}); }); });
+  (SD.macs||[]).forEach(function(x){ if(rows.some(function(r){ return r.v===x.vlan&&r.mac===nxMacDot(x.mac); })) return; rows.push({v:x.vlan,mac:nxMacDot(x.mac),p:"BGP",f:"SplRcv",nh:x.vtep+" (Label: "+x.vni+")"}); });
+  rows.sort(function(a,b){ return a.v-b.v||(a.mac<b.mac?-1:1); }).forEach(function(r){ L.push(nxPad(r.v,12)+nxPad(r.mac,15)+nxPad(r.p,7)+nxPad(r.f,14)+nxPad("0",11)+r.nh); });
+  return L; }
+/* ---------- その他 ---------- */
+function nxShowVrf(net,dv){ const M=net.nxM(dv.id), L=["VRF-Name                           VRF-ID State   Reason"]; const names=["default","management"].concat(Object.keys(M.vrfs).filter(function(x){ return x!=="management"; })).sort();
+  names.forEach(function(n){ L.push(nxPad(n,35)+nxPadL(nxVrfId(M,n),6)+" "+nxPad("Up",8)+"--"); }); return L; }
+function nxShowArp(net,dv,vrf){ const M=net.nxM(dv.id), V=net.view, d=dv.id, rt=net.r(d); vrf=vrf||"default";
+  const L=["","Flags: * - Adjacencies learnt on non-active FHRP router","       + - Adjacencies synced via CFSoE","       # - Adjacencies Throttled for Glean","       CP - Added via L2RIB, Control plane Adjacencies","       PS - Added via L2RIB, Peer Sync","       RO - Re-Originated Peer Sync Entry","       D - Static Adjacencies attached to down interface","","IP ARP Table for context "+vrf];
+  const rows=[]; Object.keys(rt.arp||{}).forEach(function(k){ const a=rt.arp[k]; const n=a.ifn; const e=V.epBy[d][n]; if(!e||(e.vrf||"default")!==vrf) return; const vis=nxVis(dv,n); if(!vis) return;
+    rows.push(nxPad(n2ip(a.ip),16)+nxPad(nxAge(Date.now()-a.t),10)+nxPad(nxMacDot(a.mac),16)+nxPad(nxIfShortIos(vis),16)); });
+  L.push("Total number of entries: "+rows.length,"Address         Age       MAC Address     Interface       Flags"); return L.concat(rows); }
+function nxShowVersion(net,dv){ const X=NXC(dv.cfg).run, model=(X.model||NX_MODEL).replace(/^N9K-/,""); const up=Math.floor((Date.now()-(dv.nxBoot||Date.now()-86400000*3))/1000);
+  return ["Cisco Nexus Operating System (NX-OS) Software","TAC support: http://www.cisco.com/tac","Copyright (C) 2002-2023, Cisco and/or its affiliates.","All rights reserved.","",
+    "Software","  BIOS: version 05.47","  NXOS: version "+NX_VER,"","Hardware","  cisco Nexus9000 "+model+" Chassis","","  Device name: "+X.host,"",
+    "Kernel uptime is "+Math.floor(up/86400)+" day(s), "+Math.floor((up%86400)/3600)+" hour(s), "+Math.floor((up%3600)/60)+" minute(s), "+(up%60)+" second(s)","",nxSim("show version は一部だけを出しています（ライセンスの文・ファイル名・メモリなどは省略）")]; }
+function nxShowFeature(net,dv){ const M=net.nxM(dv.id), L=["Feature Name          Instance  State   ","--------------------  --------  --------"];
+  ["bgp","fabric forwarding","interface-vlan","lacp","nv overlay","ospf","pim","vn-segment-vlan-based","vpc"].forEach(function(f){ L.push(nxPad(f.replace("fabric forwarding","fabric forwarding").slice(0,20),22)+nxPad("1",10)+(M.feat[f]?"enabled":"disabled")); });
+  L.push(nxSim("show feature は、お題で使う機能だけを出しています")); return L; }
+function nxShowIf(net,dv,n){ const M=net.nxM(dv.id), B=M.ifs[n]; if(!B) return null; const st=nxSt(net,dv.id,nxIosName(n)), up=n==="nve1"?!!(net._nxS&&net._nxS.dev[dv.id]&&net._nxS.dev[dv.id].nveUp):(nxIfKind(n)==="lo"?!B.shut:st.st==="up");
+  const L=[n+" is "+(B.shut?"down (Administratively down)":(up?"up":(st.st==="susp"?"down (suspended)":"down (Link not connected)"))),"admin state is "+(B.shut?"down":"up")+(nxIfKind(n)==="eth"?", Dedicated Interface":"")];
+  if(B.chg) L.push("  Belongs to Po"+B.chg.g); if(B.desc) L.push("  Description: "+B.desc); if(B.ip) L.push("  Internet Address is "+B.ip);
+  L.push(nxSim("show interface の 3〜4 行めまでだけを出しています（カウンターなどは省略）")); return L; }
+/* ---------- パイプ ---------- */
+function nxPipes(out,pipes){ let L=out; for(const p of pipes){ let m; const t=p.trim();
+    if((m=/^(?:include|grep|i|inc) (.+)$/.exec(t))){ const re=new RegExp(m[1].replace(/^"|"$/g,"")); L=L.filter(function(x){ return re.test(x); }); continue; }
+    if((m=/^(?:exclude|ex|e) (.+)$/.exec(t))){ const re=new RegExp(m[1].replace(/^"|"$/g,"")); L=L.filter(function(x){ return !re.test(x); }); continue; }
+    if((m=/^(?:begin|b) (.+)$/.exec(t))){ const re=new RegExp(m[1]); const i=L.findIndex(function(x){ return re.test(x); }); L=i<0?[]:L.slice(i); continue; }
+    if((m=/^(?:section|sec) (.+)$/.exec(t))){ const re=new RegExp(m[1]); const o=[]; let on=false; L.forEach(function(x){ if(/^\S/.test(x)) on=re.test(x); if(on) o.push(x); }); L=o; continue; }
+    if(t==="count"||t==="wc -l"){ L=[String(L.length)]; continue; }
+    if(t==="no-more") continue;
+    return null; }
+  return L; }
+/* ---------- show の振り分け ---------- */
+function nxShow(sh,t){ const net=sh.net, dv=net.dev(sh.id), M=net.nxM(sh.id); let m; const parts=t.split("|"); let q=nxExpandShow(parts[0].trim()); const pipes=parts.slice(1);
+  q=q.replace(/^show /,""); let out=null;
+  if(q==="running-config"||(m=/^running-config (.+)$/.exec(q))) out=nxShowRun(net,dv,m?m[1].replace(/^(interface) (e\S*|po\S*|lo\S*|vlan ?\S+|nve ?\d+|mgmt ?\d+)$/i,function(a,b,c){ return b+" "+(nxIfName(c)||c); }):null,false);
+  else if(q==="startup-config"||(m=/^startup-config (.+)$/.exec(q))) out=nxShowRun(net,dv,m?m[1]:null,true);
+  else if(q==="interface brief") out=nxShowIfBrief(net,dv);
+  else if(q==="ip interface brief"||(m=/^ip interface brief vrf (\S+)$/.exec(q))) out=nxShowIpIfBrief(net,dv,m?m[1]:null);
+  else if((m=/^interface (\S+(?: \S+)?)$/.exec(q))){ const n=nxIfName(m[1]); out=n?nxShowIf(net,dv,n):null; }
+  else if(q==="vlan"||q==="vlan brief") out=nxShowVlan(net,dv,q==="vlan brief");
+  else if(q==="port-channel summary") out=M.feat.lacp||Object.keys(M.ifs).some(function(n){ return nxIfKind(n)==="po"; })?nxShowPoSum(net,dv):nxShowPoSum(net,dv);
+  else if(q==="vpc"||q==="vpc brief") out=nxShowVpc(net,dv);
+  else if((m=/^vpc consistency-parameters (.+)$/.exec(q))) out=nxShowVpcCons(net,dv,m[1].replace(/^int\S* /,"interface "));
+  else if(q==="vpc role"){ const S=net._nxS, st=S&&S.vpc[dv.id]; out=M.feat.vpc?["","Primary-Secondary role configuration:",nxPad("  Locally configured role-priority",37)+": "+(M.vpc&&M.vpc.prio!=null?M.vpc.prio:32667),nxPad("  Local system-mac",37)+": "+nxMacDot(net.bridgeMac(dv.id)),"",nxPad("  Dual Active Detection Status",37)+": 0",nxPad("  vPC role",37)+": "+(st?st.role:"none established"),nxSim("show vpc role は一部だけを出しています")]:null; }
+  else if(q==="mac address-table"||(m=/^mac address-table vlan (\d+)$/.exec(q))) out=nxShowMac(net,dv,m?+m[1]:null);
+  else if(q==="ip route"||(m=/^ip route (?:vrf (\S+))?\s*(\S+)?$/.exec(q))){ let vrf=null, ip=null; if(m){ vrf=m[1]||null; if(m[2]){ if(nxIsIp(m[2].split("/")[0])) ip=ip2n(m[2].split("/")[0]); else return null; } }
+    if(vrf==="all"){ out=[]; ["default","management"].concat(Object.keys(M.vrfs).filter(function(x){ return x!=="management"; }).sort()).forEach(function(v){ out=out.concat(nxShowRoute(net,dv,v,ip)); }); } else out=nxShowRoute(net,dv,vrf,ip); }
+  else if((m=/^ip route (\S+) vrf (\S+)$/.exec(q))&&nxIsIp(m[1].split("/")[0])) out=nxShowRoute(net,dv,m[2],ip2n(m[1].split("/")[0]));
+  else if(q==="ip ospf neighbors"||q==="ip ospf neighbor") out=M.feat.ospf?nxShowOspfNbr(net,dv):null;
+  else if(q==="bgp l2vpn evpn summary") out=nxShowBgpSum(net,dv);
+  else if(q==="bgp l2vpn evpn") out=nxShowBgpEvpn(net,dv);
+  else if(q==="nve peers") out=nxShowNvePeers(net,dv);
+  else if(q==="nve vni") out=nxShowNveVni(net,dv);
+  else if(q==="nve interface nve1 detail"||q==="nve interface nve 1 detail") out=nxShowNveIf(net,dv);
+  else if(q==="l2route evpn mac all") out=M.feat["nv overlay"]?nxShowL2route(net,dv):null;
+  else if(q==="vrf") out=nxShowVrf(net,dv);
+  else if(q==="ip arp"||(m=/^ip arp vrf (\S+)$/.exec(q))) out=nxShowArp(net,dv,m?m[1]:null);
+  else if(q==="version") out=nxShowVersion(net,dv);
+  else if(q==="feature") out=nxShowFeature(net,dv);
+  else if(/^(logging|cdp|lldp|spanning-tree|ip bgp|bgp|ip ospf|interface|system|clock|users|hardware|module|inventory|environment|tech-support|nve|l2route|ip arp|vpc|hsrp|ip pim)\b/.test(q)) out=[nxSim("show "+q+" はシミュレータでは作っていません")];
+  if(out==null) return null;
+  if(pipes.length){ const r=nxPipes(out,pipes); if(r==null) return ["% Invalid command at '^' marker."]; return r; }
+  return out; }
+/* ---------- ping ---------- */
+function nxPing(sh,w){ const net=sh.net, dv=net.dev(sh.id), M=net.nxM(sh.id); let host=null, cnt=5, vrf=null, src=null;
+  for(let i=1;i<w.length;i++){ if(w[i]==="count"&&w[i+1]){ cnt=Math.max(1,Math.min(100,+w[++i]||5)); continue; } if(w[i]==="vrf"&&w[i+1]){ vrf=w[++i]; continue; }
+    if(w[i]==="source"&&w[i+1]){ src=w[++i]; continue; } if(w[i]==="source-interface"&&w[i+1]){ const n=nxIfName(w[++i]); const B=n&&M.ifs[n]; src=B&&B.ip?nxIpOf(B.ip):null; if(!src) return ["% Invalid source interface"]; continue; } if(!host) host=w[i]; }
+  if(!host) return ["% Incomplete command at '^' marker."]; if(!nxIsIp(host)) return ["% Invalid host/interface "+host];
+  if(vrf==="default") vrf=null; if(vrf&&vrf!=="management"&&!M.vrfs[vrf]) return ["% VRF "+vrf+" not found"];
+  const out=["PING "+host+" ("+host+"): 56 data bytes"]; let ok=0; const ts=[];
+  for(let i=0;i<cnt;i++){ const r=net.ping(sh.id,ip2n(host),src?ip2n(src):null,true,1,vrf); if(r.ok){ ok++; const tm=(0.6+((h32(host+i+sh.id)%900)/1000)).toFixed(3); ts.push(+tm); out.push("64 bytes from "+host+": icmp_seq="+i+" ttl="+(r.ttl||254)+" time="+tm+" ms"); } else out.push("Request "+i+" timed out"); }
+  out.push("","--- "+host+" ping statistics ---",cnt+" packets transmitted, "+ok+" packets received, "+((cnt-ok)/cnt*100).toFixed(2)+"% packet loss");
+  if(ok) out.push("round-trip min/avg/max = "+Math.min.apply(null,ts).toFixed(3)+"/"+(ts.reduce(function(a,b){ return a+b; },0)/ts.length).toFixed(3)+"/"+Math.max.apply(null,ts).toFixed(3)+" ms");
+  if(typeof scheduleUpdate==="function") scheduleUpdate(); return out; }
+/* ---------- シェル ---------- */
+function NxShell(net,id,o){ o=o||{}; this.net=net; this.id=id; this.buf=[]; this.hist=[]; this.busy=false; this.abort=false; this.onUpdate=null; this.pend=null; this.queue=[]; this.mode="exec"; this.cur=null; this.ctx={}; this.vty=!!o.vty; this.user=o.user||"admin"; }
+NxShell.prototype=Object.create(PcShell.prototype);
+NxShell.prototype.prompt=function(){ if(this.pend) return this.pend.prompt; const h=this.net.nxM(this.id).host||"switch"; return h+(NX_PROMPT[this.mode]||"#"); };
+var NX_CMDS={exec:["configure","copy","exit","ping","reload","show","terminal","traceroute"],config:["end","evpn","exit","fabric","feature","hostname","interface","ip","no","nv","router","show","system","username","vlan","vpc","vrf"],
+  if:["channel-group","description","end","exit","fabric","ip","medium","mtu","no","show","shutdown","spanning-tree","switchport","vpc","vrf"],nve:["advertise","description","end","exit","host-reachability","member","no","shutdown","source-interface"],
+  nvevni:["end","exit","ingress-replication","mcast-group","no","suppress-arp"],vlan:["end","exit","name","no","vn-segment"],vrf:["address-family","end","exit","ip","no","rd","vni"],vrfaf:["end","exit","no","route-target"],
+  ospf:["end","exit","no","router-id"],bgp:["address-family","end","exit","neighbor","no","router-id","template","vrf"],bgpaf:["advertise-pip","end","exit","no"],bgpnbr:["address-family","description","end","exit","inherit","no","remote-as","update-source"],
+  bgpnbraf:["end","exit","no","route-reflector-client","send-community"],bgptpl:["address-family","description","end","exit","no","remote-as","update-source"],bgptplaf:["end","exit","no","route-reflector-client","send-community"],
+  bgpvrf:["address-family","end","exit","no"],bgpvrfaf:["advertise","end","exit","no"],evpn:["end","exit","no","vni"],evi:["end","exit","no","rd","route-target"],vpc:["auto-recovery","delay","end","exit","ip","no","peer-gateway","peer-keepalive","peer-switch","role"]};
+NX_CMDS.ifr=NX_CMDS.if;
+NxShell.prototype.help=function(input){ this.print(this.prompt()+input+"?"); this.print((NX_CMDS[this.mode]||[]).map(function(x){ return "  "+x; })); return input; };
+NxShell.prototype.complete=function(input){ if(/\s/.test(input)) return input; const ws=(NX_CMDS[this.mode]||[]).filter(function(x){ return x.indexOf(input)===0; }); return ws.length===1?ws[0]+" ":input; };
+NxShell.prototype.submit=function(raw){ if(this.busy) return; if(this.pend){ const p=this.pend; this.pend=null; this.print(p.prompt+(p.hide?"":raw)); p.fn(raw); this.emit(); return; }
+  const dv=this.net.dev(this.id); if(dv.off){ this.emit(); return; }
+  const pr=this.prompt(); this.print(pr+raw); const line=String(raw).trim(); if(!line){ this.emit(); return; } if(this.hist[this.hist.length-1]!==raw) this.hist.push(raw);
+  const out=this.run(line,pr); if(out&&out.length) this.print(out); this.emit(); };
+NxShell.prototype.changed=function(){ const net=this.net; net.r(this.id).nxM=null; net.r(this.id).nxChg=Date.now(); net.recompute(); if(net.onChange) net.onChange(this.id); if(typeof scheduleSave==="function") scheduleSave(); if(typeof scheduleUpdate==="function") scheduleUpdate(); };
+NxShell.prototype.caret=function(pr,line,word,kind){ const i=Math.max(0,String(line).indexOf(word)); return [" ".repeat(pr.length+i)+"^","% "+(kind||"Invalid")+" command at '^' marker."]; };
+NxShell.prototype.logout=function(){ if(this.vty&&this.closeRemote){ this.closeRemote(); return []; } return [nxSim("コンソールのログアウトは省略しています（このまま使えます）")]; };
+NxShell.prototype.run=function(line,pr){ pr=pr||this.prompt(); const net=this.net, dv=net.dev(this.id), self=this, X=NXC(dv.cfg); let t=String(line).trim().replace(/\s+/g," "); if(dv.off) return [];
+  if(/^do /.test(t)&&this.mode!=="exec") t=t.slice(3);
+  const w=t.split(" "), w0=NX_ALIAS[w[0]]||w[0];
+  /* どのモードでも使える：show・ping・copy・terminal */
+  if(w0==="show"){ const o=nxShow(this,t); if(o) return o; const ww=nxExpandShow(t).split(" "); return this.caret(pr,t,w[Math.min(w.length-1,1)]||w[0]); }
+  if(w0==="ping") return nxPing(this,w);
+  if(w0==="traceroute") return [nxSim("traceroute はシミュレータでは作っていません（ping で確かめます）")];
+  if(w0==="terminal") return [];
+  if(w0==="copy"){ const tt=nxExpandShow(t); if(/^copy running-config startup-config$/.test(tt)||/^copy run(ning-config)? start(up-config)?$/.test(t)){ net.nxSave(this.id); net.r(this.id).nxSaved=Date.now(); if(typeof scheduleSave==="function") scheduleSave(); return ["[########################################] 100%","Copy complete, now saving to disk (please wait)...","Copy complete."]; } return [nxSim("copy は copy running-config startup-config だけ作っています")]; }
+  if(this.mode==="exec"){
+    if(t==="exit"||t==="logout") return this.logout();
+    if(/^conf(igure)?( t(erminal)?)?$/.test(t)){ this.mode="config"; this.cur=null; this.ctx={}; return ["Enter configuration commands, one per line. End with CNTL/Z."]; }
+    if(t==="reload"){ this.pend={prompt:"This command will reboot the system. (y/n)?  [n] ",fn:function(a){ if(!/^y/i.test(String(a).trim())) return; net.reloadDev(self.id); if(net.onChange) net.onChange(self.id); self.mode="exec"; self.print(["",nxSim("再起動しました（起動のメッセージは省略）。startup-config（copy running-config startup-config で保存したもの）で動いています")]); if(self.vty&&self.closeRemote) self.closeRemote(); }}; return []; }
+    if(/^(clear|debug|install|write|dir|delete|run|bash)\b/.test(t)) return [nxSim(w[0]+" はシミュレータでは作っていません")];
+    return this.caret(pr,t,w[0]); }
+  /* 設定のモード */
+  const before=JSON.stringify(X.run), sh={mode:this.mode,cur:this.cur,ctx:this.ctx};
+  const r=nxCfg(X.run,sh,t); this.mode=sh.mode; this.cur=sh.cur; this.ctx=sh.ctx;
+  const changed=JSON.stringify(X.run)!==before; if(changed) this.changed();
+  if(Array.isArray(r)) return r; if(!r) return [];
+  if(r.enter) return r.out||[]; if(r.bad) return this.caret(pr,t,r.bad); if(r.inc) return this.caret(pr,t,w[w.length-1],"Incomplete"); if(r.sim) return [nxSim(r.sim)]; if(r.err) return r.err; return []; };
+/* SSH で入ってきたとき（ssh admin@アドレス など） */
+(function(){ const ro=remoteOpen; remoteOpen=function(s,targetId,addr,proto,user,onFail){ const net=s.net, dv=net.dev(targetId); if(!nxDev(dv)) return ro.apply(this,arguments);
+  if(proto!=="ssh"){ s.print(["telnet: Unable to connect to remote host: Connection refused"]); s.emit(); return; }
+  const M=net.nxM(targetId), r=new NxShell(net,targetId,{vty:true,user:user}); r.buf=s.buf; r.onUpdate=function(){ s.emit(); };
+  r.closeRemote=function(){ s.print(["Connection to "+addr+" closed."]); s.remote=null; s.emit(); };
+  let tries=0; const ask=function(){ r.pend={prompt:"Password: ",hide:true,fn:function(p){ const U=M.users[user]; if(U&&U.pw===p){ r.print(["","Cisco Nexus Operating System (NX-OS) Software","TAC support: http://www.cisco.com/tac","Copyright (C) 2002-2023, Cisco and/or its affiliates.","All rights reserved.",nxSim("ログインのあとの著作権の文の続きは省略しています")]); return; }
+      if(++tries>=3){ r.closeRemote(); return; } r.print("Permission denied, please try again."); ask(); }}; };
+  s.remote=r; ask(); s.emit(); }; })();
+
 /* =====================================================================
    CCNP Lab — guided labs (topology, preconfig, tasks with live checks)
    ===================================================================== */
@@ -61440,6 +62442,124 @@ JUN_TS.forEach(function(x){ const no="237-"+x[0];
   JUN_TPL.push({id:"ts237_"+x[0],name:"お題 "+no+" "+x[1]+"（障害あり）",tag:"障害対応",desc:"お題集のお題 "+no+"。"+x[2]+"［お題 236（Juniper SRX300 と EX2300 で営業所をつくる）を終えた形に、この申告の障害を入れてあります］",
     saved:true,tsNo:no,tsTicket:x[2],tsLive:[],tsLiveFn:null,build:function(B){ x[3](B); B.net.recompute(); },notes:odaiNote(-260,-300,["お題 "+no+" "+x[1],"障害対応：お題集の「お題 "+no+"」",""].concat(x[4]))}); });
 TS_TPL.push.apply(TS_TPL,JUN_TPL.filter(function(T){ return /^ts/.test(T.id); })); TEMPLATES.push.apply(TEMPLATES,JUN_TPL);
+
+/* =====================================================================
+   Sandbox V25 GUI — Cisco Nexus 9000（NX-OS）：アイコン・パレット・コンソール・機器の画面・お題 238・239
+   データセンター：SPINE1（ルートリフレクター）・LEAF1／LEAF2（vPC ドメイン 10）・LEAF3、ACC1（Catalyst）が vPC 11 で LEAF1・LEAF2 につながる
+   VLAN 10 SERVER-A → VNI 10010（192.168.10.0/24、LEAF1・2・3）、VLAN 20 SERVER-B → VNI 10020（192.168.20.0/24、LEAF3 だけ）、VRF TENANT-A → L3VNI 50000（VLAN 500）
+   ===================================================================== */
+ICON.n9k='<rect x="4" y="22" width="56" height="20" rx="3" class="d2"/><rect x="4" y="16" width="56" height="20" rx="3" class="d1"/><path class="g" d="M10 22h4M16 22h4M22 22h4M28 22h4M10 28h4M16 28h4M22 28h4M28 28h4"/><path d="M40 20l6 6-6 6M52 20l-6 6 6 6" style="fill:none;stroke:#0284c7;stroke-width:2.4"/>';
+CLOUDTILE.n9k="n9k";
+try{ const e=$("tileNx"); if(e) e.innerHTML=ICON.n9k; }catch(e){}
+(function(){ const i0=devIcon, k0=devKind; devIcon=function(d){ if(nxDev(d)) return "n9k"; return i0(d); }; devKind=function(d){ if(nxDev(d)) return "データセンターのスイッチ（Cisco Nexus 9000・NX-OS）"; return k0(d); }; })();
+(function(){ const a0=addDevice; addDevice=function(type,x,y){ if(type!=="n9k") return a0.apply(this,arguments);
+  const d=a0.call(this,"l3switch",x,y); try{ const N=App.net; let n=1; while(N.data.devs.some(function(o){ return o!==d&&o.label==="N9K"+n; })) n++; d.label="N9K"+n;
+    N.makeNx(d.id); N.recompute(); renderCanvas(); renderDevPane();
+    toast("工場出荷の状態で置きました（ポートはレイヤー 3 で、止まっています）。L2 にするポートは switchport と no shutdown。vPC や VXLAN は、先に feature で機能を入れます"); }catch(e){ if(typeof console!=="undefined") console.error(e); } return d; }; })();
+(function(){ const s0=sess; sess=function(id){ const d=App.net.dev(id); if(d&&nxDev(d)){ let s=App.S[id]; if(s&&s instanceof NxShell) return s; s=new NxShell(App.net,id); s.onUpdate=function(){ if(App.act===id) scheduleTerm(); }; App.S[id]=s; return s; } return s0.apply(this,arguments); }; })();
+(function(){ const r0=runShow; runShow=function(id,cmd){ const dv=App.net.dev(id); if(dv&&nxDev(dv)){ const s=new NxShell(App.net,id); let out=[]; try{ out=s.run(cmd,"switch# ")||[]; }catch(e){ out=[String(e.message)]; } return out; } return r0.apply(this,arguments); }; })();
+(function(){ const p0=powerHtml; powerHtml=function(dv){ if(!nxDev(dv)) return p0.apply(this,arguments);
+  let h=p0.call(this,dv).replace(/<p class="sylog-empty" style="margin-top:0">保存していない設定があります。[^<]*<\/p>/,"");
+  if(!dv.off&&nxDirty(dv.cfg)) h+='<p class="sylog-empty" style="margin-top:0">保存していない設定があります。copy running-config startup-config で保存します（保存しないと、再起動で消えます）。</p>';
+  try{ if(!dv.off) h+=nxPaneHtml(dv); }catch(e){ if(typeof console!=="undefined") console.error(e); } return h; }; })();
+function nxPaneHtml(dv){ const net=App.net, M=net.nxM(dv.id), S=net._nxS, SD=S&&S.dev[dv.id], st=S&&S.vpc[dv.id]; const tag=function(ok,t){ return '<span class="patag'+(ok?"":" ng")+'">'+esc(t)+'</span>'; };
+  let h='<div class="h3">Nexus のようす<span>'+esc(NXC(dv.cfg).run.model||NX_MODEL)+'（NX-OS '+NX_VER+'）</span></div><div class="tblwrap"><table class="addr patbl"><tbody>';
+  h+='<tr><td><b>機能</b></td><td class="mono">'+esc(Object.keys(M.feat).filter(function(f){ return M.feat[f]; }).join("・")||"（なし）")+'</td><td></td></tr>';
+  if(M.feat.vpc) h+='<tr><td><b>vPC</b></td><td class="mono">'+esc(M.vpc?"domain "+M.vpc.dom+(st?"（"+st.role+"）":""):"domain なし")+'</td><td>'+tag(!!(st&&st.plUp),st&&st.plUp?"ピアリンク up":"ピアリンク down")+'</td></tr>';
+  if(M.feat["nv overlay"]) h+='<tr><td><b>nve1</b></td><td class="mono">'+esc(SD&&SD.vtep?"VTEP "+SD.vtep+(SD.vip?"（VIP "+SD.vip+"）":""):"—")+'</td><td>'+tag(!!(SD&&SD.nveUp),SD&&SD.nveUp?"up":"down")+'</td></tr>';
+  if(M.bgp){ const B=S&&S.bgp[dv.id]; Object.keys(M.bgp.nbr).forEach(function(ip){ const s=B&&B[ip]; h+='<tr><td><b>BGP</b></td><td class="mono">'+esc(ip)+'</td><td>'+tag(!!(s&&s.up),s?s.st:"Idle")+'</td></tr>'; }); }
+  h+='</tbody></table></div><p class="sylog-empty" style="margin:2px 0 0">コンソールはすぐ「#」です（enable はありません）。configure terminal で設定し、copy running-config startup-config で保存します。show は設定のモードのままでも使えます。</p>';
+  return h; }
+(function(){ const i0=inspectOpts; inspectOpts=function(dv){ if(nxDev(dv)) return [["show running-config","設定（show running-config）"],["show interface brief","インタフェースの状態"],["show vpc brief","vPC"],["show port-channel summary","port-channel"],
+  ["show ip route","経路（アンダーレイ）"],["show ip route vrf TENANT-A","経路（VRF TENANT-A）"],["show bgp l2vpn evpn summary","BGP EVPN のピア"],["show nve peers","NVE のピア"],["show nve vni","VNI"],["show l2route evpn mac all","EVPN の MAC"],["show mac address-table","MAC アドレスの表"]];
+  return i0.apply(this,arguments); }; })();
+
+/* =====================================================================
+   お題 238・239 の土台
+   ===================================================================== */
+const NX_ADMPW="Minato#Adm1n";
+function nxUp(n,desc,ip){ return ["interface "+n,"  description "+desc,"  no switchport","  mtu 9216","  ip address "+ip,"  ip ospf network point-to-point","  ip router ospf UNDERLAY area 0.0.0.0","  no shutdown"].join("\n"); }
+function nxKitSpine(){ return ["hostname SPINE1","username admin password "+NX_ADMPW+" role network-admin","feature ospf","feature bgp","feature nv overlay","nv overlay evpn",
+  nxUp("Ethernet1/1","to LEAF1 Eth1/49","10.1.1.0/31"),nxUp("Ethernet1/2","to LEAF2 Eth1/49","10.1.1.2/31"),nxUp("Ethernet1/3","to LEAF3 Eth1/49","10.1.1.4/31"),
+  "interface loopback0","  description Routing / BGP","  ip address 10.0.0.1/32","  ip router ospf UNDERLAY area 0.0.0.0",
+  "router ospf UNDERLAY","  router-id 10.0.0.1","router bgp 65000","  router-id 10.0.0.1","  address-family l2vpn evpn","  template peer VTEP","    remote-as 65000","    update-source loopback0","    address-family l2vpn evpn","      send-community","      send-community extended","      route-reflector-client",
+  "  neighbor 10.0.0.11","    inherit peer VTEP","  neighbor 10.0.0.12","    inherit peer VTEP","  neighbor 10.0.0.13","    inherit peer VTEP"].join("\n"); }
+/* リーフのキッティング（アンダーレイ：アップリンク・loopback0／1・OSPF・mgmt0） */
+function nxKitLeaf(n,o){ o=o||{}; const L=["hostname LEAF"+n,"username admin password "+NX_ADMPW+" role network-admin","feature ospf",nxUp("Ethernet1/49","to SPINE1 Eth1/"+n,"10.1.1."+(2*n-1)+"/31"),
+  "interface loopback0","  description Routing / BGP","  ip address 10.0.0.1"+n+"/32","  ip router ospf UNDERLAY area 0.0.0.0",
+  "interface loopback1","  description NVE source","  ip address 10.0.1.1"+n+"/32"].concat(o.lo1NoOspf&&n===3?[]:["  ip router ospf UNDERLAY area 0.0.0.0"]);
+  if(n<=2) L.push("interface mgmt0","  ip address 172.16.0."+n+"/30");
+  L.push("router ospf UNDERLAY","  router-id 10.0.0.1"+n); return L.join("\n"); }
+/* リーフの完成形（お題 238 の解答の形）。o で障害を入れる */
+function nxLeafFix(n,o){ o=o||{}; const vpc=n<=2, v10=o.vniTypo&&n===3?10011:10010, v20=n===3||!!o.v20;
+  const L=["feature bgp","feature fabric forwarding","feature interface-vlan","feature vn-segment-vlan-based"].concat(vpc?["feature lacp","feature vpc"]:[]).concat(["feature nv overlay","nv overlay evpn",
+    "fabric forwarding anycast-gateway-mac 2020.0000.00aa","vlan 10","  name SERVER-A","  vn-segment "+v10]);
+  if(v20) L.push("vlan 20","  name SERVER-B","  vn-segment 10020");
+  L.push("vlan 500","  name L3VNI-TENANT-A","  vn-segment 50000","vrf context TENANT-A","  vni 50000","  rd auto","  address-family ipv4 unicast","    route-target both auto","    route-target both auto evpn");
+  if(vpc) L.push("vpc domain 10","  peer-switch","  role priority "+(n===1?10:20),"  peer-keepalive destination 172.16.0."+(3-n)+" source 172.16.0."+n+" vrf management","  peer-gateway");
+  L.push("interface Vlan10","  no shutdown","  vrf member TENANT-A","  ip address 192.168.10.1/24","  fabric forwarding mode anycast-gateway");
+  if(v20) L.push("interface Vlan20","  no shutdown","  vrf member TENANT-A","  ip address 192.168.20.1/24","  fabric forwarding mode anycast-gateway");
+  L.push("interface Vlan500","  description L3VNI TENANT-A","  no shutdown","  vrf member TENANT-A","  ip forward");
+  if(vpc) L.push("interface Ethernet1/53-54","  description vPC peer-link","  switchport","  switchport mode trunk","  switchport trunk allowed vlan "+(v20?"10,20,500":"10,500"),"  channel-group 1 mode active","  no shutdown",
+    "interface port-channel1","  description vPC peer-link","  spanning-tree port type network","  vpc peer-link",
+    "interface Ethernet1/1","  description ACC1 Gi1/0/"+n,"  switchport","  switchport mode trunk","  switchport trunk allowed vlan "+(v20?"10,20":"10"),"  channel-group 11 mode active","  no shutdown",
+    "interface port-channel11","  description ACC1","  vpc 11");
+  else L.push("interface Ethernet1/1","  description SRV2","  switchport","  switchport access vlan 10","  spanning-tree port type edge","  no shutdown",
+    "interface Ethernet1/2","  description SRV3","  switchport","  switchport access vlan 20","  spanning-tree port type edge","  no shutdown");
+  L.push("interface nve1","  no shutdown","  host-reachability protocol bgp","  source-interface loopback1","  member vni "+v10,"    ingress-replication protocol bgp");
+  if(v20) L.push("  member vni 10020","    ingress-replication protocol bgp");
+  if(!(o.noAssoc&&n===3)) L.push("  member vni 50000 associate-vrf");
+  if(vpc) L.push("interface loopback1","  ip address 10.0.1.112/32 secondary");
+  L.push("router bgp 65000","  router-id 10.0.0.1"+n,"  address-family l2vpn evpn","  neighbor 10.0.0.1","    remote-as 65000","    update-source loopback0","    address-family l2vpn evpn","      send-community");
+  if(!(o.noSce&&n===3)) L.push("      send-community extended");
+  L.push("  vrf TENANT-A","    address-family ipv4 unicast","      advertise l2vpn evpn","evpn","  vni "+v10+" l2","    rd auto","    route-target import auto","    route-target export auto");
+  if(v20) L.push("  vni 10020 l2","    rd auto","    route-target import auto","    route-target export auto");
+  return L.join("\n"); }
+function nxAcc(o){ o=o||{}; const al=o.v20?"10,20":"10"; return "hostname ACC1\nenable secret Minato#En4ble\nusername netadmin privilege 15 secret "+NX_ADMPW+"\nservice password-encryption\nno ip domain lookup\nvlan 10\n name SERVER-A\nvlan 20\n name SERVER-B\nspanning-tree mode rapid-pvst\n"+
+  (o.accNoChg?"interface GigabitEthernet1/0/1\n description to LEAF1 Eth1/1\n switchport mode trunk\n switchport trunk allowed vlan "+al+"\n switchport nonegotiate\n channel-group 1 mode active\n"+
+     "interface GigabitEthernet1/0/2\n description to LEAF2 Eth1/1\n switchport mode trunk\n switchport trunk allowed vlan "+al+"\n switchport nonegotiate\n"
+    :"interface range GigabitEthernet1/0/1 - 2\n description to LEAF1/LEAF2 (vPC 11)\n switchport mode trunk\n switchport trunk allowed vlan "+al+"\n switchport nonegotiate\n channel-group 1 mode active\n")+
+  "interface Port-channel1\n description to LEAF1/LEAF2 (vPC 11)\n switchport mode trunk\n switchport trunk allowed vlan "+al+"\n switchport nonegotiate\n"+
+  "interface GigabitEthernet1/0/3\n description SRV1\n switchport mode access\n switchport access vlan 10\n spanning-tree portfast\n"+
+  "interface GigabitEthernet1/0/4\n description SRV4\n switchport mode access\n switchport access vlan 20\n spanning-tree portfast\nline vty 0 4\n login local\n transport input ssh\n"; }
+/* 土台。st：start（お題 238 のはじめ：アンダーレイだけ）／fixed（238 を終えた形） */
+function nxBase238(B,st,o){ o=Object.assign({},o||{}); if(st==="fixed"&&o.v20===undefined) o.v20=true; const N=B.net;
+  B.nx("sp","SPINE1",440,-300,NX_SPINE_MODEL); B.nx("l1","LEAF1",180,-60); B.nx("l2","LEAF2",440,-60); B.nx("l3","LEAF3",760,-60);
+  B.dev("l3switch","acc","ACC1",310,140);
+  B.linux("s1","SRV1",310,320,"192.168.10.11","255.255.255.0","192.168.10.1"); B.linux("s2","SRV2",660,160,"192.168.10.12","255.255.255.0","192.168.10.1"); B.linux("s3","SRV3",860,160,"192.168.20.13","255.255.255.0","192.168.20.1"); B.linux("s4","SRV4",500,320,"192.168.20.14","255.255.255.0","192.168.20.1");
+  B.link("sp","Ethernet1/1","l1","Ethernet1/49"); B.link("sp","Ethernet1/2","l2","Ethernet1/49"); B.link("sp","Ethernet1/3","l3","Ethernet1/49");
+  B.link("l1","Ethernet1/53","l2","Ethernet1/53"); B.link("l1","Ethernet1/54","l2","Ethernet1/54"); B.link("l1","mgmt0","l2","mgmt0");
+  B.link("l1","Ethernet1/1","acc","GigabitEthernet1/0/1"); B.link("l2","Ethernet1/1","acc","GigabitEthernet1/0/2"); B.link("acc","GigabitEthernet1/0/3","s1","Ethernet0"); B.link("acc","GigabitEthernet1/0/4","s4","Ethernet0");
+  B.link("l3","Ethernet1/1","s2","Ethernet0"); B.link("l3","Ethernet1/2","s3","Ethernet0");
+  B.conf("acc",nxAcc(o));
+  B.nxConf("sp",nxKitSpine(),{reset:true}); [1,2,3].forEach(function(n){ B.nxConf("l"+n,nxKitLeaf(n,o),{reset:true}); });
+  if(st==="fixed") [1,2,3].forEach(function(n){ B.nxConf("l"+n,nxLeafFix(n,o)); });
+  ["s1","s2","s3","s4"].forEach(function(h){ B.lxPkgs(h,["httpd"]); B.lx(h,["echo '"+N.dev(h).label+"（TENANT-A のサーバー）' > /var/www/html/index.html","systemctl enable --now httpd","firewall-cmd --add-service=http --permanent","firewall-cmd --reload"]); });
+  N.data.devs.forEach(function(dv){ if(nxDev(dv)) dv.nxBoot=Date.now()-3*86400000-3600000; });
+  N.recompute(); if(o.after) o.after(N,B); N.recompute(); }
+var NX_TPL=[
+{id:"odai238",name:"お題 238 Nexus の vPC と VXLAN EVPN でサーバーのネットワークをつくる",tag:"お題",
+ desc:"データセンターに Cisco Nexus 9000 を 4 台置きました。SPINE1（N9K-C9336C-FX2）と LEAF1・LEAF2・LEAF3（N9K-C93180YC-FX）です。キッティングで、アンダーレイ（アップリンクの /31・loopback0／1・OSPF UNDERLAY）と、SPINE1 の BGP（AS 65000、EVPN のルートリフレクター）まで入れてあります。"+
+  "LEAF1 と LEAF2 は vPC のペアにして、ACC1（Catalyst。設定済み）を vPC 11 でつなぎます（ピアリンクは Eth1/53-54、キープアライブは mgmt0 どうし）。3 台のリーフに VXLAN EVPN を入れて、VLAN 10（VNI 10010）を 3 台に、VLAN 20（VNI 10020）を LEAF3 に、VRF TENANT-A（L3VNI 50000）でサブネットのあいだをつなぎます。"+
+  "ゲートウェイはエニーキャスト（192.168.10.1・192.168.20.1、MAC 2020.0000.00aa）。SRV1（ACC1）・SRV2（LEAF3 Eth1/1）・SRV3（LEAF3 Eth1/2）がたがいに届き、LEAF1 を止めても SRV1 が届けば完成です。ログインは admin／"+NX_ADMPW+"。",
+ build:function(B){ nxBase238(B,"start"); },
+ notes:odaiNote(-300,-330,["お題 238 Nexus の vPC と VXLAN EVPN","","① LEAF1・LEAF2：feature lacp・vpc、vpc domain 10（peer-keepalive は mgmt0）","   Eth1/53-54 → port-channel1（vpc peer-link）","   Eth1/1 → port-channel11（vpc 11、ACC1 へ）","② 3 台：feature（bgp・interface-vlan・vn-segment-vlan-based・nv overlay・fabric forwarding）・nv overlay evpn",
+   "   vlan 10 → vn-segment 10010、vlan 500 → 50000（LEAF3 は vlan 20 → 10020 も）","   vrf context TENANT-A（vni 50000）、SVI（エニーキャスト）","   interface nve1、evpn、router bgp（SPINE1 10.0.0.1 へ）","   LEAF1・LEAF2 の loopback1 に 10.0.1.112/32 secondary","③ SRV1 ⇔ SRV2（同じサブネット）・SRV1 ⇔ SRV3（ちがうサブネット）","④ LEAF1 を止めても SRV1 が届く"])}];
+const NX_TS=[
+["1","LEAF1 を止めたら、ACC1 のサーバーが全部止まった","データセンターの運用から：「昨夜、LEAF1 のソフトウェアの更新で LEAF1 を止めたら、ACC1 につないだサーバー（SRV1 など）がすべて通信できなくなった。LEAF1 が戻ったら元に戻った。vPC で 2 本つないでいるので、片方を止めても大丈夫なはず。次の保守（来週）までに原因を見つけて直してほしい」。",
+ function(B){ nxBase238(B,"fixed",{accNoChg:true}); },["LEAF2：show vpc brief・show port-channel summary","ACC1：show etherchannel summary","直したら：LEAF1 の Eth1/1 を shutdown して SRV1 から ping"]],
+["2","同じサブネットのサーバーどうしが届かない（ちがうサブネットは届く）","アプリの担当から：「LEAF3 につないだ SRV2（192.168.10.12）から、同じサブネットの SRV1（192.168.10.11）に届かない。SRV3（192.168.20.13）から SRV1 には届く」。前任者のメモ：「LEAF3 の VXLAN の設定は、LEAF1 の設定を写して入れた」。",
+ function(B){ nxBase238(B,"fixed",{vniTypo:true}); },["SRV2：ping -c 3 192.168.10.11","LEAF3：show nve vni・show running-config | section vlan","LEAF1：show l2route evpn mac all"]],
+["3","LEAF3 のサーバーだけ、ほかのリーフのサーバーと通信できない","アプリの担当から：「LEAF3 の SRV2・SRV3 が、SRV1 と通信できない。LEAF3 の中（SRV2 と SRV3）は届く。BGP は Established になっている」。前任者のメモ：「LEAF3 の BGP の設定を作り直した」。",
+ function(B){ nxBase238(B,"fixed",{noSce:true}); },["LEAF3：show bgp l2vpn evpn summary・show nve peers","LEAF1：show nve peers・show bgp l2vpn evpn","LEAF3：show running-config bgp"]],
+["4","LEAF3 の VTEP が、ほかのリーフから見えない","ネットワークの監視から：「LEAF1 の show nve peers に、LEAF3（10.0.1.13）が出てこない。SRV2・SRV3 から SRV1 に届かない。BGP のセッションはすべて Established」。前任者のメモ：「LEAF3 のループバックを作り直した」。",
+ function(B){ nxBase238(B,"fixed",{lo1NoOspf:true}); },["LEAF1：show nve peers・show ip route 10.0.1.13","LEAF3：show running-config interface loopback1","SPINE1：show ip route"]],
+["5","LEAF3 のサーバーに、ほかのサブネットから届かない（同じサブネットは届く）","アプリの担当から：「SRV1（192.168.10.11）から SRV3（192.168.20.13）に届かない。SRV1 から SRV2（同じ 192.168.10.0/24）には届く。LEAF3 の中では、SRV2 から SRV3 に届く」。",
+ function(B){ nxBase238(B,"fixed",{noAssoc:true,v20:false}); },["SRV1：ping -c 3 192.168.20.13","LEAF1：show ip route vrf TENANT-A","LEAF3：show nve vni・show running-config interface nve1"],true]];
+NX_TS.forEach(function(x){ const no="239-"+x[0];
+  NX_TPL.push({id:"ts239_"+x[0],name:"お題 "+no+" "+x[1]+"（障害あり）",tag:"障害対応",desc:"お題集のお題 "+no+"。"+x[2]+"［お題 238（Nexus の vPC と VXLAN EVPN でサーバーのネットワークをつくる）を"+(x[5]?"終えた形（変更課題の前。VLAN 20 は LEAF3 だけ）":"変更課題まで終えた形")+"に、この申告の障害を入れてあります］",
+    saved:true,tsNo:no,tsTicket:x[2],tsLive:[],tsLiveFn:null,build:function(B){ x[3](B); B.net.recompute(); },notes:odaiNote(-300,-330,["お題 "+no+" "+x[1],"障害対応：お題集の「お題 "+no+"」",""].concat(x[4]))}); });
+TS_TPL.push.apply(TS_TPL,NX_TPL.filter(function(T){ return /^ts/.test(T.id); })); TEMPLATES.push.apply(TEMPLATES,NX_TPL);
 
 /* ---------------- boot ---------------- */
 function boot(snap){
