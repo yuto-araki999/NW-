@@ -718,6 +718,7 @@ details.guide .in p{margin:0 0 8px}
       <h2>クラウド</h2>
       <div class="tile" data-type="inet" draggable="true" title="インターネット（つないだ機器の公開アドレスへ自動で届けます）をキャンバスへ"><svg viewBox="0 0 64 64" id="tileInet"></svg><b>Internet</b><span>自動</span></div>
       <div class="tile" data-type="m365" draggable="true" title="Microsoft 365 のテナント（Microsoft Entra ID。管理センターの画面でドメイン・ユーザー・条件付きアクセス。PC のブラウザーでサインイン）をキャンバスへ"><svg viewBox="0 0 64 64" id="tileM365"></svg><b>M365</b><span>Entra ID</span></div>
+      <div class="tile" data-type="sse" draggable="true" title="Cisco Secure Access のデータセンター（SASE・SSE。ダッシュボードでネットワーク トンネル グループと Internet Access のルール。支店のルーターから IKEv2 のトンネル）をキャンバスへ"><svg viewBox="0 0 64 64" id="tileSse"></svg><b>Secure Access</b><span>SASE</span></div>
       <div class="tile" data-type="awsvpc" draggable="true" title="AWS の VPC（サブネット・ルートテーブル・セキュリティグループ）をキャンバスへ"><svg viewBox="0 0 64 64" id="tileVpc"></svg><b>VPC</b><span>AWS</span></div>
       <div class="tile" data-type="awsigw" draggable="true" title="AWS のインターネットゲートウェイ（Elastic IP の NAT）をキャンバスへ"><svg viewBox="0 0 64 64" id="tileIgw"></svg><b>IGW</b><span>AWS</span></div>
       <div class="tile" data-type="awsvgw" draggable="true" title="AWS の仮想プライベートゲートウェイ（Site-to-Site VPN＋BGP）をキャンバスへ"><svg viewBox="0 0 64 64" id="tileVgw"></svg><b>VGW</b><span>AWS VPN</span></div>
@@ -2747,10 +2748,10 @@ Net.prototype.negotiate=function(A,B){
     var pm=ik2PropMatch(ik2Props(cA),ik2Props(cB));
     if(!pm){ ab(A,"Received no proposal chosen notify"); out.why="proposal"; return out; }
     out.prop=pm;
-    var rn=ik2ProfMatch(cB,B.peer!=null?B.peer:A.src), PB=rn?cB.ikev2.profs[rn]:null;
-    // identity of A as seen by B: address unless A signs with a certificate and keeps the default DN identity
+    // identity of A as seen by B: address unless A signs with a certificate and keeps the default DN identity（項目 11：email はトンネル ID で相手のプロファイルを選ぶ）
     var idA=PA.idLocal||(PA.authL==="rsa-sig"?"dn":"address");
-    if(PB&&!PB.matchAny&&idA!=="address") PB=null;
+    var rn=idA==="email"&&typeof ik2ProfMatchEmail==="function"?ik2ProfMatchEmail(cB,PA.idLocalEmail):ik2ProfMatch(cB,B.peer!=null?B.peer:A.src), PB=rn?cB.ikev2.profs[rn]:null;
+    if(PB&&!PB.matchAny&&idA!=="address"&&idA!=="email") PB=null;
     if(!PB){ ab(B,"Failed to locate an item in the database"); ab(A,"Auth exchange failed"); out.why="match"; return out; }
     out.rprof=rn;
     var idB=PB.idLocal||(PB.authL==="rsa-sig"?"dn":"address");
@@ -7693,13 +7694,13 @@ function keyCmd(s,key,addr,mask,neg){ const cr=cryptoOf(s.c);
   if(!neg) cr.keys.push({key:key,addr:addr,mask:mask||null}); changed(s); }
 def("G","crypto isakmp key <word~The_UNENCRYPTED_(cleartext)_user_password> address <ip~IP_address_of_peer>",function(s,a,neg){ return keyCmd(s,a[0],a[1],null,neg); },{neg:true,types:TTYPES});
 def("G","crypto isakmp key <word> address <ip> <mask~Peer_IP_subnet_mask>",function(s,a,neg){ return keyCmd(s,a[0],a[1],a[2],neg); },{neg:true,types:TTYPES});
-const ESP_ENC=["esp-aes","esp-3des","esp-des","esp-null"], ESP_HASH=["esp-sha-hmac","esp-sha256-hmac","esp-sha384-hmac","esp-sha512-hmac","esp-md5-hmac"];
+const ESP_ENC=["esp-aes","esp-gcm","esp-3des","esp-des","esp-null"], ESP_HASH=["esp-sha-hmac","esp-sha256-hmac","esp-sha384-hmac","esp-sha512-hmac","esp-md5-hmac"];
 def("G","crypto ipsec transform-set <word~Transform_set_tag> <line~Transforms_e.g._esp-aes_256_esp-sha256-hmac>",function(s,a,neg){
   const cr=cryptoOf(s.c); if(neg){ delete cr.ts[a[0]]; changed(s); return; }
   const t=a[1].trim().toLowerCase().split(/\s+/); let enc=null, hash=null;
   for(let i=0;i<t.length;i++){ const w=t[i];
     if(ESP_ENC.indexOf(w)>=0){ if(enc) return ["% Invalid input: only one encryption transform allowed"]; enc=w;
-      if(w==="esp-aes"&&/^(128|192|256)$/.test(t[i+1]||"")){ if(t[i+1]!=="128") enc="esp-aes "+t[i+1]; i++; } continue; }
+      if((w==="esp-aes"||w==="esp-gcm")&&/^(128|192|256)$/.test(t[i+1]||"")){ if(t[i+1]!=="128") enc=w+" "+t[i+1]; i++; } continue; }
     if(ESP_HASH.indexOf(w)>=0){ if(hash) return ["% Invalid input: only one authentication transform allowed"]; hash=w; continue; }
     return ["% Invalid input detected at '^' marker."]; }
   if(!enc&&!hash) return ["% Incomplete command."];
@@ -8105,7 +8106,7 @@ def("U P","show crypto ikev2 profile",function(s){ const K=s.c.ikev2, L=[];
   if(K) Object.keys(K.profs).sort().forEach(function(n){ const P=K.profs[n];
     L.push("","IKEv2 profile: "+n," Ref Count: 1"," Match criteria: ","  Fvrf: global","  Local address/interface: none","  Identities: ");
     if(P.matchAny) L.push("   any"); P.matchAddr.forEach(function(x){ L.push("   address "+x.ip+" "+(x.mask||"255.255.255.255")); }); if(!P.matchAny&&!P.matchAddr.length) L.push("   none");
-    L.push("  Certificate maps: none"," Local identity: "+(P.idLocal==="address"?"address "+P.idLocalIp:P.idLocal==="dn"?"DN":"none")," Remote identity: none",
+    L.push("  Certificate maps: none"," Local identity: "+(P.idLocal==="address"?"address "+P.idLocalIp:P.idLocal==="email"?"email "+P.idLocalEmail:P.idLocal==="dn"?"DN":"none")," Remote identity: none",
       " Local authentication method: "+(P.authL||"none")," Remote authentication method(s): "+(P.authR.join(", ")||"none")," EAP options: none"," Keyring: "+(P.kr||"none"),
       " Trustpoint(s): "+(P.tp||"none")," Lifetime: "+P.life+" seconds",foDpdTxt(P.dpd||(K.dpd))," NAT-keepalive: disabled"," Ivrf: none"," Virtual-template: none"," mode auto: none"); });
   return L; },{user:true,types:TTYPES});
@@ -8118,7 +8119,7 @@ function ik2SaRows(s){ const rows=[];
 function ik2Sa(s,detail){ const L=[""," IPv4 Crypto IKEv2  SA ","","Tunnel-id Local                 Remote                fvrf/ivrf            Status "];
   ik2SaRows(s).forEach(function(r,i){ const p=r.prop||{enc:"aes-cbc-256",integ:"sha256",group:14}, au=r.auth==="rsa-sig"?"RSA":"PSK", ks=/(\d+)$/.exec(p.enc);
     L.push(padR(String(i+1),10)+padR(r.local+"/500",22)+padR(r.remote+"/500",22)+padR("none/none",21)+"READY  ",
-      "      Encr: "+(/gcm/.test(p.enc)?"AES-GCM":/aes/.test(p.enc)?"AES-CBC":"3DES")+", keysize: "+(ks?ks[1]:168)+", PRF: "+ik2PrfTxt(p.integ||"sha256")+", Hash: "+ik2IntTxt(p.integ||"sha256")+", DH Grp:"+p.group+", Auth sign: "+au+", Auth verify: "+au,
+      "      Encr: "+(/gcm/.test(p.enc)?"AES-GCM":/aes/.test(p.enc)?"AES-CBC":"3DES")+", keysize: "+(ks?ks[1]:168)+", PRF: "+ik2PrfTxt(p.integ||"sha256")+", Hash: "+(/gcm/.test(p.enc)?"None":ik2IntTxt(p.integ||"sha256"))+", DH Grp:"+p.group+", Auth sign: "+au+", Auth verify: "+au,
       "      Life/Active Time: "+r.life+"/"+Math.max(1,Math.floor((Date.now()-r.at)/1000))+" sec");
     if(detail) L.push("      CE id: "+(1000+i)+", Session-id: "+(i+1),"      Status Description: Negotiation done","      Local spi: "+hex(h32(r.local+r.remote),16).toUpperCase()+"       Remote spi: "+hex(h32(r.remote+r.local),16).toUpperCase(),"      Local id: "+r.local,"      Remote id: "+r.remote,"      Local req msg id:  2              Remote req msg id:  0","      Initiator of SA : "+(i===0?"Yes":"No"));
     L.push(""); });
@@ -8349,14 +8350,14 @@ function cfgPki(c,L){ const P=c.pki; if(!P) return;
   L.push("!");
 }
 function cfgIkev2(c,L){ const K=c.ikev2; if(!K) return;
-  Object.keys(K.props).sort().forEach(function(n){ const P=K.props[n]; L.push("crypto ikev2 proposal "+n); if(P.enc.length) L.push(" encryption "+P.enc.join(" ")); if(P.integ.length) L.push(" integrity "+P.integ.join(" ")); if(P.group.length) L.push(" group "+P.group.join(" ")); L.push("!"); });
+  Object.keys(K.props).sort().forEach(function(n){ const P=K.props[n]; L.push("crypto ikev2 proposal "+n); if(P.enc.length) L.push(" encryption "+P.enc.join(" ")); if(P.integ.length) L.push(" integrity "+P.integ.join(" ")); if(P.prf&&P.prf.length) L.push(" prf "+P.prf.join(" ")); if(P.group.length) L.push(" group "+P.group.join(" ")); L.push("!"); });
   Object.keys(K.pols).sort().forEach(function(n){ const P=K.pols[n]; L.push("crypto ikev2 policy "+n); if(P.local) L.push(" match address local "+P.local); P.props.forEach(function(p){ L.push(" proposal "+p); }); L.push("!"); });
   Object.keys(K.krs).sort().forEach(function(n){ const R=K.krs[n]; L.push("crypto ikev2 keyring "+n);
     Object.keys(R.peers).forEach(function(pn){ const P=R.peers[pn]; L.push(" peer "+pn); if(P.desc) L.push("  description "+P.desc); if(P.addr) L.push("  address "+P.addr+(P.mask?" "+P.mask:""));
       if(P.psk) L.push("  pre-shared-key "+P.psk); if(P.pskL) L.push("  pre-shared-key local "+P.pskL); if(P.pskR) L.push("  pre-shared-key remote "+P.pskR); L.push(" !"); }); L.push("!"); });
   Object.keys(K.profs).sort().forEach(function(n){ const P=K.profs[n]; L.push("!","crypto ikev2 profile "+n); if(P.desc) L.push(" description "+P.desc);
     if(P.matchAny) L.push(" match identity remote any"); P.matchAddr.forEach(function(x){ L.push(" match identity remote address "+x.ip+" "+(x.mask||"255.255.255.255")+" "); });
-    if(P.idLocal) L.push(" identity local "+(P.idLocal==="address"?"address "+P.idLocalIp:"dn"));
+    (P.matchEmail||[]).forEach(function(x){ L.push(" match identity remote email "+x); }); if(P.idLocal) L.push(" identity local "+(P.idLocal==="address"?"address "+P.idLocalIp:P.idLocal==="email"?"email "+P.idLocalEmail:"dn"));
     P.authR.forEach(function(m){ L.push(" authentication remote "+m); }); if(P.authL) L.push(" authentication local "+P.authL);
     if(P.kr) L.push(" keyring local "+P.kr); if(P.tp) L.push(" pki trustpoint "+P.tp); if(P.life!==86400) L.push(" lifetime "+P.life); if(P.dpd) L.push(" dpd "+P.dpd.i+" "+P.dpd.r+" "+P.dpd.m); });
   if(K.dpd) L.push("crypto ikev2 dpd "+K.dpd.i+" "+K.dpd.r+" "+K.dpd.m,"!");
@@ -48316,6 +48317,147 @@ winDef("Add-DnsServerResourceRecord",{mod:"DnsServer",p:["ZoneName","Name","Desc
 WIN_FMT.dnstxt={t:["Name","Type","TTL","Section","Strings"]}; WIN_FMT.dnsmx={t:["Name","Type","TTL","Section","NameExchange","Preference"]}; WIN_FMT.dnscn={t:["Name","Type","TTL","Section","NameHost"]};
 
 /* =====================================================================
+   項目 11 — SASE（Cisco Secure Access）エンジン
+     Secure Access のデータセンター（クラウドの機器 1 台：type router＋dv.sse、画面の設定は cfg.sse）。
+     画面の設定（ネットワーク トンネル グループ・ルール）から IOS の設定を作って入れる（Azure のゲートウェイと同じやり方）：
+       IKEv2（identity remote email＝トンネル ID・PSK）・VTI・静的ルート（グループの IP 範囲）・NAT（出口 198.18.10.10）・ファイアウォールの ACL。
+     DNS：リゾルバー 208.67.222.222・208.67.220.220 は SSE の Loopback。トンネルから来た問い合わせ（グループの IP 範囲）にだけルールを当て、
+       ブロックは Cisco の文書 224799 のブロック ページの IP（宛先リスト 146.112.61.104・カテゴリ 146.112.61.106）を返す。それ以外は上流（PUB-DNS）に聞く。
+     IOS：identity local email・match identity remote email を足す（ネゴシエーションは build.py の PATCH）。
+   ===================================================================== */
+var SSE_DNS=["208.67.222.222","208.67.220.220"], SSE_BP={list:"146.112.61.104",cat:"146.112.61.106"};
+var SSE_CATS={"casino.example":"Gambling","poker.example":"Gambling","games.example":"Games","sns.example":"Social Networking","www.example.com":"Business Services","news.example":"News"};
+var SSE_CATLIST=["Gambling","Games","Social Networking","News","Business Services"];
+function sseDev(d){ return !!(d&&d.sse); }
+function sseFactory(){ return {org:"8195165-622405748",region:"Asia Pacific (Tokyo)",dcIp:null,upstream:"192.0.2.53",gw:null,groups:[],lists:[{name:"Blocked Destinations",domains:[]}],
+  rules:[{name:"Default",action:"allow",src:"all",dest:{kind:"any"},def:true}],log:[]}; }
+function SSEC(c){ return c.sse||(c.sse=sseFactory()); }
+function sseOf(dv){ return dv&&dv.sse?SSEC(dv.cfg):null; }
+function sseTid(T,G){ return String(G.tid||G.name).toLowerCase()+"@"+T.org+"-sse.cisco.com"; }
+function sseIfIp(c,n){ const f=c&&c.ifs&&c.ifs[n]; return f&&f.ip?f.ip:null; }
+function sseDomOf(q){ return String(q||"").toLowerCase().replace(/\.$/,""); }
+function sseCatOf(d){ d=sseDomOf(d); while(d){ if(SSE_CATS[d]) return SSE_CATS[d]; const i=d.indexOf("."); if(i<0) break; d=d.slice(i+1); } return null; }
+function sseInList(L,d){ d=sseDomOf(d); return (L&&L.domains||[]).some(function(x){ x=sseDomOf(x); return d===x||d.slice(-x.length-1)==="."+x; }); }
+function sseGroupOfIp(T,ip){ return T.groups.filter(function(G){ return (G.ranges||[]).some(function(r){ return m365InCidr(ip,r); }); })[0]||null; }
+function sseAppliesTo(R,G){ return R.src==="all"||(G&&R.src===G.name); }
+/* DNS のルール：上から最初に当たったもの */
+function sseDnsRule(T,G,dom){ for(let i=0;i<T.rules.length;i++){ const R=T.rules[i]; if(R.off||!sseAppliesTo(R,G)) continue; const D=R.dest||{};
+    if(D.kind==="any") return {R:R,why:"any"};
+    if(D.kind==="category"&&sseCatOf(dom)===D.value) return {R:R,why:"category",cat:D.value};
+    if(D.kind==="list"){ const L=T.lists.filter(function(x){ return x.name===D.value; })[0]; if(L&&sseInList(L,dom)) return {R:R,why:"list",list:L.name}; } }
+  return null; }
+function sseLog(T,e){ T.log.unshift(Object.assign({ts:Date.now()},e)); if(T.log.length>80) T.log.length=80; }
+
+/* ---------- 画面の操作（テストと共通の入口） ---------- */
+function sseAct(net,dv,act,o){ const T=sseOf(dv); o=o||{}; const R=function(ok,msg,x){ return Object.assign({ok:ok,msg:msg},x||{}); }, nm=String(o.name||"").trim();
+  if(!T) return R(false,"Secure Access ではありません");
+  if(act==="groupAdd"||act==="groupEdit"){ if(!/^[A-Za-z0-9][A-Za-z0-9_-]{1,31}$/.test(nm)) return R(false,"名前は英数字・- ・_（2〜32 文字）");
+    const rs=String(o.ranges||"").split(/[,\s、]+/).filter(Boolean); for(let i=0;i<rs.length;i++){ const c=m365Cidr(rs[i]); if(!c||!/\//.test(rs[i])) return R(false,"IP 範囲は CIDR で入れます："+rs[i]); if(!c.exact) return R(false,"ネットワークのアドレスで入れます（"+rs[i]+" → "+c.txt+"）"); }
+    const G=T.groups.filter(function(g){ return g.name.toLowerCase()===nm.toLowerCase(); })[0];
+    if(act==="groupAdd"){ if(G) return R(false,"同じ名前のトンネル グループがあります"); if(!o.psk) return R(false,"パスフレーズを入れます");
+      const g={name:nm,tid:nm.toLowerCase(),psk:String(o.psk),ranges:rs.map(function(r){ return m365Cidr(r).txt; }),at:Date.now()}; T.groups.push(g);
+      return R(true,"トンネル グループ「"+nm+"」を作りました。トンネル ID は "+sseTid(T,g)+"、データセンターの IP は "+T.dcIp,{tid:sseTid(T,g)}); }
+    if(!G) return R(false,"そのトンネル グループはありません"); if(o.psk) G.psk=String(o.psk); if(o.ranges!=null) G.ranges=rs.map(function(r){ return m365Cidr(r).txt; }); return R(true,"「"+nm+"」を保存しました"); }
+  if(act==="groupDel"){ const n0=T.groups.length; T.groups=T.groups.filter(function(g){ return g.name!==nm; }); return R(T.groups.length<n0,T.groups.length<n0?"削除しました":"そのトンネル グループはありません"); }
+  if(act==="listAdd"){ const L=T.lists.filter(function(x){ return x.name===(o.list||"Blocked Destinations"); })[0]; if(!L) return R(false,"宛先リストがありません"); const d=sseDomOf(o.domain);
+    if(!/^([a-z0-9-]+\.)+[a-z]{2,}$/.test(d)) return R(false,"ドメインの形が正しくありません"); if(L.domains.indexOf(d)<0) L.domains.push(d); return R(true,L.name+" に "+d+" を足しました"); }
+  if(act==="listDel"){ const L=T.lists.filter(function(x){ return x.name===(o.list||"Blocked Destinations"); })[0]; if(!L) return R(false,"宛先リストがありません"); L.domains=L.domains.filter(function(x){ return x!==sseDomOf(o.domain); }); return R(true,"外しました"); }
+  if(act==="ruleAdd"){ if(!nm) return R(false,"ルールの名前を入れます"); if(T.rules.some(function(r){ return r.name===nm; })) return R(false,"同じ名前のルールがあります");
+    const D=o.dest||{}; if(["any","category","list","ip"].indexOf(D.kind)<0) return R(false,"宛先を選びます");
+    if(D.kind==="category"&&SSE_CATLIST.indexOf(D.value)<0) return R(false,"カテゴリを選びます"); if(D.kind==="list"&&!T.lists.some(function(x){ return x.name===D.value; })) return R(false,"宛先リストがありません");
+    if(D.kind==="ip"){ if(!m365Cidr(D.value)) return R(false,"宛先の IP（CIDR）を入れます"); if(D.port!=null&&D.port!==""&&!(+D.port>=1&&+D.port<=65535)) return R(false,"ポートは 1〜65535"); }
+    const r={name:nm,action:o.action==="block"?"block":"allow",src:o.src||"all",dest:{kind:D.kind,value:D.value,proto:D.proto||"tcp",port:D.port?+D.port:null}};
+    const di=T.rules.findIndex(function(x){ return x.def; }); T.rules.splice(o.pos!=null?Math.min(+o.pos,di<0?T.rules.length:di):(di<0?T.rules.length:di),0,r); return R(true,"ルール「"+nm+"」を足しました"); }
+  const i=T.rules.findIndex(function(r){ return r.name===nm; });
+  if(act==="ruleUp"||act==="ruleDown"){ if(i<0) return R(false,"そのルールはありません"); const j=act==="ruleUp"?i-1:i+1; if(T.rules[i].def||j<0||j>=T.rules.length||T.rules[j].def) return R(false,"これ以上動かせません");
+    const t=T.rules[i]; T.rules[i]=T.rules[j]; T.rules[j]=t; return R(true,"「"+nm+"」を"+(act==="ruleUp"?"上":"下")+"に動かしました（上のルールが先に当たります）"); }
+  if(act==="ruleDel"){ if(i<0) return R(false,"そのルールはありません"); if(T.rules[i].def) return R(false,"既定のルールは消せません"); T.rules.splice(i,1); return R(true,"削除しました"); }
+  if(act==="ruleToggle"){ if(i<0) return R(false,"そのルールはありません"); if(T.rules[i].def) return R(false,"既定のルールは止められません"); T.rules[i].off=!T.rules[i].off; return R(true,T.rules[i].off?"止めました":"有効にしました"); }
+  return R(false,"（シミュレーター）この操作はありません："+act); }
+
+/* ---------- トンネルの相手（この DC にトンネルを向けている機器） ---------- */
+function sseCands(net,dv){ const T=sseOf(dv), out=[]; if(!T||!T.dcIp) return out;
+  net.data.devs.forEach(function(d){ if(d===dv||d.off||sseDev(d)||!d.cfg||!d.cfg.ifs) return; const c=d.cfg;
+    Object.keys(c.ifs).forEach(function(n){ const f=c.ifs[n], t=f&&f.tun; if(!t||t.dst!==T.dcIp) return; const src=ip2n(String(t.src||""))!=null?t.src:sseIfIp(c,t.src); if(!src) return;
+      const pr=t.prot&&c.crypto&&c.crypto.profs&&c.crypto.profs[t.prot], kp=pr&&pr.ike2&&c.ikev2&&c.ikev2.profs[pr.ike2];
+      out.push({dev:d.id,ifn:n,src:src,email:kp&&kp.idLocal==="email"?String(kp.idLocalEmail||"").toLowerCase():null,tip:f.ip,tmask:f.mask}); }); });
+  return out; }
+function ssePeerTip(ip,mask){ if(!ip||!mask) return null; const m=ip2n(mask), n=ip2n(ip); if(m===ip2n("255.255.255.252")){ const b=(n&m)>>>0; return n2ip(n===b+1?b+2:b+1); } if(m===ip2n("255.255.255.254")) return n2ip(n^1); return null; }
+/* ---------- 画面の設定 → IOS の設定 ---------- */
+function sseSync(net){ net.data.devs.filter(sseDev).forEach(function(d){ const T=sseOf(d); const wan=sseIfIp(d.cfg,"GigabitEthernet0/0"); if(wan) T.dcIp=wan;
+  const cands=sseCands(net,d), fw=T.rules.filter(function(r){ return !r.off&&r.dest&&(r.dest.kind==="ip"||r.dest.kind==="any"); });
+  const sig=JSON.stringify([T.dcIp,T.gw,T.groups,cands,fw]); if(sig===d._sseSig) return; d._sseSig=sig;
+  const ports=d.ports||Object.keys(d.cfg.ifs).filter(function(n){ return !/^(Tunnel|Loopback)/.test(n); }), keep={}; ports.forEach(function(p){ keep[p]=d.cfg.ifs[p]; }); const sv=T, c=newCfgDev(d,d.label); ports.forEach(function(p){ c.ifs[p]=keep[p]||c.ifs[p]; }); c.cdp=false; c.lookup=false; c.sse=sv; d.cfg=c;
+  const L=["hostname "+String(d.label).replace(/[^A-Za-z0-9-]/g,"-")];
+  if(T.gw) L.push("ip route 0.0.0.0 0.0.0.0 "+T.gw);
+  SSE_DNS.concat([SSE_BP.list,SSE_BP.cat]).forEach(function(ip,i){ L.push("interface Loopback"+(i+1)," ip address "+ip+" 255.255.255.255","exit"); });
+  L.push("interface GigabitEthernet0/0"," ip nat outside","exit");
+  L.push("crypto ikev2 proposal SSE-PROP-GCM"," encryption aes-gcm-256"," prf sha256"," group 19 20 14","exit","crypto ikev2 proposal SSE-PROP-CBC"," encryption aes-cbc-256"," integrity sha256"," group 19 20 14","exit",
+    "crypto ikev2 policy SSE-POL"," proposal SSE-PROP-GCM"," proposal SSE-PROP-CBC","exit","crypto ipsec transform-set SSE-TS-GCM esp-gcm 256"," mode tunnel","exit","crypto ipsec transform-set SSE-TS-CBC esp-aes 256 esp-sha256-hmac"," mode tunnel","exit");
+  const kr=[]; cands.forEach(function(x,i){ const G=T.groups.filter(function(g){ return sseTid(T,g)===x.email; })[0]; x.G=G; if(G) kr.push(" peer BR"+(i+1),"  address "+x.src,"  pre-shared-key "+G.psk," exit"); });
+  if(kr.length) L.push.apply(L,["crypto ikev2 keyring SSE-KR"].concat(kr,["exit"]));
+  T.groups.forEach(function(G,gi){ L.push("crypto ikev2 profile SSE-"+G.name," match identity remote email "+sseTid(T,G)," identity local address "+T.dcIp," authentication remote pre-share"," authentication local pre-share"," keyring local SSE-KR"," dpd 10 2 periodic","exit",
+    "crypto ipsec profile SSE-IPSEC-"+G.name," set transform-set SSE-TS-GCM SSE-TS-CBC"," set ikev2-profile SSE-"+G.name,"exit"); });
+  if(fw.length){ L.push("ip access-list extended SSE-FW"); fw.forEach(function(r){ const D=r.dest, act=r.action==="block"?"deny":"permit";
+      if(D.kind==="any") L.push(" "+act+" ip any any"); else { const q=m365Cidr(D.value), dst=q.len===0?"any":q.len===32?"host "+n2ip(q.net):n2ip(q.net)+" "+n2ip((~q.mask)>>>0), pr=D.port?(D.proto||"tcp"):"ip"; L.push(" "+act+" "+pr+" any "+dst+(D.port?" eq "+D.port:"")); } });
+    L.push(" permit ip any any","exit"); }
+  const ranges=[]; cands.forEach(function(x,i){ const n=i+1, G=x.G, tip=ssePeerTip(x.tip,x.tmask);
+    L.push("interface Tunnel"+n," description "+(G?G.name:"unknown")+" "+x.src,tip?" ip address "+tip+" "+x.tmask:" ip unnumbered GigabitEthernet0/0"," ip nat inside",fw.length?" ip access-group SSE-FW in":" no ip access-group SSE-FW in",
+      " tunnel source GigabitEthernet0/0"," tunnel destination "+x.src," tunnel mode ipsec ipv4"," tunnel protection ipsec profile SSE-IPSEC-"+(G?G.name:(T.groups[0]?T.groups[0].name:"NONE"))," no shutdown","exit");
+    if(G) (G.ranges||[]).forEach(function(r){ const q=m365Cidr(r); ranges.push(q); L.push("ip route "+n2ip(q.net)+" "+n2ip(q.mask)+" Tunnel"+n); }); });
+  if(ranges.length){ L.push("ip access-list standard SSE-NAT"); ranges.forEach(function(q){ L.push(" permit "+n2ip(q.net)+" "+n2ip((~q.mask)>>>0)); }); L.push("exit","ip nat inside source list SSE-NAT interface GigabitEthernet0/0 overload"); }
+  d._sseL=L; T._tuns=cands.map(function(x,i){ return {n:i+1,dev:x.dev,src:x.src,email:x.email,group:x.G?x.G.name:null}; });
+  const s=new Session(net,d.id); s.silent=true; const rc=net.recompute; net.recompute=function(){ return this.view; };
+  try{ [""].concat(["enable","configure terminal"],L,["end"]).forEach(function(l){ s.submit(l); let g=0; while(s.pend&&g++<3) s.submit(""); }); }
+  finally{ delete net.recompute; if(net.recompute!==rc) net.recompute=rc; }
+  d.start=clone(d.cfg); }); }
+(function(){ const c0=Net.prototype.cloudSync; Net.prototype.cloudSync=function(){ const r=c0.apply(this,arguments); if(this._sseSync) return r; this._sseSync=true; try{ sseSync(this); }catch(e){ if(typeof console!=="undefined") console.error(e); } finally{ this._sseSync=false; } return r; }; })();
+/* トンネルの状態（画面用） */
+function sseTunState(net,dv){ const T=sseOf(dv), V=net.view||net.recompute(); return T.groups.map(function(G){ const ts=(T._tuns||[]).filter(function(x){ return x.group===G.name; });
+    const up=ts.filter(function(x){ const st=(V.ifs[dv.id]||{})["Tunnel"+x.n]; return st&&st.pr; }); return {G:G,tuns:ts,up:up}; }); }
+
+/* ---------- IOS：トンネル ID（メール形式の IKE ID） ---------- */
+Object.assign(KWP,{"identity local email":"Specify the local email identity","match identity remote email":"email address"});
+def("K2PF","identity local email <word~email_address>",function(s,a,neg){ const P=K2F(s); P.idLocal=neg?null:"email"; P.idLocalEmail=neg?null:a[0]; changed(s); },{neg:true});
+def("K2PF","match identity remote email <word~email_address>",function(s,a,neg){ const P=K2F(s); P.matchEmail=(P.matchEmail||[]).filter(function(x){ return x.toLowerCase()!==a[0].toLowerCase(); }); if(!neg) P.matchEmail.push(a[0]); changed(s); },{neg:true});
+def("K2PR","prf <line~sha256_sha384_sha512_sha1_md5>",function(s,a,neg){ const P=K2P(s); if(!P) return; const v=String(a[0]).trim().toLowerCase().split(/\s+/); if(v.some(function(x){ return ["sha256","sha384","sha512","sha1","md5"].indexOf(x)<0; })) return ["% Invalid input detected at '^' marker."]; P.prf=neg?null:v; changed(s); },{neg:true});
+function ik2ProfMatchEmail(c,email){ const K=c.ikev2; if(!K) return null; const e=String(email||"").toLowerCase(), ns=Object.keys(K.profs).sort();
+  for(let i=0;i<ns.length;i++){ const P=K.profs[ns[i]]; if((P.matchEmail||[]).some(function(x){ return x.toLowerCase()===e; })) return ns[i]; }
+  for(let i=0;i<ns.length;i++){ if(K.profs[ns[i]].matchAny) return ns[i]; } return null; }
+
+/* ---------- DNS（Secure Access のリゾルバー） ---------- */
+function sseDnsDev(net,ip,from){ if(SSE_DNS.indexOf(n2ip(ip))<0) return null; const own=svOwnerOfIp(net,ip,from); return own&&sseDev(own)?own:null; }
+(function(){ const q0=svDnsQuery; svDnsQuery=function(net,from,sip,qname,qtype,depth,tcp){ const sd=from?sseDnsDev(net,sip,from.id):null; if(!sd) return q0.apply(this,arguments);
+    const x=net.udpExchange(from.id,sip,53,qname); if(!x.ok) return {status:"timeout",x:x}; if(sd.off) return {status:"timeout",x:x};
+    const T=sseOf(sd), dom=sseDomOf(qname), seen=x.fw&&x.fw.pkt&&x.fw.pkt.src!=null?x.fw.pkt.src:x.src, G=seen!=null?sseGroupOfIp(T,seen):null;
+    if(G&&(qtype==="A"||qtype==="AAAA")){ const hit=sseDnsRule(T,G,dom);
+      if(hit&&hit.R.action==="block"){ const bp=hit.why==="category"?SSE_BP.cat:SSE_BP.list; sseLog(T,{id:G.name,src:n2ip(seen),dom:dom,type:"DNS",act:"Blocked",rule:hit.R.name,cat:sseCatOf(dom)||""});
+        return {status:"ok",resp:{rcode:"NOERROR",aa:false,ra:true,ans:qtype==="A"?[{name:dom+".",ttl:0,type:"A",data:bp}]:[],auth:[]},x:x,srv:sd.id}; }
+      sseLog(T,{id:G.name,src:n2ip(seen),dom:dom,type:"DNS",act:"Allowed",rule:hit?hit.R.name:"",cat:sseCatOf(dom)||""}); }
+    const up=ip2n(T.upstream||""), ud=up!=null?svOwnerOfIp(net,up,sd.id):null;
+    if(ud&&ud.win&&!ud.off&&typeof winDnsAnswer==="function"&&winSvcUp(ud,"DNS")) return {status:"ok",resp:winDnsAnswer(net,ud,null,dom+".",qtype,(depth||0)+1),x:x,srv:sd.id};
+    return {status:"ok",resp:{rcode:"SERVFAIL",ans:[],auth:[],ra:true},x:x,srv:sd.id}; }; })();
+/* ブロック ページ（146.112.61.104・.106 の HTTP） */
+(function(){ const h0=svHttpReq; svHttpReq=function(net,from,q){ const ip=ip2n(String(q&&q.host||"")); if(ip==null||[SSE_BP.list,SSE_BP.cat].indexOf(n2ip(ip))<0) return h0.apply(this,arguments);
+    const own=svOwnerOfIp(net,ip,from.id); if(!own||!sseDev(own)) return h0.apply(this,arguments);
+    const f=net.flow(from.id,ip,q.port||80,true); if(!f.ok) return {ok:false,why:"timeout"};
+    const T=sseOf(own), host=String(q.hostHdr||"").split(":")[0];
+    if(host) sseLog(T,{id:(sseGroupOfIp(T,f.seenSrc)||{}).name||"",src:n2ip(f.seenSrc),dom:host,type:"Web",act:"Blocked",rule:"（ブロック ページ）",cat:sseCatOf(host)||""});
+    if(q.tls) return {ok:true,code:200,tlsFail:false,cert:null,body:[],server:""};
+    return {ok:true,code:200,server:"",body:["<html><head><title>（シミュレーター）Cisco Secure Access のブロック ページ</title></head><body>","<p>（シミュレーター）"+(host||"このサイト")+" はブロックされています（"+(n2ip(ip)===SSE_BP.cat?"コンテンツ カテゴリ"+(sseCatOf(host)?"："+sseCatOf(host):""):"宛先リスト")+"）。実機のブロック ページの文は再現していません。</p>","</body></html>"]}; }; })();
+(function(){ const l0=Net.prototype.listens; Net.prototype.listens=function(d,port){ const dv=this.dev(d); if(sseDev(dv)&&(port===80||port===443)) return dv.off?"refused":"ok"; return l0.apply(this,arguments); }; })();
+Net.prototype.makeSse=function(id){ const dv=this.dev(id); if(!dv) return null; dv.sse={v:1}; SSEC(dv.cfg); return dv; };
+Builder.prototype.sse=function(id,label,x,y,ip,mask,gw){ const d=this.net.addDevice("router",x,y,{id:id,label:label,host:label}); this.net.makeSse(id); const T=SSEC(d.cfg); T.gw=gw; d.cfg.ifs["GigabitEthernet0/0"].ip=ip; d.cfg.ifs["GigabitEthernet0/0"].mask=mask; d.cfg.ifs["GigabitEthernet0/0"].shut=false; T.dcIp=ip; return this; };
+Builder.prototype.sseDo=function(id,act,o){ const r=sseAct(this.net,this.net.dev(id),act,o); if(!r.ok&&typeof console!=="undefined") console.warn("sseDo",act,r.msg); return this; };
+/* PBR の set interface：トンネルのラインプロトコルが down のときは使わず、ふつうのルーティングに戻す（IOS と同じ。トンネルが落ちると直接インターネットに出る＝フェイル オープン） */
+(function(){ const p0=Net.prototype.pbrFwd; Net.prototype.pbrFwd=function(d,inIf,pkt,vrf,hits){ const r=p0.apply(this,arguments); try{ if(r&&/^Tunnel/.test(r.ifn||"")&&this.view){ const st=(this.view.ifs[d]||{})[r.ifn]; if(st&&!st.pr) return null; } }catch(e){} return r; }; })();
+/* show crypto ikev2 proposal：GCM のときの Integrity は none、PRF は prf の値。名前を指定した表示（Cisco の手順の show crypto ikev2 proposal sse-prop） */
+propLines=function(n,P){ const integ=P.integ||[], prf=P.prf&&P.prf.length?P.prf:integ;
+  return [" IKEv2 proposal: "+n+" "+(ik2PropOk(P)?"":"(incomplete)"),"     Encryption : "+P.enc.map(ik2EncTxt).join(" "),"     Integrity  : "+(integ.length?integ.map(ik2IntTxt).join(" "):"none"),
+    "     PRF        : "+prf.map(ik2PrfTxt).join(" "),"     DH Group   : "+P.group.map(function(g){ return GRPN[g]||g; }).join(" ")]; };
+def("U P","show crypto ikev2 proposal <word~proposal_name>",function(s,a){ const K=s.c.ikev2; if(a[0]==="default") return propLines("default",IK2_DEF_PROP); const P=K&&K.props[a[0]]; return P?propLines(a[0],P):[]; },{user:true,types:TTYPES});
+
+/* =====================================================================
    CCNP Lab — guided labs (topology, preconfig, tasks with live checks)
    ===================================================================== */
 /* drop the "not supported yet" placeholders that a real command now covers */
@@ -62952,6 +63094,120 @@ M3_TS.forEach(function(x){ const no="241-"+x[0];
   M3_TPL.push({id:"ts241_"+x[0],name:"お題 "+no+" "+x[1]+"（障害あり）",tag:"障害対応",desc:"お題集のお題 "+no+"。"+x[2]+"［お題 240（オンプレミスの AD を Microsoft 365 につなぐ）を終えた形に、この申告の障害を入れてあります。AD のユーザーのパスワードは "+M3_PW+"］",
     saved:true,tsNo:no,tsTicket:x[2],tsLive:[],tsLiveFn:null,build:function(B){ x[3](B); B.net.recompute(); },notes:odaiNote(-320,-40,["お題 "+no+" "+x[1],"障害対応：お題集の「お題 "+no+"」",""].concat(x[4]))}); });
 TS_TPL.push.apply(TS_TPL,M3_TPL.filter(function(T){ return /^ts/.test(T.id); })); TEMPLATES.push.apply(TEMPLATES,M3_TPL);
+
+/* =====================================================================
+   項目 11 GUI — SASE（Cisco Secure Access）：アイコン・パレット、ダッシュボードの画面
+     （概要・Network Tunnel Groups・Internet Access のルール・宛先リスト・Activity Search）
+   ===================================================================== */
+ICON.sse='<path d="M16 44h32a10 10 0 0 0 1-20 14 14 0 0 0-27-3 11 11 0 0 0-6 23z" class="d1"/><path d="M32 22l9 4v6c0 6-4 10-9 12-5-2-9-6-9-12v-6z" style="fill:#049fd9"/><path d="M28 32l3 3 6-6" style="fill:none;stroke:#fff;stroke-width:2.4"/>';
+CLOUDTILE.sse="sse";
+try{ const e=$("tileSse"); if(e) e.innerHTML=ICON.sse; }catch(e){}
+(function(){ const i0=devIcon, k0=devKind, m0=devModel; devIcon=function(d){ if(sseDev(d)) return "sse"; return i0(d); }; devKind=function(d){ if(sseDev(d)) return "クラウドのセキュリティ（Cisco Secure Access のデータセンター）"; return k0(d); };
+  devModel=function(d){ if(sseDev(d)) return SSEC(d.cfg).region; return m0.apply(this,arguments); }; })();
+(function(){ const a0=addDevice; addDevice=function(type,x,y){ if(type!=="sse") return a0.apply(this,arguments);
+  const d=a0.call(this,"router",x,y); try{ const N=App.net; d.label="SSE"; N.makeSse(d.id); N.recompute(); renderCanvas(); renderDevPane();
+    toast("Cisco Secure Access のデータセンターを置きました。GigabitEthernet0/0 にインターネット側のアドレスを入れると、それがトンネルの宛先（データセンターの IP）になります"); }catch(e){ if(typeof console!=="undefined") console.error(e); } return d; }; })();
+(function(){ const o0=openConsole; openConsole=function(id){ const d=App.net.dev(id); if(sseDev(d)){ toast("Secure Access はクラウドのサービスなので、コンソールはありません。右のダッシュボードで操作し、支店のルーターで確かめます"); return; } return o0.apply(this,arguments); }; })();
+(function(){ const i0=inspectOpts; inspectOpts=function(dv){ if(sseDev(dv)) return [["sse status","トンネルとルールの状態"]]; return i0(dv); }; })();
+(function(){ const r0=runShow; runShow=function(id,cmd){ const dv=App.net.dev(id); if(sseDev(dv)){ const T=SSEC(dv.cfg), st=sseTunState(App.net,dv); return ["（シミュレーター）Secure Access の状態","組織 ID : "+T.org,"データセンター : "+T.region+" "+(T.dcIp||"（アドレスなし）")]
+    .concat(st.map(function(x){ return "トンネル グループ "+x.G.name+" : "+(x.up.length?"接続済み（"+x.up.map(function(t){ return t.src; }).join(", ")+"）":"未接続"); })).concat(["ルール : "+T.rules.map(function(r){ return r.name+(r.off?"（止めている）":""); }).join(" → ")]); } return r0.apply(this,arguments); }; })();
+function sseDestTxt(T,D){ return D.kind==="any"?"すべての宛先":D.kind==="category"?"カテゴリ "+D.value:D.kind==="list"?"宛先リスト "+D.value:(D.port?(D.proto||"tcp").toUpperCase()+" "+D.port+" → ":"IP ")+D.value; }
+function ssePaneHtml(dv){ const net=App.net, T=SSEC(dv.cfg), tab=(App.ssetab||{})[dv.id]||"ov", st=sseTunState(net,dv), tabs=[["ov","概要"],["tg","Network Tunnel Groups"],["rule","Internet Access のルール"],["list","宛先リスト"],["log","Activity Search"]];
+  let h='<div class="h3">Secure Access のダッシュボード<span>'+esc(T.region)+'</span></div><p class="sylog-empty" style="margin-top:0">（シミュレーター）実際のダッシュボードを簡単にした画面です。項目の名前は実機に合わせていますが、並びや見た目、細かい言葉は違います。</p>'+
+    '<div class="m3tabs" role="tablist">'+tabs.map(function(t){ return '<button class="btn sm" data-sst="'+t[0]+'" aria-pressed="'+(t[0]===tab)+'">'+t[1]+'</button>'; }).join("")+'</div>'+((App.ssemsg||{})[dv.id]?'<p class="sylog-empty" style="margin:4px 0;color:'+(App.ssemsg[dv.id].ok?"var(--ok)":"var(--ng)")+'">'+esc(App.ssemsg[dv.id].msg)+'</p>':'');
+  if(tab==="ov"){ h+='<table class="addr iftbl m3tbl"><tbody>'+[["組織 ID",T.org],["データセンター",T.region],["データセンターの IP（トンネルの宛先）",T.dcIp||"（GigabitEthernet0/0 のアドレスがありません）"],["DNS のリゾルバー",SSE_DNS.join("、")],["インターネットへの出口（NAT）",T.dcIp||""],["トンネル グループ",st.map(function(x){ return x.G.name+"："+(x.up.length?"接続済み":"未接続"); }).join("、")||"（なし）"]]
+      .map(function(r){ return '<tr><th style="white-space:nowrap">'+esc(r[0])+'</th><td>'+esc(r[1])+'</td></tr>'; }).join("")+'</tbody></table>'+
+      '<p class="sylog-empty">ルールは、トンネル グループの IP 範囲から（トンネルを通って）来た通信に当たります。ほかの公開アドレスから直接来た DNS の問い合わせには当たりません。</p>'; }
+  if(tab==="tg"){ h+=st.length?st.map(function(x){ const G=x.G; return '<div class="m3box"><b>'+esc(G.name)+'</b> '+m3Tag(!!x.up.length,x.up.length?"接続済み":"未接続",!x.tuns.length)+
+      '<table class="addr iftbl m3tbl" style="margin:4px 0"><tbody><tr><th>トンネル ID</th><td>'+esc(sseTid(T,G))+'</td></tr><tr><th>パスフレーズ</th><td>（保存済み。画面には出しません）</td></tr><tr><th>データセンターの IP</th><td>'+esc(T.dcIp||"")+'</td></tr><tr><th>ルーティング（静的）</th><td>'+esc((G.ranges||[]).join(", ")||"（なし）")+'</td></tr>'+
+      '<tr><th>トンネル</th><td>'+(x.tuns.length?x.tuns.map(function(t){ return esc(t.src)+"（"+(x.up.some(function(u){ return u.n===t.n; })?"up":"down")+"）"; }).join("、"):"（このトンネル ID でつないでいる機器はありません）")+'</td></tr></tbody></table>'+
+      '<button class="btn sm danger" data-sse="groupDel" data-n="'+esc(G.name)+'">削除</button></div>'; }).join(""):'<p class="sylog-empty">（トンネル グループはありません）</p>';
+    const other=(T._tuns||[]).filter(function(t){ return !t.group; });
+    if(other.length) h+='<p class="sylog-empty" style="color:var(--warn)">トンネル ID が合わない接続：'+esc(other.map(function(t){ return t.src+"（"+(t.email||"ID なし")+"）"; }).join("、"))+'</p>';
+    h+='<div class="m3box"><b>トンネル グループの追加・保存</b><div class="m3fm"><input type="text" id="sseGN" placeholder="名前（例 BR-OSAKA）" aria-label="トンネル グループの名前"><input type="password" id="sseGP" placeholder="パスフレーズ" aria-label="パスフレーズ"></div>'+
+      '<div class="m3fm"><input type="text" class="w" id="sseGR" placeholder="ルーティングの IP 範囲（例 10.20.10.0/24）" aria-label="IP 範囲"><button class="btn sm pri" data-sse="groupAdd">追加</button><button class="btn sm" data-sse="groupEdit">名前が同じグループを保存</button></div></div>'; }
+  if(tab==="rule"){ h+=T.rules.map(function(r,i){ return '<div class="m3box"><b>'+(i+1)+'. '+esc(r.name)+'</b> '+m3Tag(r.action==="allow",r.action==="allow"?"Allow":"Block")+(r.off?' '+m3Tag(false,"止めている",true):'')+
+      '<div style="font-size:12px;margin:4px 0">送信元：'+(r.src==="all"?"すべて":esc(r.src))+'　宛先：'+esc(sseDestTxt(T,r.dest))+'</div>'+(r.def?'<small>既定のルール（いちばん下。どのルールにも当たらないとき）</small>':
+      '<button class="btn sm" data-sse="ruleUp" data-n="'+esc(r.name)+'">上へ</button><button class="btn sm" data-sse="ruleDown" data-n="'+esc(r.name)+'">下へ</button><button class="btn sm" data-sse="ruleToggle" data-n="'+esc(r.name)+'">'+(r.off?"有効にする":"止める")+'</button><button class="btn sm danger" data-sse="ruleDel" data-n="'+esc(r.name)+'">削除</button>')+'</div>'; }).join("")+
+      '<div class="m3box"><b>ルールの追加</b>（既定のルールの上に入ります）<div class="m3fm"><input type="text" class="w" id="sseRN" placeholder="名前（例 Block Gambling）" aria-label="ルールの名前"><select id="sseRA" aria-label="動作">'+m3Opt([["block","Block"],["allow","Allow"]],"block")+'</select></div>'+
+      '<div class="m3fm">宛先：<select id="sseRK" aria-label="宛先の種類">'+m3Opt([["category","カテゴリ"],["list","宛先リスト"],["ip","IP とポート"],["any","すべて"]],"category")+'</select><select id="sseRC" aria-label="カテゴリ">'+m3Opt(SSE_CATLIST,"Gambling")+'</select><select id="sseRL" aria-label="宛先リスト">'+m3Opt(T.lists.map(function(x){ return x.name; }),"")+'</select></div>'+
+      '<div class="m3fm">IP とポートのとき：<input type="text" id="sseRI" placeholder="宛先（例 192.0.2.80/32）" aria-label="宛先の IP"><input type="text" id="sseRP" placeholder="TCP のポート（空＝すべて）" aria-label="ポート"><button class="btn sm pri" data-sse="ruleAdd">追加</button></div></div>'+
+      '<p class="sylog-empty">ルールは上から順に見て、最初に当たったルールの動作になります。カテゴリと宛先リストは DNS で判定し、ブロックはブロック ページのアドレス（宛先リスト 146.112.61.104・カテゴリ 146.112.61.106）を返します。IP とポートのルールはファイアウォールです。</p>'; }
+  if(tab==="list"){ h+=T.lists.map(function(L){ return '<div class="m3box"><b>'+esc(L.name)+'</b><div style="font-size:12px;margin:4px 0">'+(L.domains.length?L.domains.map(function(d){ return esc(d)+' <button class="btn sm" data-sse="listDel" data-d="'+esc(d)+'">外す</button>'; }).join("　"):"（ドメインはありません）")+'</div></div>'; }).join("")+
+      '<div class="m3fm"><input type="text" class="w" id="sseLD" placeholder="ドメイン（例 games.example）" aria-label="ドメイン"><button class="btn sm pri" data-sse="listAdd">Blocked Destinations に足す</button></div>'; }
+  if(tab==="log"){ const L=T.log.slice(0,25); h+=L.length?L.map(function(e){ return '<div class="m3box"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">'+m3Tag(e.act==="Allowed",e.act)+'<small>'+esc(e.type)+'</small><small>'+esc(m365Ts(e.ts))+'</small></div><div style="font-size:12px;margin-top:3px">'+esc(e.dom)+(e.cat?'（'+esc(e.cat)+'）':'')+'<br>ID '+esc(e.id||"—")+'・送信元 '+esc(e.src)+(e.rule?'・ルール '+esc(e.rule):'')+'</div></div>'; }).join(""):'<p class="sylog-empty">（まだ記録がありません）</p>';
+    h+='<p class="sylog-empty">（シミュレーター）DNS の問い合わせとブロック ページを記録します。ファイアウォール（IP とポート）の記録は出しません。</p>'; }
+  return h; }
+function sseClick(b,dv){ const net=App.net, a=b.dataset.sse, say=function(r){ (App.ssemsg||(App.ssemsg={}))[dv.id]=r; if(r.msg) toast(r.msg); net.recompute(); renderDevPane(); renderCanvas(); scheduleSave(); return true; };
+  if(b.dataset.sst){ (App.ssetab||(App.ssetab={}))[dv.id]=b.dataset.sst; if(App.ssemsg) delete App.ssemsg[dv.id]; renderDevPane(); return true; }
+  if(a==="groupAdd"||a==="groupEdit") return say(sseAct(net,dv,a,{name:m3V("sseGN"),psk:$("sseGP")?String($("sseGP").value||""):"",ranges:m3V("sseGR")}));
+  if(a==="groupDel"||a==="ruleUp"||a==="ruleDown"||a==="ruleDel"||a==="ruleToggle") return say(sseAct(net,dv,a,{name:b.dataset.n}));
+  if(a==="listAdd") return say(sseAct(net,dv,"listAdd",{domain:m3V("sseLD")}));
+  if(a==="listDel") return say(sseAct(net,dv,"listDel",{domain:b.dataset.d}));
+  if(a==="ruleAdd"){ const k=m3V("sseRK"); return say(sseAct(net,dv,"ruleAdd",{name:m3V("sseRN"),action:m3V("sseRA"),dest:{kind:k,value:k==="category"?m3V("sseRC"):k==="list"?m3V("sseRL"):k==="ip"?m3V("sseRI"):null,port:m3V("sseRP")||null}})); }
+  return false; }
+(function(){ const p0=powerHtml; powerHtml=function(dv){ if(!sseDev(dv)) return p0.apply(this,arguments); const d2=Object.create(dv); d2.start=dv.cfg; let h=p0.call(this,d2); try{ if(!dv.off) h+=ssePaneHtml(dv); }catch(e){ if(typeof console!=="undefined") console.error(e); } return h; }; })();
+(function(){ const c0=moreClick; moreClick=function(b){ const dv=App.sel?App.net.dev(App.sel):null; if(dv&&sseDev(dv)&&(b.dataset.sse||b.dataset.sst)){ if(sseClick(b,dv)) return true; } return c0(b); }; })();
+
+/* =====================================================================
+   項目 11 テンプレート — お題 242（支店のインターネットを Cisco Secure Access 経由にする：SASE）と障害対応 243-1〜5
+     支店（BR-RT・PC01）、インターネット（INET・SW-NET・PUB-DNS・WEB・CASINO）、Secure Access の東京のデータセンター（SSE）
+   ===================================================================== */
+var SSE_PSK="Lab2026SseTunnelKey01", SSE_GN="BR-OSAKA";
+function sseBrBase(){ return "hostname BR-RT\nno ip domain-lookup\nip access-list standard NAT-IN\n permit 10.20.10.0 0.0.0.255\ninterface GigabitEthernet0/0\n description to INET\n ip address 203.0.113.2 255.255.255.252\n ip nat outside\n no shutdown\n"+
+  "interface GigabitEthernet0/1\n description LAN\n ip address 10.20.10.1 255.255.255.0\n ip nat inside\n no shutdown\nip nat inside source list NAT-IN interface GigabitEthernet0/0 overload\nip route 0.0.0.0 0.0.0.0 203.0.113.1\n"; }
+function sseBrTunnel(o){ o=o||{}; const tid=o.tidFull||((o.tid||SSE_GN.toLowerCase())+"@8195165-622405748-sse.cisco.com");
+  return "crypto ikev2 proposal sse-prop\n encryption aes-gcm-256\n prf sha256\n group 19 20\ncrypto ikev2 policy sse\n match address local 203.0.113.2\n proposal sse-prop\ncrypto ikev2 keyring sse-kr\n peer sse\n  address 198.18.10.10\n  pre-shared-key "+(o.psk||SSE_PSK)+"\n"+
+    "crypto ikev2 profile sse-profile\n match identity remote address 198.18.10.10 255.255.255.255\n identity local email "+tid+"\n authentication remote pre-share\n authentication local pre-share\n keyring local sse-kr\n dpd 10 2 periodic\n"+
+    "crypto ipsec transform-set sse-ts esp-gcm 256\n mode tunnel\ncrypto ipsec profile sse\n set transform-set sse-ts\n set ikev2-profile sse-profile\n"+
+    "interface Tunnel1\n ip address 169.254.0.10 255.255.255.252\n ip tcp adjust-mss 1350\n tunnel source GigabitEthernet0/0\n tunnel mode ipsec ipv4\n tunnel destination 198.18.10.10\n tunnel protection ipsec profile sse\n"+
+    "ip access-list extended SSE-ACL\n permit ip 10.20.10.0 0.0.0.255 any\nroute-map SSE-PBR permit 10\n match ip address SSE-ACL\n set interface Tunnel1\n"+(o.noPbr?"":"interface GigabitEthernet0/1\n ip policy route-map SSE-PBR\n"); }
+function sseBase(B,o){ o=o||{}; const N=B.net;
+  B.dev("router","inet","INET",470,80); B.dev("switch","swn","SW-NET",250,80); B.dev("router","br","BR-RT",470,260);
+  B.sse("sse","SSE",760,80,"198.18.10.10","255.255.255.0","198.18.10.1");
+  B.win("pdns","PUB-DNS",90,40,"192.0.2.53","255.255.255.0","192.0.2.1","srv",["127.0.0.1"]);
+  B.dev("server","web","WEB",90,150); B.pc("web","192.0.2.80","255.255.255.0","192.0.2.1"); B.dev("server","casino","CASINO",250,200); B.pc("casino","192.0.2.81","255.255.255.0","192.0.2.1");
+  B.win("pc1","PC01",470,430,"10.20.10.21","255.255.255.0","10.20.10.1","cli",[o.pcDns||"208.67.222.222"]);
+  B.link("inet","GigabitEthernet0/0","br","GigabitEthernet0/0"); B.link("inet","GigabitEthernet0/1","sse","GigabitEthernet0/0"); B.link("inet","GigabitEthernet0/2","swn","GigabitEthernet0/1");
+  B.link("swn","FastEthernet0/1","pdns","Ethernet0"); B.link("swn","FastEthernet0/2","web","Ethernet0"); B.link("swn","FastEthernet0/3","casino","Ethernet0"); B.link("br","GigabitEthernet0/1","pc1","Ethernet0");
+  B.conf("inet","hostname INET\nno ip domain-lookup\ninterface GigabitEthernet0/0\n description BRANCH\n ip address 203.0.113.1 255.255.255.252\n no shutdown\ninterface GigabitEthernet0/1\n description SECURE-ACCESS-TOKYO\n ip address 198.18.10.1 255.255.255.0\n no shutdown\n"+
+    "interface GigabitEthernet0/2\n description SERVERS\n ip address 192.0.2.1 255.255.255.0\n no shutdown\n"+SSE_DNS.concat([SSE_BP.list,SSE_BP.cat]).map(function(ip){ return "ip route "+ip+" 255.255.255.255 198.18.10.10\n"; }).join(""));
+  B.conf("br",sseBrBase()+(o.done?sseBrTunnel(o):""));
+  B.winSet("pdns",{host:"PUB-DNS",tz:"Tokyo Standard Time",feat:{"DNS":true,"RSAT-DNS-Server":true}}); B.winSet("pc1",{host:"PC01"}); N.recompute();
+  B.winPs("pdns",["Add-DnsServerPrimaryZone -Name example.com -ZoneFile example.com.dns","Add-DnsServerResourceRecordA -ZoneName example.com -Name www -IPv4Address 192.0.2.80",
+    "Add-DnsServerPrimaryZone -Name casino.example -ZoneFile casino.example.dns","Add-DnsServerResourceRecordA -ZoneName casino.example -Name \"@\" -IPv4Address 192.0.2.81",
+    "Add-DnsServerPrimaryZone -Name games.example -ZoneFile games.example.dns","Add-DnsServerResourceRecordA -ZoneName games.example -Name \"@\" -IPv4Address 192.0.2.81"]);
+  N.recompute(); }
+/* お題 242 を終えた形。o で 1 か所だけ崩す */
+function sseDone(B,o){ o=o||{}; sseBase(B,Object.assign({done:true},o)); const N=B.net;
+  B.sseDo("sse","groupAdd",{name:SSE_GN,psk:o.ssePsk||SSE_PSK,ranges:"10.20.10.0/24"});
+  B.sseDo("sse","ruleAdd",{name:"Block Gambling",action:"block",dest:{kind:"category",value:"Gambling"}});
+  B.sseDo("sse","ruleAdd",{name:"Block Destinations",action:"block",dest:{kind:"list",value:"Blocked Destinations"}});
+  B.sseDo("sse","listAdd",{domain:"games.example"});
+  if(o.allowTop) B.sseDo("sse","ruleAdd",{name:"Allow All（検証用）",action:"allow",dest:{kind:"any"},pos:0});
+  N.recompute(); N.recompute(); }
+var SSE_TPL=[
+{id:"odai242",name:"お題 242 支店のインターネットを Cisco Secure Access 経由にする（SASE）",tag:"お題",
+ desc:"大阪支店（BR-RT・PC01）は、インターネットに直接出ています（BR-RT の NAT）。会社は Cisco Secure Access（SSE。東京のデータセンター 198.18.10.10、組織 ID 8195165-622405748）を契約しました。"+
+  "ダッシュボードでネットワーク トンネル グループ BR-OSAKA（ルーティングは 10.20.10.0/24）を作り、BR-RT から IPsec（IKEv2）のトンネルを張って、支店の LAN の通信をトンネルに通します（PBR）。"+
+  "Internet Access のルールで、ギャンブル（カテゴリ Gambling）と、宛先リスト Blocked Destinations（games.example）をブロックし、PC01 から www.example.com は見えて casino.example・games.example はブロック ページになれば完成です。PC01 の DNS は Secure Access のリゾルバー（208.67.222.222）です。",
+ build:function(B){ sseBase(B,{}); },
+ notes:odaiNote(-330,-40,["お題 242 SASE（Cisco Secure Access）","","① SSE：Network Tunnel Groups に BR-OSAKA","   （パスフレーズ・ルーティング 10.20.10.0/24）→ トンネル ID","② BR-RT：IKEv2（proposal・policy・keyring・profile の","   identity local email トンネル ID）・IPsec・Tunnel1","③ BR-RT：PBR（LAN → Tunnel1）。show crypto ikev2 sa","④ SSE：ルール Block Gambling・Block Destinations","   と宛先リスト（games.example）","⑤ PC01：Resolve-DnsName・Invoke-WebRequest"])}];
+var SSE_TS=[
+["1","支店のトンネルがつながらない（ダッシュボードが未接続）","監査から：「大阪支店の PC01 から casino.example が開けた」。ダッシュボードの BR-OSAKA は未接続のまま。前任者のメモ：「BR-RT の設定は、ダッシュボードのトンネル ID を見ながら手で打った」。",
+ function(B){ sseDone(B,{tidFull:"br-osaka@8195165-622405784-sse.cisco.com"}); },["SSE：Network Tunnel Groups（トンネル ID・合わない接続）","BR-RT：show crypto ikev2 sa・show running-config | section crypto ikev2 profile","BR-RT：show logging"]],
+["2","パスフレーズを変えたら、トンネルが落ちた","監視から：「ダッシュボードの BR-OSAKA が未接続になった。支店はインターネットを使えているが、ブロックのルールが効いていない」。情報システムのメモ：「定期の作業で、ダッシュボードの BR-OSAKA のパスフレーズを変えた」。",
+ function(B){ sseDone(B,{ssePsk:"Lab2026SseTunnelKey02"}); },["BR-RT：show crypto ikev2 sa・show logging","BR-RT：show running-config | section keyring","SSE：Network Tunnel Groups"]],
+["3","ギャンブルのサイトが、支店から見えてしまう","監査から：「大阪支店の PC01 から casino.example が開けた。ブロックのルールは入っているはず」。ダッシュボードの BR-OSAKA は接続済み。",
+ function(B){ sseDone(B,{noPbr:true}); },["PC01：Resolve-DnsName casino.example・tracert -d 192.0.2.80","BR-RT：show ip interface GigabitEthernet0/1・show route-map","SSE：Activity Search"]],
+["4","PC01 だけ、ブロックのルールが効かない","監査から：「PC01 から casino.example が開ける。同じ支店のほかの PC はブロック ページになる」。PC01 は先週入れ替えたばかり。",
+ function(B){ sseDone(B,{pcDns:"192.0.2.53"}); },["PC01：Get-DnsClientServerAddress・Resolve-DnsName casino.example","SSE：Activity Search（PC01 の問い合わせがあるか）"]],
+["5","ギャンブルのブロックが効かなくなった","監査から：「昨日から、支店で casino.example が開ける。ブロック ページにならない」。セキュリティの担当のメモ：「昨日、新しいサイトの検証のために Allow のルールを足した」。",
+ function(B){ sseDone(B,{allowTop:true}); },["SSE：Internet Access のルール（順番）","SSE：Activity Search（どのルールに当たったか）","PC01：Resolve-DnsName casino.example"]]];
+SSE_TS.forEach(function(x){ const no="243-"+x[0];
+  SSE_TPL.push({id:"ts243_"+x[0],name:"お題 "+no+" "+x[1]+"（障害あり）",tag:"障害対応",desc:"お題集のお題 "+no+"。"+x[2]+"［お題 242（支店のインターネットを Cisco Secure Access 経由にする）を終えた形に、この申告の障害を入れてあります］",
+    saved:true,tsNo:no,tsTicket:x[2],tsLive:[],tsLiveFn:null,build:function(B){ x[3](B); B.net.recompute(); },notes:odaiNote(-330,-40,["お題 "+no+" "+x[1],"障害対応：お題集の「お題 "+no+"」",""].concat(x[4]))}); });
+TS_TPL.push.apply(TS_TPL,SSE_TPL.filter(function(T){ return /^ts/.test(T.id); })); TEMPLATES.push.apply(TEMPLATES,SSE_TPL);
 
 /* ---------------- boot ---------------- */
 function boot(snap){
