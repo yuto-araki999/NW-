@@ -1,10 +1,10 @@
-# SD-WAN の手順（お題 12）
+# SD-WAN の手順（お題 78）
 
 SD-WAN は「コントローラーを CLI で立ち上げる → Manager（GUI）でコントローラーとエッジを登録する → エッジを CLI で参加させる → Manager でポリシー」の順です。
 
-## お題 12 SD-WAN で拠点 WAN を刷新
+## お題 78 SD-WAN で拠点 WAN を刷新
 
-対象のパラシ：「お題12\_SD-WANで拠点WANを刷新\_SDWAN\_Manager」、「お題12\_SD-WANで拠点WANを刷新\_SDWAN\_Validator」、「お題12\_SD-WANで拠点WANを刷新\_SDWAN\_Controller」、「お題12\_SD-WANで拠点WANを刷新\_SDWANエッジ\_C8300」。コントローラーとエッジの最初の設定は CLI（Manager とつながるまでは GUI がない）、Manager の作業は GUI です。MPLS-PE・DC-CORE（IOS）は対象外です。
+対象のパラシ：「お題78\_SD-WANで拠点WANを刷新\_SDWAN\_Manager」、「お題78\_SD-WANで拠点WANを刷新\_SDWAN\_Validator」、「お題78\_SD-WANで拠点WANを刷新\_SDWAN\_Controller」、「お題78\_SD-WANで拠点WANを刷新\_SDWANエッジ\_C8300」。コントローラーとエッジの最初の設定は CLI（Manager とつながるまでは GUI がない）、Manager の作業は GUI です。MPLS-PE・DC-CORE（IOS）は対象外です。
 
 ### 作業の順番
 
@@ -30,7 +30,7 @@ SD-WAN は「コントローラーを CLI で立ち上げる → Manager（GUI�
    - 画面：Configuration → Devices → WAN Edge List
    - 入れ方：「Smart Account と同期」で、シートのシャーシ番号のエッジが Valid で並ぶ → Send to Controllers
    - ポイント：このリストに載って Controller に送られたエッジだけが参加できる（知らない機器をつながせない仕組み）
-6. **エッジ（C8300）の設定（CLI）**（「お題12\_…\_SDWANエッジ\_C8300」の全シート）
+6. **エッジ（C8300）の設定（CLI）**（「お題78\_…\_SDWANエッジ\_C8300」の全シート）
    - 対象：DC-ED1・DC-ED2・OSA-ED1・NGY-ED1
    - 入れ方：`enable` → `config-transaction` で入り、次の順に入れる。commit は 3 回（ⓐ・ⓑ・ⓒ）。write memory は要らない
    - ① 共通設定の分類「基本」：ACL・line・ユーザーなど（IOS の全機器共通と同じ。「コマンド・設定箇所」がそのままコマンド）。ホスト名は「可変\_基本」
@@ -56,4 +56,4 @@ SD-WAN は「コントローラーを CLI で立ち上げる → Manager（GUI�
 
 - Manager の Monitor → Overview：Validator 1/1、Controller 2/2、WAN Edge 4/4
 - OSA-ED1 で `show sdwan bfd sessions` に NGY-ED1 が出ない（Hub-and-Spoke）
-- お題集のお題 12 の確認項目
+- お題集のお題 78 の確認項目

@@ -459,3 +459,18 @@
   - 文書：お題集 Docs に「支店のインターネットを Cisco Secure Access 経由にする（SASE）」タブ（file 97e45db6-145c / node c5505a5d-ce14、order b099999995、元は docs/v27/odai_sse.md）、解答例タブの末尾に docs/v27/answers_sse.md、はじめにの表（M365 の行 .25487 のあとに行 .25659）とロードマップ（242・243）、機器ガイドの M365 の節のあと（見出し mcrvfw69f8w.162557）に docs/v27/guide_sse.md。試験項目一覧_SASE.xlsx（shiken/gen_shiken_sse.py、15 件：正常系 9・故障試験 1・復旧確認 5）、SASE 設定シート.xlsx（shiken/gen_sse_sheet.py：使い方・トンネル（トンネル ID と IOS の設定を自動、パスフレーズは（別管理））・ルール（上の Allow すべて・CIDR・宛先の名前）・作業の手順。まちがいの値で警告を確かめた）。PDF：お題集_29（7 ページ）・解答例 SASE（6）・00_はじめに（24）・機器ガイド（143）。
   - 回帰 out/reg27（V26 の一式 60 本＋t_sse、61 本）すべて OK（t_smoke 0 problems）。
   - 統合サンドボックス Version 27（1798046800-3823）。公開の直前に V26（1798044207-0a24、sha256 f22769cb…）のまま・7 本ともほかのチャットの変更なしを確認し、out/v26/live_index_v26.html から make_integrated（消えた行は PATCH した 9 行だけ）。index.html だけ公開、sha256 が期待値と一致（7c8f82a5…、15377773 バイト）。
+- 12/24 #239 お題の番号の振り直し（計画）：
+  - 新しい番号＝お題集のタブの順（order：b01 LAN → b02 → … → b099999995 SASE → b10 総合演習）に、タブの中の「## お題 N」の並び（構築 → 障害対応）で 1 から。障害対応の枝番（N-k）は k をそのまま。対応表は out/renum/map.json（旧→新）。
+  - 範囲（お題 87〜92・107〜113 など）は、旧の番号に広げて新に写し、続きを A〜B（3 つ以上）・A・B（2 つ）にまとめ直す。
+  - Docs は埋めこみの図（widget）と ref のチップがあるので Markdown で作り直さない。タブごとに search（pattern）で当たった文字の範囲（start〜end）を replace（as text）。お題集の全タブ・解答例・はじめに（表・ロードマップは番号だけのところもある）・手順書 Docs・機器ガイド。
+  - サンドボックス：テンプレートの id（odaiN・tsN_k）は変えない（保存データとテストのため）。最後の GUI モジュール add_renum.js で、TEMPLATES と TS_TPL の name・desc・notes・tsNo・tsTicket を対応表で書きかえ、並びを新しい番号の順に。
+  - 資料：リポジトリの Markdown（docs/お題）に同じ置き換え、試験項目一覧・作業シートの xlsx（シート名とセル）、PDF は作り直し。
+- 12/24 #239 お題の番号の振り直し（済み、統合サンドボックス Version 28）：
+  - 番号：お題集のタブの順 → タブの中の順（構築 → 障害対応）で 1〜243。障害対応の枝番はそのまま（前の 14-3 は 9-3）。アドレスの第 2 オクテット・テンプレートの id（odaiN・dzN・tsN_k）・Azure のリソースの名前（vnet-odai206 など）は前の番号のまま。対応表は out/renum/map.json と docs/お題/番号の対応表.md。
+  - Docs：お題集 31 タブ（分類のタブは新しいノードに付け替えて流し込み、はじめには 82 か所をその場で書き換え）、解答例（1MB 制限で 2 つに分けた）、手順書 17 タブ（7 つの名前を変えた）、機器ガイド（125 か所）。すべて docx の書き出しで md と比べて確認。
+  - サンドボックス：add_renum.js（GUI の最後）で TEMPLATES・TS_TPL の name・desc・notes・tsNo・tsTicket を対応表で書きかえ、新しい番号の順に並べる（あとから足されたテンプレートも renderCfgDlg のラップで直す）。ガイドの cur() は前の名前（T._oldName）でも当たるように（add_tshoot_*.js と base の PATCH）。add_odai_tpl_az.js の azLog の番号。JS の renumText と Python の tr_text は 3045 個の文字列で一致。
+  - 資料：試験項目一覧 29・作業シート 11（シート名・セル・式の参照・ハイパーリンク・入力規則。LibreOffice で再計算してエラー 0）、パラメータシート 49 フォルダ＋00_一覧・構成図 49（名前も新しい番号）、解答例 PDF 21・手順書 PDF 7（mkpdf_md で作り直し）、お題集 PDF 30 と機器ガイド PDF（Docs から書き出し）。
+  - 回帰 out/reg28（V27 と同じ 61 本）すべて rc=0（t_smoke 0 problems）。
+  - 統合サンドボックス Version 28（1798052483-4c94）。公開の直前に V27（1798046800-3823、sha256 7c8f82a5…）のまま・7 本ともほかのチャットの変更なしを確認し、out/v27/built/index.html から make_integrated（消えた行はガイドの cur() 7 行と azLog 3 行だけ）。index.html だけ公開、sha256 が期待値と一致（6eb5a414…、15386539 バイト）。統合版をブラウザーで開いて、テンプレート 632・お題 609 が番号の順、エラーなし。
+  - 残したもの：コードの中のコメントの番号、ほかのチャットの lab.html・wlan.html・win.html の中のお題の番号、利用者の PC にある前の番号 1〜120 のパラメータシートと構成図の名前、docs/01 の「流れ」の節（当時の番号）。
+  - 次：#240 Cisco の製品の追加（Umbrella は Secure Access の DNS でできているので除く）。

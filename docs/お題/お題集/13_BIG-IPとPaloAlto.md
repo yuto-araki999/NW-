@@ -1,6 +1,6 @@
 # BIG-IP と Palo Alto
 
-F5 BIG-IP（仮想サーバー・プール・ヘルスモニター・SSL オフロード・パーシステンス・Active-Standby）と Palo Alto PA-VM（ゾーン・セキュリティポリシー・App-ID・送信元 NAT と宛先 NAT・Commit）のお題です。構築のお題 187〜191、障害対応のお題 192〜194。
+F5 BIG-IP（仮想サーバー・プール・ヘルスモニター・SSL オフロード・パーシステンス・Active-Standby）と Palo Alto PA-VM（ゾーン・セキュリティポリシー・App-ID・送信元 NAT と宛先 NAT・Commit）のお題です。構築のお題 186〜190、障害対応のお題 191〜193。
 
 確かめる項目は、このタブには書かず「試験項目一覧\_BIG-IPとPaloAlto.xlsx」（Excel、お題ごとのシート）にまとめています。正常系 21・セキュリティ 8・故障試験 10・直したあとの確認 9、合わせて 48 件。結果・実施日・実施者を書き込めます。
 
@@ -8,26 +8,26 @@ F5 BIG-IP（仮想サーバー・プール・ヘルスモニター・SSL オフ�
 
 | お題 | 内容 | おもな機器・技術 | 難しさ | 目安 |
 | --- | --- | --- | --- | --- |
-| 187 BIG-IP の基本 | Web サーバー 2 台を 1 つの VIP で公開し、交互に振り分ける | VLAN、Self IP、ヘルスモニター、プール、仮想サーバー、SNAT Auto Map | ★★ | 2 時間 |
-| 188 HTTPS とパーシステンス | BIG-IP で HTTPS を終端し、HTTP は HTTPS に転送、同じ利用者は同じサーバーへ | 証明書、Client SSL プロファイル、iRule、Cookie パーシステンス、X-Forwarded-For | ★★★ | 2〜3 時間 |
-| 189 Palo Alto の基本 | 社内からインターネットの Web を見られるようにする | L3 インターフェース、ゾーン、仮想ルーター、管理プロファイル、セキュリティポリシー、App-ID、送信元 NAT、Commit | ★★ | 2 時間 |
-| 190 Palo Alto で DMZ を公開 | DMZ の Web サーバーをインターネットに公開し、DMZ から社内へは行かせない | 宛先 NAT、アドレスオブジェクト、NAT とポリシーのゾーン・アドレスの考え方、ログ | ★★★ | 2〜3 時間 |
-| 191 BIG-IP の冗長化と Palo Alto | BIG-IP を 2 台で Active-Standby にし、Palo Alto の公開と組み合わせる | デバイストラスト、デバイスグループ、ConfigSync、traffic-group-1、Floating Self IP、フェイルオーバー | ★★★★ | 3 時間 |
-| 192 障害対応 91 BIG-IP | お題 188 の完成形に入れた 3 つの障害を直す | ヘルスモニター、プールのメンバー、SNAT | ★★ | 1〜2 時間 |
-| 193 障害対応 92 Palo Alto | お題 190 の完成形に入れた 3 つの障害を直す | ルールの順番、NAT、Commit | ★★★ | 1〜2 時間 |
-| 194 障害対応 93 冗長化と組み合わせ | お題 191 の完成形に入れた 3 つの障害を直す | 同期されない設定、ConfigSync、NAT とポリシー | ★★★ | 1〜2 時間 |
+| 186 BIG-IP の基本 | Web サーバー 2 台を 1 つの VIP で公開し、交互に振り分ける | VLAN、Self IP、ヘルスモニター、プール、仮想サーバー、SNAT Auto Map | ★★ | 2 時間 |
+| 187 HTTPS とパーシステンス | BIG-IP で HTTPS を終端し、HTTP は HTTPS に転送、同じ利用者は同じサーバーへ | 証明書、Client SSL プロファイル、iRule、Cookie パーシステンス、X-Forwarded-For | ★★★ | 2〜3 時間 |
+| 188 Palo Alto の基本 | 社内からインターネットの Web を見られるようにする | L3 インターフェース、ゾーン、仮想ルーター、管理プロファイル、セキュリティポリシー、App-ID、送信元 NAT、Commit | ★★ | 2 時間 |
+| 189 Palo Alto で DMZ を公開 | DMZ の Web サーバーをインターネットに公開し、DMZ から社内へは行かせない | 宛先 NAT、アドレスオブジェクト、NAT とポリシーのゾーン・アドレスの考え方、ログ | ★★★ | 2〜3 時間 |
+| 190 BIG-IP の冗長化と Palo Alto | BIG-IP を 2 台で Active-Standby にし、Palo Alto の公開と組み合わせる | デバイストラスト、デバイスグループ、ConfigSync、traffic-group-1、Floating Self IP、フェイルオーバー | ★★★★ | 3 時間 |
+| 191 障害対応 BIG-IP | お題 187 の完成形に入れた 3 つの障害を直す | ヘルスモニター、プールのメンバー、SNAT | ★★ | 1〜2 時間 |
+| 192 障害対応 Palo Alto | お題 189 の完成形に入れた 3 つの障害を直す | ルールの順番、NAT、Commit | ★★★ | 1〜2 時間 |
+| 193 障害対応 冗長化と組み合わせ | お題 190 の完成形に入れた 3 つの障害を直す | 同期されない設定、ConfigSync、NAT とポリシー | ★★★ | 1〜2 時間 |
 
-## BIG-IP と Palo Alto のお題（187〜194）の進め方
+## BIG-IP と Palo Alto のお題（186〜193）の進め方
 
-データセンターやインターネットの出入口でよく使われる 2 つの製品のお題です。F5 の BIG-IP（ロードバランサー）で Web サーバーへの通信を振り分け、Palo Alto Networks の次世代ファイアウォール（PA-VM）でインターネットとの境界を守ります。お題 187〜191 が構築、お題 192〜194 は完成形に入れた障害を直す障害対応です。
+データセンターやインターネットの出入口でよく使われる 2 つの製品のお題です。F5 の BIG-IP（ロードバランサー）で Web サーバーへの通信を振り分け、Palo Alto Networks の次世代ファイアウォール（PA-VM）でインターネットとの境界を守ります。お題 186〜190 が構築、お題 191〜193 は完成形に入れた障害を直す障害対応です。
 
 BIG-IP は、利用者からの通信を「仮想サーバー」（VIP、例：10.187.30.100:80）でいったん受け止め、後ろの Web サーバー（プールのメンバー）を 1 台選んで、BIG-IP からあらためてつなぎます（フルプロキシ）。サーバーが動いているかはヘルスモニターで確かめ、止まったサーバーには振りません。Palo Alto は、インターフェースを「ゾーン」（trust・untrust・dmz）に入れ、ゾーンからゾーンへの通信を、上から順に並べた「セキュリティポリシー」で許可・拒否します。どのアプリか（App-ID）でも判断できるのが特徴です。
 
 作業は 2 通りでできます。BIG-IP はコンソール（bash から tmsh）と、選ぶと出る「BIG-IP の画面（Configuration Utility）」。Palo Alto はコンソール（運用モード > と設定モード #）と、選ぶと出る「Palo Alto の画面（Web UI）」です。Palo Alto は、設定しただけでは動かず、Commit してはじめて反映されます（画面にも「コミットしていない変更があります」と出ます）。BIG-IP の tmsh の変更はすぐ効きますが、save sys config で保存しないと再起動で消えます（画面での変更はすぐ保存されます）。
 
-アドレスは、お題 187 が 10.187.x.0/24、…、お題 191 が 10.191.x.0/24 です（お題の番号がそのまま第 2 オクテット）。インターネット側は、Palo Alto の外側が 203.0.113.0/28（PA1 が .2、ISP-RTR が .1）、インターネットのサーバーと利用者が 198.51.100.0/24（EXT-WEB .10、EXT-CL .50）です。BIG-IP のユーザーは admin／admin、Palo Alto は admin です。スイッチ・ルーターのコンソールはパスワードなしで開きます。
+アドレスは、お題 186 が 10.187.x.0/24、…、お題 190 が 10.191.x.0/24 です（お題が 1 つ進むごとに第 2 オクテットが 1 つ増えます）。インターネット側は、Palo Alto の外側が 203.0.113.0/28（PA1 が .2、ISP-RTR が .1）、インターネットのサーバーと利用者が 198.51.100.0/24（EXT-WEB .10、EXT-CL .50）です。BIG-IP のユーザーは admin／admin、Palo Alto は admin です。スイッチ・ルーターのコンソールはパスワードなしで開きます。
 
-構築のお題（187〜191）の最後に、「考えてみよう」（なぜその設定・その順番にするのか）と「変更課題」（要件が変わったときに自分で設定を直す）があります。答えは解答例タブの各お題の最後です。
+構築のお題（186〜190）の最後に、「考えてみよう」（なぜその設定・その順番にするのか）と「変更課題」（要件が変わったときに自分で設定を直す）があります。答えは解答例タブの各お題の最後です。
 
 ### BIG-IP と Palo Alto の考え方
 
@@ -62,7 +62,7 @@ BIG-IP は、利用者からの通信を「仮想サーバー」（VIP、例：1
 | 1026/udp | BIG-IP のネットワークフェイルオーバー | BIG-IP ⇔ BIG-IP |
 | 22/tcp | SSH | 管理者 → サーバー（Palo Alto で許可したときだけ） |
 
-## お題 187 BIG-IP の基本（VLAN・Self IP・プール・ヘルスモニター・仮想サーバー）
+## お題 186 BIG-IP の基本（VLAN・Self IP・プール・ヘルスモニター・仮想サーバー）
 
 社内の Web（www.minato.local）を 2 台のサーバーで動かし、BIG-IP で 1 つのアドレス（VIP 10.187.30.100）にまとめて公開します。利用者は VIP につなぎ、BIG-IP が動いているサーバーを選んで振り分けます。サーバーが止まっても、ヘルスモニターが気づいて残りのサーバーだけに振ります。
 
@@ -109,13 +109,13 @@ BIG-IP は、利用者からの通信を「仮想サーバー」（VIP、例：1
 - VLAN に Self IP を付けないと、その VLAN では通信できない（BIG-IP 自身のアドレスがない）
 - Receive String は応答（ステータス行・ヘッダー・本文）に含まれていれば up。応答の中身と合わない文字にすると、サーバーは動いているのに全部 down になる
 - SNAT を付けないと、サーバーの戻りは自分のゲートウェイ（CORE）に行き、BIG-IP を通らない。BIG-IP は返事を受け取れず、利用者は RST（Connection reset by peer）になる
-- SNAT Auto Map にすると、サーバーのアクセスログの送信元は BIG-IP の Self IP（10.187.20.5）になる（お題 188 で利用者のアドレスを残す）
+- SNAT Auto Map にすると、サーバーのアクセスログの送信元は BIG-IP の Self IP（10.187.20.5）になる（お題 187 で利用者のアドレスを残す）
 - tmsh の変更は save sys config をしないと、再起動で消える
 - メンバーは「アドレス:ポート」。ポートを間違えるとモニターでそのメンバーだけ down になる
 
 ### 考えてみよう
 
-答えは「解答例」タブのお題 187 の最後にあります。
+答えは「解答例」タブのお題 186 の最後にあります。
 
 1. SNAT Auto Map を付けないと、WEB1・WEB2 のデフォルトゲートウェイが BIG-IP でないとき、CL1 の curl はどうなりますか。戻りの通信がどこを通るかで考えてください。
 2. ヘルスモニターがないと、WEB1 の httpd が止まったときにどうなりますか。モニターが / ではなく /health.html を見るのはなぜですか。
@@ -130,15 +130,15 @@ WEB1 の OS 更新のため、WEB1 を新しい接続の振り分けから外し
 
 ### 確かめる項目
 
-確認項目・セキュリティ試験・故障試験は「試験項目一覧\_BIG-IPとPaloAlto.xlsx」の「お題 187」シートにあります。
+確認項目・セキュリティ試験・故障試験は「試験項目一覧\_BIG-IPとPaloAlto.xlsx」の「お題 186」シートにあります。
 
-## お題 188 HTTPS とパーシステンス（SSL オフロード・HTTP から HTTPS へ・Cookie・X-Forwarded-For）
+## お題 187 HTTPS とパーシステンス（SSL オフロード・HTTP から HTTPS へ・Cookie・X-Forwarded-For）
 
-お題 187 の www を HTTPS にします。証明書は BIG-IP が持ち、HTTPS は BIG-IP で終えて、サーバーとは今までどおり HTTP で話します（SSL オフロード）。http で来た利用者は https に転送し、ログインしたまま別のサーバーに振られないよう、同じ利用者は同じサーバーに振ります。サーバーのアクセスログには、BIG-IP ではなく本当の利用者のアドレスを残します。
+お題 186 の www を HTTPS にします。証明書は BIG-IP が持ち、HTTPS は BIG-IP で終えて、サーバーとは今までどおり HTTP で話します（SSL オフロード）。http で来た利用者は https に転送し、ログインしたまま別のサーバーに振られないよう、同じ利用者は同じサーバーに振ります。サーバーのアクセスログには、BIG-IP ではなく本当の利用者のアドレスを残します。
 
 ### 機器と配線
 
-お題 187 と同じです（お題 187 の完成形：vs\_web で HTTP を WEB1・WEB2 に振り分け済み）。アドレスは 10.188.x.x で、www.minato.local は 10.188.30.100 です。
+お題 186 と同じです（お題 186 の完成形：vs\_web で HTTP を WEB1・WEB2 に振り分け済み）。アドレスは 10.188.x.x で、www.minato.local は 10.188.30.100 です。
 
 ### 要件
 
@@ -177,7 +177,7 @@ WEB1 の OS 更新のため、WEB1 を新しい接続の振り分けから外し
 
 ### 考えてみよう
 
-答えは「解答例」タブのお題 188 の最後にあります。
+答えは「解答例」タブのお題 187 の最後にあります。
 
 1. Cookie パーシステンスは、BIG-IP が HTTPS を終端（SSL オフロード）していないと使えません。なぜですか。
 2. SSL オフロード（BIG-IP で HTTPS を終わらせ、サーバーへは HTTP）にすると、何がよいですか。気をつけることは何ですか。
@@ -192,9 +192,9 @@ Cookie を受け付けないアプリ（社内のツールなど）からも使�
 
 ### 確かめる項目
 
-確認項目・セキュリティ試験・故障試験は「試験項目一覧\_BIG-IPとPaloAlto.xlsx」の「お題 188」シートにあります。
+確認項目・セキュリティ試験・故障試験は「試験項目一覧\_BIG-IPとPaloAlto.xlsx」の「お題 187」シートにあります。
 
-## お題 189 Palo Alto の基本（インターフェース・ゾーン・セキュリティポリシー・送信元 NAT）
+## お題 188 Palo Alto の基本（インターフェース・ゾーン・セキュリティポリシー・送信元 NAT）
 
 本社のインターネットの出口に Palo Alto（PA1）を入れます。社内（trust）からインターネット（untrust）へは、Web（web-browsing・ssl）と DNS・ping だけを許可し、社内のアドレスは PA1 の外側のアドレスに変えて出します（送信元 NAT）。設定は候補に入るだけなので、最後に Commit します。
 
@@ -247,7 +247,7 @@ Cookie を受け付けないアプリ（社内のツールなど）からも使�
 
 ### 考えてみよう
 
-答えは「解答例」タブのお題 189 の最後にあります。
+答えは「解答例」タブのお題 188 の最後にあります。
 
 1. allow-out の service を application-default にしたのはなぜですか。any にすると何が変わりますか（たとえば web-browsing を 8080 番で使う通信）。
 2. allow-out を入れて Commit しても、snat-out を入れるまで curl がタイムアウトしたのはなぜですか。
@@ -262,21 +262,21 @@ Cookie を受け付けないアプリ（社内のツールなど）からも使�
 
 ### 確かめる項目
 
-確認項目・セキュリティ試験・故障試験は「試験項目一覧\_BIG-IPとPaloAlto.xlsx」の「お題 189」シートにあります。
+確認項目・セキュリティ試験・故障試験は「試験項目一覧\_BIG-IPとPaloAlto.xlsx」の「お題 188」シートにあります。
 
-## お題 190 Palo Alto で DMZ を公開（宛先 NAT とゾーンの考え方）
+## お題 189 Palo Alto で DMZ を公開（宛先 NAT とゾーンの考え方）
 
-お題 189 の構成に DMZ（ethernet1/3）を作り、DMZ の Web サーバー（DMZ-WEB）を公開用のアドレス 203.0.113.10 でインターネットに公開します。管理者は社内から DMZ-WEB に ssh でき、DMZ のサーバーからは社内に入れないようにします（公開サーバーが乗っ取られても社内を守る）。
+お題 188 の構成に DMZ（ethernet1/3）を作り、DMZ の Web サーバー（DMZ-WEB）を公開用のアドレス 203.0.113.10 でインターネットに公開します。管理者は社内から DMZ-WEB に ssh でき、DMZ のサーバーからは社内に入れないようにします（公開サーバーが乗っ取られても社内を守る）。
 
 ### 機器と配線
 
-お題 189 の完成形（社内からインターネットへ出られる）に、DMZ-WEB（10.190.20.10、ゲートウェイ 10.190.20.1、httpd）を PA1 の ethernet1/3 に、インターネットの利用者 EXT-CL（198.51.100.50）を SW-INET の FastEthernet0/2 につなぎました。ethernet1/3 はまだ設定していません。
+お題 188 の完成形（社内からインターネットへ出られる）に、DMZ-WEB（10.190.20.10、ゲートウェイ 10.190.20.1、httpd）を PA1 の ethernet1/3 に、インターネットの利用者 EXT-CL（198.51.100.50）を SW-INET の FastEthernet0/2 につなぎました。ethernet1/3 はまだ設定していません。
 
 | # | 機器 A | ポート | 機器 B | ポート |
 | --- | --- | --- | --- | --- |
 | 1 | PA1 | ethernet1/3 | DMZ-WEB | Ethernet0 |
 | 2 | SW-INET | FastEthernet0/2 | EXT-CL | Ethernet0 |
-| 3〜 | （お題 189 と同じ） |  |  |  |
+| 3〜 | （お題 188 と同じ） |  |  |  |
 
 ### 要件
 
@@ -293,7 +293,7 @@ Cookie を受け付けないアプリ（社内のツールなど）からも使�
 | インターフェース | ethernet1/3：Layer3、10.190.20.1/24、ゾーン dmz、管理プロファイル allow-ping、仮想ルーター default |
 | アドレス | web-public：203.0.113.10/32、web-dmz：10.190.20.10/32 |
 | NAT | dnat-web：from untrust to untrust、source any、destination web-public、service service-http、宛先変換 translated-address web-dmz |
-| セキュリティ（上から） | allow-out（お題 189）→ allow-web-in：from untrust to dmz、destination web-public、application web-browsing、service application-default、allow → allow-admin-ssh：from trust to dmz、source 10.190.10.0/24、destination web-dmz、application ssh、allow → deny-dmz-to-trust：from dmz to trust、any、deny |
+| セキュリティ（上から） | allow-out（お題 188）→ allow-web-in：from untrust to dmz、destination web-public、application web-browsing、service application-default、allow → allow-admin-ssh：from trust to dmz、source 10.190.10.0/24、destination web-dmz、application ssh、allow → deny-dmz-to-trust：from dmz to trust、any、deny |
 
 ### 進める順番
 
@@ -313,7 +313,7 @@ Cookie を受け付けないアプリ（社内のツールなど）からも使�
 
 ### 考えてみよう
 
-答えは「解答例」タブのお題 190 の最後にあります。
+答えは「解答例」タブのお題 189 の最後にあります。
 
 1. 宛先 NAT dnat-web のゾーンが from untrust to untrust（to dmz ではない）なのはなぜですか。セキュリティポリシー allow-web-in は、宛先アドレスが web-public（変換前）なのに、宛先ゾーンが dmz（変換後）なのはなぜですか。
 2. deny-dmz-to-trust を書かなくても、最後の interzone-default で拒否されます。それでも書くのはなぜですか。
@@ -328,9 +328,9 @@ DMZ-WEB が OS の更新をするため、インターネットの Web（HTTP・
 
 ### 確かめる項目
 
-確認項目・セキュリティ試験・故障試験は「試験項目一覧\_BIG-IPとPaloAlto.xlsx」の「お題 190」シートにあります。
+確認項目・セキュリティ試験・故障試験は「試験項目一覧\_BIG-IPとPaloAlto.xlsx」の「お題 189」シートにあります。
 
-## お題 191 BIG-IP の冗長化と Palo Alto（Active-Standby・ConfigSync・公開の組み合わせ）
+## お題 190 BIG-IP の冗長化と Palo Alto（Active-Standby・ConfigSync・公開の組み合わせ）
 
 インターネットに公開する Web を、DMZ の BIG-IP 2 台（Active-Standby）で受けます。Palo Alto（PA1）が公開用のアドレス 203.0.113.12 を BIG-IP の仮想サーバー（10.191.20.100）に変え、BIG-IP が WEB1・WEB2 に振り分けます。BIG-IP は設定を同期（ConfigSync）し、Active の機器が止まっても Standby の機器が引き継ぎます。
 
@@ -345,7 +345,7 @@ DMZ-WEB が OS の更新をするため、インターネットの Web（HTTP・
 | 3 | BIGIP1 | 1.3 | BIGIP2 | 1.3（HA 用） |
 | 4 | SW-SRV | FastEthernet0/1・0/2 | BIGIP1・BIGIP2 | 1.2（internal） |
 | 5 | SW-SRV | FastEthernet0/3・0/4 | WEB1・WEB2 | Ethernet0 |
-| 6〜 | （PA1 から外側・社内はお題 189・190 と同じ） |  |  |  |
+| 6〜 | （PA1 から外側・社内はお題 188・189 と同じ） |  |  |  |
 
 ### 要件
 
@@ -392,7 +392,7 @@ DMZ-WEB が OS の更新をするため、インターネットの Web（HTTP・
 
 ### 考えてみよう
 
-答えは「解答例」タブのお題 191 の最後にあります。
+答えは「解答例」タブのお題 190 の最後にあります。
 
 1. SNAT Auto Map の送信元が、BIGIP1 の 10.191.30.11 ではなく Floating Self IP の 10.191.30.1 になるのはなぜですか。各機器の Self IP を使うと、フェイルオーバーのときに何が困りますか。
 2. デバイスグループを auto-sync disabled（手で同期）にしたのはなぜですか。同期する向き（どちらの機器から to-group するか）を間違えると、どうなりますか。
@@ -407,25 +407,25 @@ DMZ-WEB が OS の更新をするため、インターネットの Web（HTTP・
 
 ### 確かめる項目
 
-確認項目・セキュリティ試験・故障試験は「試験項目一覧\_BIG-IPとPaloAlto.xlsx」の「お題 191」シートにあります。
+確認項目・セキュリティ試験・故障試験は「試験項目一覧\_BIG-IPとPaloAlto.xlsx」の「お題 190」シートにあります。
 
-## お題 192 障害対応 91 BIG-IP
+## お題 191 障害対応 BIG-IP
 
-お題 188 を解答例どおりに仕上げた www（vs\_web で HTTPS に転送、vs\_web\_https で SSL オフロード・Cookie パーシステンス）で起きた障害です。BIG-IP の問い合わせは、まず利用者の端末で「つながらない（タイムアウト）／つながるが切られる（RST）／表示されるが中身がおかしい」に分け、BIG-IP で仮想サーバーとプールのメンバーの状態（緑・赤・青）、/var/log/ltm、show sys connection を見ます。
+お題 187 を解答例どおりに仕上げた www（vs\_web で HTTPS に転送、vs\_web\_https で SSL オフロード・Cookie パーシステンス）で起きた障害です。BIG-IP の問い合わせは、まず利用者の端末で「つながらない（タイムアウト）／つながるが切られる（RST）／表示されるが中身がおかしい」に分け、BIG-IP で仮想サーバーとプールのメンバーの状態（緑・赤・青）、/var/log/ltm、show sys connection を見ます。
 
-### 192-1 www が開けない
+### 191-1 www が開けない
 
 > 申告（Web 担当）：朝から https://www.minato.local/ も http://www.minato.local/ も開けない（curl は Connection reset by peer）。WEB1・WEB2 にログインすると、httpd は動いていて、自分で curl http://localhost/ すると表示される。作業記録：昨夜、ヘルスチェックの内容を見直した（mon\_web）。
 
 ヒント：show ltm pool pool\_web members の Reason と、/var/log/ltm の monitor status down の last error。サーバーは 200 OK を返している。モニターは何を待っている？
 
-### 192-2 いつも WEB1 しか表示されない
+### 191-2 いつも WEB1 しか表示されない
 
 > 申告（Web 担当）：www を何度開いても WEB1 しか出ない（Cookie を消しても同じ）。WEB2 は動いていて、WEB2 で curl http://localhost/ は表示される。作業記録：先週、WEB2 をプールに入れ直した。
 
 ヒント：show ltm pool pool\_web members で、WEB2 のメンバーの「アドレス:ポート」を見る。httpd はどのポートで待っている？
 
-### 192-3 HTTPS だけつながらない
+### 191-3 HTTPS だけつながらない
 
 > 申告（Web 担当）：http://www.minato.local/ を開くと https に転送されるが、https のページが表示されない（curl -k https://www.minato.local/ は Connection reset by peer）。プールのメンバーは 2 台とも緑。作業記録：vs\_web\_https の設定を整理した。
 
@@ -433,25 +433,25 @@ DMZ-WEB が OS の更新をするため、インターネットの Web（HTTP・
 
 ### 直したあとの確認
 
-申告ごとの確認（3 件）は「試験項目一覧\_BIG-IPとPaloAlto.xlsx」の「お題 192」シートにあります。
+申告ごとの確認（3 件）は「試験項目一覧\_BIG-IPとPaloAlto.xlsx」の「お題 191」シートにあります。
 
-## お題 193 障害対応 92 Palo Alto
+## お題 192 障害対応 Palo Alto
 
-お題 190 を解答例どおりに仕上げた PA1（社内からインターネット、DMZ-WEB の公開 203.0.113.10）で起きた障害です。Palo Alto の問い合わせは、show log traffic（どのルールで allow／deny か）、show session all（NAT されたか）、test security-policy-match・test nat-policy-match の順に見ます。動いているのはコミット済みの設定（show running …）です。
+お題 189 を解答例どおりに仕上げた PA1（社内からインターネット、DMZ-WEB の公開 203.0.113.10）で起きた障害です。Palo Alto の問い合わせは、show log traffic（どのルールで allow／deny か）、show session all（NAT されたか）、test security-policy-match・test nat-policy-match の順に見ます。動いているのはコミット済みの設定（show running …）です。
 
-### 193-1 公開している Web が見えない
+### 192-1 公開している Web が見えない
 
 > 申告（Web 担当）：インターネットから http://203.0.113.10/ が見えなくなった（EXT-CL の curl がタイムアウト）。社内からインターネットは見える。作業記録：昨夜、インターネットからの不審な通信を止めるルール（block-untrust）を足した。
 
 ヒント：show log traffic の Rule。ルールは上から順に見て、最初に一致したもので決まる。show running security-policy の index。
 
-### 193-2 社内からインターネットが見えない
+### 192-2 社内からインターネットが見えない
 
 > 申告（総務）：社内の CL1・PC1 から、インターネットの Web（198.51.100.10）が見えない（タイムアウト）。PA1 のトラフィックログでは allow-out で allow になっている。作業記録：NAT のルールを見直した（アドレスの表記をそろえた）。
 
 ヒント：ポリシーでは許可されている。show session all の（translated IP）。インターネット側は 10.190.x を知らない。show running nat-policy の source。
 
-### 193-3 DMZ-WEB に ssh できない
+### 192-3 DMZ-WEB に ssh できない
 
 > 申告（情報システム）：管理者が CL1 から DMZ-WEB（10.190.20.10）に ssh できない（タイムアウト）。作業記録：昨日、PA1 の画面で allow-admin-ssh のルールを作り直した。画面にはルールが出ている。
 
@@ -459,25 +459,25 @@ DMZ-WEB が OS の更新をするため、インターネットの Web（HTTP・
 
 ### 直したあとの確認
 
-申告ごとの確認（3 件）は「試験項目一覧\_BIG-IPとPaloAlto.xlsx」の「お題 193」シートにあります。
+申告ごとの確認（3 件）は「試験項目一覧\_BIG-IPとPaloAlto.xlsx」の「お題 192」シートにあります。
 
-## お題 194 障害対応 93 冗長化と組み合わせ
+## お題 193 障害対応 冗長化と組み合わせ
 
-お題 191 を解答例どおりに仕上げた公開サイト（PA1 の 203.0.113.12 → BIG-IP 2 台の vs\_web 10.191.20.100 → WEB1・WEB2）で起きた障害です。冗長化した BIG-IP は、いまどちらが Active か（show sys failover）、設定が同じか（show cm sync-status）を最初に見ます。同期される設定と、機器ごとの設定（VLAN・Floating でない Self IP）を分けて考えます。
+お題 190 を解答例どおりに仕上げた公開サイト（PA1 の 203.0.113.12 → BIG-IP 2 台の vs\_web 10.191.20.100 → WEB1・WEB2）で起きた障害です。冗長化した BIG-IP は、いまどちらが Active か（show sys failover）、設定が同じか（show cm sync-status）を最初に見ます。同期される設定と、機器ごとの設定（VLAN・Floating でない Self IP）を分けて考えます。
 
-### 194-1 BIGIP2 が Active になると Web が見えない
+### 193-1 BIGIP2 が Active になると Web が見えない
 
 > 申告（情報システム）：フェイルオーバーの試験で BIGIP1 を Standby にした（いまは BIGIP2 が Active）。それからインターネットから http://203.0.113.12/ が見えない（EXT-CL の curl は Connection reset by peer）。BIGIP1 が Active のときは見えていた。作業記録：先月、BIGIP2 のケーブルを差し直した。
 
 ヒント：BIGIP2 で show ltm pool pool\_web members と ping 10.191.30.21。VLAN internal はどのインターフェース？（VLAN は同期されない）。キャンバスの BIGIP2 の配線と比べる。
 
-### 194-2 外したはずの WEB1 にアクセスが来る
+### 193-2 外したはずの WEB1 にアクセスが来る
 
 > 申告（Web 担当）：WEB1 のメンテナンスのため、BIG-IP の画面で WEB1 をプールから外した（無効にした）はずなのに、WEB1 のアクセスログにまだリクエストが来る。作業記録：BIGIP2 の画面で pool\_web の 10.191.30.21:80 を無効にした。
 
 ヒント：show sys failover（変更した BIGIP2 は Active？）。show cm sync-status の Changes Pending と、どちらの機器の変更か。どちらからどちらへ同期する？
 
-### 194-3 公開サイトが見えない（ルールの見直しのあと）
+### 193-3 公開サイトが見えない（ルールの見直しのあと）
 
 > 申告（Web 担当）：インターネットから http://203.0.113.12/ が見えない（EXT-CL の curl がタイムアウト）。BIG-IP の vs\_web は緑。作業記録：PA1 のセキュリティポリシーを見直し、allow-vip-in の宛先を「本当の宛先」の vip-dmz（10.191.20.100）に直した。
 
@@ -485,4 +485,4 @@ DMZ-WEB が OS の更新をするため、インターネットの Web（HTTP・
 
 ### 直したあとの確認
 
-申告ごとの確認（3 件）は「試験項目一覧\_BIG-IPとPaloAlto.xlsx」の「お題 194」シートにあります。
+申告ごとの確認（3 件）は「試験項目一覧\_BIG-IPとPaloAlto.xlsx」の「お題 193」シートにあります。

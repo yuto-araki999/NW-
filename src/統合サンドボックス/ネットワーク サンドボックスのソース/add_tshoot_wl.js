@@ -7,7 +7,7 @@ function tsWlBase(B,k){ const S=JSON.parse(JSON.stringify(WL_SNAP[k])), D=B.net.
   S.devs.forEach(function(d){ D.devs.push(d); }); S.links.forEach(function(l){ D.links.push(l); });
   Object.keys(S).forEach(function(x){ if(x==="devs"||x==="links") return; if(x==="seq") D.seq=Math.max(D.seq||0,S.seq||0); else D[x]=S[x]; });
   B.net.recompute(); }
-(function(){ const cur=function(){ const n=App.cur&&App.cur.name; if(!n) return null; return WL_TS.find(function(T){ return T.name===n||(n.length>=20&&T.name.indexOf(n)===0); })||null; };
+(function(){ const cur=function(){ const n=App.cur&&App.cur.name; if(!n) return null; return WL_TS.find(function(T){ return T.name===n||T._oldName===n||(n.length>=20&&(T.name.indexOf(n)===0||(T._oldName||"").indexOf(n)===0)); })||null; };
   GUIDES.unshift({k:"tswl",t:"障害対応（無線 LAN）",has:function(){ return !!cur(); },
     get h(){ const T=cur(); if(!T) return ""; return '<p><b>お題 '+esc(T.tsNo)+' の申告</b></p><p>'+esc(T.tsTicket)+'</p><ol class="steps"><li>端末の Wi-Fi の画面で、SSID が見えるか・つながるか・アドレスが取れるかを分ける</li><li>見えない：WLC1 の show ap summary（AP は登録されている？）→ show wlan summary・show wireless profile policy summary・AP のタグ</li><li>AP が登録されない：AP の画面（理由）・AP のアドレス・option 43・AP から WLC へ UDP 5246／5247</li><li>つながらない（802.1X）：ISE1 の RADIUS Live Logs の Failure Reason</li><li>アドレスが取れない：端末の VLAN（ポリシープロファイル・AAA Override）と、その VLAN が WLC（ローカル）か AP のスイッチのポート（FlexConnect）を通るか</li><li>遅い：show ap dot11 5ghz summary・show ap auto-rf dot11 5ghz（同じチャネルの近い AP・使用率）</li></ol>'; } }); })();
 const WL_TS=[

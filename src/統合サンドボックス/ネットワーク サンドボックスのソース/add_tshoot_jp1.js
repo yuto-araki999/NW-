@@ -12,7 +12,7 @@ function tsJp1Do(N,steps){ const B=new Builder(N); steps.forEach(function(st){ T
       if(st.w) return new Promise(function(r){ setTimeout(function(){ r(true); },st.w*1000); });
       if(st.lx) return tsSv3Lx(N,st.lx,st.c); if(st.ps) return tsSv3Win(N,st.ps,st.c); st.js(N,B); N.recompute(); return true; }catch(e){ if(typeof console!=="undefined") console.error(e); return false; } }); }); }
 /* the guide for these tickets */
-(function(){ const cur=function(){ const n=App.cur&&App.cur.name; if(!n) return null; return JP1_TS.find(function(T){ return T.name===n||(n.length>=20&&T.name.indexOf(n)===0); })||null; };
+(function(){ const cur=function(){ const n=App.cur&&App.cur.name; if(!n) return null; return JP1_TS.find(function(T){ return T.name===n||T._oldName===n||(n.length>=20&&(T.name.indexOf(n)===0||(T._oldName||"").indexOf(n)===0)); })||null; };
   GUIDES.unshift({k:"tsjp1",t:"障害対応（JP1）",has:function(){ return !!cur(); },
     get h(){ const T=cur(); if(!T) return ""; return '<p><b>お題 '+esc(T.tsNo)+' の申告</b></p><p>'+esc(T.tsTicket)+'</p><ol class="steps"><li>申告どおりに症状を出してみる（イベントを出す・ジョブを動かす・ファイルを置く）</li><li>イベントなら通り道を順に：発生したサーバーのイベント DB（jevexport）→ 転送設定（forward）→ 上位（jbsrt_get）→ 名前解決とポート → マネージャー（jcoevtreport）</li><li>ジョブなら：ajsshow の状態 → 実行結果の詳細（AJS3 - View）→ 実行先（エージェント・ユーザーマッピング・パスワード）</li><li>JP1/Base の記録：統合トレースログ（/var/opt/hitachi/HNTRLib2/spool/hntr21.log、Windows は C:\\Program Files\\HITACHI\\HNTRLib2\\spool\\hntr21.log）</li><li>作業記録で変えたファイルを見る → 直したら申告どおりに確かめる</li></ol><p>確かめ方とヒントはお題集の「お題 '+esc(T.tsNo)+'」、答えは「解答例」タブ。</p>'; }}); })();
 const JP1_TS=[

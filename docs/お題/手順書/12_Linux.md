@@ -1,53 +1,29 @@
-# Linux の手順（お題 9・38・48・87〜90）
+# Linux の手順（お題 26・82・92〜95・124）
 
 Linux（Rocky Linux 9）は GUI を使わず、コマンドと設定ファイルで入れます。手順の「＜　＞」はパラシの値に置き換えます。設定ファイルの行は「区分：やること。検査 … 反映 …」の順で、書いたら必ず検査してから反映します。
 
-## お題 9 構成管理の自動化
+## お題 26 WAN の QoS（サーバーのアドレス）
 
-対象のパラシ：「お題09\_構成管理の自動化\_Linuxサーバー」。ANS1 は入れたばかりの Linux です。コンソールに root でログインして（初期パスワードは password）、コマンドで入れます。HQ-ACC1 などの IOS 機器（お題 1 の設定）は対象外です。
+対象のパラシ：「お題26\_WANのQoS\_Linuxサーバー」。コンソールに root でログインして（初期パスワードは password）、コマンドで入れます。ルーターとスイッチ（IOS）は対象外です。
 
 ### 作業の順番
 
-1. **アドレス**（可変\_基本・可変\_ネットワーク・共通設定の基本）
-   - 対象：ANS1
-   - IP アドレス／マスク（ANS1）：`nmcli connection modify eth0 ipv4.addresses ＜IP＞/＜プレフィックス長＞ ipv4.method manual`（マスク 255.255.255.0 はプレフィックス長 24）
-   - デフォルトゲートウェイ（ANS1）：`nmcli connection modify eth0 ipv4.gateway ＜GW＞`
+1. **4 台のアドレス**（可変\_基本・可変\_ネットワーク・共通設定の基本）
+   - 対象：BIZ-SRV・FILE-SRV・VC-SRV・HRS-NAS
+   - IP アドレス／マスク（BIZ-SRV・FILE-SRV・VC-SRV・HRS-NAS）：`nmcli connection modify eth0 ipv4.addresses ＜IP＞/＜プレフィックス長＞ ipv4.method manual`（マスク 255.255.255.0 はプレフィックス長 24）
+   - デフォルトゲートウェイ（BIZ-SRV・FILE-SRV・VC-SRV・HRS-NAS）：`nmcli connection modify eth0 ipv4.gateway ＜GW＞`
    - 反映：`nmcli connection up eth0`
    - ポイント：アドレスは nmcli で入れる（接続の設定ファイルに保存され、再起動しても残る）。ホスト名・タイムゾーンはテンプレートで済んでいる
-2. **Ansible を入れる**（共通設定のパッケージ・可変\_Ansible）
-   - 対象：ANS1
-   - 追加するパッケージ（ANS1）：`dnf install -y ＜パッケージ＞`（改行で並んだものを空白でつないで 1 回で）
-   - Ansible コレクション（ANS1）：`ansible-galaxy collection install ＜名前＞`
-   - ポイント：コレクション（cisco.ios など）は機器ごとのモジュールの集まり。プレイブックで使うものだけ入れる
-3. **作業ディレクトリと設定ファイル**（可変\_設定ファイル）
-   - 対象：ANS1
-   - 最初に：`mkdir -p /root/netauto/group_vars/ios` → `cd /root/netauto`
-   - `/root/netauto/ansible.cfg`（ANS1）：新規：新しく作る（シートの「内容」をそのまま書く）
-   - `/root/netauto/inventory.yml`（ANS1）：新規：新しく作る（シートの「内容」をそのまま書く）。検査 `ansible-inventory --graph`
-   - `/root/netauto/group_vars/ios/vars.yml`（ANS1）：新規：新しく作る（シートの「内容」をそのまま書く）
-   - `/root/netauto/group_vars/ios/vault.yml`（ANS1）：新規（暗号化）：「暗号化前の内容」で作ってから `ansible-vault encrypt ＜ファイル＞`
-   - `/root/netauto/backup.yml`（ANS1）：新規：新しく作る（シートの「内容」をそのまま書く）。検査 `ansible-playbook --syntax-check ＜ファイル＞`
-   - `/root/netauto/baseline.yml`（ANS1）：新規：新しく作る（シートの「内容」をそのまま書く）。検査 `ansible-playbook --syntax-check ＜ファイル＞`
-   - ポイント：パスワードはプレイブックやインベントリに平文で書かず、vault.yml に分けて ansible-vault で暗号化する。暗号化は書いた直後に
-4. **機器のホスト鍵を登録する**（可変\_Ansible の known\_hosts）
-   - 対象：ANS1
-   - known\_hosts に登録するホスト（ANS1）：相手に初めて ssh したときに出るフィンガープリントを確かめて yes（まとめて登録するなら `ssh-keyscan -t rsa ＜ホスト＞ >> ~/.ssh/known_hosts`）
-   - ポイント：ansible.cfg の host\_key\_checking は True のまま（なりすました機器に認証情報を送らない）
-5. **流す（本番の変更の手順）**（お題集の要件）
-   - `ansible-inventory --graph` で機器が並ぶ
-   - `ansible-playbook backup.yml --ask-vault-pass`（変更の前にバックアップ）
-   - `ansible-playbook baseline.yml --ask-vault-pass --check -v`（何が変わるかを先に見る。-v で送るコマンドが見える。機器は変わらない）
-   - `ansible-playbook baseline.yml --ask-vault-pass --limit ＜1 台＞` → 確かめてから全台へ
-   - 確認：2 回目に流して PLAY RECAP が全台 changed=0（何度流しても同じ結果になる＝冪等）
+2. **iperf3 と firewalld を確かめる**（可変\_firewalld）
+   - 入れ方：iperf3 のサーバーと firewalld の許可はテンプレートで済んでいる。`firewall-cmd --list-all` に「可変\_firewalld」のポートがあり、`ss -lntu | grep -E "5201|3478"` で待ち受けているかだけ確かめる
 
 ### 確認
 
-- お題集のお題 9 の確認項目（backup に 5 台分のファイル、--check では機器が変わらない）
-- `cat group_vars/ios/vault.yml` でパスワードが読めず、`ansible-vault view` でだけ見える
+- 各サーバーから自分のゲートウェイに ping が通る
 
-## お題 38 保護と運用（MON1）
+## お題 82 保護と運用（MON1）
 
-対象のパラシ：「お題38\_保護と運用\_Linuxサーバー」（MON1 だけ）。コンソールに root でログインして（初期パスワードは password）、コマンドで入れます。HQ-CORE・EDGE・OSA-RT・ISP（IOS）は対象外です。お題集の「MON1 の設定」と同じ内容を、シートから入れる形にしています。
+対象のパラシ：「お題82\_保護と運用\_Linuxサーバー」（MON1 だけ）。コンソールに root でログインして（初期パスワードは password）、コマンドで入れます。HQ-CORE・EDGE・OSA-RT・ISP（IOS）は対象外です。お題集の「MON1 の設定」と同じ内容を、シートから入れる形にしています。
 
 ### 作業の順番
 
@@ -80,28 +56,9 @@ Linux（Rocky Linux 9）は GUI を使わず、コマンドと設定ファイル
 - `tail /var/log/network/edge.log` などに機器のログが届く
 - `snmptrapd` のログに SNMPv3 のトラップ（linkDown など）が出る
 
-## お題 48 WAN の QoS（サーバーのアドレス）
+## お題 92 Linux サーバーの初期構築
 
-対象のパラシ：「お題48\_WANのQoS\_Linuxサーバー」。コンソールに root でログインして（初期パスワードは password）、コマンドで入れます。ルーターとスイッチ（IOS）は対象外です。
-
-### 作業の順番
-
-1. **4 台のアドレス**（可変\_基本・可変\_ネットワーク・共通設定の基本）
-   - 対象：BIZ-SRV・FILE-SRV・VC-SRV・HRS-NAS
-   - IP アドレス／マスク（BIZ-SRV・FILE-SRV・VC-SRV・HRS-NAS）：`nmcli connection modify eth0 ipv4.addresses ＜IP＞/＜プレフィックス長＞ ipv4.method manual`（マスク 255.255.255.0 はプレフィックス長 24）
-   - デフォルトゲートウェイ（BIZ-SRV・FILE-SRV・VC-SRV・HRS-NAS）：`nmcli connection modify eth0 ipv4.gateway ＜GW＞`
-   - 反映：`nmcli connection up eth0`
-   - ポイント：アドレスは nmcli で入れる（接続の設定ファイルに保存され、再起動しても残る）。ホスト名・タイムゾーンはテンプレートで済んでいる
-2. **iperf3 と firewalld を確かめる**（可変\_firewalld）
-   - 入れ方：iperf3 のサーバーと firewalld の許可はテンプレートで済んでいる。`firewall-cmd --list-all` に「可変\_firewalld」のポートがあり、`ss -lntu | grep -E "5201|3478"` で待ち受けているかだけ確かめる
-
-### 確認
-
-- 各サーバーから自分のゲートウェイに ping が通る
-
-## お題 87 Linux サーバーの初期構築
-
-対象のパラシ：「お題87\_Linuxサーバーの初期構築\_Linuxサーバー」。SV-RT とスイッチは設定済みです。コンソールに root でログインして（初期パスワードは password）、コマンドで入れます。2 台目からは OPS01 から SSH で入って作業します。
+対象のパラシ：「お題92\_Linuxサーバーの初期構築\_Linuxサーバー」。SV-RT とスイッチは設定済みです。コンソールに root でログインして（初期パスワードは password）、コマンドで入れます。2 台目からは OPS01 から SSH で入って作業します。
 
 ### 作業の順番
 
@@ -173,12 +130,12 @@ Linux（Rocky Linux 9）は GUI を使わず、コマンドと設定ファイル
 
 ### 確認
 
-- お題集のお題 87 の確認項目
+- お題集のお題 92 の確認項目
 - OPS01 から opsadmin で鍵だけで入れ、root とパスワードでは入れない
 
-## お題 88 基盤サービス（DNS・DHCP・NTP・syslog）
+## お題 93 基盤サービス（DNS・DHCP・NTP・syslog）
 
-対象のパラシ：「お題88\_基盤サービス（DNS・DHCP・NTP・syslog）\_Linuxサーバー」。ルーターと PUB-DNS は設定済みです。コンソールに root でログインして（初期パスワードは password）、コマンドで入れます。
+対象のパラシ：「お題93\_基盤サービス（DNS・DHCP・NTP・syslog）\_Linuxサーバー」。ルーターと PUB-DNS は設定済みです。コンソールに root でログインして（初期パスワードは password）、コマンドで入れます。
 
 ### 作業の順番
 
@@ -227,12 +184,12 @@ Linux（Rocky Linux 9）は GUI を使わず、コマンドと設定ファイル
 
 ### 確認
 
-- お題集のお題 88 の確認項目
+- お題集のお題 93 の確認項目
 - INF01 を止めても INF02 で名前が引ける
 
-## お題 89 Web・DB の 3 層（nginx・PHP・MariaDB）
+## お題 94 Web・DB の 3 層（nginx・PHP・MariaDB）
 
-対象のパラシ：「お題89\_Web・DBの3層（nginx・PHP・MariaDB）\_Linuxサーバー」。ルーターと利用者側は設定済みです。コンソールに root でログインして（初期パスワードは password）、コマンドで入れます。中から外へ（DB01 → AP01 → WEB01）の順に作り、1 段ずつ確かめます。
+対象のパラシ：「お題94\_Web・DBの3層（nginx・PHP・MariaDB）\_Linuxサーバー」。ルーターと利用者側は設定済みです。コンソールに root でログインして（初期パスワードは password）、コマンドで入れます。中から外へ（DB01 → AP01 → WEB01）の順に作り、1 段ずつ確かめます。
 
 ### 作業の順番
 
@@ -301,12 +258,12 @@ Linux（Rocky Linux 9）は GUI を使わず、コマンドと設定ファイル
 
 ### 確認
 
-- お題集のお題 89 の確認項目
+- お題集のお題 94 の確認項目
 - 3 台を reboot しても CL01 の curl に一覧が出る
 
-## お題 90 冗長化（keepalived・HAProxy・レプリケーション）
+## お題 95 冗長化（keepalived・HAProxy・レプリケーション）
 
-対象のパラシ：「お題90\_冗長化（keepalived・HAProxy・レプリケーション）\_Linuxサーバー」。ルーターと利用者側、サーバーのホスト名・アドレス・時刻は設定済みです。コンソールに root でログインして（初期パスワードは password）、コマンドで入れます。
+対象のパラシ：「お題95\_冗長化（keepalived・HAProxy・レプリケーション）\_Linuxサーバー」。ルーターと利用者側、サーバーのホスト名・アドレス・時刻は設定済みです。コンソールに root でログインして（初期パスワードは password）、コマンドで入れます。
 
 ### 作業の順番
 
@@ -371,5 +328,48 @@ Linux（Rocky Linux 9）は GUI を使わず、コマンドと設定ファイル
 
 ### 確認
 
-- お題集のお題 90 の確認項目（LB01・AP01・DB01 をそれぞれ止めてもページが出る）
+- お題集のお題 95 の確認項目（LB01・AP01・DB01 をそれぞれ止めてもページが出る）
 - 6 台を reboot しても元どおり
+
+## お題 124 構成管理の自動化
+
+対象のパラシ：「お題124\_構成管理の自動化\_Linuxサーバー」。ANS1 は入れたばかりの Linux です。コンソールに root でログインして（初期パスワードは password）、コマンドで入れます。HQ-ACC1 などの IOS 機器（お題 1 の設定）は対象外です。
+
+### 作業の順番
+
+1. **アドレス**（可変\_基本・可変\_ネットワーク・共通設定の基本）
+   - 対象：ANS1
+   - IP アドレス／マスク（ANS1）：`nmcli connection modify eth0 ipv4.addresses ＜IP＞/＜プレフィックス長＞ ipv4.method manual`（マスク 255.255.255.0 はプレフィックス長 24）
+   - デフォルトゲートウェイ（ANS1）：`nmcli connection modify eth0 ipv4.gateway ＜GW＞`
+   - 反映：`nmcli connection up eth0`
+   - ポイント：アドレスは nmcli で入れる（接続の設定ファイルに保存され、再起動しても残る）。ホスト名・タイムゾーンはテンプレートで済んでいる
+2. **Ansible を入れる**（共通設定のパッケージ・可変\_Ansible）
+   - 対象：ANS1
+   - 追加するパッケージ（ANS1）：`dnf install -y ＜パッケージ＞`（改行で並んだものを空白でつないで 1 回で）
+   - Ansible コレクション（ANS1）：`ansible-galaxy collection install ＜名前＞`
+   - ポイント：コレクション（cisco.ios など）は機器ごとのモジュールの集まり。プレイブックで使うものだけ入れる
+3. **作業ディレクトリと設定ファイル**（可変\_設定ファイル）
+   - 対象：ANS1
+   - 最初に：`mkdir -p /root/netauto/group_vars/ios` → `cd /root/netauto`
+   - `/root/netauto/ansible.cfg`（ANS1）：新規：新しく作る（シートの「内容」をそのまま書く）
+   - `/root/netauto/inventory.yml`（ANS1）：新規：新しく作る（シートの「内容」をそのまま書く）。検査 `ansible-inventory --graph`
+   - `/root/netauto/group_vars/ios/vars.yml`（ANS1）：新規：新しく作る（シートの「内容」をそのまま書く）
+   - `/root/netauto/group_vars/ios/vault.yml`（ANS1）：新規（暗号化）：「暗号化前の内容」で作ってから `ansible-vault encrypt ＜ファイル＞`
+   - `/root/netauto/backup.yml`（ANS1）：新規：新しく作る（シートの「内容」をそのまま書く）。検査 `ansible-playbook --syntax-check ＜ファイル＞`
+   - `/root/netauto/baseline.yml`（ANS1）：新規：新しく作る（シートの「内容」をそのまま書く）。検査 `ansible-playbook --syntax-check ＜ファイル＞`
+   - ポイント：パスワードはプレイブックやインベントリに平文で書かず、vault.yml に分けて ansible-vault で暗号化する。暗号化は書いた直後に
+4. **機器のホスト鍵を登録する**（可変\_Ansible の known\_hosts）
+   - 対象：ANS1
+   - known\_hosts に登録するホスト（ANS1）：相手に初めて ssh したときに出るフィンガープリントを確かめて yes（まとめて登録するなら `ssh-keyscan -t rsa ＜ホスト＞ >> ~/.ssh/known_hosts`）
+   - ポイント：ansible.cfg の host\_key\_checking は True のまま（なりすました機器に認証情報を送らない）
+5. **流す（本番の変更の手順）**（お題集の要件）
+   - `ansible-inventory --graph` で機器が並ぶ
+   - `ansible-playbook backup.yml --ask-vault-pass`（変更の前にバックアップ）
+   - `ansible-playbook baseline.yml --ask-vault-pass --check -v`（何が変わるかを先に見る。-v で送るコマンドが見える。機器は変わらない）
+   - `ansible-playbook baseline.yml --ask-vault-pass --limit ＜1 台＞` → 確かめてから全台へ
+   - 確認：2 回目に流して PLAY RECAP が全台 changed=0（何度流しても同じ結果になる＝冪等）
+
+### 確認
+
+- お題集のお題 124 の確認項目（backup に 5 台分のファイル、--check では機器が変わらない）
+- `cat group_vars/ios/vault.yml` でパスワードが読めず、`ansible-vault view` でだけ見える

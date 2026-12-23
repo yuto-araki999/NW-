@@ -1,13 +1,13 @@
 # 支店のインターネットを Cisco Secure Access 経由にする（SASE）
 
-SASE（Secure Access Service Edge）は、拠点や在宅の通信を、クラウドのセキュリティ（SSE：Web のフィルター・DNS のセキュリティ・クラウドのファイアウォール・ゼロトラストのアクセスなど）に通して守る考え方です。拠点のルーターは、インターネットに直接出る代わりに、クラウドのデータセンターに IPsec のトンネルを張り、通信をトンネルに通します。このお題では Cisco Secure Access（Cisco の SSE）を使い、支店のルーターからトンネルを張って、ギャンブルのサイトなどをクラウドのルールで止めます。構築のお題 242、障害対応のお題 243（243-1〜243-5）。
+SASE（Secure Access Service Edge）は、拠点や在宅の通信を、クラウドのセキュリティ（SSE：Web のフィルター・DNS のセキュリティ・クラウドのファイアウォール・ゼロトラストのアクセスなど）に通して守る考え方です。拠点のルーターは、インターネットに直接出る代わりに、クラウドのデータセンターに IPsec のトンネルを張り、通信をトンネルに通します。このお題では Cisco Secure Access（Cisco の SSE）を使い、支店のルーターからトンネルを張って、ギャンブルのサイトなどをクラウドのルールで止めます。構築のお題 241、障害対応のお題 242（242-1〜242-5）。
 
 確かめる項目は、このタブには書かず「試験項目一覧\_SASE.xlsx」（Excel、お題ごとのシート）にまとめています。設定を決めるときは「SASE 設定シート.xlsx」（書きこみ用。シートは 使い方・トンネル・ルール・作業の手順）を使います。答えは 解答例 タブにあります。
 
 | お題 | 内容 | おもな機器・技術 | 難しさ | 目安 |
 | --- | --- | --- | --- | --- |
-| 242 支店のインターネットを Cisco Secure Access 経由にする（SASE） | ネットワーク トンネル グループ、IKEv2 の IPsec トンネル（トンネル ID・パスフレーズ）、PBR で LAN の通信をトンネルへ、Internet Access のルール（カテゴリ・宛先リスト・IP とポート）、DNS のブロック ページ | Cisco Secure Access（ダッシュボード）、Catalyst（IOS）の IKEv2・VTI・PBR、Windows の Resolve-DnsName | ★★★ | 2 時間 |
-| 243 障害対応 SASE | お題 242 を終えた支店に起きた 5 つの障害 | トンネル ID、パスフレーズ、ip policy route-map、PC の DNS、ルールの順番 | ★★★ | 1.5 時間 |
+| 241 支店のインターネットを Cisco Secure Access 経由にする（SASE） | ネットワーク トンネル グループ、IKEv2 の IPsec トンネル（トンネル ID・パスフレーズ）、PBR で LAN の通信をトンネルへ、Internet Access のルール（カテゴリ・宛先リスト・IP とポート）、DNS のブロック ページ | Cisco Secure Access（ダッシュボード）、Catalyst（IOS）の IKEv2・VTI・PBR、Windows の Resolve-DnsName | ★★★ | 2 時間 |
+| 242 障害対応 SASE | お題 241 を終えた支店に起きた 5 つの障害 | トンネル ID、パスフレーズ、ip policy route-map、PC の DNS、ルールの順番 | ★★★ | 1.5 時間 |
 
 ## Cisco Secure Access のしくみ
 
@@ -46,7 +46,7 @@ Cisco の手順（Configure Tunnels with Cisco ISR）の形です。
 - SSE はクラウドのサービスなので、コンソールはありません。確かめるのは BR-RT（`show crypto ikev2 sa`・`show crypto ipsec sa`・`show ip interface brief`・`show route-map`・`show ip policy`・`show logging`）と PC01（`Resolve-DnsName`・`Invoke-WebRequest`・`Test-NetConnection`）です
 - ブロック ページの中身は、サンドボックスの注記です（実機の文は再現していません）。Web のフィルター（プロキシ）・ゼロトラストのアクセス（ZTNA）・BGP のルーティングは入れていません
 
-## お題 242 支店のインターネットを Cisco Secure Access 経由にする（SASE）
+## お題 241 支店のインターネットを Cisco Secure Access 経由にする（SASE）
 
 大阪支店（BR-RT・PC01）は、インターネットに直接出ています（BR-RT の NAT）。会社は Cisco Secure Access を契約しました（組織 ID 8195165-622405748、東京のデータセンター 198.18.10.10）。支店の通信を Secure Access に通し、ギャンブルのサイトと、会社が決めたサイト（games.example）を止めます。
 
@@ -109,39 +109,39 @@ Cisco の手順（Configure Tunnels with Cisco ISR）の形です。
 
 ### 確かめる項目
 
-確かめる項目は「試験項目一覧\_SASE.xlsx」のお題 242 のシートにあります。
+確かめる項目は「試験項目一覧\_SASE.xlsx」のお題 241 のシートにあります。
 
-## お題 243 障害対応 SASE
+## お題 242 障害対応 SASE
 
-お題 242 を終えた支店で、5 つの障害の申告がありました。どれも、お題 242 の完成形に障害を 1 つ入れてあります。申告を読み、原因を見つけて直し、報告します。
+お題 241 を終えた支店で、5 つの障害の申告がありました。どれも、お題 241 の完成形に障害を 1 つ入れてあります。申告を読み、原因を見つけて直し、報告します。
 
 SASE の障害では、まずトンネル（BR-RT の `show crypto ikev2 sa`・`show logging`、ダッシュボードの状態とトンネル ID が合わない接続）、次に通信がトンネルを通っているか（`show ip policy`・`show route-map` のヒット数）、最後に DNS とルール（PC の `Get-DnsClientServerAddress`・`Resolve-DnsName`、Activity Search のルール）を見ます。
 
-### 243-1 支店のトンネルがつながらない（ダッシュボードが未接続）
+### 242-1 支店のトンネルがつながらない（ダッシュボードが未接続）
 
 > 監査から：「大阪支店の PC01 から casino.example が開けた」。ダッシュボードの BR-OSAKA は未接続のまま。前任者のメモ：「BR-RT の設定は、ダッシュボードのトンネル ID を見ながら手で打った」
 
 ヒント：ダッシュボードの Network Tunnel Groups の下に、合わない接続が出ていないか見ます。BR-RT の `show running-config | include identity local` と比べます。
 
-### 243-2 パスフレーズを変えたら、トンネルが落ちた
+### 242-2 パスフレーズを変えたら、トンネルが落ちた
 
 > 監視から：「ダッシュボードの BR-OSAKA が未接続になった。支店はインターネットを使えているが、ブロックのルールが効いていない」。情報システムのメモ：「定期の作業で、ダッシュボードの BR-OSAKA のパスフレーズを変えた」
 
 ヒント：BR-RT の `show logging` と、keyring のパスフレーズを見ます。新しいパスフレーズは Lab2026SseTunnelKey02 です。
 
-### 243-3 ギャンブルのサイトが、支店から見えてしまう
+### 242-3 ギャンブルのサイトが、支店から見えてしまう
 
 > 監査から：「大阪支店の PC01 から casino.example が開けた。ブロックのルールは入っているはず」。ダッシュボードの BR-OSAKA は接続済み
 
 ヒント：トンネルはつながっています。LAN の通信がトンネルに入っているかを、BR-RT の `show ip policy` と `show route-map` のヒット数で見ます。
 
-### 243-4 PC01 だけ、ブロックのルールが効かない
+### 242-4 PC01 だけ、ブロックのルールが効かない
 
 > 監査から：「PC01 から casino.example が開ける。同じ支店のほかの PC はブロック ページになる」。PC01 は先週入れ替えたばかり
 
 ヒント：PC01 の `Get-DnsClientServerAddress` と、Activity Search に PC01 の問い合わせがあるかを見ます。
 
-### 243-5 ギャンブルのブロックが効かなくなった
+### 242-5 ギャンブルのブロックが効かなくなった
 
 > 監査から：「昨日から、支店で casino.example が開ける。ブロック ページにならない」。セキュリティの担当のメモ：「昨日、新しいサイトの検証のために Allow のルールを足した」
 
@@ -149,4 +149,4 @@ SASE の障害では、まずトンネル（BR-RT の `show crypto ikev2 sa`・`
 
 ### 直したあとの確認
 
-申告ごとの確認（5 つの申告の確認の手順と期待する結果）は「試験項目一覧\_SASE.xlsx」のお題 243 のシートにあります。どの障害でも、最後に PC01 で `Resolve-DnsName casino.example` がブロック ページ（146.112.61.106）になり、ダッシュボードの BR-OSAKA が接続済みであることを確かめます。
+申告ごとの確認（5 つの申告の確認の手順と期待する結果）は「試験項目一覧\_SASE.xlsx」のお題 242 のシートにあります。どの障害でも、最後に PC01 で `Resolve-DnsName casino.example` がブロック ページ（146.112.61.106）になり、ダッシュボードの BR-OSAKA が接続済みであることを確かめます。

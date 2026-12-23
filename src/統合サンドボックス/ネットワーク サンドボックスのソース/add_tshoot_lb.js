@@ -7,7 +7,7 @@ function tsLbBase(B,k){ const S=JSON.parse(JSON.stringify(LB_SNAP[k])), D=B.net.
   S.devs.forEach(function(d){ D.devs.push(d); }); S.links.forEach(function(l){ D.links.push(l); });
   Object.keys(S).forEach(function(x){ if(x==="devs"||x==="links") return; if(x==="seq") D.seq=Math.max(D.seq||0,S.seq||0); else D[x]=S[x]; });
   B.net.recompute(); }
-(function(){ const cur=function(){ const n=App.cur&&App.cur.name; if(!n) return null; return LB_TS.find(function(T){ return T.name===n||(n.length>=20&&T.name.indexOf(n)===0); })||null; };
+(function(){ const cur=function(){ const n=App.cur&&App.cur.name; if(!n) return null; return LB_TS.find(function(T){ return T.name===n||T._oldName===n||(n.length>=20&&(T.name.indexOf(n)===0||(T._oldName||"").indexOf(n)===0)); })||null; };
   GUIDES.unshift({k:"tslb",t:"障害対応（BIG-IP と Palo Alto）",has:function(){ return !!cur(); },
     get h(){ const T=cur(); if(!T) return ""; return '<p><b>お題 '+esc(T.tsNo)+' の申告</b></p><p>'+esc(T.tsTicket)+'</p><ol class="steps"><li>まず再現：利用者の端末から curl・ping（タイムアウトか、RST か、つながるが中身が違うか）</li><li>BIG-IP：仮想サーバーとプールの状態（show ltm virtual・show ltm pool … members）、/var/log/ltm、show sys connection、HA なら show sys failover と show cm sync-status</li><li>Palo Alto：show log traffic（どのルールで allow／deny か）、show session all（NAT されたか）、test security-policy-match・test nat-policy-match、画面の「コミットしていない変更」</li><li>作業記録の変更を疑い、直したら再現した操作でもう一度確かめる</li></ol>'; }}); })();
 const LB_TS=[

@@ -15,7 +15,7 @@ function tsWrite(B,id,p,t){ lxWrite(B.net,B.net.dev(id),p,t); }
 function tsGitChange(B,dir,files,msg,author){ Object.keys(files).forEach(function(f){ tsWrite(B,"auto1",dir+"/"+f,files[f]); });
   B.lx("auto1",["cd "+dir,"git add -A","git commit -m '"+msg+"' --author='"+author+"'"]);
   const R=lxOf(B.net.dev("auto1")).git[dir]; const id=R.refs[R.head]; const d=new Date(); d.setDate(d.getDate()-1); d.setHours(18,12,40,0); R.commits[id].t=d.getTime(); }
-(function(){ const cur=function(){ const n=App.cur&&App.cur.name; if(!n) return null; return AUTO_TS.find(function(T){ return T.name===n||(n.length>=20&&T.name.indexOf(n)===0); })||null; };
+(function(){ const cur=function(){ const n=App.cur&&App.cur.name; if(!n) return null; return AUTO_TS.find(function(T){ return T.name===n||T._oldName===n||(n.length>=20&&(T.name.indexOf(n)===0||(T._oldName||"").indexOf(n)===0)); })||null; };
   GUIDES.unshift({k:"tsauto",t:"障害対応（ネットワークの自動化）",has:function(){ return !!cur(); },
     get h(){ const T=cur(); if(!T) return ""; return '<p><b>お題 '+esc(T.tsNo)+' の申告</b></p><p>'+esc(T.tsTicket)+'</p><ol class="steps"><li>まず再現：申告と同じスクリプト・プレイブックを流し、最後の行（例外の種類とメッセージ）を読む</li><li>例外の種類で切り分ける：Timeout・ConnectionError・SSHError ＝ つながらない（ポート・ACL・サービス）、Authentication・401 ＝ ユーザーと権限、ValueError・RPCError ＝ つながったあとの操作、ERROR!（YAML）＝ データのファイル</li><li>手でも同じことをする：ssh、curl -k -v、ping。機器側は show running-config で関係する行を見る</li><li>Ansible のデータは Git で変更を追う（git status・git log・git show・git diff）</li><li>直したら、同じスクリプト・プレイブックをもう一度流して確かめる</li></ol>'; }}); })();
 const AUTO_TS=[

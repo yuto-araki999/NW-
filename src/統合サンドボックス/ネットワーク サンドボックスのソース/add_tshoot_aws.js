@@ -9,7 +9,7 @@ function tsAwsTrail(N,name,src,req,minAgo,res){ const P=tsAwsOpe(N); const ev=ax
   if(ev){ ev.t=axNow()-Math.round((minAgo||30)*60000); const X=awx(N); X.ct.events.sort(function(a,b){ return b.t-a.t; }); } return ev; }
 function tsAwsReady(N){ const X=awx(N); X.ct.events=[]; }
 /* the guide for these tickets (the IOS one does not fit) */
-(function(){ const cur=function(){ const n=App.cur&&App.cur.name; if(!n) return null; return TS_AWS.find(function(T){ return T.name===n||(n.length>=20&&T.name.indexOf(n)===0); })||null; };
+(function(){ const cur=function(){ const n=App.cur&&App.cur.name; if(!n) return null; return TS_AWS.find(function(T){ return T.name===n||T._oldName===n||(n.length>=20&&(T.name.indexOf(n)===0||(T._oldName||"").indexOf(n)===0)); })||null; };
   GUIDES.unshift({k:"tsaws",t:"障害対応（AWS）",has:function(){ return !!cur(); },
     get h(){ const T=cur(); if(!T) return ""; return '<p><b>お題 '+esc(T.tsNo)+' の申告</b></p><p>'+esc(T.tsTicket)+'</p><ol class="steps"><li>申告どおりに症状を出してみる（どこから・どこへ・何が・エラーの文言）</li><li>通り道を順に：名前解決 → ルートテーブル → ネットワーク ACL → セキュリティグループ → 相手（ターゲット・サービス）の状態</li><li>権限なら：だれ（ユーザー／ロール）が、どの API を、どのリソースに → ポリシー（ID・リソース・エンドポイント・信頼）</li><li>最近の変更：CloudTrail のイベント履歴（<code>aws cloudtrail lookup-events</code>）</li><li>直したら申告どおりに確かめる</li></ol><p>確かめ方とヒントはお題集の「お題 '+esc(T.tsNo)+'」、答えは「解答例」タブ。</p>'; }}); })();
 /* shared states */

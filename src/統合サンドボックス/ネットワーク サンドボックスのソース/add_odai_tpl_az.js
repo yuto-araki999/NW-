@@ -31,7 +31,7 @@ function azDone203(N){ const g="rg-odai203"; azChk(AZOP.rgCreate(N,{name:g}));
 function azStart204(N){ const g="rg-odai204"; azChk(AZOP.rgCreate(N,{name:g}));
   azChk(AZOP.vnetCreate(N,{rg:g,name:"vnet-odai204",addr:["10.204.0.0/16"],subnets:[{name:"snet-web",prefix:"10.204.1.0/24"}]}));
   azChk(AZOP.nsgCreate(N,{rg:g,name:"nsg-web"})); azChk(AZOP.subnetUpdate(N,{rg:g,vnet:"vnet-odai204",name:"snet-web",nsg:"nsg-web"}));
-  azTVm(N,g,"vm-web1","vnet-odai204","snet-web"); azTVm(N,g,"vm-web2","vnet-odai204","snet-web"); azLog(N,"テンプレートの準備（お題 204）","/subscriptions/"+AZ.sub+"/resourceGroups/"+g); }
+  azTVm(N,g,"vm-web1","vnet-odai204","snet-web"); azTVm(N,g,"vm-web2","vnet-odai204","snet-web"); azLog(N,"テンプレートの準備（お題 203）","/subscriptions/"+AZ.sub+"/resourceGroups/"+g); }
 function azDone204(N){ const g="rg-odai204"; azStart204(N);
   azChk(AZOP.pipCreate(N,{rg:g,name:"pip-natgw"})); azChk(AZOP.natCreate(N,{rg:g,name:"natgw-odai204",pips:["pip-natgw"]})); azChk(AZOP.subnetUpdate(N,{rg:g,vnet:"vnet-odai204",name:"snet-web",nat:"natgw-odai204"}));
   azTNginx(N,g,"vm-web1"); azTNginx(N,g,"vm-web2");
@@ -48,7 +48,7 @@ function azStart205(N){ const g="rg-odai205"; azChk(AZOP.rgCreate(N,{name:g}));
   azChk(AZOP.vnetCreate(N,{rg:g,name:"vnet-hub",addr:["10.205.0.0/16"],subnets:[{name:"AzureFirewallSubnet",prefix:"10.205.1.0/26"}]}));
   azChk(AZOP.vnetCreate(N,{rg:g,name:"vnet-spoke1",addr:["10.215.0.0/16"],subnets:[{name:"snet-app",prefix:"10.215.1.0/24"}]}));
   azChk(AZOP.vnetCreate(N,{rg:g,name:"vnet-spoke2",addr:["10.225.0.0/16"],subnets:[{name:"snet-app",prefix:"10.225.1.0/24"}]}));
-  azTVm(N,g,"vm-spoke1","vnet-spoke1","snet-app"); azTVm(N,g,"vm-spoke2","vnet-spoke2","snet-app"); azLog(N,"テンプレートの準備（お題 205）","/subscriptions/"+AZ.sub+"/resourceGroups/"+g); }
+  azTVm(N,g,"vm-spoke1","vnet-spoke1","snet-app"); azTVm(N,g,"vm-spoke2","vnet-spoke2","snet-app"); azLog(N,"テンプレートの準備（お題 204）","/subscriptions/"+AZ.sub+"/resourceGroups/"+g); }
 function azDone205(N){ const g="rg-odai205"; azStart205(N);
   ["spoke1","spoke2"].forEach(function(s){ azChk(AZOP.peeringCreate(N,{rg:g,vnet:"vnet-hub",name:"peer-hub-"+s,remote:"vnet-"+s,remoteRg:g,fwd:true})); azChk(AZOP.peeringCreate(N,{rg:g,vnet:"vnet-"+s,name:"peer-"+s+"-hub",remote:"vnet-hub",remoteRg:g,fwd:true})); });
   azChk(AZOP.fwpCreate(N,{rg:g,name:"fwp-odai205",sku:"Standard"})); azChk(AZOP.pipCreate(N,{rg:g,name:"pip-fw"}));
@@ -67,7 +67,7 @@ function azDone205(N){ const g="rg-odai205"; azStart205(N);
 function azStart206(N){ const g="rg-odai206"; azChk(AZOP.rgCreate(N,{name:g}));
   azChk(AZOP.vnetCreate(N,{rg:g,name:"vnet-odai206",addr:["10.206.0.0/16"],subnets:[{name:"snet-app",prefix:"10.206.1.0/24"}]}));
   azChk(AZOP.vnetCreate(N,{rg:g,name:"vnet-odai206-spoke",addr:["10.216.0.0/16"],subnets:[{name:"snet-app",prefix:"10.216.1.0/24"}]}));
-  azTVm(N,g,"vm-app1","vnet-odai206","snet-app"); azTVm(N,g,"vm-spoke1","vnet-odai206-spoke","snet-app"); azLog(N,"テンプレートの準備（お題 206）","/subscriptions/"+AZ.sub+"/resourceGroups/"+g); }
+  azTVm(N,g,"vm-app1","vnet-odai206","snet-app"); azTVm(N,g,"vm-spoke1","vnet-odai206-spoke","snet-app"); azLog(N,"テンプレートの準備（お題 205）","/subscriptions/"+AZ.sub+"/resourceGroups/"+g); }
 function azR1Vpn(pip){ return ["crypto ikev2 proposal AZ-PROP"," encryption aes-cbc-256"," integrity sha256"," group 14","exit","crypto ikev2 policy AZ-POL"," proposal AZ-PROP","exit",
   "crypto ikev2 keyring AZ-KR"," peer AZURE","  address "+pip,"  pre-shared-key "+AZ_PSK," exit","exit",
   "crypto ikev2 profile AZ-PROF"," match identity remote address "+pip+" 255.255.255.255"," authentication remote pre-share"," authentication local pre-share"," keyring local AZ-KR","exit",

@@ -45,6 +45,6 @@ const AZ_TS=[
 ];
 AZ_TS.forEach(function(t){ t.desc="お題集のお題 "+t.tsNo+"。"+t.tsTicket+"［お題 "+({"208":"204（Load Balancer と NAT ゲートウェイ）","209":"205（ハブ＆スポークと Azure Firewall）","210":"206・207（VPN ゲートウェイ・プライベート DNS とプライベート エンドポイント）"})[t.tsNo.slice(0,3)]+" の完成形に、この申告の原因となる障害を入れてあります］"; });
 TS_TPL.push.apply(TS_TPL,AZ_TS); TEMPLATES.push.apply(TEMPLATES,AZ_TS);
-(function(){ const cur=function(){ const n=App.cur&&App.cur.name; if(!n) return null; return AZ_TS.find(function(T){ return T.name===n||(n.length>=20&&T.name.indexOf(n)===0); })||null; };
+(function(){ const cur=function(){ const n=App.cur&&App.cur.name; if(!n) return null; return AZ_TS.find(function(T){ return T.name===n||T._oldName===n||(n.length>=20&&(T.name.indexOf(n)===0||(T._oldName||"").indexOf(n)===0)); })||null; };
   GUIDES.unshift({k:"tsaz",t:"障害対応（Azure）",has:function(){ return !!cur(); },
     get h(){ const T=cur(); if(!T) return ""; return '<p><b>お題 '+esc(T.tsNo)+' の申告</b></p><p>'+esc(T.tsTicket)+'</p><ol class="steps"><li>まず再現：申告と同じ操作（curl・ping・apt・az コマンド）をして、エラーの文を読む（タイムアウト＝途中で捨てられている、拒否・403・470＝相手まで届いて断られている）</li><li>ポータルの Network Watcher：IP フローの確認（NSG のどの規則か）・次ホップ（どのルートか）。VM の「有効なルート」「有効なセキュリティ規則」</li><li>経路の部品を順に見る：NSG → ルート テーブル → ピアリング → ファイアウォールのログ → ロード バランサーの正常性 → VPN の接続と BGP → DNS（nslookup）</li><li>アクティビティ ログで最近の変更（作業記録の操作）を探す</li><li>直したら、申告と同じ操作をもう一度して確かめる</li></ol>'; }}); })();

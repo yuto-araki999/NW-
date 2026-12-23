@@ -1,4 +1,4 @@
-# サーバー編 3（お題 121〜129）
+# サーバー編 3（お題 99〜107）
 
 ファイル共有（NFS・Samba）・Linux の AD 参加・運用の仕組み・パッチ適用（社内リポジトリと WSUS）・IIS と AD CS・Windows フェイルオーバークラスタ・メールとプロキシ・Pacemaker・Java の 3 層の手順です。Linux はコマンドと設定ファイル、Windows は PowerShell で入れます。手順の「＜　＞」はパラシの値に置き換えます。設定ファイルは「書く → 検査 → 反映」の順で、検査で通らないうちは反映しません。
 
@@ -11,9 +11,9 @@
 | CA を信頼する | anchors に置く → `update-ca-trust` | エンタープライズ CA は GPO で自動 |
 | クラスター | Pacemaker（`pcs`） | フェールオーバー クラスタリング（`New-Cluster`） |
 
-## お題 121 Linux のファイル共有 NFS・Samba
+## お題 99 Linux のファイル共有 NFS・Samba
 
-対象のパラシ：「お題121\_Linuxのファイル共有NFS・Samba\_Linuxサーバー」（FS01・WEB01・WEB02）と「…\_Windows11」（PC01）。各サーバーのコンソールに root で入って作業します。GW-RT（ルーター）とスイッチは設定済みです。
+対象のパラシ：「お題99\_Linuxのファイル共有NFS・Samba\_Linuxサーバー」（FS01・WEB01・WEB02）と「…\_Windows11」（PC01）。各サーバーのコンソールに root で入って作業します。GW-RT（ルーター）とスイッチは設定済みです。
 
 ### 作業の順番
 
@@ -48,12 +48,12 @@
 
 ### 確認
 
-- お題集のお題 121 の確認項目（WEB01 の /var/www/html は書き込めない、/backup のファイルは nfsbackup の持ち物、tanaka は sales に書けて sato は断られる、PC01 の net use）
+- お題集のお題 99 の確認項目（WEB01 の /var/www/html は書き込めない、/backup のファイルは nfsbackup の持ち物、tanaka は sales に書けて sato は断られる、PC01 の net use）
 - WEB01・WEB02 を再起動しても NFS が自動でマウントされる
 
-## お題 122 Linux を Active Directory に参加させる
+## お題 100 Linux を Active Directory に参加させる
 
-対象のパラシ：「お題122\_LinuxをActiveDirectoryに参加させる\_Linuxサーバー」（APP01・APP02・OPS01）と「…\_WindowsServer2022」（DC01）。DC01（minato.local、OU=LinuxServers、ユーザー tanaka・suzuki・sato、グループ Linux-Admins・Linux-Users）は設定済みです。APP01・APP02 のコンソールに root で入って作業します。
+対象のパラシ：「お題100\_LinuxをActiveDirectoryに参加させる\_Linuxサーバー」（APP01・APP02・OPS01）と「…\_WindowsServer2022」（DC01）。DC01（minato.local、OU=LinuxServers、ユーザー tanaka・suzuki・sato、グループ Linux-Admins・Linux-Users）は設定済みです。APP01・APP02 のコンソールに root で入って作業します。
 
 ### 作業の順番
 
@@ -79,12 +79,12 @@
 
 ### 確認
 
-- お題集のお題 122 の確認項目（OPS01 から tanaka で入るとホームができて sudo できる、suzuki は sudo できない、sato は入れない）
+- お題集のお題 100 の確認項目（OPS01 から tanaka で入るとホームができて sudo できる、suzuki は sudo できない、sato は入れない）
 - APP02 でも同じ。`klist -k` にコンピューターアカウントの鍵
 
-## お題 123 運用の仕組み（sysstat・logrotate・journald・容量監視）
+## お題 101 運用の仕組み（sysstat・logrotate・journald・容量監視）
 
-対象のパラシ：「お題123\_運用の仕組み\_Linuxサーバー」（APP01）。APP01 のコンソールに root で入って作業します。minato-app（ユーザー minato）と /data（LVM）は用意されています。
+対象のパラシ：「お題101\_運用の仕組み\_Linuxサーバー」（APP01）。APP01 のコンソールに root で入って作業します。minato-app（ユーザー minato）と /data（LVM）は用意されています。
 
 ### 作業の順番
 
@@ -107,12 +107,12 @@
 
 ### 確認
 
-- お題集のお題 123 の確認項目（/data を 87% まで埋めると `journalctl -t diskcheck` に WARNING。確かめたら消す）
+- お題集のお題 101 の確認項目（/data を 87% まで埋めると `journalctl -t diskcheck` に WARNING。確かめたら消す）
 - 再起動しても minato-app と check-disk.timer が動いている
 
-## お題 124 パッチ適用（社内リポジトリと WSUS）
+## お題 102 パッチ適用（社内リポジトリと WSUS）
 
-対象のパラシ：「お題124\_パッチ適用\_Linuxサーバー」（REPO01・APP01・APP02・DB01）、「…\_WindowsServer2022」（DC01・WSUS01）、「…\_Windows11」（PC01・PC02）。インターネットに出られるのは REPO01 と WSUS01 だけです。DC01 の OU（PCs の下の Pilot・Production）と PC のドメイン参加は済んでいます。
+対象のパラシ：「お題102\_パッチ適用\_Linuxサーバー」（REPO01・APP01・APP02・DB01）、「…\_WindowsServer2022」（DC01・WSUS01）、「…\_Windows11」（PC01・PC02）。インターネットに出られるのは REPO01 と WSUS01 だけです。DC01 の OU（PCs の下の Pilot・Production）と PC のドメイン参加は済んでいます。
 
 ### 作業の順番
 
@@ -155,11 +155,11 @@
 
 ### 確認
 
-- お題集のお題 124 の確認項目（PC01 の `Get-HotFix` に承認した KB、PC02 にはまだ入っていない）
+- お題集のお題 102 の確認項目（PC01 の `Get-HotFix` に承認した KB、PC02 にはまだ入っていない）
 
-## お題 125 IIS と AD CS（社内 CA の証明書で HTTPS）
+## お題 103 IIS と AD CS（社内 CA の証明書で HTTPS）
 
-対象のパラシ：「お題125\_IISとADCS\_WindowsServer2022」（DC01・CA01・WEB01）、「…\_Windows11」（PC01）、「…\_Linuxサーバー」（LNX01）。CA01・WEB01・PC01 はドメイン参加済みで、WEB01 の C:\\Sites\\intranet にコンテンツがあります。CA01 には **ドメインの** Administrator（MINATO\\Administrator）でサインインします。
+対象のパラシ：「お題103\_IISとADCS\_WindowsServer2022」（DC01・CA01・WEB01）、「…\_Windows11」（PC01）、「…\_Linuxサーバー」（LNX01）。CA01・WEB01・PC01 はドメイン参加済みで、WEB01 の C:\\Sites\\intranet にコンテンツがあります。CA01 には **ドメインの** Administrator（MINATO\\Administrator）でサインインします。
 
 ### 作業の順番
 
@@ -193,11 +193,11 @@
 
 ### 確認
 
-- お題集のお題 125 の確認項目（PC01 の tanaka で 200、LNX01 の curl は 401 で証明書のエラーなし、`--ntlm -u` で MINATO Intranet、W3C ログに tanaka）
+- お題集のお題 103 の確認項目（PC01 の tanaka で 200、LNX01 の curl は 401 で証明書のエラーなし、`--ntlm -u` で MINATO Intranet、W3C ログに tanaka）
 
-## お題 126 Windows フェイルオーバークラスタ（iSCSI の共有ディスク）
+## お題 104 Windows フェイルオーバークラスタ（iSCSI の共有ディスク）
 
-対象のパラシ：「お題126\_Windowsフェイルオーバークラスタ\_WindowsServer2022」（DC01・STOR01・NODE01・NODE02）と「…\_Windows11」（PC01）。STOR01・NODE01・NODE02・PC01 はドメイン参加済みです。クラスターを作るところ（手順 4 から）は **ドメインの** Administrator でサインインします。
+対象のパラシ：「お題104\_Windowsフェイルオーバークラスタ\_WindowsServer2022」（DC01・STOR01・NODE01・NODE02）と「…\_Windows11」（PC01）。STOR01・NODE01・NODE02・PC01 はドメイン参加済みです。クラスターを作るところ（手順 4 から）は **ドメインの** Administrator でサインインします。
 
 ### 作業の順番
 
@@ -230,11 +230,11 @@
 
 ### 確認
 
-- お題集のお題 126 の確認項目（PC01 の `\\FS-CL\Data` に書ける、`Move-ClusterGroup FS-CL -Node NODE02` のあとも読める、NODE02 の電源を切ると NODE01 に戻る）
+- お題集のお題 104 の確認項目（PC01 の `\\FS-CL\Data` に書ける、`Move-ClusterGroup FS-CL -Node NODE02` のあとも読める、NODE02 の電源を切ると NODE01 に戻る）
 
-## お題 127 メールとプロキシ（Postfix・Squid）
+## お題 105 メールとプロキシ（Postfix・Squid）
 
-対象のパラシ：「お題127\_メールとプロキシ\_Linuxサーバー」（MAIL01・PROXY01・APP01・EXT01）、「…\_Windows11」（PC01）、「…\_端末\_DNSサーバー」（DNS01）。インターネットに出られるのは PROXY01（Web）と MAIL01（SMTP）だけです（GW-RT のアクセスリスト）。EXT01 と DNS01 は設定済みです。
+対象のパラシ：「お題105\_メールとプロキシ\_Linuxサーバー」（MAIL01・PROXY01・APP01・EXT01）、「…\_Windows11」（PC01）、「…\_端末\_DNSサーバー」（DNS01）。インターネットに出られるのは PROXY01（Web）と MAIL01（SMTP）だけです（GW-RT のアクセスリスト）。EXT01 と DNS01 は設定済みです。
 
 ### 作業の順番
 
@@ -262,11 +262,11 @@
 
 ### 確認
 
-- お題集のお題 127 の確認項目（APP01 から admin あてが MAIL01 の ops1 の Maildir に届く、partner@example.net にも届く、PC01 からの社外あては Relay access denied）
+- お題集のお題 105 の確認項目（APP01 から admin あてが MAIL01 の ops1 の Maildir に届く、partner@example.net にも届く、PC01 からの社外あては Relay access denied）
 
-## お題 128 Pacemaker の HA クラスター
+## お題 106 Pacemaker の HA クラスター
 
-対象のパラシ：「お題128\_PacemakerのHAクラスター\_Linuxサーバー」（NODE1・NODE2・CL01）と「…\_端末\_DNSサーバー」（DNS01）。NODE1・NODE2 の index.html と DNS01 の www.minato.local（VIP）は用意されています。
+対象のパラシ：「お題106\_PacemakerのHAクラスター\_Linuxサーバー」（NODE1・NODE2・CL01）と「…\_端末\_DNSサーバー」（DNS01）。NODE1・NODE2 の index.html と DNS01 の www.minato.local（VIP）は用意されています。
 
 ### 作業の順番
 
@@ -298,11 +298,11 @@
 
 ### 確認
 
-- お題集のお題 128 の確認項目（CL01 の curl が standby で node2 に替わる、NODE1 の電源を切ると NODE2 が引き継ぐ、cli- の制約が残っていない）
+- お題集のお題 106 の確認項目（CL01 の curl が standby で node2 に替わる、NODE1 の電源を切ると NODE2 が引き継ぐ、cli- の制約が残っていない）
 
-## お題 129 Java の 3 層（Apache → Tomcat → PostgreSQL）
+## お題 107 Java の 3 層（Apache → Tomcat → PostgreSQL）
 
-対象のパラシ：「お題129\_Javaの3層\_Linuxサーバー」（WEB01・APP01・DB01・CL01）と「…\_端末\_DNSサーバー」（DNS01）。APP01 の /root に minato-order.war・schema.sql・app.properties.sample が届いています。DB → AP → Web の順に、下の層から作ります。
+対象のパラシ：「お題107\_Javaの3層\_Linuxサーバー」（WEB01・APP01・DB01・CL01）と「…\_端末\_DNSサーバー」（DNS01）。APP01 の /root に minato-order.war・schema.sql・app.properties.sample が届いています。DB → AP → Web の順に、下の層から作ります。
 
 ### 作業の順番
 
@@ -334,4 +334,4 @@
 
 ### 確認
 
-- お題集のお題 129 の確認項目（CL01 の POST で created、DB01 の件数が増える、WEB01 から psql すると pg\_hba.conf で断られる）
+- お題集のお題 107 の確認項目（CL01 の POST で created、DB01 の件数が増える、WEB01 から psql すると pg\_hba.conf で断られる）
