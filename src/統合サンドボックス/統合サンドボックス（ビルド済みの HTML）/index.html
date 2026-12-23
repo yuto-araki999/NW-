@@ -717,6 +717,7 @@ details.guide .in p{margin:0 0 8px}
       <div class="tile" data-type="pavm" draggable="true" title="Palo Alto PA-VM（ゾーン・セキュリティポリシー・NAT・App-ID、設定は Commit で反映）をキャンバスへ"><svg viewBox="0 0 64 64" id="tilePan"></svg><b>Palo Alto</b><span>PA-VM</span></div>
       <h2>クラウド</h2>
       <div class="tile" data-type="inet" draggable="true" title="インターネット（つないだ機器の公開アドレスへ自動で届けます）をキャンバスへ"><svg viewBox="0 0 64 64" id="tileInet"></svg><b>Internet</b><span>自動</span></div>
+      <div class="tile" data-type="m365" draggable="true" title="Microsoft 365 のテナント（Microsoft Entra ID。管理センターの画面でドメイン・ユーザー・条件付きアクセス。PC のブラウザーでサインイン）をキャンバスへ"><svg viewBox="0 0 64 64" id="tileM365"></svg><b>M365</b><span>Entra ID</span></div>
       <div class="tile" data-type="awsvpc" draggable="true" title="AWS の VPC（サブネット・ルートテーブル・セキュリティグループ）をキャンバスへ"><svg viewBox="0 0 64 64" id="tileVpc"></svg><b>VPC</b><span>AWS</span></div>
       <div class="tile" data-type="awsigw" draggable="true" title="AWS のインターネットゲートウェイ（Elastic IP の NAT）をキャンバスへ"><svg viewBox="0 0 64 64" id="tileIgw"></svg><b>IGW</b><span>AWS</span></div>
       <div class="tile" data-type="awsvgw" draggable="true" title="AWS の仮想プライベートゲートウェイ（Site-to-Site VPN＋BGP）をキャンバスへ"><svg viewBox="0 0 64 64" id="tileVgw"></svg><b>VGW</b><span>AWS VPN</span></div>
@@ -48108,6 +48109,213 @@ NxShell.prototype.run=function(line,pr){ pr=pr||this.prompt(); const net=this.ne
   s.remote=r; ask(); s.emit(); }; })();
 
 /* =====================================================================
+   項目 10 — Microsoft 365・Microsoft Entra ID（エンジン）
+     テナント（クラウドの機器 1 台：dv.m365、設定は cfg.m365）、カスタム ドメインの確認（TXT）と DNS レコードの確認、
+     Entra Connect（DC の ADSync：Get/Set-ADSyncScheduler・Start-ADSyncSyncCycle）、ライセンス、
+     サインイン（PC のブラウザー → login.microsoftonline.com の TCP 443、NAT 後の公開アドレスで条件付きアクセスを判定）、
+     サインイン ログ、What If。Windows の追加：Set-ADForest -UPNSuffixes、Add-DnsServerResourceRecord、Resolve-DnsName の TXT・MX・CNAME の列
+   ===================================================================== */
+var M365_SKU={id:"O365_BUSINESS_PREMIUM",name:"Microsoft 365 Business Standard",total:25};
+var M365_LOGIN="login.microsoftonline.com";
+function m365Dev(d){ return !!(d&&d.m365); }
+function m365Init(){ return (typeof AZ!=="undefined"&&AZ.dom)?AZ.dom:"minato.onmicrosoft.com"; }
+function m365Tid(){ return (typeof AZ!=="undefined"&&AZ.tenant)?AZ.tenant:"b8e3f7a2-4c1d-4e9a-8f6b-3d2c1a0e9f57"; }
+function m365Factory(){ const init=m365Init();
+  return {tenant:"湊ネットワークス",init:init,tid:m365Tid(),domains:[{name:init,st:"ok",def:true,init:true}],
+    users:[{id:m365Guid("admin"),upn:"admin@"+init,name:"緊急用の管理者",src:"cloud",pw:"Minato#Adm1n",en:true,role:"グローバル管理者",lic:false,loc:null}],
+    sku:Object.assign({},M365_SKU),sync:{on:false,last:null,pwhs:false},named:[],ca:[],log:[],del:[],secDef:false}; }
+function M365C(c){ return c.m365||(c.m365=m365Factory()); }
+function m365Guid(seed){ return winGuid("m365"+seed); }
+function m365Of(dv){ return dv&&dv.m365?M365C(dv.cfg):null; }
+function m365Find(net){ return net.data.devs.filter(function(d){ return m365Dev(d); }); }
+function m365Txt(T,name){ return "MS=ms"+String(h32(T.tid+"|"+String(name).toLowerCase())%100000000).padStart(8,"0"); }
+function m365MxHost(name){ return String(name).toLowerCase().replace(/\./g,"-")+".mail.protection.outlook.com"; }
+function m365User(T,upn){ const k=String(upn||"").toLowerCase(); return T.users.filter(function(u){ return u.upn.toLowerCase()===k; })[0]||null; }
+function m365Verified(T){ return T.domains.filter(function(d){ return d.st==="ok"; }).map(function(d){ return d.name.toLowerCase(); }); }
+function m365Now(){ return Date.now(); }
+function m365Ts(t){ const d=new Date(t+9*3600000); return d.getUTCFullYear()+"/"+p2(d.getUTCMonth()+1)+"/"+p2(d.getUTCDate())+" "+p2(d.getUTCHours())+":"+p2(d.getUTCMinutes())+":"+p2(d.getUTCSeconds()); }
+function m365Iso(t){ return new Date(t).toISOString().replace(/\.\d+Z$/,"Z"); }
+function m365Cidr(s){ const m=/^\s*(\d+\.\d+\.\d+\.\d+)(?:\/(\d+))?\s*$/.exec(String(s||"")); if(!m) return null; const ip=ip2n(m[1]), len=m[2]==null?32:+m[2]; if(ip==null||len<0||len>32) return null;
+  const mask=len===0?0:(0xffffffff<<(32-len))>>>0; return {net:(ip&mask)>>>0,len:len,mask:mask,txt:n2ip((ip&mask)>>>0)+"/"+len,exact:((ip&mask)>>>0)===ip}; }
+function m365InCidr(ip,s){ const c=m365Cidr(s); return !!c&&((ip&c.mask)>>>0)===c.net; }
+function m365Priv(ip){ return m365InCidr(ip,"10.0.0.0/8")||m365InCidr(ip,"172.16.0.0/12")||m365InCidr(ip,"192.168.0.0/16"); }
+/* ip（数値）が入るネームド ロケーションの名前 */
+function m365LocsOf(T,ip){ return T.named.filter(function(L){ return (L.ranges||[]).some(function(r){ return m365InCidr(ip,r); }); }); }
+
+/* ---------- DNS：テナント側の問い合わせ（TXT・MX・CNAME） ---------- */
+function m365Dns(net,dv,name,type){ const ns=[].concat(dv.cfg.dns||[]).map(ip2n).filter(function(x){ return x!=null; });
+  if(!ns.length) return {ok:false,why:"noserver",ans:[]};
+  for(let i=0;i<ns.length;i++){ const r=svDnsQuery(net,dv,ns[i],String(name).toLowerCase().replace(/\.?$/,"."),type,0); if(r.status!=="ok") continue;
+    return {ok:true,rcode:r.resp.rcode,ans:(r.resp.ans||[]).filter(function(a){ return a.type===type; })}; }
+  return {ok:false,why:"timeout",ans:[]}; }
+function m365Unq(s){ return String(s==null?"":s).replace(/^"(.*)"$/,"$1"); }
+/* ドメインの DNS レコード（Exchange Online の MX・Autodiscover・SPF）の状態 */
+function m365Health(net,dv,name){ const mx=m365Dns(net,dv,name,"MX"), cn=m365Dns(net,dv,"autodiscover."+name,"CNAME"), tx=m365Dns(net,dv,name,"TXT"), want=m365MxHost(name), rows=[];
+  if(!mx.ok) return {ok:false,why:mx.why,rows:[]};
+  const mxs=mx.ans.map(function(a){ const p=String(a.data).trim().split(/\s+/); return {pref:+p[0],host:String(p[1]||"").replace(/\.$/,"").toLowerCase()}; });
+  const mxOk=mxs.some(function(m){ return m.host===want; }), other=mxs.filter(function(m){ return m.host!==want; });
+  const wp=mxOk?Math.min.apply(null,mxs.filter(function(m){ return m.host===want; }).map(function(m){ return m.pref; })):null, bad=other.filter(function(m){ return wp!=null&&m.pref<=wp; });
+  rows.push({type:"MX",name:"@",want:"0 "+want,found:mxs.length?mxs.map(function(m){ return m.pref+" "+m.host; }).join("、"):"（なし）",ok:mxOk&&!bad.length,
+    note:!mxOk?"Exchange Online の MX がありません":bad.length?"ほかの MX（"+bad.map(function(m){ return m.host; }).join("、")+"）の優先度が同じか高いので、メールがそちらに届くことがあります":""});
+  const cns=cn.ans.map(function(a){ return String(a.data).replace(/\.$/,"").toLowerCase(); });
+  rows.push({type:"CNAME",name:"autodiscover",want:"autodiscover.outlook.com",found:cns.length?cns.join("、"):"（なし）",ok:cns.indexOf("autodiscover.outlook.com")>=0,note:cns.length&&cns.indexOf("autodiscover.outlook.com")<0?"向き先が違います":""});
+  const spf=tx.ans.map(function(a){ return m365Unq(a.data); }).filter(function(t){ return /^v=spf1(\s|$)/i.test(t); });
+  const spfOk=spf.length===1&&/(^|\s)include:spf\.protection\.outlook\.com(\s|$)/i.test(spf[0]);
+  rows.push({type:"TXT",name:"@",want:"v=spf1 include:spf.protection.outlook.com -all",found:spf.length?spf.join("、"):"（なし）",ok:spfOk,note:spf.length>1?"SPF の TXT が "+spf.length+" つあります（1 つにまとめます）":spf.length&&!spfOk?"include:spf.protection.outlook.com がありません":""});
+  return {ok:true,rows:rows}; }
+
+/* ---------- 管理の操作（画面のボタンとテストの共通の入口） ---------- */
+function m365Act(net,dv,act,o){ const T=m365Of(dv); o=o||{}; const R=function(ok,msg,x){ return Object.assign({ok:ok,msg:msg},x||{}); };
+  if(!T) return R(false,"Microsoft 365 のテナントではありません"); if(dv.off) return R(false,"（シミュレーター）電源が切れています");
+  const nm=String(o.name||"").trim(), nml=nm.toLowerCase();
+  if(act==="domAdd"){ if(!/^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/i.test(nm)) return R(false,"ドメイン名の形が正しくありません（例 minato.example）");
+    if(/\.local$/i.test(nm)) return R(false,"（シミュレーター）.local のように、インターネットで持てないドメインは追加できません");
+    if(T.domains.some(function(d){ return d.name.toLowerCase()===nml; })) return R(false,"そのドメインはもう追加してあります");
+    T.domains.push({name:nml,st:"unverified",def:false,txt:m365Txt(T,nml)}); return R(true,"追加しました。DNS に TXT レコード（"+m365Txt(T,nml)+"）を登録してから［確認］します"); }
+  const D=T.domains.filter(function(d){ return d.name.toLowerCase()===nml; })[0];
+  if(act==="domVerify"){ if(!D) return R(false,"そのドメインはありません"); if(D.st==="ok") return R(true,"確認済みです");
+    const r=m365Dns(net,dv,D.name,"TXT"); if(!r.ok) return R(false,"（シミュレーター）DNS サーバーに問い合わせできません（テナントの DNS の設定と経路を確かめます）");
+    const hit=r.ans.some(function(a){ return m365Unq(a.data).trim()===D.txt; }); if(!hit) return R(false,"（シミュレーター）TXT レコード "+D.txt+" が見つかりません（名前は @、値はそのままコピーして登録します）",{txt:r.ans.map(function(a){ return m365Unq(a.data); })});
+    D.st="ok"; D.at=m365Now(); return R(true,D.name+" を確認しました"); }
+  if(act==="domDefault"){ if(!D||D.st!=="ok") return R(false,"確認済みのドメインだけを既定にできます"); T.domains.forEach(function(d){ d.def=d===D; }); return R(true,D.name+" を既定のドメインにしました"); }
+  if(act==="domDel"){ if(!D) return R(false,"そのドメインはありません"); if(D.init) return R(false,"最初のドメイン（onmicrosoft.com）は削除できません"); if(D.def) return R(false,"既定のドメインは削除できません（先にほかのドメインを既定にします）");
+    if(T.users.some(function(u){ return u.upn.toLowerCase().split("@")[1]===nml; })) return R(false,"このドメインを使っているユーザーがいます"); T.domains=T.domains.filter(function(d){ return d!==D; }); return R(true,"削除しました"); }
+  if(act==="health"){ if(!D||D.st!=="ok") return R(false,"確認済みのドメインで調べます"); const h=m365Health(net,dv,D.name); if(!h.ok) return R(false,"（シミュレーター）DNS サーバーに問い合わせできません"); D.health={at:m365Now(),rows:h.rows};
+    const bad=h.rows.filter(function(r){ return !r.ok; }); return R(!bad.length,bad.length?"DNS レコードに "+bad.length+" 件の問題があります":"DNS レコードは正しく設定されています",{rows:h.rows}); }
+  const U=m365User(T,o.upn);
+  if(act==="lic"){ if(!U) return R(false,"ユーザーが見つかりません"); if(o.on===false){ U.lic=false; return R(true,U.upn+" のライセンスを外しました"); }
+    if(U.lic) return R(true,"割り当て済みです"); const used=T.users.filter(function(u){ return u.lic; }).length; if(used>=T.sku.total) return R(false,"使えるライセンスが残っていません");
+    const loc=o.loc||U.loc; if(!loc) return R(false,"利用場所を選びます（ライセンスは利用場所がないと割り当てられません）"); U.loc=loc; U.lic=true; return R(true,U.upn+" に "+T.sku.name+" を割り当てました"); }
+  if(act==="block"){ if(!U) return R(false,"ユーザーが見つかりません"); if(U.src==="ad") return R(false,"（シミュレーター）オンプレミスから同期したユーザーは、Windows Server の AD で有効・無効を変えます（Enable-ADAccount・Disable-ADAccount）");
+    U.en=o.on===false; return R(true,U.en?"サインインのブロックを解除しました":"サインインをブロックしました"); }
+  if(act==="locAdd"||act==="locEdit"){ if(!nm) return R(false,"名前を入れます"); const rs=String(o.ranges||"").split(/[,\s、]+/).filter(Boolean); if(!rs.length) return R(false,"IP 範囲を 1 つ以上入れます（例 198.51.100.2/32）");
+    for(let i=0;i<rs.length;i++){ const c=m365Cidr(rs[i]); if(!c) return R(false,"IP 範囲の形が正しくありません："+rs[i]); if(!/\//.test(rs[i])) return R(false,"IP 範囲は CIDR で入れます（1 台なら /32）："+rs[i]); if(!c.exact) return R(false,"ネットワークのアドレスで入れます（"+rs[i]+" → "+c.txt+"）"); if(m365Priv(c.net)) return R(false,"（シミュレーター）社内のアドレス（"+rs[i]+"）ではなく、インターネットに出るときの公開アドレスを入れます"); }
+    const L=T.named.filter(function(x){ return x.name===nm; })[0];
+    if(act==="locAdd"){ if(L) return R(false,"同じ名前の場所があります"); T.named.push({id:m365Guid("loc"+nm),name:nm,type:"ip",ranges:rs.map(function(r){ return m365Cidr(r).txt; }),trusted:!!o.trusted}); return R(true,"ネームド ロケーション「"+nm+"」を作りました"); }
+    if(!L) return R(false,"その場所はありません"); L.ranges=rs.map(function(r){ return m365Cidr(r).txt; }); if(o.trusted!=null) L.trusted=!!o.trusted; return R(true,"「"+nm+"」を保存しました"); }
+  if(act==="locDel"){ const L=T.named.filter(function(x){ return x.name===nm; })[0]; if(!L) return R(false,"その場所はありません");
+    if(T.ca.some(function(p){ return (p.locExc||[]).indexOf(nm)>=0||(p.locInc||[]).indexOf(nm)>=0; })) return R(false,"ポリシーで使っている場所は削除できません");
+    if(L.trusted) return R(false,"信頼できる場所は、先に「信頼できる場所としてマークする」を外してから削除します"); T.named=T.named.filter(function(x){ return x!==L; }); return R(true,"削除しました"); }
+  if(act==="caAdd"){ if(!nm) return R(false,"ポリシーの名前を入れます"); if(T.ca.some(function(p){ return p.name===nm; })) return R(false,"同じ名前のポリシーがあります");
+    const exc=[].concat(o.exc||[]).filter(Boolean), locExc=[].concat(o.locExc||[]).filter(Boolean), locInc=[].concat(o.locInc||[]).filter(Boolean);
+    for(let i=0;i<exc.length;i++) if(!m365User(T,exc[i])) return R(false,"除外するユーザーが見つかりません："+exc[i]);
+    for(let i=0;i<locExc.concat(locInc).length;i++){ const n=locExc.concat(locInc)[i]; if(n!=="AllTrusted"&&!T.named.some(function(L){ return L.name===n; })) return R(false,"ネームド ロケーションが見つかりません："+n); }
+    T.ca.push({id:m365Guid("ca"+nm),name:nm,state:o.state||"report",inc:o.inc||"all",exc:exc,app:o.app||"all",locInc:locInc,locExc:locExc,grant:o.grant==="mfa"?"mfa":"block",at:m365Now()});
+    return R(true,"ポリシー「"+nm+"」を作りました（"+m365StateJa(o.state||"report")+"）"); }
+  const P=T.ca.filter(function(p){ return p.name===nm; })[0];
+  if(act==="caState"){ if(!P) return R(false,"そのポリシーはありません"); if(["on","off","report"].indexOf(o.state)<0) return R(false,"状態は on・report・off"); P.state=o.state; return R(true,"「"+nm+"」を "+m365StateJa(o.state)+" にしました"); }
+  if(act==="caDel"){ if(!P) return R(false,"そのポリシーはありません"); T.ca=T.ca.filter(function(p){ return p!==P; }); return R(true,"削除しました"); }
+  if(act==="whatIf"){ const u=m365User(T,o.upn), ip=ip2n(String(o.ip||"").trim()); if(!u) return R(false,"ユーザーが見つかりません"); if(ip==null) return R(false,"IP アドレスを入れます");
+    const res=m365CaEval(T,u,ip,true); return R(true,"",{res:res}); }
+  return R(false,"（シミュレーター）この操作はありません："+act); }
+function m365StateJa(s){ return s==="on"?"オン":s==="off"?"オフ":"レポート専用"; }
+
+/* ---------- 条件付きアクセスの判定 ---------- */
+function m365CaEval(T,u,ip,all){ const locs=m365LocsOf(T,ip), inLoc=function(names){ return names.some(function(n){ return n==="AllTrusted"?locs.some(function(L){ return L.trusted; }):locs.some(function(L){ return L.name===n; }); }); };
+  return T.ca.filter(function(p){ return all||p.state!=="off"; }).map(function(p){ const why=[];
+    const uIn=(p.inc==="all"||[].concat(p.inc).map(function(x){ return String(x).toLowerCase(); }).indexOf(u.upn.toLowerCase())>=0)&&p.exc.map(function(x){ return String(x).toLowerCase(); }).indexOf(u.upn.toLowerCase())<0;
+    if(!uIn) why.push("ユーザー（対象に入らないか、除外されている）");
+    const lIn=(!p.locInc.length||inLoc(p.locInc))&&!(p.locExc.length&&inLoc(p.locExc));
+    if(!lIn) why.push("ネットワーク（"+(p.locExc.length&&inLoc(p.locExc)?"除外した場所から":"対象の場所の外から")+"のサインイン）");
+    const applies=uIn&&lIn;
+    const result=!applies?(p.state==="report"?"レポート専用: 適用されていません":"適用されていません"):p.grant==="block"?(p.state==="report"?"レポート専用: 失敗":"失敗"):(p.state==="report"?"レポート専用: 成功":"成功");
+    return {name:p.name,state:p.state,applies:applies,why:why,grant:p.grant,result:result,enforced:p.state==="on"}; }); }
+
+/* ---------- サインイン（PC のブラウザー） ---------- */
+function m365Rid(seed){ return m365Guid("rid"+seed+Math.random()); }
+function m365SignIn(net,pc,upn,pw){ const W=pc&&pc.win?winOf(pc):null, page=[], t=m365Now();
+  const fail=function(lines,o){ return Object.assign({ok:false,page:lines},o||{}); };
+  if(!pc||pc.off) return fail(["（シミュレーター）PC の電源が切れています"]);
+  if(!W) return fail(["（シミュレーター）ブラウザーは Windows の PC で使います"]);
+  const r=winResolve(net,pc,M365_LOGIN,"A");
+  if(!r.ok&&r.why==="nxdomain") return fail(["Hmmm… can't reach this page","","Check if there is a typo in "+M365_LOGIN+".","If spelling is correct, try running Windows Network Diagnostics.","DNS_PROBE_FINISHED_NXDOMAIN"],{why:"dns"});
+  if(!r.ok||r.ip==null) return fail(["Hmmm… can't reach this page","","（シミュレーター）DNS サーバー（"+(r.server||winDnsList(pc).join(", ")||"なし")+"）から答えがありません。このときの画面のエラー コードは再現していません（Resolve-DnsName・nslookup で確かめます）"],{why:"dns"});
+  const own=svOwnerOfIp(net,r.ip,pc.id), dv=own&&m365Dev(own)?own:null, f=net.flow(pc.id,r.ip,443,true);
+  if(!f.ok||!dv) return fail(["Hmmm… can't reach this page","",M365_LOGIN+" took too long to respond.","ERR_CONNECTION_TIMED_OUT"],{why:"tcp",flow:f});
+  const T=m365Of(dv), pub=f.seenSrc, ipTxt=n2ip(pub), rid=m365Rid(upn+t), cid=m365Rid("c"+upn+t), u=m365User(T,upn), locs=m365LocsOf(T,pub);
+  const log=function(st,code,reason,ca){ T.log.unshift({ts:t,upn:String(upn||""),name:u?u.name:"",app:"OfficeHome",ip:ipTxt,loc:locs.length?locs.map(function(L){ return L.name; }).join("、"):"JP",st:st,code:code,reason:reason,ca:ca||[],rid:rid,cid:cid,pc:W.host}); if(T.log.length>60) T.log.length=60; };
+  if(!u){ log("失敗",50034,"UserAccountNotFound - The user account does not exist in the directory. To sign into this application, the account must be added to the directory.");
+    return fail(["Sign in",String(upn),"This username may be incorrect. Make sure you typed it correctly. Otherwise, contact your admin."],{code:50034,dev:dv.id}); }
+  if(String(pw)!==String(u.pw)){ log("失敗",50126,"InvalidUserNameOrPassword - Error validating credentials due to invalid username or password.");
+    return fail(["Enter password","Your account or password is incorrect. If you don't remember your password, reset it now."],{code:50126,dev:dv.id}); }
+  if(!u.en){ log("失敗",50057,"UserDisabled - The user account is disabled.");
+    return fail(["Your account has been locked. Contact your support person to unlock it, then try again."],{code:50057,dev:dv.id}); }
+  const res=m365CaEval(T,u,pub,false), block=res.some(function(x){ return x.enforced&&x.applies&&x.grant==="block"; }), mfa=res.some(function(x){ return x.enforced&&x.applies&&x.grant==="mfa"; });
+  if(block){ log("失敗",53003,"BlockedByConditionalAccess - Access has been blocked by Conditional Access policies. The access policy does not allow token issuance.",res);
+    return fail(["You cannot access this right now","","Your sign-in was successful but does not meet the criteria to access this resource. For example, you might be signing in from a browser, app, or location that is restricted by your admin.","","More details","Error Code: 53003","Request Id: "+rid,"Correlation Id: "+cid,"Timestamp: "+m365Iso(t),"IP address: "+ipTxt,"Device platform: Windows 10","Device state: Unregistered"],{code:53003,dev:dv.id,ip:ipTxt}); }
+  log("成功",0,"",res);
+  const out=(mfa?["Approve sign in request","（シミュレーター）Microsoft Authenticator で承認したことにします（多要素認証）",""]:[]).concat(["（シミュレーター）サインインしました。Microsoft 365 のホーム（www.office.com）が開きます","サインイン名："+u.upn,"接続元の公開アドレス："+ipTxt+(locs.length?"（ネームド ロケーション："+locs.map(function(L){ return L.name; }).join("、")+"）":"")]);
+  if(!u.lic) out.push("（シミュレーター）ライセンスが割り当てられていないので、Outlook・Teams などのアプリは使えません");
+  return {ok:true,page:out,dev:dv.id,ip:ipTxt,mfa:mfa}; }
+
+/* ---------- Entra Connect（同期） ---------- */
+function m365SyncRun(net,dc,policy){ const W=winOf(dc), S=W&&W.adsync; if(!S) return {ok:false,why:"noinst"};
+  const t=m365Now(); S.lastStart=t; S.next=t+30*60000; S.nextPolicy="Delta";
+  const A=W.ad; if(!A) { S.last={ts:t,ok:false,why:"noad",policy:policy}; return S.last; }
+  const r=winResolve(net,dc,M365_LOGIN,"A"), own=r.ok&&r.ip!=null?svOwnerOfIp(net,r.ip,dc.id):null, f=own&&m365Dev(own)?net.flow(dc.id,r.ip,443):{ok:false};
+  if(!f.ok){ S.last={ts:t,ok:false,why:"server-down",policy:policy}; return S.last; }
+  const T=m365Of(own), ver=m365Verified(T), seen={}; let add=0, upd=0, del=0;
+  const ous=(S.ous||[]).map(function(x){ return String(x).toLowerCase().replace(/\s*,\s*/g,","); });
+  Object.keys(A.users).forEach(function(k){ const u=A.users[k], dn=("CN="+u.name+","+u.path).toLowerCase().replace(/\s*,\s*/g,",");
+    if(!ous.some(function(o){ return dn.slice(-o.length-1)===","+o; })) return;
+    const anchor=winGuid(A.dom+u.sam), up=u.upn||(u.sam+"@"+A.dom), pre=up.split("@")[0], suf=String(up.split("@")[1]||"").toLowerCase();
+    const cup=ver.indexOf(suf)>=0?up:pre+"@"+T.init; seen[anchor]=1;
+    const nm=(u.props&&u.props.DisplayName)||u.name; let cu=T.users.filter(function(x){ return x.anchor===anchor; })[0];
+    const clash=T.users.filter(function(x){ return x.anchor!==anchor&&x.upn.toLowerCase()===cup.toLowerCase(); })[0];
+    if(clash){ (S.errors=S.errors||[]).push({ts:t,sam:u.sam,upn:cup,err:"AttributeValueMustBeUnique"}); return; }
+    if(!cu){ cu={id:m365Guid("u"+anchor),upn:cup,name:nm,src:"ad",anchor:anchor,sam:u.sam,pw:u.pw,en:!!u.en,lic:false,loc:null,dn:"CN="+u.name+","+u.path}; T.users.push(cu); add++; }
+    else { if(cu.upn!==cup||cu.name!==nm||cu.en!==!!u.en||cu.pw!==u.pw) upd++; cu.upn=cup; cu.name=nm; cu.en=!!u.en; cu.pw=u.pw; cu.dn="CN="+u.name+","+u.path; } });
+  T.users=T.users.filter(function(x){ if(x.src!=="ad"||seen[x.anchor]) return true; T.del.unshift({ts:t,upn:x.upn,name:x.name}); del++; return false; });
+  T.sync={on:true,last:t,pwhs:true,server:winHost(W).toUpperCase()};
+  S.last={ts:t,ok:true,policy:policy,add:add,upd:upd,del:del,tenant:own.id}; return S.last; }
+
+/* ---------- ネットワーク：テナントは 443（と 80）だけ。ping には答えない ---------- */
+(function(){ const l0=Net.prototype.listens; Net.prototype.listens=function(d,port){ const dv=this.dev(d); if(m365Dev(dv)) return (port===443||port===80)&&!dv.off?"ok":"refused"; return l0.apply(this,arguments); }; })();
+(function(){ const p0=Net.prototype.ping; Net.prototype.ping=function(src,dst){ const r=p0.apply(this,arguments); try{ if(r&&r.ok&&!r.self){ const own=svOwnerOfIp(this,dst,src); if(own&&m365Dev(own)) return {ok:false,why:"timeout",fw:r.fw,srcIp:r.srcIp}; } }catch(e){} return r; }; })();
+Net.prototype.makeM365=function(id){ const dv=this.dev(id); if(!dv) return null; dv.m365={v:1}; M365C(dv.cfg); dv.cfg.http=true; dv.cfg.https=true; return dv; };
+Builder.prototype.m365=function(id,label,x,y,ip,mask,gw,dns){ const d=this.net.addDevice("server",x,y,{id:id,label:label,host:label}); this.net.makeM365(id); this.pc(id,ip,mask,gw); d.cfg.dns=[].concat(dns||[]); return this; };
+Builder.prototype.m365Do=function(id,act,o){ const r=m365Act(this.net,this.net.dev(id),act,o); if(!r.ok&&typeof console!=="undefined") console.warn("m365Do",act,r.msg); return this; };
+Builder.prototype.adsync=function(dcId,tenantId,ous,en){ const W=winOf(this.net.dev(dcId)); W.adsync={tenant:tenantId,ous:[].concat(ous),en:en!==false,custom:null,nextPolicy:"Initial",next:m365Now()+30*60000,last:null,installed:m365Now()}; return this; };
+
+/* ---------- Windows：Entra Connect のコマンド（ADSync） ---------- */
+(function(){ const a0=winAvail; winAvail=function(ctx,spec){ if(spec&&spec.mod==="ADSync"&&!(ctx.W&&ctx.W.adsync)) return false; return a0.apply(this,arguments); }; })();
+winDef("Get-ADSyncScheduler",{mod:"ADSync",p:[],f:function(c){ const S=c.W.adsync, iv=S.custom||"00:30:00";
+  return [winO("adsch",{AllowedSyncCycleInterval:"00:30:00",CurrentlyEffectiveSyncCycleInterval:iv,CustomizedSyncCycleInterval:S.custom||null,NextSyncCyclePolicyType:S.nextPolicy||"Delta",NextSyncCycleStartTimeInUTC:new Date(S.next||m365Now()+1800000),PurgeRunHistoryInterval:"7.00:00:00",SyncCycleEnabled:!!S.en,MaintenanceEnabled:true,StagingModeEnabled:false,SchedulerSuspended:false})]; }}); WIN_FMT.adsch={l:null};
+winDef("Set-ADSyncScheduler",{mod:"ADSync",p:["SyncCycleEnabled","CustomizedSyncCycleInterval","NextSyncCyclePolicyType","MaintenanceEnabled"],f:function(c,a){ const S=c.W.adsync;
+  if(a.synccycleenabled!=null) S.en=winTruthy(a.synccycleenabled)&&!/false/i.test(String(a.synccycleenabled));
+  if(a.customizedsynccycleinterval!=null) S.custom=winStr(a.customizedsynccycleinterval)||null;
+  if(a.nextsynccyclepolicytype!=null){ const v=winStr(a.nextsynccyclepolicytype); S.nextPolicy=/^initial$/i.test(v)?"Initial":"Delta"; } return []; }});
+winDef("Start-ADSyncSyncCycle",{mod:"ADSync",p:["PolicyType","InteractiveMode"],pos:["PolicyType"],f:function(c,a){ const S=c.W.adsync, pt=a.policytype!=null?winStr(a.policytype):"Delta";
+  if(!/^(delta|initial)$/i.test(pt)) return ["% （シミュレータ）-PolicyType は Delta か Initial を指定します（実機のエラーの文は再現していません）"];
+  if(!S.en) return ["% （シミュレータ）スケジューラーが無効（SyncCycleEnabled : False）です。この状態の実機の動きは確かめていないので、先に Set-ADSyncScheduler -SyncCycleEnabled $true にします"];
+  return c.wait(1200).then(function(){ m365SyncRun(c.net,c.dv,/^initial$/i.test(pt)?"Initial":"Delta"); return [winO("adsr",{Result:"Success"})]; }); }}); WIN_FMT.adsr={t:["Result"]};
+/* UPN サフィックス（フォレスト） */
+winDef("Set-ADForest",{mod:"ActiveDirectory",p:["Identity","UPNSuffixes","Server"].concat(typeof WIN_ADP!=="undefined"?WIN_ADP:[]),pos:["Identity"],f:function(c,a){ const A=winAd(c); A.upnSuf=A.upnSuf||[]; const v=a.upnsuffixes; if(v==null) return [];
+  const L=function(x){ return [].concat(x==null?[]:x).map(winStr).map(function(s){ return s.trim(); }).filter(Boolean); };
+  if(typeof v==="object"&&!Array.isArray(v)&&!v.__sec){ const ks={}; Object.keys(v).forEach(function(k){ ks[k.toLowerCase()]=v[k]; });
+    if(ks.replace!=null) A.upnSuf=L(ks.replace); if(ks.add!=null) L(ks.add).forEach(function(s){ if(A.upnSuf.map(function(x){ return x.toLowerCase(); }).indexOf(s.toLowerCase())<0) A.upnSuf.push(s); });
+    if(ks.remove!=null){ const rm=L(ks.remove).map(function(s){ return s.toLowerCase(); }); A.upnSuf=A.upnSuf.filter(function(s){ return rm.indexOf(s.toLowerCase())<0; }); } }
+  else A.upnSuf=L(v); return []; }});
+(function(){ const g=WIN_CMD["get-adforest"]; if(!g) return; const f0=g.f; g.f=function(c){ const r=f0.apply(this,arguments); try{ const A=winAd(c); if(r&&r[0]) r[0].UPNSuffixes="{"+(A.upnSuf||[]).join(", ")+"}"; }catch(e){} return r; }; })();
+/* DNS サーバー：Add-DnsServerResourceRecord（TXT・A・CNAME・MX） */
+winDef("Add-DnsServerResourceRecord",{mod:"DnsServer",p:["ZoneName","Name","DescriptiveText","IPv4Address","HostNameAlias","MailExchange","Preference","TimeToLive","ComputerName"],pos:["ZoneName","Name"],sw:["Txt","A","CName","MX","PassThru","AllowUpdateAny","AgeRecord","CreatePtr"],f:function(c,a){
+  const Z=winZoneGet(c,winStr(a.zonename)); let nm=a.name!=null?winStr(a.name):"@"; if(nm==="."||nm==="") nm="@"; let r=null;
+  if(a.txt||a.descriptivetext!=null){ if(a.descriptivetext==null) throw new WinErr("Add-DnsServerResourceRecord","Cannot process command because of one or more missing mandatory parameters: DescriptiveText.","InvalidArgument: (:) [Add-DnsServerResourceRecord], ParameterBindingException","MissingMandatoryParameter,Add-DnsServerResourceRecord"); r={name:nm,type:"TXT",data:winStr(a.descriptivetext),ttl:3600}; }
+  else if(a.mx||a.mailexchange!=null){ r={name:nm,type:"MX",data:(a.preference!=null?+winStr(a.preference):10)+" "+winStr(a.mailexchange).replace(/\.?$/,"."),ttl:3600}; }
+  else if(a.cname||a.hostnamealias!=null){ r={name:nm,type:"CNAME",data:winStr(a.hostnamealias).replace(/\.?$/,"."),ttl:3600}; }
+  else if(a.a||a.ipv4address!=null){ r={name:nm,type:"A",data:winStr(a.ipv4address),ttl:3600}; }
+  else return ["% （シミュレータ）この Add-DnsServerResourceRecord は -Txt（-DescriptiveText）・-MX・-CName・-A に対応しています"];
+  winRecAdd(c,Z,r); return a.passthru?[winRecObj({name:(r.name==="@"?Z.name:r.name+"."+Z.name)+".",type:r.type,ttl:r.ttl,data:r.data,rel:r.name})]:[]; }});
+/* Resolve-DnsName：TXT・MX・CNAME は実機の列（Strings・NameExchange・NameHost）で出す */
+(function(){ const g=WIN_CMD["resolve-dnsname"]; if(!g) return; const f0=g.f; g.f=function(c,a){ const r=f0.apply(this,arguments); const fix=function(L){ return [].concat(L||[]).map(function(o){ if(!o||!o.Type) return o;
+      if(o.Type==="TXT") return winO("dnstxt",{Name:o.Name,Type:"TXT",TTL:o.TTL,Section:o.Section,Strings:"{"+m365Unq(o.IPAddress)+"}"});
+      if(o.Type==="MX"){ const p=String(o.IPAddress).trim().split(/\s+/); return winO("dnsmx",{Name:o.Name,Type:"MX",TTL:o.TTL,Section:o.Section,NameExchange:String(p[1]||"").replace(/\.$/,""),Preference:+p[0]}); }
+      if(o.Type==="CNAME") return winO("dnscn",{Name:o.Name,Type:"CNAME",TTL:o.TTL,Section:o.Section,NameHost:String(o.IPAddress).replace(/\.$/,"")});
+      return o; }); };
+    if(r&&typeof r.then==="function") return r.then(fix); return fix(r); }; })();
+WIN_FMT.dnstxt={t:["Name","Type","TTL","Section","Strings"]}; WIN_FMT.dnsmx={t:["Name","Type","TTL","Section","NameExchange","Preference"]}; WIN_FMT.dnscn={t:["Name","Type","TTL","Section","NameHost"]};
+
+/* =====================================================================
    CCNP Lab — guided labs (topology, preconfig, tasks with live checks)
    ===================================================================== */
 /* drop the "not supported yet" placeholders that a real command now covers */
@@ -48933,7 +49141,7 @@ function renderDevPane(){
   h+=powerHtml(dv);
   if(dv.lx) h+=lxPaneHtml(dv);
   if(dv.win) h+=winPaneHtml(dv);
-  if(dv.type==="server"&&!dv.lx&&!dv.win){
+  if(dv.type==="server"&&!dv.lx&&!dv.win&&!dv.m365){
     h+='<div class="h3">サービス</div><div class="row" style="gap:18px;margin-bottom:6px"><label class="chk"><input type="checkbox" id="fHttp"'+(dv.cfg.http!==false?" checked":"")+'>HTTP（80）</label><label class="chk"><input type="checkbox" id="fHttps"'+(dv.cfg.https!==false?" checked":"")+'>HTTPS（443）</label></div>';
     const SL=(net.r(dv.id).syslog||[]).slice(-8).reverse();
     h+='<div class="h3">Syslog（受信 UDP 514）<span>'+SL.length+' 件</span></div>';
@@ -62560,6 +62768,190 @@ NX_TS.forEach(function(x){ const no="239-"+x[0];
   NX_TPL.push({id:"ts239_"+x[0],name:"お題 "+no+" "+x[1]+"（障害あり）",tag:"障害対応",desc:"お題集のお題 "+no+"。"+x[2]+"［お題 238（Nexus の vPC と VXLAN EVPN でサーバーのネットワークをつくる）を"+(x[5]?"終えた形（変更課題の前。VLAN 20 は LEAF3 だけ）":"変更課題まで終えた形")+"に、この申告の障害を入れてあります］",
     saved:true,tsNo:no,tsTicket:x[2],tsLive:[],tsLiveFn:null,build:function(B){ x[3](B); B.net.recompute(); },notes:odaiNote(-300,-330,["お題 "+no+" "+x[1],"障害対応：お題集の「お題 "+no+"」",""].concat(x[4]))}); });
 TS_TPL.push.apply(TS_TPL,NX_TPL.filter(function(T){ return /^ts/.test(T.id); })); TEMPLATES.push.apply(TEMPLATES,NX_TPL);
+
+/* =====================================================================
+   項目 10 GUI — Microsoft 365：アイコン・パレット、管理センターの画面（概要・ドメイン・ユーザー・条件付きアクセス・サインイン ログ）、
+     Windows の PC の「ブラウザー」（login.microsoftonline.com にサインイン）
+   ===================================================================== */
+ICON.m365='<path d="M18 44h30a10 10 0 0 0 1-20 14 14 0 0 0-27-3 11 11 0 0 0-4 23z" class="d1"/><rect x="22" y="27" width="8" height="8" style="fill:#f25022"/><rect x="32" y="27" width="8" height="8" style="fill:#7fba00"/><rect x="22" y="37" width="8" height="5" style="fill:#00a4ef"/><rect x="32" y="37" width="8" height="5" style="fill:#ffb900"/>';
+CLOUDTILE.m365="m365";
+try{ const e=$("tileM365"); if(e) e.innerHTML=ICON.m365; }catch(e){}
+(function(){ const i0=devIcon, k0=devKind, m0=devModel; devIcon=function(d){ if(m365Dev(d)) return "m365"; return i0(d); }; devKind=function(d){ if(m365Dev(d)) return "クラウドのサービス（Microsoft 365・Microsoft Entra ID）"; return k0(d); };
+  devModel=function(d){ if(m365Dev(d)) return "テナント "+M365C(d.cfg).tenant; return m0.apply(this,arguments); }; })();
+(function(){ const a0=addDevice; addDevice=function(type,x,y){ if(type!=="m365") return a0.apply(this,arguments);
+  const d=a0.call(this,"server",x,y); try{ const N=App.net; d.label="M365"; N.makeM365(d.id); N.recompute(); renderCanvas(); renderDevPane();
+    toast("Microsoft 365 のテナントを置きました。インターネット側のアドレスと DNS（ドメインの確認に使います）を設定し、右の管理センターで操作します"); }catch(e){ if(typeof console!=="undefined") console.error(e); } return d; }; })();
+(function(){ const o0=openConsole; openConsole=function(id){ const d=App.net.dev(id); if(m365Dev(d)){ toast("Microsoft 365 はクラウドのサービスなので、コンソールはありません。右の管理センターの画面で操作します"); return; } return o0.apply(this,arguments); }; })();
+(function(){ const i0=inspectOpts; inspectOpts=function(dv){ if(m365Dev(dv)) return [["m365 status","テナントの状態"]]; return i0(dv); }; })();
+(function(){ const r0=runShow; runShow=function(id,cmd){ const dv=App.net.dev(id); if(m365Dev(dv)){ const T=M365C(dv.cfg); return ["（シミュレーター）テナントの状態","テナント名 : "+T.tenant,"テナント ID : "+T.tid,
+    "ドメイン : "+T.domains.map(function(d){ return d.name+(d.st==="ok"?"（確認済み）":"（未確認）")+(d.def?"・既定":""); }).join("、"),"ユーザー : "+T.users.length+" 人（同期 "+T.users.filter(function(u){ return u.src==="ad"; }).length+" 人）",
+    "ライセンス : "+T.users.filter(function(u){ return u.lic; }).length+"/"+T.sku.total+"（"+T.sku.name+"）","前回の同期 : "+(T.sync.last?m365Ts(T.sync.last):"なし"),"条件付きアクセス : "+T.ca.length+" 件、ネームド ロケーション : "+T.named.length+" 件"]; } return r0.apply(this,arguments); }; })();
+(function(){ const st=document.createElement("style"); st.textContent=
+  ".m3tabs{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 8px}.m3tabs button[aria-pressed=true]{background:var(--accent-soft,#e8f0fe);font-weight:600}"+
+  ".m3fm{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}.m3fm input[type=text],.m3fm input[type=password],.m3fm select{min-width:0;max-width:100%}.m3fm input.w{width:16em}"+
+  "table.addr.m3tbl{min-width:0;table-layout:auto}table.addr.m3tbl td,table.addr.m3tbl th{vertical-align:top;white-space:normal;overflow-wrap:anywhere}.m3tag{display:inline-block;padding:1px 7px;border-radius:9px;font-size:12px;background:var(--ok-soft);color:var(--ok)}.m3tag.w{background:var(--warn-soft);color:var(--warn)}.m3tag.ng{background:var(--ng-soft);color:var(--ng)}"+
+  ".m3box{border:1px solid var(--line,#ddd);border-radius:8px;padding:8px;margin:6px 0}.m3pg{font:12px/1.5 var(--font-mono);white-space:pre-wrap;margin:6px 0 0;padding:8px;border-radius:6px;background:var(--panel-2,#f6f7f9);overflow:auto}";
+  document.head.appendChild(st); })();
+function m3V(id){ const e=$(id); return e?String(e.value||"").trim():""; }
+function m3Opt(list,v){ return list.map(function(x){ const k=Array.isArray(x)?x[0]:x, t=Array.isArray(x)?x[1]:x; return '<option value="'+esc(k)+'"'+(k===v?" selected":"")+'>'+esc(t)+'</option>'; }).join(""); }
+function m3Tag(ok,t,warn){ return '<span class="m3tag'+(ok?"":warn?" w":" ng")+'">'+esc(t)+'</span>'; }
+function m3Msg(id){ const m=App.m3msg&&App.m3msg[id]; return m?'<p class="sylog-empty" style="margin:4px 0;color:'+(m.ok?"var(--ok)":"var(--ng)")+'">'+esc(m.msg)+'</p>':""; }
+
+function m365PaneHtml(dv){ const T=M365C(dv.cfg), tab=(App.m3tab||{})[dv.id]||"ov", tabs=[["ov","概要"],["dom","ドメイン"],["usr","ユーザーとライセンス"],["ca","条件付きアクセス"],["log","サインイン ログ"]];
+  let h='<div class="h3">管理センター（Microsoft 365・Microsoft Entra）<span>'+esc(T.tenant)+'</span></div>'+
+    '<p class="sylog-empty" style="margin-top:0">（シミュレーター）実際の管理センターを簡単にした画面です。項目の名前は実機に合わせていますが、並びや見た目、細かい言葉は違います。</p>'+
+    '<div class="m3tabs" role="tablist">'+tabs.map(function(t){ return '<button class="btn sm" data-m3t="'+t[0]+'" aria-pressed="'+(t[0]===tab)+'">'+t[1]+'</button>'; }).join("")+'</div>'+m3Msg(dv.id);
+  if(tab==="ov"){ const lic=T.users.filter(function(u){ return u.lic; }).length, def=T.domains.filter(function(d){ return d.def; })[0];
+    h+='<table class="addr iftbl m3tbl"><tbody>'+[["テナント名",T.tenant],["テナント ID",T.tid],["最初のドメイン",T.init],["既定のドメイン",def?def.name:""],["ユーザー",T.users.length+" 人（オンプレミスから同期 "+T.users.filter(function(u){ return u.src==="ad"; }).length+" 人）"],
+      ["ライセンス",T.sku.name+"："+lic+" / "+T.sku.total+" を割り当て済み"],["Microsoft Entra Connect の同期",T.sync.on?"有効":"まだ同期していません"],["前回の同期",T.sync.last?m365Ts(T.sync.last)+(T.sync.server?"（"+T.sync.server+"）":""):"—"],["パスワード ハッシュ同期",T.sync.pwhs?"有効":"—"],["セキュリティの既定値",T.secDef?"有効":"無効（条件付きアクセスを使う）"]]
+      .map(function(r){ return '<tr><th style="white-space:nowrap">'+esc(r[0])+'</th><td>'+esc(r[1])+'</td></tr>'; }).join("")+'</tbody></table>'+
+      '<p class="sylog-empty">同期は Entra Connect を入れたサーバー（DC）の PowerShell で Start-ADSyncSyncCycle（実機は 30 分ごとに自動。サンドボックスは自動では同期しません）。</p>'; }
+  if(tab==="dom"){ h+='<table class="addr iftbl m3tbl"><thead><tr><th>ドメイン名</th><th>状態</th><th></th></tr></thead><tbody>'+T.domains.map(function(d){
+      return '<tr><td>'+esc(d.name)+(d.def?' <span class="m3tag">既定</span>':'')+'</td><td>'+(d.st==="ok"?m3Tag(true,"確認済み"):m3Tag(false,"未確認",true))+'</td><td>'+
+        (d.st!=="ok"?'<button class="btn sm pri" data-m3="domVerify" data-n="'+esc(d.name)+'">確認</button>':'')+(d.st==="ok"&&!d.init?'<button class="btn sm" data-m3="health" data-n="'+esc(d.name)+'">DNS レコードを確認</button>':'')+
+        (d.st==="ok"&&!d.def?'<button class="btn sm" data-m3="domDefault" data-n="'+esc(d.name)+'">既定にする</button>':'')+(!d.init?'<button class="btn sm danger" data-m3="domDel" data-n="'+esc(d.name)+'">削除</button>':'')+'</td></tr>'+
+        (d.st!=="ok"?'<tr><td colspan="3"><div class="m3box">ドメインの持ち主の確認：ドメインの DNS に次の TXT レコードを追加して、［確認］します。<table class="addr iftbl m3tbl" style="margin:4px 0"><thead><tr><th>種類</th><th>名前</th><th>値</th><th>TTL</th></tr></thead><tbody><tr><td>TXT</td><td>@</td><td><b>'+esc(d.txt)+'</b></td><td>3600</td></tr></tbody></table></div></td></tr>':'')+
+        (d.health?'<tr><td colspan="3"><div class="m3box">DNS レコード（Exchange Online）　'+esc(m365Ts(d.health.at))+'<table class="addr iftbl m3tbl" style="margin:4px 0"><thead><tr><th>種類</th><th>名前</th><th>正しい値</th><th>今の値</th><th>状態</th></tr></thead><tbody>'+
+          d.health.rows.map(function(r){ return '<tr><td>'+r.type+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.want)+'</td><td>'+esc(r.found)+(r.note?'<br><small>'+esc(r.note)+'</small>':'')+'</td><td>'+m3Tag(r.ok,r.ok?"OK":"エラー")+'</td></tr>'; }).join("")+'</tbody></table></div></td></tr>':'');
+    }).join("")+'</tbody></table>'+
+    '<div class="m3fm"><input type="text" class="w" id="m3Dom" placeholder="追加するドメイン（例 minato.example）" aria-label="追加するドメイン"><button class="btn sm pri" data-m3="domAdd">ドメインの追加</button></div>'+
+    '<p class="sylog-empty">MX の値は「ドメインの . を - にしたもの」.mail.protection.outlook.com（minato.example なら minato-example.mail.protection.outlook.com）。SPF の TXT は 1 つのドメインに 1 つだけです。</p>'; }
+  if(tab==="usr"){ const used=T.users.filter(function(u){ return u.lic; }).length;
+    h+='<p style="margin:2px 0 6px">'+esc(T.sku.name)+'：'+used+' / '+T.sku.total+' を割り当て済み</p><table class="addr iftbl m3tbl"><thead><tr><th>表示名</th><th>ユーザー名</th><th>同期元</th><th>ライセンス</th><th>サインイン</th></tr></thead><tbody>'+
+      T.users.map(function(u){ return '<tr><td>'+esc(u.name)+(u.role?'<br><small>'+esc(u.role)+'</small>':'')+'</td><td>'+esc(u.upn)+'</td><td>'+(u.src==="ad"?"Windows Server AD":"クラウド")+'</td><td>'+(u.lic?m3Tag(true,"割り当て済み")+(u.loc?"<br><small>利用場所 "+esc(u.loc)+"</small>":""):"—")+'</td><td>'+(u.en?"許可":m3Tag(false,"ブロック"))+
+        (u.src!=="ad"?' <button class="btn sm" data-m3="block" data-u="'+esc(u.upn)+'" data-on="'+(u.en?"0":"1")+'">'+(u.en?"ブロック":"解除")+'</button>':'')+'</td></tr>'; }).join("")+'</tbody></table>'+
+      '<div class="m3fm"><select id="m3LicU" aria-label="ユーザー">'+m3Opt(T.users.map(function(u){ return [u.upn,u.name+"（"+u.upn+"）"]; }),"")+'</select><select id="m3LicL" aria-label="利用場所">'+m3Opt([["JP","日本"],["US","米国"]],"JP")+'</select>'+
+      '<button class="btn sm pri" data-m3="licOn">ライセンスを割り当て</button><button class="btn sm" data-m3="licOff">ライセンスを外す</button></div>'+
+      (T.del.length?'<p class="sylog-empty">削除済みのユーザー（同期の範囲から外れた人）：'+esc(T.del.slice(0,5).map(function(x){ return x.upn; }).join("、"))+'</p>':'')+
+      '<p class="sylog-empty">同期したユーザー（同期元が Windows Server AD）の名前・UPN・有効／無効は、オンプレミスの AD で変えて同期します。</p>'; }
+  if(tab==="ca"){ const locN=T.named.map(function(L){ return L.name; });
+    h+='<div class="h3" style="margin-top:4px">ネームド ロケーション（IP 範囲の場所）</div><table class="addr iftbl m3tbl"><thead><tr><th>名前</th><th>IP 範囲</th><th>信頼できる</th></tr></thead><tbody>'+
+      (T.named.length?T.named.map(function(L){ return '<tr><td>'+esc(L.name)+'</td><td>'+esc(L.ranges.join(", "))+'</td><td>'+(L.trusted?"はい":"いいえ")+'</td></tr>'; }).join(""):'<tr><td colspan="3">（なし）</td></tr>')+'</tbody></table>'+
+      '<div class="m3fm"><input type="text" id="m3LocN" placeholder="名前（例 本社）" aria-label="場所の名前"><input type="text" class="w" id="m3LocR" placeholder="IP 範囲（例 198.51.100.2/32）" aria-label="IP 範囲"><label><input type="checkbox" id="m3LocT" checked> 信頼できる場所としてマークする</label>'+
+      '<button class="btn sm pri" data-m3="locAdd">作成</button><button class="btn sm" data-m3="locEdit">名前が同じ場所を保存</button><button class="btn sm danger" data-m3="locDel">削除</button></div>'+
+      '<div class="h3">ポリシー</div>'+
+      (T.ca.length?T.ca.map(function(p){ return '<div class="m3box"><b>'+esc(p.name)+'</b> '+m3Tag(p.state==="on",m365StateJa(p.state),p.state==="report")+'<div style="font-size:12px;margin:4px 0">ユーザー：'+(p.inc==="all"?"すべてのユーザー":esc([].concat(p.inc).join(", ")))+(p.exc.length?"（除外 "+esc(p.exc.join(", "))+"）":"")+
+        '<br>ターゲット リソース：'+(p.app==="all"?"すべてのリソース":"Office 365")+'<br>ネットワーク：'+(p.locInc.length?esc(p.locInc.join(", ")):"任意のネットワークまたは場所")+(p.locExc.length?"（除外 "+esc(p.locExc.map(function(n){ return n==="AllTrusted"?"すべての信頼できる場所":n; }).join(", "))+"）":"")+
+        '<br>許可：'+(p.grant==="block"?"アクセスのブロック":"多要素認証を要求する")+'</div>'+["on","report","off"].map(function(s){ return s===p.state?"":'<button class="btn sm" data-m3="caState" data-n="'+esc(p.name)+'" data-s="'+s+'">'+m365StateJa(s)+'にする</button>'; }).join("")+
+        '<button class="btn sm danger" data-m3="caDel" data-n="'+esc(p.name)+'">削除</button></div>'; }).join(""):'<p class="sylog-empty">（ポリシーはありません）</p>')+
+      '<div class="m3box"><b>新しいポリシー</b><div class="m3fm"><input type="text" class="w" id="m3CaN" placeholder="名前（例 社外からのサインインをブロック）" aria-label="ポリシーの名前"></div>'+
+      '<div class="m3fm">ユーザー：すべてのユーザー　除外：<select id="m3CaX" aria-label="除外するユーザー">'+m3Opt([["","（なし）"]].concat(T.users.map(function(u){ return [u.upn,u.upn]; })),"")+'</select></div>'+
+      '<div class="m3fm">ターゲット リソース：すべてのリソース</div><div class="m3fm">ネットワーク：任意のネットワークまたは場所　除外：'+locN.map(function(n,i){ return '<label><input type="checkbox" class="m3CaL" value="'+esc(n)+'"> '+esc(n)+'</label>'; }).join(" ")+(locN.length?'':'（ネームド ロケーションがありません）')+'</div>'+
+      '<div class="m3fm">許可：<select id="m3CaG" aria-label="許可">'+m3Opt([["block","アクセスのブロック"],["mfa","多要素認証を要求する"]],"block")+'</select>　ポリシーの有効化：<select id="m3CaS" aria-label="ポリシーの有効化">'+m3Opt([["report","レポート専用"],["on","オン"],["off","オフ"]],"report")+'</select><button class="btn sm pri" data-m3="caAdd">作成</button></div></div>'+
+      '<div class="m3box"><b>What If</b>（このユーザーがこの IP アドレスからサインインしたら、どのポリシーがかかるか）<div class="m3fm"><select id="m3WiU" aria-label="ユーザー">'+m3Opt(T.users.map(function(u){ return [u.upn,u.upn]; }),"")+'</select><input type="text" id="m3WiI" placeholder="IP アドレス（例 192.0.2.200）" aria-label="IP アドレス"><button class="btn sm" data-m3="whatIf">What If</button></div>'+
+      ((App.m3wi||{})[dv.id]?(function(w){ const ap=w.res.filter(function(x){ return x.applies; }), na=w.res.filter(function(x){ return !x.applies; });
+        return '<p style="margin:4px 0">'+esc(w.upn)+'・'+esc(w.ip)+'</p><p style="margin:2px 0"><b>適用されるポリシー</b>：'+(ap.length?ap.map(function(x){ return esc(x.name)+"（"+(x.grant==="block"?"アクセスのブロック":"多要素認証")+"・"+m365StateJa(x.state)+"）"; }).join("、"):"なし")+'</p>'+
+          '<p style="margin:2px 0"><b>適用されないポリシー</b>：'+(na.length?na.map(function(x){ return esc(x.name)+"（理由："+esc(x.why.join("・"))+"）"; }).join("、"):"なし")+'</p>'; })(App.m3wi[dv.id]):'')+'</div>'; }
+  if(tab==="log"){ const L=T.log.slice(0,20), open=(App.m3log||{})[dv.id];
+    h+=(L.length?L.map(function(e,i){ return '<div class="m3box"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">'+m3Tag(e.st==="成功",e.st)+(e.code?'<small>エラー コード '+e.code+'</small>':'')+'<small>'+esc(m365Ts(e.ts))+'</small><button class="btn sm" style="margin-left:auto" data-m3="logOpen" data-i="'+i+'">詳細</button></div>'+
+        '<div style="font-size:12px;margin-top:3px">'+esc(e.upn)+'（'+esc(e.app)+'）<br>IP アドレス '+esc(e.ip)+'・場所 '+esc(e.loc)+'</div>'+
+        (open===e.rid?'<div style="font-size:12px;margin-top:4px;border-top:1px solid var(--line);padding-top:4px">'+(e.reason?'失敗の理由：'+esc(e.reason)+'<br>':'')+'条件付きアクセス：'+(e.ca.length?e.ca.map(function(c){ return esc(c.name)+" → "+esc(c.result); }).join("、"):"適用されたポリシーはありません")+
+          '<br><small>Request Id '+esc(e.rid)+'<br>Correlation Id '+esc(e.cid)+'<br>端末 '+esc(e.pc)+'</small></div>':'')+'</div>'; }).join(""):'<p class="sylog-empty">（まだサインインがありません）</p>')+
+      '<p class="sylog-empty">IP アドレスは、PC がインターネットに出るときの公開アドレス（NAT のあと）です。条件付きアクセスのネームド ロケーションはこのアドレスで判定します。</p>'; }
+  return h; }
+function m365Click(b,dv){ const net=App.net, a=b.dataset.m3, say=function(r){ (App.m3msg||(App.m3msg={}))[dv.id]=r; if(r.msg) toast(r.msg); renderDevPane(); scheduleSave(); return true; };
+  if(b.dataset.m3t){ (App.m3tab||(App.m3tab={}))[dv.id]=b.dataset.m3t; if(App.m3msg) delete App.m3msg[dv.id]; renderDevPane(); return true; }
+  if(a==="domAdd") return say(m365Act(net,dv,"domAdd",{name:m3V("m3Dom")}));
+  if(a==="domVerify"||a==="domDefault"||a==="domDel"||a==="health") return say(m365Act(net,dv,a,{name:b.dataset.n}));
+  if(a==="licOn"||a==="licOff") return say(m365Act(net,dv,"lic",{upn:m3V("m3LicU"),loc:m3V("m3LicL"),on:a==="licOn"}));
+  if(a==="block") return say(m365Act(net,dv,"block",{upn:b.dataset.u,on:b.dataset.on==="1"}));
+  if(a==="locAdd"||a==="locEdit") return say(m365Act(net,dv,a,{name:m3V("m3LocN"),ranges:m3V("m3LocR"),trusted:!!($("m3LocT")&&$("m3LocT").checked)}));
+  if(a==="locDel") return say(m365Act(net,dv,"locDel",{name:m3V("m3LocN")}));
+  if(a==="caAdd"){ const ex=[].slice.call(document.querySelectorAll(".m3CaL")).filter(function(x){ return x.checked; }).map(function(x){ return x.value; });
+    return say(m365Act(net,dv,"caAdd",{name:m3V("m3CaN"),exc:m3V("m3CaX")?[m3V("m3CaX")]:[],locExc:ex,grant:m3V("m3CaG"),state:m3V("m3CaS")})); }
+  if(a==="caState"||a==="caDel") return say(m365Act(net,dv,a,{name:b.dataset.n,state:b.dataset.s}));
+  if(a==="whatIf"){ const r=m365Act(net,dv,"whatIf",{upn:m3V("m3WiU"),ip:m3V("m3WiI")}); if(r.ok){ (App.m3wi||(App.m3wi={}))[dv.id]={upn:m3V("m3WiU"),ip:m3V("m3WiI"),res:r.res}; renderDevPane(); return true; } return say(r); }
+  if(a==="logOpen"){ const e=M365C(dv.cfg).log[+b.dataset.i]; const m=App.m3log||(App.m3log={}); m[dv.id]=e&&m[dv.id]!==e.rid?e.rid:null; renderDevPane(); return true; }
+  return false; }
+/* Windows の PC：ブラウザーで Microsoft 365 にサインイン */
+function m365BrowserHtml(dv){ const B=(App.m3b||{})[dv.id];
+  return '<div class="h3">ブラウザー（Microsoft Edge）<span>https://'+M365_LOGIN+'</span></div><div class="m3fm"><input type="text" class="w" id="m3bU" placeholder="メール（例 tanaka@minato.example）" aria-label="サインインするメール" value="'+esc(B&&B.upn||"")+'">'+
+    '<input type="password" id="m3bP" placeholder="パスワード" aria-label="パスワード"><button class="btn sm pri" data-m3b="go">Microsoft 365 にサインイン</button></div>'+
+    (B?'<pre class="m3pg">'+esc(B.page.join("\n"))+'</pre>':'<p class="sylog-empty" style="margin-top:0">PC の DNS で '+M365_LOGIN+' を引き、TCP 443 でつなぎます。社外の公開アドレスかどうかは、NAT のあとのアドレスで判定されます。</p>'); }
+function m365HasTenant(){ try{ return m365Find(App.net).length>0; }catch(e){ return false; } }
+(function(){ const p0=powerHtml; powerHtml=function(dv){ if(m365Dev(dv)){ let h=p0.apply(this,arguments); try{ if(!dv.off) h+=m365PaneHtml(dv); }catch(e){ if(typeof console!=="undefined") console.error(e); } return h; }
+  let h=p0.apply(this,arguments); try{ if(dv.win&&!dv.off&&m365HasTenant()&&(dv.type==="pc"||dv.win.os==="cli")) h+=m365BrowserHtml(dv); }catch(e){ if(typeof console!=="undefined") console.error(e); } return h; }; })();
+(function(){ const c0=moreClick; moreClick=function(b){ const dv=App.sel?App.net.dev(App.sel):null;
+  if(dv&&m365Dev(dv)&&(b.dataset.m3||b.dataset.m3t)){ if(m365Click(b,dv)) return true; }
+  if(dv&&dv.win&&b.dataset.m3b==="go"){ const upn=m3V("m3bU"), pw=$("m3bP")?String($("m3bP").value||""):""; const r=m365SignIn(App.net,dv,upn,pw); (App.m3b||(App.m3b={}))[dv.id]={upn:upn,page:r.page}; renderDevPane(); scheduleSave(); return true; }
+  return c0(b); }; })();
+
+/* =====================================================================
+   項目 10 テンプレート — お題 240（オンプレミスの AD を Microsoft 365 につなぐ）と障害対応 241-1〜5
+     本社（HQ-RT・DC01・PC01）、支店（BR-RT・PC02）、インターネット（INET・PUB-DNS・M365）
+   ===================================================================== */
+var M3_PW="Mk#Pass2026", M3_STAFF="OU=Staff,OU=Tokyo,DC=minato,DC=local";
+var M3_USERS=[["tanaka","Tanaka Taro","Taro","Tanaka","田中 太郎","Sales"],["sato","Sato Hanako","Hanako","Sato","佐藤 花子","IT"],["suzuki","Suzuki Ichiro","Ichiro","Suzuki","鈴木 一郎","Sales"]];
+var M3_ACL_M365=["permit tcp 10.1.20.0 0.0.0.255 20.190.128.0 0.0.63.255 eq 443","permit tcp 10.1.20.0 0.0.0.255 40.126.0.0 0.0.63.255 eq 443"];
+function m3HqConf(acl){ return "hostname HQ-RT\nno ip domain-lookup\nip access-list standard NAT-IN\n permit 10.1.0.0 0.0.255.255\nip access-list extended ACL-PC-OUT\n remark LAN\n permit ip 10.1.20.0 0.0.0.255 10.1.0.0 0.0.255.255\n"+
+  (acl||[]).map(function(l){ return " "+l+"\n"; }).join("")+
+  "interface GigabitEthernet0/0\n description to INET\n ip address 198.51.100.2 255.255.255.252\n ip nat outside\n no shutdown\ninterface GigabitEthernet0/1\n description SERVER\n ip address 10.1.10.1 255.255.255.0\n ip nat inside\n no shutdown\n"+
+  "interface GigabitEthernet0/2\n description PC\n ip address 10.1.20.1 255.255.255.0\n ip nat inside\n ip access-group ACL-PC-OUT in\n no shutdown\nip nat inside source list NAT-IN interface GigabitEthernet0/0 overload\nip route 0.0.0.0 0.0.0.0 198.51.100.1\n"; }
+function m3Base(B,o){ o=o||{}; const N=B.net;
+  B.dev("router","inet","INET",480,70); B.dev("router","hq","HQ-RT",290,230); B.dev("router","br","BR-RT",720,230);
+  B.win("pdns","PUB-DNS",170,70,"192.0.2.53","255.255.255.0","192.0.2.1","srv",["127.0.0.1"]);
+  B.m365("m365","M365",800,70,"20.190.151.68","255.255.255.224","20.190.151.65",["192.0.2.53"]);
+  B.win("dc1","DC01",150,400,"10.1.10.11","255.255.255.0","10.1.10.1","srv",["127.0.0.1"]);
+  B.win("pc1","PC01",430,400,"10.1.20.21","255.255.255.0","10.1.20.1","cli",["10.1.10.11"]);
+  B.win("pc2","PC02",720,400,"10.2.20.21","255.255.255.0","10.2.20.1","cli",["192.0.2.53"]);
+  B.link("inet","GigabitEthernet0/0","hq","GigabitEthernet0/0"); B.link("inet","GigabitEthernet0/1","br","GigabitEthernet0/0");
+  B.link("inet","GigabitEthernet0/2","pdns","Ethernet0"); B.link("inet","GigabitEthernet0/3","m365","Ethernet0");
+  B.link("hq","GigabitEthernet0/1","dc1","Ethernet0"); B.link("hq","GigabitEthernet0/2","pc1","Ethernet0"); B.link("br","GigabitEthernet0/1","pc2","Ethernet0");
+  B.conf("inet","hostname INET\nno ip domain-lookup\ninterface GigabitEthernet0/0\n description HQ\n ip address 198.51.100.1 255.255.255.252\n no shutdown\ninterface GigabitEthernet0/1\n description BRANCH\n ip address 203.0.113.1 255.255.255.252\n no shutdown\n"+
+    "interface GigabitEthernet0/2\n description PUB-DNS\n ip address 192.0.2.1 255.255.255.0\n no shutdown\ninterface GigabitEthernet0/3\n description MICROSOFT\n ip address 20.190.151.65 255.255.255.224\n no shutdown\n");
+  B.conf("hq",m3HqConf(o.acl));
+  B.conf("br","hostname BR-RT\nno ip domain-lookup\nip access-list standard NAT-IN\n permit 10.2.0.0 0.0.255.255\ninterface GigabitEthernet0/0\n description to INET\n ip address 203.0.113.2 255.255.255.252\n ip nat outside\n no shutdown\n"+
+    "interface GigabitEthernet0/1\n description PC\n ip address 10.2.20.1 255.255.255.0\n ip nat inside\n no shutdown\nip nat inside source list NAT-IN interface GigabitEthernet0/0 overload\nip route 0.0.0.0 0.0.0.0 203.0.113.1\n");
+  B.winSet("pdns",{host:"PUB-DNS",tz:"Tokyo Standard Time",feat:{"DNS":true,"RSAT-DNS-Server":true}}); B.winSet("dc1",{host:"DC01",tz:"Tokyo Standard Time"}); B.winSet("pc1",{host:"PC01"}); B.winSet("pc2",{host:"PC02"});
+  N.recompute();
+  B.winPs("pdns",["Add-DnsServerPrimaryZone -Name minato.example -ZoneFile minato.example.dns","Add-DnsServerPrimaryZone -Name microsoftonline.com -ZoneFile microsoftonline.com.dns",
+    "Add-DnsServerResourceRecordA -ZoneName microsoftonline.com -Name login -IPv4Address 20.190.151.68","Add-DnsServerResourceRecordA -ZoneName minato.example -Name www -IPv4Address 198.51.100.2","Add-DnsServerResourceRecordA -ZoneName minato.example -Name mail -IPv4Address 198.51.100.2",
+    "Add-DnsServerResourceRecordMX -ZoneName minato.example -Name \"@\" -MailExchange mail.minato.example -Preference 10","Add-DnsServerResourceRecord -ZoneName minato.example -Name \"@\" -Txt -DescriptiveText \"v=spf1 ip4:198.51.100.2 -all\""]);
+  B.winForest("dc1","minato.local","MINATO");
+  B.winPs("dc1",["Set-DnsServerForwarder -IPAddress 192.0.2.53","New-ADOrganizationalUnit -Name Tokyo","New-ADOrganizationalUnit -Name Staff -Path \"OU=Tokyo,DC=minato,DC=local\"","New-ADOrganizationalUnit -Name PCs -Path \"OU=Tokyo,DC=minato,DC=local\""].concat(M3_USERS.map(function(u){
+    return "New-ADUser -Name \""+u[1]+"\" -SamAccountName "+u[0]+" -GivenName "+u[2]+" -Surname "+u[3]+" -DisplayName \""+u[4]+"\" -UserPrincipalName "+u[0]+"@minato.local -Department "+u[5]+" -Path \""+M3_STAFF+"\" -AccountPassword (ConvertTo-SecureString \""+M3_PW+"\" -AsPlainText -Force) -Enabled $true"; })));
+  N.recompute(); B.winJoin("pc1","dc1","OU=PCs,OU=Tokyo,DC=minato,DC=local");
+  B.adsync("dc1","m365",[M3_STAFF],!!o.done);
+  N.recompute(); }
+/* お題 240 の手順を終えた形（障害対応のお題の土台）。o で 1 か所だけ崩す */
+function m3Done(B,o){ o=o||{}; const N=B.net;
+  m3Base(B,{done:true,acl:o.aclNo20?[M3_ACL_M365[1]]:M3_ACL_M365}); const T=M365C(N.dev("m365").cfg);
+  B.m365Do("m365","domAdd",{name:"minato.example"});
+  B.winPs("pdns",["Add-DnsServerResourceRecord -ZoneName minato.example -Name \"@\" -Txt -DescriptiveText \""+m365Txt(T,"minato.example")+"\""]);
+  B.m365Do("m365","domVerify",{name:"minato.example"});
+  B.winPs("pdns",(o.mxOld?[]:["Remove-DnsServerResourceRecord -ZoneName minato.example -Name \"@\" -RRType MX -Force","Add-DnsServerResourceRecord -ZoneName minato.example -Name \"@\" -MX -MailExchange "+m365MxHost("minato.example")+" -Preference 0"]).concat([
+    "Add-DnsServerResourceRecord -ZoneName minato.example -Name autodiscover -CName -HostNameAlias autodiscover.outlook.com","Remove-DnsServerResourceRecord -ZoneName minato.example -Name \"@\" -RRType Txt -RecordData \"v=spf1 ip4:198.51.100.2 -all\" -Force",
+    "Add-DnsServerResourceRecord -ZoneName minato.example -Name \"@\" -Txt -DescriptiveText \"v=spf1 include:spf.protection.outlook.com -all\""]));
+  B.winPs("dc1",["Set-ADForest -Identity minato.local -UPNSuffixes @{Add=\"minato.example\"}"].concat(M3_USERS.filter(function(u){ return !(o.suzukiLocal&&u[0]==="suzuki"); }).map(function(u){ return "Set-ADUser -Identity "+u[0]+" -UserPrincipalName "+u[0]+"@minato.example"; })));
+  m365SyncRun(N,N.dev("dc1"),"Initial");
+  T.users.filter(function(u){ return u.src==="ad"; }).forEach(function(u){ m365Act(N,N.dev("m365"),"lic",{upn:u.upn,loc:"JP"}); });
+  B.m365Do("m365","locAdd",{name:"本社",ranges:"198.51.100.2/32",trusted:true}); B.m365Do("m365","locAdd",{name:"支店",ranges:o.brOld?"203.0.113.6/32":"203.0.113.2/32",trusted:true});
+  B.m365Do("m365","caAdd",{name:"社外からのサインインをブロック",exc:["admin@"+T.init],locExc:["本社","支店"],grant:"block",state:"on"});
+  if(o.newHire){ B.winPs("dc1",["New-ADUser -Name \"Takahashi Ken\" -SamAccountName takahashi -GivenName Ken -Surname Takahashi -DisplayName \"高橋 健\" -UserPrincipalName takahashi@minato.example -Department Sales -AccountPassword (ConvertTo-SecureString \""+M3_PW+"\" -AsPlainText -Force) -Enabled $true"]); m365SyncRun(N,N.dev("dc1"),"Delta"); }
+  N.recompute(); }
+var M3_TPL=[
+{id:"odai240",name:"お題 240 オンプレミスの AD を Microsoft 365 につなぐ（Entra Connect と条件付きアクセス）",tag:"お題",
+ desc:"湊ネットワークスは、メールとファイルを Microsoft 365（Exchange Online・Teams）に移します。テナント（M365）は契約済み（"+M365_SKU.name+" 25 個。最初のドメインは "+m365Init()+"、緊急用の管理者 admin@"+m365Init()+"）。"+
+  "本社には DC01（Windows Server 2022、AD minato.local。Staff の 3 人の UPN は @minato.local）と PC01、支店には PC02 があります。DC01 には Microsoft Entra Connect を入れてあり、同期の範囲は OU=Staff,OU=Tokyo です（インストールの最後で「同期を開始する」を外したので、スケジューラーは止まっています）。"+
+  "会社のドメイン minato.example の DNS は PUB-DNS（DNS ホスティングの代わりの Windows Server）です。ドメインを確認し、メールの DNS レコードを Exchange Online に向け、ユーザーを @minato.example で同期してライセンスを割り当て、本社の PC から Microsoft 365 につながるようにし、本社・支店の外からのサインインを条件付きアクセスで止めれば完成です。AD のユーザーのパスワードは "+M3_PW+"。",
+ build:function(B){ m3Base(B,{}); },
+ notes:odaiNote(-320,-40,["お題 240 Microsoft 365 につなぐ","","① M365：ドメイン minato.example を追加 → TXT を PUB-DNS に登録 → 確認","② PUB-DNS：MX・autodiscover（CNAME）・SPF を Exchange Online に","   → M365 の［DNS レコードを確認］が OK","③ DC01：UPN サフィックス minato.example、Staff の UPN を変える",
+   "④ DC01：Set-ADSyncScheduler -SyncCycleEnabled $true → Start-ADSyncSyncCycle","⑤ M365：3 人にライセンス（利用場所 日本）","⑥ HQ-RT：ACL-PC-OUT に Microsoft 365 のサインイン先（TCP 443）","⑦ M365：ネームド ロケーション（本社・支店）と条件付きアクセス","⑧ PC01・PC02 からサインイン → サインイン ログで確かめる"])}];
+var M3_TS=[
+["1","支店の PC から Microsoft 365 にサインインできない（本社はできる）","支店から：「PC02 で Microsoft 365 にサインインすると、パスワードのあとに You cannot access this right now と出て使えない。本社の人は使えている」。総務のメモ：「先月、支店のインターネット回線を新しい回線に切り替えた（BR-RT の設定も入れ替えた）」。",
+ function(B){ m3Done(B,{brOld:true}); },["PC02：ブラウザーでサインイン（tanaka@minato.example）→ 画面の IP address","M365：サインイン ログの詳細（条件付きアクセス）","M365：ネームド ロケーション・What If"]],
+["2","新しく入った高橋さんが Microsoft 365 にサインインできない","営業から：「今月入った高橋さん（takahashi）が、PC01 で takahashi@minato.example を入れると This username may be incorrect と出てサインインできない。AD のアカウントは情報システムが作ってくれて、PC へのログオンはできている」。",
+ function(B){ m3Done(B,{newHire:true}); },["M365：ユーザーの一覧（高橋さんがいるか）","DC01：Get-ADUser takahashi・Get-ADSyncScheduler","DC01：同期の範囲（OU=Staff,OU=Tokyo）と高橋さんの場所"]],
+["3","鈴木さんだけ、会社のメール アドレスでサインインできない","鈴木さんから：「suzuki@minato.example でサインインしようとすると This username may be incorrect と出る。田中さん・佐藤さんは同じやり方で使えている」。",
+ function(B){ m3Done(B,{suzukiLocal:true}); },["M365：ユーザーの一覧（鈴木さんのユーザー名）","DC01：Get-ADUser suzuki | Select-Object UserPrincipalName","DC01：直したら Start-ADSyncSyncCycle -PolicyType Delta"]],
+["4","社外からのメールが、前のメール サーバーに届く","取引先から：「minato.example に送ったメールが、前のメール サーバー（mail.minato.example）に届いているようだ」。情報システムのメモ：「Exchange Online への切り替えで、DNS は autodiscover と SPF だけ直した」。",
+ function(B){ m3Done(B,{mxOld:true}); },["M365：ドメイン → ［DNS レコードを確認］","PC02：Resolve-DnsName minato.example -Type MX","PUB-DNS：Get-DnsServerResourceRecord -ZoneName minato.example -RRType MX"]],
+["5","本社の PC だけ Microsoft 365 につながらない","本社から：「PC01 で Microsoft 365 を開くと Hmmm… can't reach this page（ERR_CONNECTION_TIMED_OUT）になる。支店の PC02 は使えている」。ネットワークの担当のメモ：「先週、HQ-RT の ACL-PC-OUT を整理した」。",
+ function(B){ m3Done(B,{aclNo20:true}); },["PC01：Resolve-DnsName login.microsoftonline.com・Test-NetConnection login.microsoftonline.com -Port 443","HQ-RT：show access-lists ACL-PC-OUT","直したら：PC01 からサインイン"]]];
+M3_TS.forEach(function(x){ const no="241-"+x[0];
+  M3_TPL.push({id:"ts241_"+x[0],name:"お題 "+no+" "+x[1]+"（障害あり）",tag:"障害対応",desc:"お題集のお題 "+no+"。"+x[2]+"［お題 240（オンプレミスの AD を Microsoft 365 につなぐ）を終えた形に、この申告の障害を入れてあります。AD のユーザーのパスワードは "+M3_PW+"］",
+    saved:true,tsNo:no,tsTicket:x[2],tsLive:[],tsLiveFn:null,build:function(B){ x[3](B); B.net.recompute(); },notes:odaiNote(-320,-40,["お題 "+no+" "+x[1],"障害対応：お題集の「お題 "+no+"」",""].concat(x[4]))}); });
+TS_TPL.push.apply(TS_TPL,M3_TPL.filter(function(T){ return /^ts/.test(T.id); })); TEMPLATES.push.apply(TEMPLATES,M3_TPL);
 
 /* ---------------- boot ---------------- */
 function boot(snap){
