@@ -725,6 +725,7 @@ details.guide .in p{margin:0 0 8px}
       <div class="tile" data-type="mkmx" draggable="true" title="Cisco Meraki MX（クラウドで管理するセキュリティ アプライアンス。ダッシュボードで VLAN・Firewall・Auto VPN。置くと Meraki のクラウドも置く）をキャンバスへ"><svg viewBox="0 0 64 64" id="tileMkmx"></svg><b>Meraki MX</b><span>SD-WAN</span></div>
       <div class="tile" data-type="mkms" draggable="true" title="Cisco Meraki MS（クラウドで管理するスイッチ。ダッシュボードの Switch ports で設定）をキャンバスへ"><svg viewBox="0 0 64 64" id="tileMkms"></svg><b>Meraki MS</b><span>スイッチ</span></div>
       <div class="tile" data-type="sna" draggable="true" title="Cisco Secure Network Analytics（NetFlow のフローを集めて分析。Host Groups・アラーム・Flow Search・Custom Security Events）をキャンバスへ"><svg viewBox="0 0 64 64" id="tileSna"></svg><b>Secure NA</b><span>NetFlow</span></div>
+      <div class="tile" data-type="tecloud" draggable="true" title="Cisco ThousandEyes（Enterprise Agent を Linux に入れ、HTTP Server・Agent to Server のテストで SaaS への届き方と経路を測る。アラート）をキャンバスへ"><svg viewBox="0 0 64 64" id="tileTe"></svg><b>ThousandEyes</b><span>見える化</span></div>
       <div class="tile" data-type="awsvpc" draggable="true" title="AWS の VPC（サブネット・ルートテーブル・セキュリティグループ）をキャンバスへ"><svg viewBox="0 0 64 64" id="tileVpc"></svg><b>VPC</b><span>AWS</span></div>
       <div class="tile" data-type="awsigw" draggable="true" title="AWS のインターネットゲートウェイ（Elastic IP の NAT）をキャンバスへ"><svg viewBox="0 0 64 64" id="tileIgw"></svg><b>IGW</b><span>AWS</span></div>
       <div class="tile" data-type="awsvgw" draggable="true" title="AWS の仮想プライベートゲートウェイ（Site-to-Site VPN＋BGP）をキャンバスへ"><svg viewBox="0 0 64 64" id="tileVgw"></svg><b>VGW</b><span>AWS VPN</span></div>
@@ -49212,6 +49213,112 @@ Builder.prototype.sna=function(id,label,x,y,ip,mask,gw){ this.net.addDevice("ser
 Builder.prototype.snaDo=function(id,act,o){ const r=snaAct(this.net,this.net.dev(id),act,o); if(!r.ok) throw new Error("snaDo "+act+": "+r.msg); return r; };
 
 /* =====================================================================
+   #240-6 — Cisco ThousandEyes（Enterprise Agent・Cloud Agent・テスト・Path Visualization・アラート）エンジン
+     機器：ThousandEyes のプラットフォーム＝type server＋dv.tecloud（状態は cfg.te）、SaaS のサイト＝type server＋dv.teweb（app.saas.example）。
+     Enterprise Agent＝Linux に install_thousandeyes.sh -b トークン で入れる（サービス te-agent、設定 /etc/te-agent.cfg、ログ /var/log/agent/te-agent.log。ログは実行時のもので、保存しない）。
+       実機は c1.thousandeyes.com のほか data1.agt.thousandeyes.com などにも TCP 443 でつなぐ。ラボでは c1 だけにした。
+       オンライン＝te-agent が動いていて、トークンがアカウント グループのもので、c1.thousandeyes.com（ラボでは 192.0.2.60）に TCP 443 で届く。
+     テスト（Run Now・保存のとき・エージェントが変わったときに流す）：
+       HTTP Server … エージェントから名前を引き（DNS）、TCP でつなぎ、HTTP の応答（2xx・3xx なら Available）。
+       Agent to Server … エージェントから宛先のポートへ TCP（届けば Loss 0%）。Path Visualization はラボの経路（各ホップの入口の IP）。
+       応答時間・遅延はラボの値（ホップの数から作る）。
+     アラート ルール（テストに割り当てたものだけ）：HTTP の Availability が 100% 未満、Agent to Server の Loss が 0% より大きい。
+     （シミュレーター）つながり・電源・設定が変わると、すぐにテストを流し直す（実機はテストの間隔ごと）。
+   ===================================================================== */
+var TE_IP="192.0.2.60", TE_TOKEN="te7q2m9x4k8w3v6b1n5c0z8l2p7r4t9a", TE_VER="1.181.0";
+var TE_SCRIPT="#!/bin/bash\n# ThousandEyes Enterprise Agent installer（ラボの写し。本物は https://downloads.thousandeyes.com/agent/install_thousandeyes.sh）\n__te_install \"$@\"\n";
+function teCloudDev(d){ return !!(d&&d.tecloud); }
+function teWebDev(d){ return !!(d&&d.teweb); }
+var TE_DEF_HTTP="Default HTTP Server Alert Rule 2.0", TE_DEF_NET="Default Network Alert Rule 2.0";
+function TEC(c){ return c.te||(c.te={acct:"Minato Networks",token:TE_TOKEN,agents:[],tests:[],rules:[{name:TE_DEF_HTTP,metric:"availability",def:true},{name:TE_DEF_NET,metric:"loss",def:true}],res:{},alerts:[],ev:[]}); }
+function teDefRules(S,type){ return S.rules.filter(function(r){ return r.def&&(type==="http"||r.metric==="loss"); }).map(function(r){ return r.name; }); }
+function teCloud(net){ return net.data.devs.filter(teCloudDev)[0]||null; }
+function teState(net){ const C=teCloud(net); return C?TEC(C.cfg):null; }
+function teEv(S,m){ S.ev.unshift({ts:Date.now(),msg:m}); if(S.ev.length>50) S.ev.length=50; }
+Object.assign(LX_PKG,{"te-agent":{v:TE_VER+"-1.el9",r:"thousandeyes",sum:"ThousandEyes Enterprise Agent"}});
+Object.assign(LX_SVC,{"te-agent":{pkg:"te-agent",desc:"ThousandEyes Agent",exe:"/usr/sbin/te-agent -s /etc/te-agent.cfg",conf:["/etc/te-agent.cfg"],docs:["https://docs.thousandeyes.com"]}});
+/* ---------- インストーラー ---------- */
+(function(){ const c0=LX_CMDS.curl; lxCmd("curl",function(sh,a,io,nm){ const u=a.filter(function(x){ return /downloads\.thousandeyes\.com/.test(x); })[0]; if(!u) return c0.apply(this,arguments);
+  const net=sh.net, ip=lxResolve(net,sh.dv,"downloads.thousandeyes.com"); if(ip==null){ io.err("curl: (6) Could not resolve host: downloads.thousandeyes.com"); return 6; }
+  const f=net.flow(sh.id,ip,443,false); if(!f.ok){ io.err(f.why==="refused"?"curl: (7) Failed to connect to downloads.thousandeyes.com port 443: Connection refused":"curl: (28) Failed to connect to downloads.thousandeyes.com port 443 after 129658 ms: Connection timed out"); return f.why==="refused"?7:28; }
+  const name=u.split("/").pop(); if(a.some(function(x){ return /^-[a-zA-Z]*O/.test(x); })){ lxWrite(net,sh.dv,lxNorm(name,sh.cwd),TE_SCRIPT); return 0; } io.out(TE_SCRIPT.split("\n")); return 0; }); })();
+lxCmd("__te_install",function(sh,a,io){ const net=sh.net, L=sh.L, pos=a.filter(function(x){ return !/^-/.test(x); }), tok=pos[pos.length-1]||null;
+  if(a.indexOf("-h")>=0||a.indexOf("--help")>=0||!tok){ io.out(["usage: install_thousandeyes.sh [-b] <account-token>","  -b   BrowserBot も入れる（このラボでは入れない）","（シミュレーター）オプションは簡単にしてあります"]); return tok?0:1; }
+  io.out(["========================== Welcome to ThousandEyes ============================"]);
+  if(svEff(sh)!=="root"){ io.err("（シミュレーター）[FAIL] checking installation privileges（sudo を付けて動かします）"); return 1; }
+  io.out(["[ OK ] checking installation privileges","（シミュレーター）[ OK ] checking operating system","（シミュレーター）[ OK ] installing package te-agent "+TE_VER]);
+  net.lxInstall(sh.id,["te-agent"]); lxWrite(net,sh.dv,"/etc/te-agent.cfg","log-path=/var/log\naccount-token="+tok+"\n"); L.en["te-agent"]=true;
+  io.out(["Created symlink /etc/systemd/system/multi-user.target.wants/te-agent.service → /usr/lib/systemd/system/te-agent.service."]);
+  if(L.run["te-agent"]) net.lxStop(sh.id,"te-agent",true); net.lxStart(sh.id,"te-agent",true); teLog(net,sh.dv,"te-agent started (version "+TE_VER+")");
+  io.out(["（シミュレーター）[ OK ] starting te-agent","（シミュレーター）インストールが終わりました。エージェントは ThousandEyes の Agent Settings に出ます（トークンがちがうときや、c1.thousandeyes.com の TCP 443 に届かないときは出ません）"]); net.recompute(); teSync(net); return 0; });
+/* sudo ./script（パスで書いたスクリプト）を動かせるようにする */
+(function(){ const s0=LX_CMDS.sudo; lxCmd("sudo",function(sh,a,io){ let i=0; while(i<a.length&&/^-/.test(a[i])){ if(/^-[ugCDhpRrTtU]$/.test(a[i])) i++; i++; } const c=a[i];
+  if(c&&c.indexOf("/")>=0){ const b=lxBase(c); if(!LX_CMDS[b]||LX_CMDS[b]._sudoPath){ const f=function(sh2,a2,io2){ const p=sh2._sudoPath; sh2._sudoPath=null; if(!p){ io2.err("-bash: "+b+": command not found"); return 127; } return bashExecFile(p)(sh2,a2,io2); }; f._sudoPath=true; LX_CMDS[b]=f; } if(LX_CMDS[b]._sudoPath) sh._sudoPath=c; }
+  return s0.apply(this,arguments); }); })();
+(function(){ const s0=Net.prototype.lxStart, t0=Net.prototype.lxStop, later=function(net){ if(net._teLater) return; net._teLater=true; Promise.resolve().then(function(){ net._teLater=false; try{ teSync(net); }catch(e){} }); };
+  Net.prototype.lxStart=function(d,svc){ const r=s0.apply(this,arguments); if(svc==="te-agent") later(this); return r; }; Net.prototype.lxStop=function(d,svc){ const r=t0.apply(this,arguments); if(svc==="te-agent") later(this); return r; }; })();
+function teLog(net,dv,m){ const p="/var/log/agent/te-agent.log", t=lxRead(net,dv,p)||""; const d=new Date(Date.now()+9*3600000); lxWrite(net,dv,p,t+d.toISOString().slice(0,19).replace("T"," ")+" "+m+"\n"); }
+function teToken(net,dv){ const t=lxRead(net,dv,"/etc/te-agent.cfg")||"", m=/^account-token=(\S+)/m.exec(t); return m?m[1]:null; }
+/* ---------- エージェントの状態 ---------- */
+function teAgentState(net,dv,S){ if(!dv.lx||!lxUp(dv,"te-agent")) return {on:false,why:"te-agent が動いていない"}; if(teToken(net,dv)!==S.token) return {on:false,why:"トークンがちがう",bad:true};
+  const ip=lxResolve(net,dv,"c1.thousandeyes.com"); if(ip==null) return {on:false,why:"c1.thousandeyes.com の名前を引けない"}; const f=net.flow(dv.id,ip,443,false); if(!f.ok) return {on:false,why:"c1.thousandeyes.com に TCP 443 で届かない"}; return {on:true,why:""}; }
+function teSync(net){ const S=teState(net); if(!S) return; net.recompute(); let ch=false;
+  net.data.devs.forEach(function(dv){ if(!dv.lx||!lxHas(lxOf(dv),"te-agent")) return; const st=teAgentState(net,dv,S), nm=String(lxOf(dv).host||dv.label).split(".")[0]; let A=S.agents.filter(function(x){ return x.dev===dv.id; })[0];
+    const rt=lxRt(net,dv.id); if(lxUp(dv,"te-agent")&&!rt.teUp){ rt.teUp=true; if(!(lxRead(net,dv,"/var/log/agent/te-agent.log")||"")) teLog(net,dv,"te-agent started (version "+TE_VER+")"); } if(!lxUp(dv,"te-agent")){ rt.teUp=false; rt.teBad=false; }
+    if(st.bad){ if(!rt.teBad){ teLog(net,dv,"（シミュレーター）ERROR: account token is not valid for any account group"); rt.teBad=true; } if(A&&A.on){ A.on=false; A.why=st.why; teEv(S,"Enterprise Agent "+nm+" が Offline（"+st.why+"）になった"); } if(A) A.why=st.why; return; } rt.teBad=false;
+    if(!A){ if(!st.on) return; A={name:nm,dev:dv.id,ip:n2ip(lxIp(dv)),ver:TE_VER,on:true,why:"",first:Date.now()}; S.agents.push(A); teEv(S,"Enterprise Agent "+nm+" が登録された"); teLog(net,dv,"（シミュレーター）registered with ThousandEyes as "+nm); ch=true; }
+    if(A.on!==st.on){ A.on=st.on; A.why=st.why; teEv(S,"Enterprise Agent "+nm+" が "+(st.on?"Online":"Offline（"+st.why+"）")+" になった"); ch=true; } A.why=st.why; });
+  teRun(net); }
+/* ---------- テスト ---------- */
+function teAgents(net,S,names){ const C=teCloud(net); return names.map(function(n){ if(n==="Tokyo, Japan") return {name:n,cloud:true,dev:C?C.id:null,on:!!C&&!C.off}; const A=S.agents.filter(function(x){ return x.name===n; })[0]; return A?{name:n,dev:A.dev,on:A.on,cloud:false}:{name:n,on:false,missing:true}; }); }
+function teResolve(net,dv,host){ if(ip2n(host)!=null) return ip2n(host); if(dv.lx) return lxResolve(net,dv,host); return lxResolveDns(net,dv,host); }
+function tePath(net,fw){ const P=[]; ((fw&&fw.hops)||[]).forEach(function(h){ const d=net.dev(h.d); if(d) P.push({name:d.label||d.id,ip:h.inIp!=null?n2ip(h.inIp):""}); }); return P; }
+function teRunOne(net,T,ag){ const dv=net.dev(ag.dev), R={ts:Date.now(),agent:ag.name}; if(!dv||!ag.on){ R.err=ag.missing?"エージェントがない":"エージェントが Offline"; R.nodata=true; return R; }
+  const u=/^(https?):\/\/([^/:]+)(?::(\d+))?(\/.*)?$/i.exec(T.target)||[], host=T.type==="http"?u[2]:T.target, port=T.type==="http"?(u[3]?+u[3]:/^https/i.test(u[1]||"")?443:80):(+T.port||443), path=u[4]||"/";
+  const ip=teResolve(net,dv,host); if(ip==null){ R.err="DNS：名前を引けない（"+host+"）"; R.phase="DNS"; R.avail=0; R.loss=100; R.path=[]; return R; }
+  const f=net.flow(dv.id,ip,port,false), P=tePath(net,f.fw); R.path=P; R.target=n2ip(ip)+":"+port; const hop=Math.max(1,P.length);
+  if(!f.ok){ const w=svWhy(f); R.err=w==="refused"?"Connect：接続を拒否された（"+n2ip(ip)+":"+port+"）":"Connect：タイムアウト（"+n2ip(ip)+":"+port+" に届かない）"+(w==="acl"?"（シミュレーター：途中の ACL で止まった）":""); R.phase="Connect"; R.avail=0; R.loss=100; R.stop=P.length?P[P.length-1].name:dv.label; return R; }
+  R.lat=4+hop*6; R.loss=0;
+  if(T.type==="http"){ const r=svHttpReq(net,dv,{host:n2ip(ip),port:port,path:path,hostHdr:host,tls:port===443,sni:host,method:"GET",ua:"ThousandEyes-Agent"}); R.code=r&&r.ok?(r.code||200):0;
+    if(!R.code){ R.err="HTTP：応答がない"; R.phase="HTTP"; R.avail=0; return R; } R.rt=40+hop*8; R.avail=R.code>=200&&R.code<400?100:0; if(!R.avail){ R.err="HTTP：応答コード "+R.code; R.phase="HTTP"; } }
+  return R; }
+function teRun(net){ const S=teState(net); if(!S) return; net.recompute(); S.tests.forEach(function(T){ if(T.off) return; const out={}; teAgents(net,S,T.agents).forEach(function(ag){ out[ag.name]=teRunOne(net,T,ag); }); S.res[T.name]=out; });
+  const al=[]; S.tests.forEach(function(T){ (T.rules||[]).forEach(function(rn){ const Ru=S.rules.filter(function(r){ return r.name===rn; })[0]; if(!Ru) return; const res=S.res[T.name]||{};
+      Object.keys(res).forEach(function(an){ const x=res[an]; if(x.nodata) return; const bad=Ru.metric==="availability"?(x.avail!=null&&x.avail<100):(x.loss!=null&&x.loss>0);
+        if(bad) al.push({rule:Ru.name,test:T.name,agent:an,detail:Ru.metric==="availability"?"Availability "+x.avail+"%（"+(x.err||"")+"）":"Loss "+x.loss+"%（"+(x.err||"")+"）"}); }); }); });
+  const old={}; (S.alerts||[]).forEach(function(a){ old[a.rule+"|"+a.test+"|"+a.agent]=a.ts; }); al.forEach(function(a){ a.ts=old[a.rule+"|"+a.test+"|"+a.agent]||Date.now(); }); S.alerts=al; S.lastRun=Date.now(); }
+/* ---------- 画面の操作（画面とテストで共通） ---------- */
+function teAct(net,act,o){ const S=teState(net); o=o||{}; const R=function(ok,msg){ return {ok:ok,msg:msg}; }; if(!S) return R(false,"ThousandEyes がありません"); const nm=String(o.name||"").trim();
+  if(act==="testAdd"||act==="testSet"){ if(!/^[A-Za-z0-9][A-Za-z0-9 ._-]{0,40}$/.test(nm)) return R(false,"Test Name は英数字で入れます（例 SaaS-App）"); if(["http","a2s"].indexOf(o.type)<0) return R(false,"Test Type は HTTP Server か Agent to Server");
+    const tg=String(o.target||"").trim(); if(o.type==="http"&&!/^https?:\/\/[^/\s]+(\/\S*)?$/i.test(tg)) return R(false,"URL は https://app.saas.example/login の形で入れます"); if(o.type==="a2s"&&!/^[A-Za-z0-9.-]+$/.test(tg)) return R(false,"Target はホスト名か IP");
+    const ags=[].concat(o.agents||[]).filter(Boolean); if(!ags.length) return R(false,"Agents を 1 つ以上選びます"); const ex=S.tests.filter(function(t){ return t.name===nm; })[0];
+    const T={name:nm,type:o.type,target:tg,port:o.type==="a2s"?(+o.port||443):null,interval:+o.interval||2,agents:ags,rules:[].concat(o.rules||(ex?ex.rules:teDefRules(S,o.type))).filter(function(r){ return S.rules.some(function(x){ return x.name===r; }); })};
+    if(act==="testAdd"&&ex) return R(false,"同じ名前のテストがあります"); if(ex) Object.assign(ex,T); else S.tests.push(T); teRun(net); return R(true,"Test Settings：「"+nm+"」を保存して流しました"); }
+  if(act==="testDel"){ S.tests=S.tests.filter(function(t){ return t.name!==nm; }); delete S.res[nm]; teRun(net); return R(true,"テスト「"+nm+"」を消しました"); }
+  if(act==="ruleAdd"){ if(!nm) return R(false,"Rule Name を入れます"); if(["availability","loss"].indexOf(o.metric)<0) return R(false,"条件を選びます"); const old=S.rules.filter(function(r){ return r.name===nm; })[0]; if(old&&old.def) return R(false,"Default のルールは変えられません（このラボ）"); S.rules=S.rules.filter(function(r){ return r.name!==nm; }); S.rules.push({name:nm,metric:o.metric}); teRun(net); return R(true,"Alert Rules：「"+nm+"」（"+(o.metric==="availability"?"HTTP の Availability < 100%":"Agent to Server の Loss > 0%")+"）を保存しました"); }
+  if(act==="ruleAssign"){ const T=S.tests.filter(function(t){ return t.name===o.test; })[0]; if(!T) return R(false,"そのテストはありません"); if(!S.rules.some(function(r){ return r.name===nm; })) return R(false,"そのアラート ルールはありません");
+    T.rules=T.rules||[]; if(o.on===false) T.rules=T.rules.filter(function(r){ return r!==nm; }); else if(T.rules.indexOf(nm)<0) T.rules.push(nm); teRun(net); return R(true,"テスト「"+T.name+"」のアラート ルール「"+nm+"」を"+(o.on===false?"外しました":"有効にしました")); }
+  if(act==="run"){ teSync(net); teRun(net); return R(true,"Run Now：テストを流しました"); }
+  return R(false,"（シミュレーター）この操作はありません："+act); }
+/* プラットフォームは 443（c1・downloads）、SaaS は 80・443 */
+(function(){ const l0=Net.prototype.listens; Net.prototype.listens=function(d,port){ const dv=this.dev(d); if(teCloudDev(dv)) return !dv.off&&port===443?"ok":"refused"; if(teWebDev(dv)) return !dv.off&&(port===443||port===80)?"ok":"refused"; return l0.apply(this,arguments); }; })();
+(function(){ const h0=svHttpReq; svHttpReq=function(net,from,q){ const r=h0.apply(this,arguments); try{ if(!r||!r.ok||!r.end) return r; const end=typeof r.end==="string"?net.dev(r.end):r.end; const host=String(q.sni||q.hostHdr||q.host||"").replace(/:\d+$/,"").toLowerCase(), p=String(q.path||"/").split("?")[0];
+    const base={ok:true,f:r.f,end:r.end,dst:r.dst,server:"nginx",cert:q.tls?seCert(host):null};
+    if(teWebDev(end)){ if(p==="/login") return Object.assign(base,{code:200,ctype:"text/html",body:["<html><head><title>SaaS App - Sign in</title></head><body><h1>Sign in</h1></body></html>"]}); if(p==="/") return Object.assign(base,{code:302,ctype:"text/html",hdr:["Location: https://app.saas.example/login"],body:["<html><body>Found</body></html>"]}); return Object.assign(base,{code:404,ctype:"text/html",body:["<html><body><h1>404 Not Found</h1></body></html>"]}); }
+    if(teCloudDev(end)){ if(/install_thousandeyes\.sh$/.test(p)) return Object.assign(base,{code:200,ctype:"text/x-sh",body:TE_SCRIPT.split("\n")}); return Object.assign(base,{code:200,ctype:"text/html",body:["<html><body>（シミュレーター）ThousandEyes。画面はパレットの機器の右のペインで操作します</body></html>"]}); } }catch(e){ if(typeof console!=="undefined") console.error(e); } return r; }; })();
+/* Linux の curl でも SaaS・プラットフォームの返事を見る（公開 CA＝ラボの Lab Public Root CA は信頼済み） */
+(function(){ const m0=svCurlMine; svCurlMine=function(net,dv,host,port,path,tls){ try{ const dst=dv.lx?lxResolve(net,dv,host):ip2n(String(host)); if(dst!=null){ const od=svOwnerOfIp(net,dst,dv.id); if(od&&(teWebDev(od)||teCloudDev(od))) return true; } }catch(e){} return m0.apply(this,arguments); }; })();
+(function(){ const t0=svTrustCerts; svTrustCerts=function(){ const r=t0.apply(this,arguments); if(typeof SE_ROOT!=="undefined"&&!r.some(function(c){ return c&&c.id===SE_ROOT.id; })) r.push(SE_ROOT); return r; }; })();
+/* つながりが変わったらエージェントの状態を見直す（あとで 1 回） */
+(function(){ const r0=Net.prototype.recompute; Net.prototype.recompute=function(){ const V=r0.apply(this,arguments); const self=this;
+  if(!self._teBusy&&!self._tePend&&self.data&&self.data.devs&&self.data.devs.some(teCloudDev)){ self._tePend=true; Promise.resolve().then(function(){ self._tePend=false; if(self._teBusy) return; self._teBusy=true; try{ teSync(self); }catch(e){} finally{ self._teBusy=false; } }); } return V; }; })();
+/* ---------- 置く ---------- */
+Net.prototype.makeTe=function(id){ const dv=this.dev(id); if(!dv) return null; dv.tecloud={v:1}; TEC(dv.cfg); return dv; };
+Builder.prototype.teCloud=function(id,label,x,y,ip,mask,gw,dns){ this.net.addDevice("server",x,y,{id:id,label:label,host:label}); this.net.makeTe(id); this.pc(id,ip,mask,gw); if(dns) this.net.dev(id).cfg.dns=[dns]; return this; };
+Builder.prototype.teWeb=function(id,label,x,y,ip,mask,gw){ const d=this.net.addDevice("server",x,y,{id:id,label:label,host:label}); d.teweb={v:1}; this.pc(id,ip,mask,gw); return this; };
+Builder.prototype.teDo=function(act,o){ const r=teAct(this.net,act,o); if(!r.ok) throw new Error("teDo "+act+": "+r.msg); return r; };
+
+/* =====================================================================
    CCNP Lab — guided labs (topology, preconfig, tasks with live checks)
    ===================================================================== */
 /* drop the "not supported yet" placeholders that a real command now covers */
@@ -50037,7 +50144,7 @@ function renderDevPane(){
   h+=powerHtml(dv);
   if(dv.lx) h+=lxPaneHtml(dv);
   if(dv.win) h+=winPaneHtml(dv);
-  if(dv.type==="server"&&!dv.lx&&!dv.win&&!dv.m365&&!dv.secep&&!dv.esa&&!dv.wsa&&!dv.wsaweb&&!dv.mkcloud&&!dv.sna){
+  if(dv.type==="server"&&!dv.lx&&!dv.win&&!dv.m365&&!dv.secep&&!dv.esa&&!dv.wsa&&!dv.wsaweb&&!dv.mkcloud&&!dv.sna&&!dv.tecloud&&!dv.teweb){
     h+='<div class="h3">サービス</div><div class="row" style="gap:18px;margin-bottom:6px"><label class="chk"><input type="checkbox" id="fHttp"'+(dv.cfg.http!==false?" checked":"")+'>HTTP（80）</label><label class="chk"><input type="checkbox" id="fHttps"'+(dv.cfg.https!==false?" checked":"")+'>HTTPS（443）</label></div>';
     const SL=(net.r(dv.id).syslog||[]).slice(-8).reverse();
     h+='<div class="h3">Syslog（受信 UDP 514）<span>'+SL.length+' 件</span></div>';
@@ -64619,6 +64726,143 @@ SNA_TS.forEach(function(x){ const no="252-"+x[0];
   SNA_TPL.push({id:"ts252_"+x[0],_renum:1,name:"お題 "+no+" "+x[1]+"（障害あり）",tag:"障害対応",desc:"お題集のお題 "+no+"。"+x[2]+"［お題 251（本社の通信を Cisco Secure Network Analytics で見る）を終えた形に、この申告の障害を入れてあります］",
     saved:true,tsNo:no,tsTicket:x[2],tsLive:[],tsLiveFn:null,build:function(B){ x[3](B); B.net.recompute(); },notes:odaiNote(-330,-40,["お題 "+no+" "+x[1],"障害対応：お題集の「お題 "+no+"」",""].concat(x[4]).concat(["","試しの通信："].concat(SNA_STEPS)))}); });
 TS_TPL.push.apply(TS_TPL,SNA_TPL.filter(function(T){ return /^ts/.test(T.id); })); TEMPLATES.push.apply(TEMPLATES,SNA_TPL);
+
+/* =====================================================================
+   #240-6 GUI — Cisco ThousandEyes：アイコン・パレット、プラットフォームの画面（TE をクリック）
+   ===================================================================== */
+ICON.tecloud='<circle cx="32" cy="32" r="20" class="d1"/><path d="M14 32c5-8 11-12 18-12s13 4 18 12c-5 8-11 12-18 12s-13-4-18-12z" style="fill:none;stroke:#00bceb;stroke-width:2.4"/><circle cx="32" cy="32" r="5" style="fill:#00bceb"/>';
+try{ const e=$("tileTe"); if(e) e.innerHTML=ICON.tecloud; }catch(e){}
+(function(){ const i0=devIcon, k0=devKind, m0=devModel; devIcon=function(d){ if(teCloudDev(d)) return "tecloud"; return i0(d); };
+  devKind=function(d){ if(teCloudDev(d)) return "ネットワークとアプリの見える化（Cisco ThousandEyes）"; if(teWebDev(d)) return "SaaS の Web サイト（ラボ）"; return k0(d); };
+  devModel=function(d){ if(teCloudDev(d)) return "ThousandEyes のプラットフォーム（クラウド。ラボでは 1 台）"; if(teWebDev(d)) return "app.saas.example（/login）"; return m0.apply(this,arguments); }; })();
+(function(){ const a0=addDevice; addDevice=function(type,x,y){ if(type!=="tecloud") return a0.apply(this,arguments);
+  const d=a0.call(this,"server",x,y); try{ const N=App.net; d.label="TE"; N.makeTe(d.id); N.recompute(); renderCanvas(); renderDevPane();
+    toast("Cisco ThousandEyes を置きました。IP（ラボでは 192.0.2.60）を入れ、DNS に c1.thousandeyes.com と downloads.thousandeyes.com を登録します"); }catch(e){ if(typeof console!=="undefined") console.error(e); } return d; }; })();
+var TE_TABS=[["ag","Agent Settings"],["ts","Test Settings"],["vw","Views"],["al","Alerts"]];
+function teTypeTxt(t){ return t==="http"?"HTTP Server":"Agent to Server"; }
+function teRuleTxt(r){ return r.metric==="availability"?"Web - HTTP Server：Error type is Any（Availability が 100% 未満）":"Network - Agent to Server：Loss が 0% より大きい"; }
+function tePaneHtml(dv){ const S=TEC(dv.cfg), net=App.net, tab=(App.tetab||{})[dv.id]||"ag", row=function(r){ return '<tr>'+r.map(function(x,i){ return i===0?'<th style="white-space:nowrap">'+x+'</th>':'<td>'+x+'</td>'; }).join("")+'</tr>'; };
+  let h='<div class="h3">ThousandEyes<span>'+esc(S.acct)+'（'+esc(dv.cfg.ip||"")+'）</span></div><p class="sylog-empty" style="margin-top:0">（シミュレーター）実際の画面を簡単にした画面です。メニューの名前は実機に合わせていますが、並びや見た目は違います。応答時間・遅延の数字と、アラートの判定（1 回の結果で決める）はこのラボのものです。</p>'+
+    '<div class="m3tabs" role="tablist">'+TE_TABS.map(function(t){ return '<button class="btn sm" data-tet="'+t[0]+'" aria-pressed="'+(t[0]===tab)+'">'+t[1]+'</button>'; }).join("")+'</div>'+
+    ((App.temsg||{})[dv.id]?'<p class="sylog-empty" style="margin:4px 0;color:'+(App.temsg[dv.id].ok?"var(--ok)":"var(--ng)")+'">'+esc(App.temsg[dv.id].msg)+'</p>':'');
+  if(tab==="ag"){
+    h+='<div class="m3box"><b>Enterprise Agents</b>'+(S.agents.length?'<table class="addr iftbl m3tbl"><tbody>'+row(["Agent","IP","Status","Version"])+S.agents.map(function(A){ return row([esc(A.name),esc(A.ip),'<span style="color:'+(A.on?"var(--ok)":"var(--ng)")+'">'+(A.on?"Online":"Offline")+'</span>'+(A.on?"":'<br><span style="font-size:11px">（シミュレーター）'+esc(A.why||"")+'</span>'),esc(A.ver)]); }).join("")+'</tbody></table>':'<div style="font-size:12px;margin:4px 0">（まだエージェントがありません）</div>')+'</div>'+
+      '<div class="m3box"><b>Cloud Agents</b><div style="font-size:12px;margin:4px 0">Tokyo, Japan（ThousandEyes が用意しているエージェント。このラボでは、TE の機器から測ります）</div></div>'+
+      '<div class="m3box"><b>+ Add New Enterprise Agent（Linux Package）</b><div style="font-size:12px;margin:4px 0">Account Group Installation Token：<code>'+esc(S.token)+'</code>（ラボの架空の値）<br>Linux のサーバーで：</div><pre class="cli-pre" style="font-size:11px;white-space:pre-wrap">curl -Os https://downloads.thousandeyes.com/agent/install_thousandeyes.sh\nchmod +x install_thousandeyes.sh\nsudo ./install_thousandeyes.sh -b '+esc(S.token)+'</pre>'+
+      '<p class="sylog-empty">エージェントは c1.thousandeyes.com（このラボでは '+esc(TE_IP)+'）の TCP 443 につないで、テストの指示を受け取り、結果を送ります。</p></div>'+
+      '<div class="m3box"><b>（シミュレーター）できごと</b><div style="font-size:12px;margin:4px 0">'+(S.ev.length?S.ev.slice(0,12).map(function(e){ return esc(new Date(e.ts+9*3600000).toISOString().slice(11,19))+" "+esc(e.msg); }).join("<br>"):"（なし）")+'</div></div>'; }
+  if(tab==="ts"){ const ed=(App.teedit||{})[dv.id], E=ed?S.tests.filter(function(t){ return t.name===ed; })[0]:null, ty=E?E.type:((App.tety||{})[dv.id]||"http");
+    const agNames=S.agents.map(function(a){ return a.name; }).concat(["Tokyo, Japan"]), selAg=E?E.agents:[], selRu=E?(E.rules||[]):teDefRules(S,ty);
+    h+=(S.tests.length?S.tests.map(function(t){ return '<div class="m3box"><b>'+esc(t.name)+'</b>（'+teTypeTxt(t.type)+'）<div style="font-size:12px;margin:4px 0;word-break:break-all">'+(t.type==="http"?"URL":"Target")+'：'+esc(t.target+(t.type==="a2s"?":"+t.port:""))+'<br>Agents：'+esc(t.agents.join(", "))+'<br>Alert Rules：'+esc((t.rules||[]).join(", ")||"（なし）")+'</div><button class="btn sm" data-te="edit" data-n="'+esc(t.name)+'">編集</button> <button class="btn sm danger" data-te="testDel" data-n="'+esc(t.name)+'">消す</button></div>'; }).join(""):'<p class="sylog-empty">（テストはありません）</p>')+
+      '<div class="m3box"><b>'+(E?"テスト「"+esc(E.name)+"」を変える":"Add New Test")+'</b><div class="m3fm">Test Name <input type="text" id="teTn" value="'+esc(E?E.name:((App.tenm||{})[dv.id]||""))+'"'+(E?" readonly":"")+' placeholder="SaaS-App" aria-label="Test Name"> Test Type <select id="teTy" aria-label="Test Type">'+m3Opt([["http","HTTP Server"],["a2s","Agent to Server"]],ty)+'</select></div>'+
+      '<div class="m3fm">'+(ty==="http"?'URL <input type="text" id="teTg" value="'+esc(E?E.target:"")+'" placeholder="https://app.saas.example/login" aria-label="URL" style="width:260px">':'Target <input type="text" id="teTg" value="'+esc(E?E.target:"")+'" placeholder="app.saas.example" aria-label="Target" style="width:200px"> Port <input type="text" id="teTp" value="'+esc(E&&E.port?String(E.port):"443")+'" aria-label="Port" style="width:60px">')+' Interval <select id="teTi" aria-label="Interval">'+m3Opt([["1","1 分"],["2","2 分"],["5","5 分"],["10","10 分"]],String(E?E.interval:2))+'</select></div>'+
+      '<div class="m3fm">Agents：'+agNames.map(function(n){ return '<label style="margin-right:8px"><input type="checkbox" data-teag="'+esc(n)+'"'+(selAg.indexOf(n)>=0?" checked":"")+'> '+esc(n)+'</label>'; }).join("")+'</div>'+
+      '<div class="m3fm">Alerts（Enable）：'+S.rules.map(function(r){ return '<label style="margin-right:8px"><input type="checkbox" data-teru="'+esc(r.name)+'"'+(selRu.indexOf(r.name)>=0?" checked":"")+'> '+esc(r.name)+'</label>'; }).join("")+'</div>'+
+      '<div class="m3fm"><button class="btn sm pri" data-te="testSave">'+(E?"Save Changes":"Create New Test")+'</button>'+(E?' <button class="btn sm" data-te="editEnd">やめる</button>':'')+'</div></div>'+
+      '<p class="sylog-empty">HTTP Server は、名前を引き（DNS）・TCP でつなぎ・HTTP で返事をもらうところまで測ります。Agent to Server は、宛先のポートまでの経路と届き方（Loss・Latency）を測ります。新しいテストには Default のアラート ルールが付きます。</p>'; }
+  if(tab==="vw"){ const sel=(App.tesel||{})[dv.id]||(S.tests[0]&&S.tests[0].name), T=S.tests.filter(function(t){ return t.name===sel; })[0];
+    h+='<div class="m3fm">'+(S.tests.length?S.tests.map(function(t){ return '<button class="btn sm" data-te="view" data-n="'+esc(t.name)+'" aria-pressed="'+(t.name===sel)+'">'+esc(t.name)+'</button>'; }).join(" "):'（テストはありません）')+' <button class="btn sm pri" data-te="run">Run Now</button></div>';
+    if(T){ const res=S.res[T.name]||{}, ks=Object.keys(res);
+      h+='<div class="m3box"><b>'+esc(T.name)+'（'+teTypeTxt(T.type)+'：'+esc(T.target+(T.type==="a2s"?":"+T.port:""))+'）</b>'+(ks.length?'<table class="addr iftbl m3tbl" style="font-size:12px"><tbody>'+'<tr>'+(T.type==="http"?["Agent","Availability","Code","Response Time"]:["Agent","Loss","Latency"]).map(function(x){ return '<th style="white-space:nowrap">'+x+'</th>'; }).join("")+'</tr>'+ks.map(function(an){ const x=res[an], nc=T.type==="http"?4:3, er=x.err?'<tr><td colspan="'+nc+'" style="font-size:11px;word-break:break-all">Error：'+esc(x.err)+'</td></tr>':'', td=function(v){ return '<td style="white-space:nowrap">'+v+'</td>'; };
+          if(x.nodata) return '<tr><th style="white-space:nowrap">'+esc(an)+'</th>'+td("—")+td("—")+(T.type==="http"?td("—"):"")+'</tr>'+er;
+          return '<tr><th style="white-space:nowrap">'+esc(an)+'</th>'+(T.type==="http"?td('<span style="color:'+(x.avail===100?"var(--ok)":"var(--ng)")+'">'+x.avail+'%</span>')+td(x.code?String(x.code):"—")+td(x.rt!=null?x.rt+" ms":"—"):td('<span style="color:'+(x.loss===0?"var(--ok)":"var(--ng)")+'">'+x.loss+'%</span>')+td(x.lat!=null?x.lat+" ms":"—"))+'</tr>'+er; }).join("")+'</tbody></table>':'<div style="font-size:12px;margin:4px 0">（まだ結果がありません。Run Now を押します）</div>')+'</div>';
+      h+='<div class="m3box"><b>Path Visualization</b><div style="font-size:12px;margin:4px 0">'+(ks.length?ks.map(function(an){ const x=res[an]; if(x.nodata) return esc(an)+"：（データなし）"; const P=(x.path||[]).map(function(p){ return esc(p.name)+(p.ip?"（"+esc(p.ip)+"）":""); });
+          return '<b>'+esc(an)+'</b>：'+(P.length?P.join(" → "):"（経路なし）")+(x.loss===100?' <span style="color:var(--ng)">✕ ここで止まった</span>':' → <span style="color:var(--ok)">'+esc(x.target||"")+'</span>'); }).join("<br>"):"（なし）")+'</div><p class="sylog-empty">（シミュレーター）ラボの経路を、通った機器と入口の IP で見せています。実機は traceroute に近いしくみで、途中のホップを調べます。</p></div>'; } }
+  if(tab==="al"){ const used=function(r){ return S.tests.filter(function(t){ return (t.rules||[]).indexOf(r.name)>=0; }).map(function(t){ return t.name; }); };
+    h+='<div class="m3box"><b>Active Alerts</b>'+(S.alerts.length?'<div style="font-size:12px;margin:4px 0">'+S.alerts.map(function(a){ return '<div style="margin:4px 0;word-break:break-all"><span style="color:var(--ng)">●</span> <b>'+esc(a.rule)+'</b><br>Test：'+esc(a.test)+'　Agent：'+esc(a.agent)+'<br>'+esc(a.detail)+'（'+esc(new Date(a.ts+9*3600000).toISOString().slice(11,19))+' から）</div>'; }).join("")+'</div>':'<div style="font-size:12px;margin:4px 0">（アラートはありません）</div>')+'</div>'+
+      '<div class="m3box"><b>Alert Rules</b><div style="font-size:12px;margin:4px 0">'+S.rules.map(function(r){ const u=used(r); return '<div style="margin:4px 0;word-break:break-all"><b>'+esc(r.name)+'</b>'+(r.def?"（Default）":"")+'<br>'+esc(teRuleTxt(r))+'<br>Tests：'+(u.length?esc(u.join(", ")):"（なし）")+'</div>'; }).join("")+'</div></div>'+
+      '<div class="m3box"><b>アラート ルールを足す</b><div class="m3fm"><input type="text" id="teRn" placeholder="Rule Name" aria-label="Rule Name"> <select id="teRm" aria-label="条件">'+m3Opt([["availability","Web - HTTP Server：Error type is Any"],["loss","Network - Agent to Server：Loss > 0%"]],"availability")+'</select> <button class="btn sm pri" data-te="ruleAdd">保存</button></div></div>'+
+      '<p class="sylog-empty">アラート ルールは、テストに付けた（Test Settings の Alerts で Enable にした）ものだけが働きます。画面の版によっては、Alert Rules は Manage のメニューの中にあります。</p>'; }
+  return h; }
+function teClick(b,dv){ const net=App.net, say=function(r){ (App.temsg||(App.temsg={}))[dv.id]=r; if(r.msg) toast(r.msg); net.recompute(); renderDevPane(); scheduleSave(); return true; };
+  if(b.dataset.tet){ (App.tetab||(App.tetab={}))[dv.id]=b.dataset.tet; if(App.temsg) delete App.temsg[dv.id]; renderDevPane(); return true; }
+  const a=b.dataset.te;
+  if(a==="edit"){ (App.teedit||(App.teedit={}))[dv.id]=b.dataset.n; renderDevPane(); return true; }
+  if(a==="editEnd"){ if(App.teedit) delete App.teedit[dv.id]; renderDevPane(); return true; }
+  if(a==="view"){ (App.tesel||(App.tesel={}))[dv.id]=b.dataset.n; renderDevPane(); return true; }
+  if(a==="testSave"){ const S=TEC(dv.cfg), nm=m3V("teTn"), ex=S.tests.some(function(t){ return t.name===nm; }), q=function(k){ return Array.prototype.slice.call(document.querySelectorAll("[data-"+k+"]")).filter(function(e){ return e.checked; }).map(function(e){ return e.getAttribute("data-"+k); }); };
+    const r=teAct(net,ex?"testSet":"testAdd",{name:nm,type:m3V("teTy"),target:m3V("teTg"),port:m3V("teTp"),interval:m3V("teTi"),agents:q("teag"),rules:q("teru")}); if(r.ok&&App.teedit) delete App.teedit[dv.id]; if(r.ok) (App.tesel||(App.tesel={}))[dv.id]=nm; return say(r); }
+  if(a==="testDel") return say(teAct(net,a,{name:b.dataset.n}));
+  if(a==="ruleAdd") return say(teAct(net,a,{name:m3V("teRn"),metric:m3V("teRm")}));
+  if(a==="run") return say(teAct(net,"run",{}));
+  return false; }
+(function(){ const p0=powerHtml; powerHtml=function(dv){ if(!teCloudDev(dv)&&!teWebDev(dv)) return p0.apply(this,arguments); let h=p0.apply(this,arguments); try{ if(dv.off) return h;
+  if(teCloudDev(dv)) h+=tePaneHtml(dv); else h+='<div class="h3">SaaS の Web サイト<span>'+esc(dv.cfg.ip||"")+'</span></div><p class="sylog-empty">（シミュレーター）app.saas.example のサイトです。https://app.saas.example/login に 200 を返します（/ は /login へ転送、ほかは 404）。止めるときは電源を切ります。</p>'; }catch(e){ if(typeof console!=="undefined") console.error(e); } return h; }; })();
+(function(){ const c0=moreClick; moreClick=function(b){ const dv=App.sel?App.net.dev(App.sel):null; if(dv&&teCloudDev(dv)&&(b.dataset.te||b.dataset.tet)){ if(teClick(b,dv)) return true; } return c0(b); }; })();
+/* Test Type の select は change で画面を出し直す */
+document.addEventListener("change",function(ev){ const t=ev.target; if(!t||t.id!=="teTy") return; const dv=App.sel?App.net.dev(App.sel):null; if(!dv||!teCloudDev(dv)) return; (App.tety||(App.tety={}))[dv.id]=t.value; (App.tenm||(App.tenm={}))[dv.id]=m3V("teTn"); renderDevPane(); });
+
+/* =====================================================================
+   #240-6 テンプレート — お題 253（本社と支店から SaaS の見え方を Cisco ThousandEyes で測る：Enterprise Agent・テスト・Path Visualization・アラート）と障害対応 254-1〜5
+     本社（HQ-RT・SW-HQ・TE-AGT-HQ・PC01）、支店（BR-RT・SW-BR・TE-AGT-BR・PC02。インターネットへは本社を通る）、
+     インターネット（INET・SW-NET・PUB-DNS・TE＝ThousandEyes のプラットフォーム・SAAS＝app.saas.example）
+     新しい番号で作ったテンプレートなので、_renum:1
+   ===================================================================== */
+var TE_BAD_TOKEN="tz4k8m1q7w2e9r5t3y6u0i8o4p2a7s1d";
+function teHqRt(o){ o=o||{}; return "hostname HQ-RT\nno ip domain-lookup\nip access-list standard NAT-IN\n permit 10.253.0.0 0.0.255.255\n"+
+  (o.acl?"ip access-list extended LAN-IN\n permit udp 10.253.10.0 0.0.0.255 host 192.0.2.53 eq domain\n permit tcp 10.253.10.0 0.0.0.255 host 192.0.2.53 eq domain\n permit tcp 10.253.10.0 0.0.0.255 198.51.100.0 0.0.0.255 eq 443\n permit tcp 10.253.10.0 0.0.0.255 198.51.100.0 0.0.0.255 eq www\n permit icmp 10.253.10.0 0.0.0.255 any\n":"")+
+  (o.brAcl?"ip access-list extended BR-IN\n deny tcp 10.253.20.0 0.0.0.255 198.51.100.0 0.0.0.255 eq 443\n permit ip any any\n":"")+
+  "interface GigabitEthernet0/0\n description to INET\n ip address 203.0.113.2 255.255.255.252\n ip nat outside\n no shutdown\n"+
+  "interface GigabitEthernet0/1\n description HQ-LAN\n ip address 10.253.10.1 255.255.255.0\n ip nat inside\n"+(o.acl?" ip access-group LAN-IN in\n":"")+" no shutdown\n"+
+  "interface GigabitEthernet0/2\n description to BR-RT\n ip address 172.16.253.1 255.255.255.252\n ip nat inside\n"+(o.brAcl?" ip access-group BR-IN in\n":"")+" no shutdown\n"+
+  "ip nat inside source list NAT-IN interface GigabitEthernet0/0 overload\nip route 0.0.0.0 0.0.0.0 203.0.113.1\nip route 10.253.20.0 255.255.255.0 172.16.253.2\n"; }
+function teBase(B,o){ o=o||{}; const N=B.net;
+  B.dev("router","inet","INET",470,40); B.dev("switch","swn","SW-NET",200,40);
+  B.win("pdns","PUB-DNS",40,0,"192.0.2.53","255.255.255.0","192.0.2.1","srv",["127.0.0.1"]);
+  B.teCloud("te","TE",200,170,TE_IP,"255.255.255.0","192.0.2.1","192.0.2.53");
+  B.teWeb("saas","SAAS",780,40,"198.51.100.80","255.255.255.0","198.51.100.1");
+  B.dev("router","hq","HQ-RT",470,220); B.dev("switch","swh","SW-HQ",250,350); B.dev("router","br","BR-RT",700,300); B.dev("switch","swb","SW-BR",700,420);
+  B.linux("agthq","TE-AGT-HQ",130,480,"10.253.10.21","255.255.255.0","10.253.10.1"); B.lxSet("agthq",{host:"te-agt-hq.minato.example"});
+  B.win("pc1","PC01",330,480,"10.253.10.22","255.255.255.0","10.253.10.1","cli",["192.0.2.53"]);
+  B.linux("agtbr","TE-AGT-BR",600,560,"10.253.20.21","255.255.255.0","10.253.20.1"); B.lxSet("agtbr",{host:"te-agt-br.minato.example"});
+  B.win("pc2","PC02",820,560,"10.253.20.22","255.255.255.0","10.253.20.1","cli",["192.0.2.53"]);
+  ["agthq","agtbr"].forEach(function(id){ N.dev(id).cfg.dns=["192.0.2.53"]; });
+  B.link("inet","GigabitEthernet0/0","hq","GigabitEthernet0/0"); B.link("inet","GigabitEthernet0/1","swn","GigabitEthernet0/1"); B.link("inet","GigabitEthernet0/2","saas","Ethernet0");
+  B.link("swn","FastEthernet0/1","pdns","Ethernet0"); B.link("swn","FastEthernet0/2","te","Ethernet0");
+  B.link("hq","GigabitEthernet0/1","swh","GigabitEthernet0/1"); B.link("hq","GigabitEthernet0/2","br","GigabitEthernet0/0"); B.link("br","GigabitEthernet0/1","swb","GigabitEthernet0/1");
+  B.link("swh","FastEthernet0/1","agthq","Ethernet0"); B.link("swh","FastEthernet0/2","pc1","Ethernet0"); B.link("swb","FastEthernet0/1","agtbr","Ethernet0"); B.link("swb","FastEthernet0/2","pc2","Ethernet0");
+  B.conf("inet","hostname INET\nno ip domain-lookup\ninterface GigabitEthernet0/0\n description TOKYO-HQ\n ip address 203.0.113.1 255.255.255.252\n no shutdown\n"+
+    "interface GigabitEthernet0/1\n description SERVICES\n ip address 192.0.2.1 255.255.255.0\n no shutdown\ninterface GigabitEthernet0/2\n description SAAS\n ip address 198.51.100.1 255.255.255.0\n no shutdown\n");
+  B.conf("hq",teHqRt(o));
+  B.conf("br","hostname BR-RT\nno ip domain-lookup\ninterface GigabitEthernet0/0\n description to HQ-RT\n ip address 172.16.253.2 255.255.255.252\n no shutdown\ninterface GigabitEthernet0/1\n description BR-LAN\n ip address 10.253.20.1 255.255.255.0\n no shutdown\nip route 0.0.0.0 0.0.0.0 172.16.253.1\n");
+  B.winSet("pdns",{host:"PUB-DNS",tz:"Tokyo Standard Time",feat:{"DNS":true,"RSAT-DNS-Server":true}}); B.winSet("pc1",{host:"PC01"}); B.winSet("pc2",{host:"PC02"}); N.recompute();
+  B.winPs("pdns",["Add-DnsServerPrimaryZone -Name thousandeyes.com -ZoneFile thousandeyes.com.dns","Add-DnsServerResourceRecordA -ZoneName thousandeyes.com -Name c1 -IPv4Address "+TE_IP,"Add-DnsServerResourceRecordA -ZoneName thousandeyes.com -Name downloads -IPv4Address "+TE_IP,
+    "Add-DnsServerPrimaryZone -Name saas.example -ZoneFile saas.example.dns","Add-DnsServerResourceRecordA -ZoneName saas.example -Name app -IPv4Address 198.51.100.80"]);
+  N.recompute(); }
+/* エージェントを入れた形（インストーラーを動かしたあとと同じ） */
+function teInstalled(B,id,tok){ const N=B.net, dv=N.dev(id), L=lxOf(dv); lxWrite(N,dv,"/root/install_thousandeyes.sh",TE_SCRIPT); svSetMeta(L,"/root/install_thousandeyes.sh",{o:"root",g:"root",m:"755"});
+  N.lxInstall(id,["te-agent"]); lxWrite(N,dv,"/etc/te-agent.cfg","log-path=/var/log\naccount-token="+tok+"\n"); L.en["te-agent"]=true; N.lxStart(id,"te-agent",true); teLog(N,dv,"te-agent started (version "+TE_VER+")"); }
+/* お題 253 を終えた形。o で 1 か所だけ崩す */
+function teDone(B,o){ o=o||{}; teBase(B,{}); const N=B.net;
+  teInstalled(B,"agthq",TE_TOKEN); teInstalled(B,"agtbr",o.badToken?TE_BAD_TOKEN:TE_TOKEN); N.recompute(); teSync(N);
+  const ru=o.noRules?{rules:[]}:{}; B.teDo("testAdd",Object.assign({name:"SaaS-App",type:"http",target:"https://app.saas.example/"+(o.typo?"logn":"login"),interval:2,agents:o.badToken?["te-agt-hq","Tokyo, Japan"]:["te-agt-hq","te-agt-br","Tokyo, Japan"]},ru));
+  B.teDo("testAdd",Object.assign({name:"SaaS-Net",type:"a2s",target:"app.saas.example",port:443,interval:2,agents:o.badToken?["te-agt-hq"]:["te-agt-hq","te-agt-br"]},ru));
+  if(o.acl||o.brAcl){ B.conf("hq",teHqRt(o)); }
+  if(o.saasOff) N.dev("saas").off=true; N.recompute(); teSync(N); }
+var TE_STEPS=["TE：Network & App Synthetics > Views（SaaS-App・SaaS-Net）","TE-AGT-HQ・TE-AGT-BR：systemctl status te-agent／cat /var/log/agent/te-agent.log","PC01・PC02：ブラウザーで https://app.saas.example/login"];
+var TE_TPL=[
+{id:"odai253",_renum:1,name:"お題 253 本社と支店から SaaS の見え方を Cisco ThousandEyes で測る（Enterprise Agent・テスト・Path Visualization・アラート）",tag:"お題",
+ desc:"本社（東京）の TE-AGT-HQ と、支店（大阪）の TE-AGT-BR（どちらも Linux）に、Cisco ThousandEyes の Enterprise Agent を入れます。インストールの手順とトークンは、TE の Agent Settings > Enterprise Agents > + Add New Enterprise Agent に出ています（プラットフォームは c1.thousandeyes.com＝このラボでは 192.0.2.60、名前は PUB-DNS に登録済み）。"+
+  "Test Settings で、SaaS-App（HTTP Server、https://app.saas.example/login、TE-AGT-HQ・TE-AGT-BR・Cloud Agent の Tokyo, Japan から）と SaaS-Net（Agent to Server、app.saas.example の TCP 443、TE-AGT-HQ・TE-AGT-BR から）を作ります。"+
+  "Views で Availability 100%・Loss 0% と、支店からの経路（BR-RT → HQ-RT → INET）を Path Visualization で確かめ、SAAS の電源を切ると Alerts にアラートが出て、入れると消えれば完成です。",
+ build:function(B){ teBase(B,{}); },
+ notes:odaiNote(-330,-40,["お題 253 Cisco ThousandEyes","","① TE：Agent Settings > Enterprise Agents > + Add New Enterprise Agent（トークンと手順）","② TE-AGT-HQ・TE-AGT-BR：","   curl -Os https://downloads.thousandeyes.com/agent/install_thousandeyes.sh","   chmod +x install_thousandeyes.sh","   sudo ./install_thousandeyes.sh -b トークン","③ TE：Test Settings > Add New Test（SaaS-App・SaaS-Net）","④ TE：Views（Availability・Loss・Path Visualization）","⑤ SAAS の電源を切る → Alerts → 電源を入れる"])},
+];
+var TE_TS=[
+["1","本社のエージェントだけ Offline になった","ネットワークの担当から：「きのう HQ-RT に、本社の LAN から外へ出る通信を絞る ACL を入れた。けさから ThousandEyes で TE-AGT-HQ が Offline になり、SaaS-App の本社の結果が出ない。PC01 から SaaS は使える」。",
+ function(B){ teDone(B,{acl:true}); },["TE：Agent Settings（Status）","TE-AGT-HQ：cat /var/log/agent/te-agent.log／curl -v https://c1.thousandeyes.com","HQ-RT：show access-lists LAN-IN"]],
+["2","支店のエージェントが Agent Settings に出てこない","情報システムから：「支店の TE-AGT-BR にもエージェントを入れて、te-agent も動いている。でも Agent Settings に出てこないので、テストに選べない」。入れた人のメモ：「トークンは、前に試したときのメモからコピーした」。",
+ function(B){ teDone(B,{badToken:true}); },["TE-AGT-BR：systemctl status te-agent／cat /var/log/agent/te-agent.log","TE-AGT-BR：cat /etc/te-agent.cfg","TE：Agent Settings > + Add New Enterprise Agent（トークン）"]],
+["3","支店からだけ SaaS-App が 0% になる","支店（大阪）から：「SaaS が使えない」。ThousandEyes の SaaS-App は、本社と Tokyo, Japan は 100%、TE-AGT-BR だけ 0%。ネットワークの担当のメモ：「前に、支店から別の SaaS を使わせないための設定を入れたことがある」。",
+ function(B){ teDone(B,{brAcl:true}); },["TE：Views（SaaS-App・SaaS-Net の TE-AGT-BR、Path Visualization）","HQ-RT：show access-lists BR-IN","HQ-RT：show running-config interface GigabitEthernet0/2"]],
+["4","SaaS が止まったのにアラートが出ない","情報システムから：「SAAS が止まっている。ThousandEyes の Views では 0% になっているのに、Alerts には何も出ていない」。テストを作った人のメモ：「テストを作るとき、知らないチェックは外した」。",
+ function(B){ teDone(B,{noRules:true,saasOff:true}); },["TE：Views（SaaS-App）","TE：Alerts（Active Alerts・Alert Rules の Tests）","TE：Test Settings（SaaS-App を編集 → Alerts）"]],
+["5","どこからでも SaaS-App が 0% になる","情報システムから：「ThousandEyes の SaaS-App が、本社・支店・Tokyo, Japan の全部で 0%。でも PC01・PC02 のブラウザーでは https://app.saas.example/login が開ける」。",
+ function(B){ teDone(B,{typo:true}); },["TE：Views（SaaS-App の Response Code・Error）","TE：Test Settings（SaaS-App の URL）","PC01：ブラウザーで https://app.saas.example/login"]]];
+TE_TS.forEach(function(x){ const no="254-"+x[0];
+  TE_TPL.push({id:"ts254_"+x[0],_renum:1,name:"お題 "+no+" "+x[1]+"（障害あり）",tag:"障害対応",desc:"お題集のお題 "+no+"。"+x[2]+"［お題 253（本社と支店から SaaS の見え方を Cisco ThousandEyes で測る）を終えた形に、この申告の障害を入れてあります］",
+    saved:true,tsNo:no,tsTicket:x[2],tsLive:[],tsLiveFn:null,build:function(B){ x[3](B); B.net.recompute(); },notes:odaiNote(-330,-40,["お題 "+no+" "+x[1],"障害対応：お題集の「お題 "+no+"」",""].concat(x[4]).concat(["","確かめ方："].concat(TE_STEPS)))}); });
+TS_TPL.push.apply(TS_TPL,TE_TPL.filter(function(T){ return /^ts/.test(T.id); })); TEMPLATES.push.apply(TEMPLATES,TE_TPL);
 
 /* ======================================================================
    12/24 お題の番号の振り直し（旧 → 新。お題集のタブの順に、構築 → 障害対応の順で 1〜243。12/24 に総合演習を 255 に移した）

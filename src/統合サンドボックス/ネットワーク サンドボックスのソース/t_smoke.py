@@ -28,6 +28,10 @@ for i, tid in enumerate(ids):
             if "TypeError" in out or "ReferenceError" in out or "is not a function" in out or "undefined" in out.split("\n")[-1]:
                 bad.append((tid, lbl + ": " + [l for l in out.splitlines() if "Error" in l or "undefined" in l][:2].__str__()))
         except Exception as e:
+            # 障害対応のテンプレートには、開いたあとに台本（tsLiveFn）が機器を消すものがある（例 ts160_2 のスタック削除で
+            # minato-app-web が消える）。一覧を取ったあとに消えた機器は、失敗に数えない（12/24）
+            if "no device" in str(e):
+                continue
             bad.append((tid, lbl + ": " + str(e)[:200]))
     if len(h.errors) > before:
         bad.append((tid, "pageerror: " + h.errors[-1][:200]))

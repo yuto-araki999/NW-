@@ -530,3 +530,7 @@
   - GUI add_te_gui.js（Agent Settings・Test Settings・Views・Alerts。スマホの幅でも読めるよう、テストとアラートはカードで並べた）、テンプレート add_te_tpl.js（odai253・ts254_1〜5：LAN-IN が c1 の 443 を止める／トークンちがい／BR-IN が支店から SaaS の 443 を止める／Alerts のチェックなし＋SAAS 停止／URL が /logn）。
   - 試験 shiken/ft/t_te.py（253：変更課題 SaaS-Down・故障試験（SAAS 停止・te-agent 停止）を含む、254-1〜5）すべて OK。試験項目一覧_ThousandEyes.xlsx（18 件）・ThousandEyes 設定シート.xlsx。
   - 文書：お題集に新しいタブ（file 000d9672-3f7e / node 45adae95-e35e、order b099999999995）、解答例、はじめに（表の行 .30489・道のり）、機器ガイド。
+  - build.py：ENGINE に add_te.js、GUI に add_te_gui.js・add_te_tpl.js、タイルは Secure NA のあと、サーバーの画面の条件に &&!dv.tecloud&&!dv.teweb。old_patch_lines.js に V33 の形。build_te.py（試しの組み立て）は消した。
+  - 回帰 reg34（reg33 の本数＋t_te）：t_smoke 以外すべて rc=0（83 本）。t_smoke は ts160_2 で「no device minato-app-web」（開いたあとに台本がスタックを消して機器が消える。重いときに一覧と実行のあいだで起きる）。t_smoke.py を、一覧のあとに消えた機器は数えないように直し、流し直して 0 errors。
+  - 統合サンドボックス Version 34（1798086817-0dc9）。直前に V33 のまま・7 本ともほかのチャットの変更なしを確認、make_integrated（182 行、V27 から作っても同じ）、integ_smoke（タイル 57・テンプレート 668・お題 645・並び OK・エラー 0）、index.html だけ更新、返ってくる版の sha（095f2d93…）が予想と同じ。out/v34/built に 7 本。
+- #240 はこれで終わり（① Secure Endpoint 243/244 ② Secure Email 245/246 ③ Secure Web 247/248 ④ Meraki 249/250 ⑤ SNA 251/252 ⑥ ThousandEyes 253/254。総合演習は 255）。
