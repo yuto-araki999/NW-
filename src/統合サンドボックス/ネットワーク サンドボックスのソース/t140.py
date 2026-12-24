@@ -1,4 +1,4 @@
-"""お題 140：ALB・ターゲットグループ・起動テンプレート・Auto Scaling（CLI で作って確かめる）"""
+"""お題 139：ALB・ターゲットグループ・起動テンプレート・Auto Scaling（CLI で作って確かめる）"""
 from harness import H
 import json, re, time
 h = H()

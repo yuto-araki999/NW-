@@ -1,4 +1,4 @@
-"""故障試験：お題 203〜207（Azure、完成形は azDone203〜207）"""
+"""故障試験：お題 202〜206（Azure、完成形は azDone203〜207）"""
 import sys, time; sys.path.insert(0, '.')
 from ftlib import *
 nos = [int(x) for x in sys.argv[1:]] or list(range(203, 208))

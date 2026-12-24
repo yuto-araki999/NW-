@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""パラメータシート（お題 195〜199、ネットワークの自動化）。解答例どおりに仕上げた状態（out/snap・out/cfgtxt の snap）と、テンプレートを開いただけの状態
+"""パラメータシート（お題 194〜198、ネットワークの自動化）。解答例どおりに仕上げた状態（out/snap・out/cfgtxt の snap）と、テンプレートを開いただけの状態
 （out/init・out/cfgtxt の init、dump_auto.py）を比べ、スイッチの設定・AUTO1 のパッケージとファイル・自動化の値をシートにまとめる（形式は gen_parashi_lb.py と同じ）。
 出力：out/parashi/お題NNN_題/お題NNN_題_自動化.xlsx と out/parashi/index_rows_auto.json
 python3 gen_parashi_auto.py [195 ...]"""

@@ -1,5 +1,5 @@
 /* =====================================================================
-   Phase 46: 障害対応（サーバー編 3：お題 130〜138）のための小さな追加
+   Phase 46: 障害対応（サーバー編 3：お題 115〜123）のための小さな追加
    ・時刻で始まった重い処理（L.perf.ev の start 付き）も kill で止まる
    ===================================================================== */
 perfSignal=(function(f){ return function(net,dv,p,sig){ if(p&&p.ev!=null&&sig!=="HUP"){ const e=perfOf(dv).ev[p.ev]; if(e&&e.start!=null){ e.end=Date.now(); net.recompute(); return true; } } return f.apply(this,arguments); }; })(perfSignal);

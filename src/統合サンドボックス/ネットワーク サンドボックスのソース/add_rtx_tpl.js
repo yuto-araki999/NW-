@@ -1,7 +1,7 @@
 /* =====================================================================
    Sandbox V21 GUI — ヤマハ RTX830：アイコン・パレット・コンソール・機器の画面
-   お題 230（構築）：大阪営業所に RTX830 を入れて、インターネット（PPPoE）と本社への VPN（IPsec）をつなぐ
-   お題 231（障害対応：231-1〜231-5）
+   お題 229（構築）：大阪営業所に RTX830 を入れて、インターネット（PPPoE）と本社への VPN（IPsec）をつなぐ
+   お題 230（障害対応：230-1〜230-5）
    本社 10.230.0.0/16（HQ-RTR は Cisco、トンネルは VTI）、大阪営業所 192.168.230.0/24（OSAKA-RTX）
    インターネット側：ISP（BAS 203.0.113.29）、本社 198.51.100.2、INET-WEB 198.51.100.130、ISP-DNS 198.51.100.53
    ===================================================================== */
@@ -34,7 +34,7 @@ setInterval(function(){ try{ const N=App.net; if(!N) return; const now=Date.now(
   N.rtxTunTrans(dv); }); }catch(e){} },5000);
 
 /* =====================================================================
-   お題 230・231 の土台
+   お題 229・230 の土台
    ===================================================================== */
 const RTX_PSK="Osaka-Vpn-2026", RTX_PPU="osaka230@isp.example", RTX_PPW="Pppoe-Osaka230";
 const RTX_FIL=["ip filter 200000 reject 10.0.0.0/8 * * * *","ip filter 200001 reject 172.16.0.0/12 * * * *","ip filter 200002 reject 192.168.0.0/16 * * * *","ip filter 200003 reject 192.168.230.0/24 * * * *",
@@ -44,7 +44,7 @@ const RTX_FIL=["ip filter 200000 reject 10.0.0.0/8 * * * *","ip filter 200001 re
   "ip filter 200033 pass * 192.168.230.0/24 tcp ftpdata *","ip filter 200034 pass * 192.168.230.0/24 tcp,udp domain *","ip filter 200035 pass * 192.168.230.0/24 udp domain *","ip filter 200036 pass * 192.168.230.0/24 udp * ntp","ip filter 200037 pass * 192.168.230.0/24 udp ntp *",
   "ip filter 200099 pass * * * * *","ip filter 200100 pass * 192.168.230.1 udp * 500","ip filter 200101 pass * 192.168.230.1 esp * *",
   "ip filter dynamic 200080 * * ftp","ip filter dynamic 200081 * * domain","ip filter dynamic 200082 * * www","ip filter dynamic 200083 * * smtp","ip filter dynamic 200084 * * pop3","ip filter dynamic 200085 * * submission","ip filter dynamic 200098 * * tcp","ip filter dynamic 200099 * * udp"];
-/* 大阪営業所の RTX830 の完成形（お題 230 の解答の形）。o で障害を入れる */
+/* 大阪営業所の RTX830 の完成形（お題 229 の解答の形）。o で障害を入れる */
 function rtxOsaka(o){ o=o||{};
   return ["ip route default gateway pp 1"].concat(o.noTunRoute?[]:["ip route 10.230.0.0/16 gateway tunnel 1"]).concat(["ip lan1 address 192.168.230.1/24",
     "pp select 1"," description pp ISP"," pp keepalive interval 30 retry-interval=30 count=12"," pp always-on on"," pppoe use lan2"," pppoe auto disconnect off"," pp auth accept pap chap"," pp auth myname "+RTX_PPU+" "+(o.ppw||RTX_PPW),
@@ -61,7 +61,7 @@ function rtxHq(){ return "hostname HQ-RTR\nenable secret Minato#En4ble\nusername
   "interface Tunnel1\n description VPN to OSAKA-RTX\n ip address 172.16.230.1 255.255.255.252\n tunnel source GigabitEthernet0/0\n tunnel mode ipsec ipv4\n tunnel destination 203.0.113.30\n tunnel protection ipsec profile VPN-OSAKA\n"+
   "ip route 0.0.0.0 0.0.0.0 198.51.100.1\nip route 192.168.230.0 255.255.255.0 Tunnel1\nline vty 0 4\n login local\n transport input ssh\n"; }
 function rtxPcLease(N,h){ const r=N.dhcpRenew(h); N.recompute(); return r; }
-/* 土台。st：start（お題 230 のはじめ：大阪の RTX は工場出荷のまま）／fixed（230 を終えた形） */
+/* 土台。st：start（お題 229 のはじめ：大阪の RTX は工場出荷のまま）／fixed（230 を終えた形） */
 function rtxBase230(B,st,o){ o=o||{}; const N=B.net;
   B.dev("router","isp","ISP",420,-130); B.dev("server","dns","ISP-DNS",150,-270); B.linux("web","INET-WEB",690,-270,"198.51.100.130","255.255.255.192","198.51.100.129");
   B.dev("router","hq","HQ-RTR",760,20); B.linux("hqsrv","HQ-SRV",760,180,"10.230.10.10","255.255.255.0","10.230.10.1");

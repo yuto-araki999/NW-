@@ -1,4 +1,4 @@
-/* サーバー編 3：お題 121〜129（配置のみ） */
+/* サーバー編 3：お題 99〜107（配置のみ） */
 var ODAI_TPL_P46=[
 {id:"odai121",name:"お題 121 Linux のファイル共有 NFS・Samba（配置のみ）",tag:"お題",desc:"お題集のお題 121 の構成です。構成：ファイルサーバー FS01（Rocky Linux 9・追加ディスク /dev/vdb 50 GB）、Web サーバー WEB01・WEB02、営業部の PC01（Windows 11）、GW-RT。FS01 から NFS で Web のコンテンツとバックアップ先を、Samba で部署の共有フォルダーを出します。",
   build:function(B){

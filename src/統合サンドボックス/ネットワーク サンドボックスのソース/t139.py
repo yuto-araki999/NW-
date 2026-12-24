@@ -1,4 +1,4 @@
-"""お題 139：AWS CLI（ADMIN）で VPC・サブネット・IGW・NAT×2・S3 エンドポイント・SG・NACL・キーペア・ロール・EC2 を作り、確認する。"""
+"""お題 138：AWS CLI（ADMIN）で VPC・サブネット・IGW・NAT×2・S3 エンドポイント・SG・NACL・キーペア・ロール・EC2 を作り、確認する。"""
 from harness import H
 import json, re
 h = H()

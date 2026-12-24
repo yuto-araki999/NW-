@@ -1,4 +1,4 @@
-"""お題 146：VPC ピアリング・Transit Gateway・Site-to-Site VPN・Direct Connect・Route 53 Resolver"""
+"""お題 145：VPC ピアリング・Transit Gateway・Site-to-Site VPN・Direct Connect・Route 53 Resolver"""
 from harness import H
 import json, re, sys
 h = H()

@@ -1,5 +1,5 @@
 /* =====================================================================
-   Phase 46: お題 123 運用の仕組み（その 3）— journald と systemd のユニット・タイマー
+   Phase 46: お題 101 運用の仕組み（その 3）— journald と systemd のユニット・タイマー
    ・journald：/etc/systemd/journald.conf（Storage・SystemMaxUse）、/var/log/journal があれば永続、
      再起動しても前の起動のログが残る（journalctl --list-boots・-b -1）、--disk-usage・--vacuum-*・--since・-t・-g・-k・-r
    ・/etc/systemd/system の .service（Type=oneshot・simple、User=、ExecStart= の確認：203/EXEC・Exec format error）と

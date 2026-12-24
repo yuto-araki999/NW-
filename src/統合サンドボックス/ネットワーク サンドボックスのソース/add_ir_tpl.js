@@ -1,15 +1,15 @@
 /* =====================================================================
-   Sandbox V20 — お題 228・229「セキュリティ事故の一次対応」
-   228 事故にそなえる準備（ログ・時刻・NetFlow・ログインの記録・設定変更の記録・隔離 VLAN・控え）をして、
+   Sandbox V20 — お題 227・228「セキュリティ事故の一次対応」
+   227 事故にそなえる準備（ログ・時刻・NetFlow・ログインの記録・設定変更の記録・隔離 VLAN・控え）をして、
        訓練（PC3 の不審な外向き通信）で一次対応（見つける → 端末の特定 → 隔離・遮断 → 証拠を残す → 第一報）をする
-   229 事故の一次対応（障害対応の形：229-1〜229-5）
+   228 事故の一次対応（障害対応の形：228-1〜228-5）
    みなと商事 本社：10.228.0.0/16（VLAN 10 利用者・20 サーバー・99 管理・999 隔離）、インターネット側 192.0.2.0/30
    ===================================================================== */
 const IR_EN="Minato#En4ble", IR_ADM="Minato#Adm1n";
 const IR_C2="198.51.100.66";
 function irCommon(host,o){ o=o||{}; return "hostname "+host+"\nenable secret "+IR_EN+"\nusername netadmin privilege 15 secret "+IR_ADM+"\n"+(o.legacy?"username admin privilege 15 password admin123\n":"")+
   "service password-encryption\nno ip domain lookup\nip domain name minato.local\ncrypto key generate rsa modulus 2048\nip ssh version 2\n"; }
-/* 準備（お題 228 の解答の形）：時刻・ログ・ログインの記録・設定変更の記録 */
+/* 準備（お題 227 の解答の形）：時刻・ログ・ログインの記録・設定変更の記録 */
 function irPrep(o){ o=o||{}; return "clock timezone JST 9 0\nservice timestamps log datetime msec localtime show-timezone\nlogging buffered 64000 informational\nlogging host 10.228.99.10\nlogging trap informational\n"+
   "ntp server 10.228.99.10\nlogin on-failure log\nlogin on-success log\n"+(o.noBlk?"":"login block-for 120 attempts 5 within 60\nlogin quiet-mode access-class VTY-MGMT\n")+
   "archive\n log config\n  logging enable\n  notify syslog contenttype plaintext\n  hidekeys\n"; }
@@ -34,7 +34,7 @@ function irAcc(n,st){ const F=st==="fixed", h="ACC-SW"+n, P=n===1?[["1","PC1"],[
   P.map(function(p){ return "interface FastEthernet0/"+p[0]+"\n description "+p[1]+"\n switchport mode access\n switchport access vlan 10\n spanning-tree portfast\n spanning-tree bpduguard enable\n"; }).join("")+
   "interface GigabitEthernet0/1\n description CORE-SW\n switchport mode trunk\n switchport trunk allowed vlan 10,99\n switchport nonegotiate\ninterface Vlan99\n ip address 10.228.99."+(10+n)+" 255.255.255.0\n no shutdown\nip default-gateway 10.228.99.1\n"+
   (F?irPrep():"")+irVty(F); }
-/* 土台。st：vendor（お題 228 のはじめ。ログと記録の準備なし）／fixed（228 を終えた形）。o.c2：PC3 が C2 にビーコン（228 の訓練・229-5） */
+/* 土台。st：vendor（お題 227 のはじめ。ログと記録の準備なし）／fixed（227 を終えた形）。o.c2：PC3 が C2 にビーコン（227 の訓練・228-5） */
 function irBase228(B,st,o){ o=o||{}; const N=B.net;
   B.dev("router","isp","ISP",420,-120); B.linux("web","INET-WEB",180,-120,"198.51.100.10","255.255.255.192","198.51.100.1"); B.linux("c2","INET-SRV",660,-120,IR_C2,"255.255.255.192","198.51.100.65"); B.linux("atk","INET-PC",900,-120,"203.0.113.50","255.255.255.0","203.0.113.1");
   B.dev("router","edge","EDGE-RTR",420,20); B.dev("l3switch","core","CORE-SW",420,170); B.dev("switch","acc1","ACC-SW1",180,320); B.dev("switch","acc2","ACC-SW2",660,320);

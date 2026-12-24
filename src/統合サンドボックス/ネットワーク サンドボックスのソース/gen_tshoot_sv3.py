@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""add_tshoot_sv3.js：障害対応（サーバー編 3）お題 130〜138。お題 121〜129 を解答例どおりに仕上げた状態
+"""add_tshoot_sv3.js：障害対応（サーバー編 3）お題 115〜123。お題 99〜107 を解答例どおりに仕上げた状態
 （run_answers.py が書く out/snap/odaiNNN.json）に、問い合わせ 1 件分の障害を入れたテンプレート。
 python3 gen_tshoot_sv3.py"""
 import json, os
@@ -20,7 +20,7 @@ TGT = "iqn.1991-05.com.microsoft:stor01-cluster-target"
 WU = "HKLM\\Software\\Policies\\Microsoft\\Windows\\WindowsUpdate"
 
 SCEN = [
-    # ---------------- お題 130 ファイル共有（お題 121）
+    # ---------------- お題 115 ファイル共有（お題 99）
     dict(id="ts130_1", no="130-1", base=121, title="WEB02 だけ社内ページが出ない",
          ticket="WEB02（10.121.10.22）の http://localhost/ が、社内ページ（MINATO）ではなく Apache のテストページになっている。WEB01 は正常。作業記録：昨夜、FS01 の /etc/exports を棚卸しして exportfs -r した。WEB02 は今朝、パッチ適用のあと再起動した。",
          steps=[LX("fs", ["sed -i 's#^/srv/nfs/web     10.121.10.0/24(#/srv/nfs/web     10.121.10.21(#' /etc/exports", "exportfs -r"]), LX("web2", ["reboot"])],
@@ -29,7 +29,7 @@ SCEN = [
          ticket="営業部の田中さんから：S:（\\\\10.121.10.10\\sales）のファイルは開けるが、保存しようとすると「アクセスが拒否されました」になる。作業記録：FS01 で、他の部署から中が見えないように /srv/samba/sales の権限を見直した。",
          steps=[LX("fs", ["chmod 2750 /srv/samba/sales"])],
          note=["sales に保存できない（開くことはできる）", "", "", "FS01 で ls -ld /srv/samba/sales", "→ smb.conf の設定と Linux の権限の両方"]),
-    # ---------------- お題 131 AD 参加（お題 122）
+    # ---------------- お題 116 AD 参加（お題 100）
     dict(id="ts131_1", no="131-1", base=122, title="AD のユーザーで APP01 に入れない",
          ticket="OPS01 から tanaka@minato.local で APP01 に ssh すると、パスワードを入れても Permission denied になる。APP02 には入れる。作業記録：APP01 の /etc/sssd/sssd.conf を運用チームも読めるように権限を変え、sssd を再起動した。",
          steps=[LX("app1", ["chmod 644 /etc/sssd/sssd.conf", "systemctl restart sssd"])],
@@ -38,7 +38,7 @@ SCEN = [
          ticket="Linux-Users の鈴木さん（suzuki）が APP02 に ssh できなくなった（パスワードのあと Connection closed）。Linux-Admins の田中さんは入れる。作業記録：APP02 の sssd.conf を整理して、ログインできるグループの行を書き直した。",
          steps=[LX("app2", ["sed -i 's/^simple_allow_groups = .*/simple_allow_groups = linux-admins@minato.local/' /etc/sssd/sssd.conf", "systemctl restart sssd"])],
          note=["suzuki だけ APP02 に入れない", "", "", "APP02 で realm list と /var/log/secure", "→ sssd.conf の simple_allow_groups"]),
-    # ---------------- お題 132 運用（お題 123）：性能・容量
+    # ---------------- お題 117 運用（お題 101）：性能・容量
     dict(id="ts132_1", no="132-1", base=123, title="ログを消したのに / が空かない",
          ticket="APP01 の容量監視（diskcheck）が「WARNING: / is 9x% used」を出し続けている。作業記録：昨日、デバッグ出力で大きくなった /var/log/minato/app.log を rm で消した。du で見ると /var/log は小さいのに、df では空いていない。",
          steps=[JS("const dv=N.dev('app'), L=opsL(dv); L.fsz['/var/log/minato/app.log']=12.2*1073741824; L.fmt['/var/log/minato/app.log']=Date.now();"),
@@ -54,7 +54,7 @@ SCEN = [
          steps=[JS("const dv=N.dev('app'), L=opsL(dv); L.fsz['/var/log/minato/app.log']=2.3*1073741824; L.fmt['/var/log/minato/app.log']=Date.now();"),
                 LX("app", ["chmod 666 /etc/logrotate.d/minato", "systemctl start logrotate.service"])],
          note=["ログがローテートされない", "", "", "APP01 で journalctl -u logrotate", "→ logrotate -d /etc/logrotate.conf"]),
-    # ---------------- お題 133 パッチ適用（お題 124）
+    # ---------------- お題 118 パッチ適用（お題 102）
     dict(id="ts133_1", no="133-1", base=124, title="社内リポジトリから dnf できない",
          ticket="APP02 で dnf check-update を実行すると「Failed to download metadata for repo 'internal-baseos'」で失敗する。APP01・DB01 も同じ。作業記録：REPO01 のファイアウォールで、使っていないサービスの許可を整理した。",
          steps=[LX("repo", ["firewall-cmd --permanent --remove-service=http", "firewall-cmd --reload"])],
@@ -64,7 +64,7 @@ SCEN = [
          steps=[PS("dc", ["Set-GPRegistryValue -Name WSUS-Pilot -Key '%s' -ValueName TargetGroup -Type String -Value 'Pilots'" % WU]),
                 PS("pc1", ["gpupdate /force", "UsoClient StartScan"])],
          note=["PC01 が Unassigned Computers にいる", "", "", "PC01 で reg query …\\WindowsUpdate", "→ DC01 で Get-GPRegistryValue"]),
-    # ---------------- お題 134 IIS・AD CS（お題 125）
+    # ---------------- お題 119 IIS・AD CS（お題 103）
     dict(id="ts134_1", no="134-1", base=125, title="https で開けなくなった",
          ticket="PC01 から https://www.minato.local/ が開けなくなった（接続が切断される）。LNX01 の curl も「SSL」のエラー。作業記録：WEB01 で、https のバインドのホスト名を見直すため、いったん削除して作り直した。",
          steps=[PS("web", ["Remove-WebBinding -Name intranet -Protocol https -Port 443 -HostHeader www.minato.local",
@@ -74,7 +74,7 @@ SCEN = [
          ticket="http://www.minato.local/ を開くと、社内ポータルではなく「Internet Information Services」の初期ページが出る。https は開けない。作業記録：昨夜、WEB01 の C:\\Sites\\intranet のコンテンツを入れ替えるため、IIS で作業した。",
          steps=[PS("web", ["Stop-Website -Name intranet"])],
          note=["IIS の初期ページが出る", "", "", "WEB01 で Get-Website", "→ どのサイトが応えているか（バインド）"]),
-    # ---------------- お題 135 フェイルオーバークラスタ（お題 126）
+    # ---------------- お題 120 フェイルオーバークラスタ（お題 104）
     dict(id="ts135_1", no="135-1", base=126, title="NODE01 が落ちたらクラスターごと止まった",
          ticket="NODE01 が電源の故障で落ちたら、\\\\FS-CL\\Data が使えなくなった。NODE02 は動いている。以前のテストでは NODE02 に切り替わった。作業記録：先週、監視ディスク（Witness）を別の用途に回すため、クラスターのクォーラムの設定を変えた。",
          steps=[JS("Object.keys(N.data.wsfc).forEach(function(k){ const CL=N.data.wsfc[k], q=CL.quorum; if(q.type==='NodeAndDiskMajority'&&q.witness){ const g=CL.groups['Cluster Group']; g.disks=g.disks.filter(function(x){ return x!==q.witness; }); CL.groups['Available Storage'].disks.push(q.witness); } CL.quorum={type:'NodeMajority'}; wfEval(N,CL,true); });"),
@@ -84,7 +84,7 @@ SCEN = [
          ticket="NODE01 の月例パッチの前に FS-CL を NODE02 に移そうとしたら失敗した（NODE01 で動いたまま）。作業記録：先月、NODE02 で iSCSI の接続をいったん切って、つなぎ直した。そのあと NODE02 は再起動している。",
          steps=[PS("n2", ["Disconnect-IscsiTarget -NodeAddress %s -Confirm:$false" % TGT, "Connect-IscsiTarget -NodeAddress %s" % TGT, "Restart-Computer"])],
          note=["FS-CL を NODE02 に移せない", "", "", "NODE02 で Get-IscsiSession と Get-Disk", "→ IsPersistent"]),
-    # ---------------- お題 136 メール・プロキシ（お題 127）
+    # ---------------- お題 121 メール・プロキシ（お題 105）
     dict(id="ts136_1", no="136-1", base=127, title="取引先へのメールが届かない",
          ticket="APP01 から取引先（partner@example.net）に送った受注メールが届かない。社内あて（admin@minato.local）は届く。作業記録：MAIL01 で、PC のセグメントからもメールを送れるように mynetworks を書き換えた。",
          steps=[LX("mail", ["postconf -e 'mynetworks = 127.0.0.0/8, 10.127.20.0/24'", "postfix reload"]),
@@ -94,7 +94,7 @@ SCEN = [
          ticket="全社でインターネットの Web が見られない。ブラウザに Squid のエラー（ERR_DNS_FAIL：Unable to determine IP address from host name）が出る。作業記録：PROXY01 の DNS サーバーを、新しい DNS サーバー（10.127.10.54、構築中）に切り替えた。",
          steps=[LX("proxy", ["nmcli con mod eth0 ipv4.dns 10.127.10.54", "nmcli con up eth0"])],
          note=["プロキシが ERR_DNS_FAIL", "", "", "PROXY01 で cat /etc/resolv.conf", "→ dig と access.log"]),
-    # ---------------- お題 137 Pacemaker（お題 128）
+    # ---------------- お題 122 Pacemaker（お題 106）
     dict(id="ts137_1", no="137-1", base=128, title="NODE1 を standby にしたら Web が止まった",
          ticket="NODE1 の保守のため pcs node standby node1.minato.local をしたら、Web（www.minato.local）が止まった。unstandby で戻すと Web も戻った。作業記録：先月、NODE2 の障害対応をした（そのときは NODE2 にリソースが来ないようにしていた）。",
          steps=[LX("n1", ["pcs resource ban webgroup node2.minato.local"])],
@@ -103,7 +103,7 @@ SCEN = [
          ticket="NODE1 の保守で standby にしたら、Web が NODE2 に移らず止まったままになった。NODE1 を unstandby にしたら戻った。作業記録：NODE2 の /etc/httpd/conf.d の中で、要らなさそうなファイルを整理した。",
          steps=[LX("n2", ["rm -f /etc/httpd/conf.d/status.conf"])],
          note=["NODE2 で Web が起動しない", "", "", "pcs status の Failed Resource Actions", "→ NODE2 の /etc/httpd/conf.d"]),
-    # ---------------- お題 138 3 層（お題 129）
+    # ---------------- お題 123 3 層（お題 107）
     dict(id="ts138_1", no="138-1", base=129, title="注文画面が 500（Permission denied）",
          ticket="CL01 で http://www.minato.local/order/ を開くと 500 エラー（java.io.FileNotFoundException …(Permission denied)）。作業記録：APP01 で、/etc/minato の設定ファイルの権限をセキュリティ基準に合わせた（root だけが読める）。",
          steps=[LX("app", ["chown root:root /etc/minato/app.properties", "chmod 600 /etc/minato/app.properties"])],

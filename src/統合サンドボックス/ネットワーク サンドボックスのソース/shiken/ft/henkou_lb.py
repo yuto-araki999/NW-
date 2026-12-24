@@ -1,4 +1,4 @@
-"""変更課題：お題 187〜191（BIG-IP と Palo Alto）。完成形（out/snap/odaiNNN.json）から流して確かめる。出力は out/henkou/<お題>.txt"""
+"""変更課題：お題 186〜190（BIG-IP と Palo Alto）。完成形（out/snap/odaiNNN.json）から流して確かめる。出力は out/henkou/<お題>.txt"""
 import sys, os, time; sys.path.insert(0, '.')
 from ftlib import *
 nos = [int(x) for x in sys.argv[1:]] or list(range(187, 192))

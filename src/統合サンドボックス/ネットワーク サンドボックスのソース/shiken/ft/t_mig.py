@@ -1,4 +1,4 @@
-"""お題 221〜223「機器の入れ替え（移行）」：解答例の手順を流し、結果を out/mig/t_mig_NNN.txt に出す。
+"""お題 220〜222「機器の入れ替え（移行）」：解答例の手順を流し、結果を out/mig/t_mig_NNN.txt に出す。
    python3 t_mig.py [221 222 223-1 ...]"""
 import sys, re, time; sys.path.insert(0, '.')
 from ftlib import *
@@ -102,7 +102,7 @@ if want('222'):
     save('222')
 
 if want('221c'):
-    # 変更課題（お題 221）：Gi1/0/4 を会議室の PC4 用に
+    # 変更課題（お題 220）：Gi1/0/4 を会議室の PC4 用に
     h.tpl('ts223_1')
     for a_, b_ in [('GigabitEthernet1/0/2', 'GigabitEthernet1/0/4'), ('GigabitEthernet1/0/3', 'GigabitEthernet1/0/2'), ('GigabitEthernet1/0/4', 'GigabitEthernet1/0/3')]:
         move('BR-SW1（新）', a_, 'BR-SW1（新）', b_)

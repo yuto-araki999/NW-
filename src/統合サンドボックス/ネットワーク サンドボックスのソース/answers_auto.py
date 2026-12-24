@@ -1,4 +1,4 @@
-"""お題 195〜199（ネットワークの自動化）の解答例。run_answers_auto.py でサンドボックスに流して確かめる。
+"""お題 194〜198（ネットワークの自動化）の解答例。run_answers_auto.py でサンドボックスに流して確かめる。
 ファイルの中身は auto_files.py（後のお題のテンプレートにも同じものを置く）。"""
 from answers import D, C, heredoc
 import auto_files as F

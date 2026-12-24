@@ -1,4 +1,4 @@
-"""お題 226・227「設定のレビュー（まちがい探し）」：解答例の手順を流し、結果を out/rev/t_rev_NNN.txt に出す。
+"""お題 225・226「設定のレビュー（まちがい探し）」：解答例の手順を流し、結果を out/rev/t_rev_NNN.txt に出す。
    python3 t_rev.py [226 227-1 ...]"""
 import sys, re, os, json; sys.path.insert(0, '.')
 from ftlib import *

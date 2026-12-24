@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""add_tshoot_wl.js：障害対応（無線 LAN 編）お題 184〜186。お題 179・181・182 を解答例どおりに仕上げた状態
+"""add_tshoot_wl.js：障害対応（無線 LAN 編）お題 183〜185。お題 178・180・181 を解答例どおりに仕上げた状態
 （run_answers_wl.py が書く out/snap/odaiNNN.json）に、問い合わせ 1 件分の障害を入れたテンプレート。
 python3 gen_tshoot_wl.py"""
 import json, os
@@ -14,7 +14,7 @@ def js(s):
 BASES = {179: "無線 LAN の基本", 180: "社員とゲストの SSID", 181: "802.1X と ISE", 182: "拠点の FlexConnect", 183: "電波の設計とローミング"}
 
 SCEN = [
-    # ---------------- お題 184 AP の登録とタグ（お題 179）
+    # ---------------- お題 183 AP の登録とタグ（お題 178）
     dict(id="ts184_1", no="184-1", base=179, title="増設した AP が WLC に出てこない",
          ticket="1F の奥に AP を 1 台増やした（AP-1F-03 にする予定）。ACC-1F の Gi1/0/3 につないで 10 分たつが、WLC1 の show ap summary に出てこない。近くの NOTE3 は MINATO-STAFF につながるが電波が弱くて遅い。作業記録：Gi1/0/3 の設定は、ほかの AP のポートと同じにしたつもり。",
          fault=r"""B.ap("ap3","AP-1F-03",1000,380); B.link("acc","GigabitEthernet1/0/3","ap3","Ethernet0");
@@ -30,7 +30,7 @@ SCEN = [
          fault=r"""N.data.links=N.data.links.filter(function(l){ return l.a.d!=="ap2"&&l.b.d!=="ap2"; }); N.data.devs=N.data.devs.filter(function(d){ return d.id!=="ap2"; });
   B.ap("ap2n","AP-1F-02",580,380); B.link("acc","GigabitEthernet1/0/2","ap2n","Ethernet0");""",
          note=["AP を交換したら IP が取れない", "", "WLC1：show ap summary・show ap tag summary", "→ 新しい AP の MAC とタグ", "→ 名前も"]),
-    # ---------------- お題 185 802.1X（お題 181）
+    # ---------------- お題 184 802.1X（お題 180）
     dict(id="ts185_1", no="185-1", base=181, title="MINATO-CORP が見えない",
          ticket="MINATO-CORP（802.1X）が、どの PC の Wi-Fi の一覧にも出てこない。MINATO-STAFF は見える。作業記録：PP-CORP に説明（description）を書き足した。WLAN CORP は show wlan summary で UP になっている。",
          fault=r"""B.conf("wlc","wireless profile policy PP-CORP\n description Corp users (802.1X)\n shutdown");""",
@@ -43,7 +43,7 @@ SCEN = [
          ticket="開発部の DEV1（dev01）が MINATO-CORP につなぐと、アドレスが 10.181.40.x（営業の VLAN）になり、開発のサーバーに入れない。ISE1 の RADIUS Live Logs では dev01 は WL-DEV で通っている。作業記録：PP-CORP を作り直した（設定は控えから入れた）。",
          fault=r"""B.conf("wlc","wireless profile policy PP-CORP\n no aaa-override");""",
          note=["dev01 が VLAN 40 になる", "", "ISE1 は WL-DEV（VLAN DEV）を返している", "→ WLC1 がそれを使う設定か", "show wireless profile policy detailed PP-CORP"]),
-    # ---------------- お題 186 拠点と電波（お題 182）
+    # ---------------- お題 185 拠点と電波（お題 181）
     dict(id="ts186_1", no="186-1", base=182, title="拠点の AP-BR-01 の近くでアドレスが取れない",
          ticket="拠点で、AP-BR-01 の近くの NOTE-BR1 は MINATO-STAFF につながるが、アドレスが 169.254.x.x になる。AP-BR-02 の近くの NOTE-BR2 は大丈夫。作業記録：BR-SW のポートの設定を見直し、使っていない VLAN をトランクから外した。",
          fault=r"""B.conf("bsw","interface FastEthernet0/1\n switchport trunk allowed vlan 110");""",

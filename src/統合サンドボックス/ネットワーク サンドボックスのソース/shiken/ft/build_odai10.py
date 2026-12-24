@@ -1,4 +1,4 @@
-"""お題 10 の完成形を解答例どおりに組み、out/snap/odai10.json に書き出す（変更課題を確かめる土台）"""
+"""お題 66 の完成形を解答例どおりに組み、out/snap/odai10.json に書き出す（変更課題を確かめる土台）"""
 import sys, os, json; sys.path.insert(0, '.')
 from ftlib import *
 h = H(); h.tpl('odai10')

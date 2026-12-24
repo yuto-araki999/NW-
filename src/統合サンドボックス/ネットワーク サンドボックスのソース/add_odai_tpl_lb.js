@@ -1,10 +1,10 @@
 /* =====================================================================
-   Phase 50 お題 187〜191 のテンプレート（BIG-IP と Palo Alto）
+   Phase 50 お題 186〜190 のテンプレート（BIG-IP と Palo Alto）
    ===================================================================== */
 /* Web サーバー（Rocky Linux＋httpd、トップページに自分の名前、/health.html） */
 function lbWeb(B,id,label,x,y,ip,gw,o){ o=o||{}; B.linux(id,label,x,y,ip,"255.255.255.0",gw); B.lxPkg(id,["httpd"].concat(o.ssl?["mod_ssl"]:[]));
   B.lx(id,["echo '<h1>"+label+"</h1>' > /var/www/html/index.html","echo OK > /var/www/html/health.html","systemctl enable --now httpd","firewall-cmd --add-service=http --permanent"].concat(o.ssl?["firewall-cmd --add-service=https --permanent"]:[]).concat(["firewall-cmd --reload"])); }
-/* お題 187・188 の本社（CORE と利用者・Web サーバー 2 台・BIG-IP） */
+/* お題 186・187 の本社（CORE と利用者・Web サーバー 2 台・BIG-IP） */
 function lbHq(B,no,o){ o=o||{}; const n="10."+no+".";
   B.dev("l3switch","core","CORE",420,60); B.f5("bigip","BIGIP1",720,60,"bigip1.minato.local");
   let t="hostname CORE\nno ip domain lookup\nip routing\nvlan 10\n name USERS\nvlan 20\n name SERVERS\nvlan 30\n name LB-EXT\n";
@@ -33,10 +33,10 @@ function lbLtm187(n){ return ["create ltm monitor http mon_web defaults-from htt
   "create ltm pool pool_web members add { 10."+n+".20.11:80 10."+n+".20.12:80 } monitor mon_web",
   "create ltm virtual vs_web destination 10."+n+".30.100:80 ip-protocol tcp profiles add { http } pool pool_web source-address-translation { type automap }"]; }
 
-/* ---------- お題 188 の土台＝お題 187 の完成形 ---------- */
+/* ---------- お題 187 の土台＝お題 186 の完成形 ---------- */
 function lbHq188(B){ lbHq(B,188); lbTmsh(B,"bigip",lbBase187(188).concat(lbLtm187(188)).concat(["save sys config"])); }
 
-/* ---------- Palo Alto（お題 189・190・191）：インターネット側の ISP-RTR・SW-INET・EXT-WEB（・EXT-CL）、社内の SW-TRUST・CL1・PC1 ---------- */
+/* ---------- Palo Alto（お題 188〜190）：インターネット側の ISP-RTR・SW-INET・EXT-WEB（・EXT-CL）、社内の SW-TRUST・CL1・PC1 ---------- */
 function paEdge(B,no,o){ o=o||{}; const n="10."+no+".";
   B.pan("pa","PA1",420,60,"PA1"); B.dev("router","isp","ISP-RTR",680,60); B.dev("switch","swi","SW-INET",900,60);
   B.conf("isp","hostname ISP-RTR\nno ip domain lookup\ninterface GigabitEthernet0/0\n description PA1 untrust\n ip address 203.0.113.1 255.255.255.240\n no shutdown\ninterface GigabitEthernet0/1\n description INTERNET\n ip address 198.51.100.1 255.255.255.0\n no shutdown\n");
@@ -59,11 +59,11 @@ function paBase189(n){ return ["set network profiles interface-management-profil
   "set network virtual-router default routing-table ip static-route default-route destination 0.0.0.0/0 nexthop ip-address 203.0.113.1",
   "set rulebase security rules allow-out from trust to untrust source 10."+n+".10.0/24 destination any application [ web-browsing ssl dns ping ] service application-default action allow",
   "set rulebase nat rules snat-out from trust to untrust source 10."+n+".10.0/24 destination any service any source-translation dynamic-ip-and-port interface-address interface ethernet1/1"]; }
-/* お題 190：DMZ（ethernet1/3）と DMZ-WEB */
+/* お題 189：DMZ（ethernet1/3）と DMZ-WEB */
 function paDmz(B,no,x,y){ const n="10."+no+"."; B.linux("dmzweb","DMZ-WEB",x||420,y||300,n+"20.10","255.255.255.0",n+"20.1"); B.lxPkg("dmzweb",["httpd"]);
   B.lx("dmzweb",["echo '<h1>DMZ-WEB www.minato.example</h1>' > /var/www/html/index.html","systemctl enable --now httpd","firewall-cmd --add-service=http --permanent","firewall-cmd --reload"]);
   B.link("pa","ethernet1/3","dmzweb","Ethernet0"); B.net.recompute(); }
-/* お題 191：DMZ の BIG-IP 2 台（冗長化）とサーバーのスイッチ */
+/* お題 190：DMZ の BIG-IP 2 台（冗長化）とサーバーのスイッチ */
 function lbHa191(B){ const n="10.191.";
   B.dev("switch","swd","SW-DMZ",420,260); B.conf("swd","hostname SW-DMZ\nno ip domain lookup\n"); B.link("pa","ethernet1/3","swd","GigabitEthernet0/1");
   B.f5("bigip1","BIGIP1",260,420,"bigip1.minato.local"); B.f5("bigip2","BIGIP2",580,420,"bigip2.minato.local");

@@ -1,5 +1,5 @@
 /* =====================================================================
-   項目 10 テンプレート — お題 240（オンプレミスの AD を Microsoft 365 につなぐ）と障害対応 241-1〜5
+   項目 10 テンプレート — お題 239（オンプレミスの AD を Microsoft 365 につなぐ）と障害対応 240-1〜5
      本社（HQ-RT・DC01・PC01）、支店（BR-RT・PC02）、インターネット（INET・PUB-DNS・M365）
    ===================================================================== */
 var M3_PW="Mk#Pass2026", M3_STAFF="OU=Staff,OU=Tokyo,DC=minato,DC=local";
@@ -35,7 +35,7 @@ function m3Base(B,o){ o=o||{}; const N=B.net;
   N.recompute(); B.winJoin("pc1","dc1","OU=PCs,OU=Tokyo,DC=minato,DC=local");
   B.adsync("dc1","m365",[M3_STAFF],!!o.done);
   N.recompute(); }
-/* お題 240 の手順を終えた形（障害対応のお題の土台）。o で 1 か所だけ崩す */
+/* お題 239 の手順を終えた形（障害対応のお題の土台）。o で 1 か所だけ崩す */
 function m3Done(B,o){ o=o||{}; const N=B.net;
   m3Base(B,{done:true,acl:o.aclNo20?[M3_ACL_M365[1]]:M3_ACL_M365}); const T=M365C(N.dev("m365").cfg);
   B.m365Do("m365","domAdd",{name:"minato.example"});

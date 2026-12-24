@@ -1,4 +1,4 @@
-"""お題 211・212：パケットで切り分ける。各障害で、症状・キャプチャの証拠・直したあとを確かめる（out/pa/*.txt に出力）"""
+"""お題 210・211：パケットで切り分ける。各障害で、症状・キャプチャの証拠・直したあとを確かめる（out/pa/*.txt に出力）"""
 import sys, re; sys.path.insert(0, '.')
 from ftlib import *
 from palib import *

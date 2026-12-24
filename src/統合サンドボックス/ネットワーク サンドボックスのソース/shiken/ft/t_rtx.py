@@ -1,4 +1,4 @@
-"""お題 230・231「ヤマハ RTX830 で営業所をつなぐ」：解答例の手順を流し、結果を out/rtx/t_rtx_NNN.txt に出す。
+"""お題 229・230「ヤマハ RTX830 で営業所をつなぐ」：解答例の手順を流し、結果を out/rtx/t_rtx_NNN.txt に出す。
    python3 t_rtx.py [230 230f 231-1 ...]"""
 import sys, re, os, time; sys.path.insert(0, '.')
 from ftlib import *

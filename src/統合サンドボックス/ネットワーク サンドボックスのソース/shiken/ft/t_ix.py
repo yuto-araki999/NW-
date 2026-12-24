@@ -1,4 +1,4 @@
-"""お題 232・233「NEC IX2215 で営業所をつなぐ」：解答例の手順を流し、結果を out/ix/t_ix_NNN.txt に出す。
+"""お題 231・232「NEC IX2215 で営業所をつなぐ」：解答例の手順を流し、結果を out/ix/t_ix_NNN.txt に出す。
    python3 t_ix.py [232 232f 233-1 ...]"""
 import sys, re, os, time; sys.path.insert(0, '.')
 from ftlib import *
@@ -26,7 +26,7 @@ def PT(t, d, dst):
     n0 = h.js("__T.shell('%s').buf.length" % d); h.run(d, ['tracert ' + dst]); idle(d)
     return L(t, h.js("__T.shell('%s').buf.slice(%d).join('\\n')" % (d, n0)))
 def reply(o, ip): return ('Reply from %s: bytes' % ip) in o
-def setup():   # お題 232 を終えた形にする（解答の設定を流しこんで、PC はアドレスをもらいなおす）
+def setup():   # お題 231 を終えた形にする（解答の設定を流しこんで、PC はアドレスをもらいなおす）
     h.run('NAGOYA-IX', ['', 'configure'] + h.js("ixNagoya({})").split('\n'))
     for _ in range(3):
         if mode('NAGOYA-IX') == 'exec': break

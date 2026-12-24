@@ -86,7 +86,7 @@ if no == 100:
     o = R('CL01', ['dig +short coin-miner.example; dig coin-miner.example | grep status', 'dig +short news.example-press.jp'])
     log += ['（変える前）\n' + o0, 'deploy: ' + r, o]; ok = True
 if no == 101:
-    r0 = fmc("const P=F.filePol['Corp-File-Policy']; P.rules=P.rules.filter(function(x){ return !(x.act==='block'&&x.types==='PDF'); })")   # 障害対応 105-4 の障害（PDF のブロック）を直して完成形にする
+    r0 = fmc("const P=F.filePol['Corp-File-Policy']; P.rules=P.rules.filter(function(x){ return !(x.act==='block'&&x.types==='PDF'); })")   # 障害対応 64-4 の障害（PDF のブロック）を直して完成形にする
     o0 = R('CL01', ['cd /tmp', 'rm -f tools.zip report.pdf', 'curl -s -S -O http://dl.example-soft.net/files/tools.zip; echo rc=$?', 'ls tools.zip'])
     r = fmc("F.filePol['Corp-File-Policy'].rules.push({act:'block',types:'Archive',dir:'download'})")
     o = R('CL01', ['rm -f tools.zip', 'curl -s -S -O http://dl.example-soft.net/files/tools.zip; echo rc=$?', 'ls tools.zip', 'curl -s -S -O http://dl.example-soft.net/files/report.pdf; echo rc=$?', 'curl -s -S -O http://cdn-patch.example/files/invoice_viewer.exe; echo rc=$?'])

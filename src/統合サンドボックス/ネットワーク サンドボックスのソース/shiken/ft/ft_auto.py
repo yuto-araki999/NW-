@@ -1,4 +1,4 @@
-"""故障試験：お題 195〜199（ネットワークの自動化、完成形は AUTO_SNAP の 196・198・199）"""
+"""故障試験：お題 194〜198（ネットワークの自動化、完成形は AUTO_SNAP の 196・198・199）"""
 import sys, time, json; sys.path.insert(0, '.')
 from ftlib import *
 nos = [int(x) for x in sys.argv[1:]] or list(range(195, 200))

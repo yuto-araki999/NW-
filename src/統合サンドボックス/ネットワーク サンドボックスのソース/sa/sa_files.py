@@ -1,4 +1,4 @@
-"""お題 213・214 で使うファイルの中身（解答例・テンプレート・試験で共通）"""
+"""お題 212・213 で使うファイルの中身（解答例・テンプレート・試験で共通）"""
 VARS = """ansible_connection: ansible.netcommon.network_cli
 ansible_network_os: cisco.ios.ios
 ansible_user: netadmin

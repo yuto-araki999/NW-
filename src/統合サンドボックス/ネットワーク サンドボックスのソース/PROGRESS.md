@@ -534,3 +534,22 @@
   - 回帰 reg34（reg33 の本数＋t_te）：t_smoke 以外すべて rc=0（83 本）。t_smoke は ts160_2 で「no device minato-app-web」（開いたあとに台本がスタックを消して機器が消える。重いときに一覧と実行のあいだで起きる）。t_smoke.py を、一覧のあとに消えた機器は数えないように直し、流し直して 0 errors。
   - 統合サンドボックス Version 34（1798086817-0dc9）。直前に V33 のまま・7 本ともほかのチャットの変更なしを確認、make_integrated（182 行、V27 から作っても同じ）、integ_smoke（タイル 57・テンプレート 668・お題 645・並び OK・エラー 0）、index.html だけ更新、返ってくる版の sha（095f2d93…）が予想と同じ。out/v34/built に 7 本。
 - #240 はこれで終わり（① Secure Endpoint 243/244 ② Secure Email 245/246 ③ Secure Web 247/248 ④ Meraki 249/250 ⑤ SNA 251/252 ⑥ ThousandEyes 253/254。総合演習は 255）。
+
+- 12/24 夕方 #241（ユーザーの依頼）：①ほかのチャットのページの番号も新しい番号に ②残っていた 2 つ目（ファイル名・コードのコメントの古い番号）③総合演習（255）に Cisco の 6 製品を入れる ④総合演習の詳しい手順書（お題集に「総合演習 手順書」タブを足す）⑤総合演習の完成形のテンプレートも足す。
+  - 手順書の詳しさ（ユーザーの答え）：「sw、RT、fw 以外のコマンドは全て書いても良い。cisco のファブリック系はわからない。cisco 以外の製品もパラメータシートがあれば多分行ける」→ SW・RT・FW はパラメータと要点・確認、Cisco のファブリック（ACI・SD-WAN・SD-Access・Meraki・Nexus）とほかの Cisco 製品はコマンドと画面操作を全部、Cisco 以外はパラメータシート中心。
+  - Meraki は新しい拠点（名古屋営業所）。テンプレートは「配置のみ」と「完成形」の 2 つ。
+  - ① 済み（まだ公開していない）：tools/renum_pages.py で lab.html・wlan.html の boot の前に add_renum.js を差しこむ（out/v35/built/）。画面に出る番号はもともとなかった（どちらのページも自分のラボのテンプレートだけを出す）。ほかのチャットのリポジトリ：sda_model.js のコメント、w5.js と WindowsServer⑤ の pptx（お題 126→104）、成果物と正本の一覧.md（1〜255）。元のサンドボックス（net_orig・net_df3d・wlan.html の写し）は向こうの組み立てスクリプトが行の位置で当てるので触らない。docs/01 の「流れ」を今の番号に。
+  - ② コードのコメント：tools/renum_comments.py --write で 268 か所・158 ファイル（振り直しのコミット 06671b7 の時点にあったコメントだけ。試験の使い方の引数は前の番号のキーなので触らない）。組み立てた sandbox.html はコメントを除くとまったく同じ。利用者の PC の前の番号 1〜120 のパラシ・構成図はデスクトップアプリがつながっていないのでまだ（つながったら直す）。
+  - ③ 設計（総合演習に足すもの）：
+    - INTERNET のポートを 16 に（INET_PORTS に port13〜16）。インターネット側：PUB-DNS 198.18.53.53/24（Windows DNS。各社の名前と minato.example・partner.example は登録済み）、SE-CLOUD 198.18.20.10/24、DL（dl.example）198.18.80.80/24、MK-CLOUD 198.18.40.40/24、TE-CLOUD 198.18.60.60/24、PARTNER（Postfix、mx.partner.example）198.18.25.25/24、NGY-MX の WAN 203.0.113.34/30、HQ-MX の WAN 203.0.113.38/30。
+    - 本社：DNS1（Windows Server DNS、10.1.100.10、minato.local と転送先 PUB-DNS）、MAIL1（Postfix、10.1.100.25）、WSA（10.1.100.40、明示プロキシ 3128）、SNA（10.1.100.50、UDP 2055）、TE-AGT-HQ（Linux、10.1.100.60）は HQ-SRVSW の Fa0/5〜。PC2（Windows 11、VLAN 10、DHCP、Secure Endpoint とプロキシ）は FL-STK の Gi1/0/6。ESA は HQ-FW の Ethernet1/4（maildmz 172.16.20.1/24、ESA 172.16.20.25、公開 203.0.113.6）。HQ-MX（Auto VPN のハブ）は CORE-9400 の Gi1/0/9（10.0.6.0/29）。
+    - 名古屋営業所（Meraki）：NGY-MX・NGY-MS・NGY-PC1・NGY-AGT（TE のエージェント）。10.3.0.0/16。
+    - SNA：CORE-9400 の MON-USER にエクスポーター EXP-SNA を足す。ホスト グループと Custom Security Event（利用者 → DC の 22）。
+    - TE：te-agt-hq と ngy-agt から DC-APP1 の 443（Agent to Server）、Tokyo, Japan から公開 Web（HTTP Server）。
+  - 12/24 夜 #241 の続き（完成形・手順書・文書）
+    - 完成形 odai255：add_sougou_tpl.js の sgDone（13 段階）。組み立ての端末 sgLx は、dnf install を入れたあとの形にし、待ち時間のあるコマンド（ansible-galaxy・ssh-keyscan など）は sleep をその場で終わる形に差し替えて流す（テンプレートはデータに書き出して開き直すので、あとで終わる処理は残らない）。TE のエージェントは nmcli だけ端末で流して teInstalled。AWS の 2 本目の VPN は awsCgwConfig の base=2（Tunnel3・4）。PC1・PC2 は dhcpRenew。PC2 に Downloads フォルダ（Secure Endpoint の隔離の確認に要る）。
+    - 直したエンジン：Meraki の Auto VPN のトンネルに ip tcp adjust-mss 1392（実機の MX も MSS を小さくする。なかったので名古屋→DC の HTTPS が PMTUD のブラックホールで止まっていた）。SNA のエクスポーターのアドレスは flow exporter の source のインターフェースのアドレス（なければ出ていくインターフェース）。
+    - 試験 shiken/ft/t_sougou.py（41 件：もとの 25 件と 26〜41）、t_sougou_replay.py（DNS1・MAIL1・TE-AGT-HQ は手順書のコマンドを実際のコンソールで打つ）。どちらも 0 errors。テストだけの window.SG_SKIP（dns1・mail1・te）で完成形からその部分を抜いて開ける。
+    - build.py の GUI に add_sougou_cfg.js・add_sougou_tpl.js（add_renum.js の前）。build_sg.py と sandbox_sg* は消した。gen_sougou_cfg.py が docs/sougou/answers_255.md から SG_CFG を作る（PC2 のポートの FL-STK のブロックは社内 DNS の節に移した。キーは同じ）。
+    - 文書：総合演習タブ（件数・機器・配線 26〜34・要件 3 つ・パラメータシート 4 表・進める順番 13・つまずき 17・考えてみよう 7・構成図 pub 3）、新しいタブ「総合演習 手順書」（file 0e305766-c9d5 / node cad2bb94-b4de、order b11、元は docs/sougou/tejunsho_255.md）、解答例（255 の新しい節と考えてみよう 4〜7）、はじめに（表の行と 41 件）。試験項目一覧_総合演習.xlsx は 41 件（26〜41 を足した）。解答例（総合演習：お題 255）.pdf を新しく作った。
+    - 統合：old_src に V34 の版の add_*.js・base_v38（50 本、_v34）を入れた（コメントの番号の振り直しで行が変わったため。入れないと相手の行が 307 行になる）。make_integrated は 182 行、V27 からでも同じ。integ_smoke：タイル 57・テンプレート 669・お題 646・エラー 0。

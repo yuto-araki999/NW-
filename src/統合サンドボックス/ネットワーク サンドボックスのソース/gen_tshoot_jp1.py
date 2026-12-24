@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""add_tshoot_jp1.js：障害対応（JP1 編）お題 170〜178。お題 161〜169 を解答例どおりに仕上げた状態
+"""add_tshoot_jp1.js：障害対応（JP1 編）お題 169〜177。お題 160〜168 を解答例どおりに仕上げた状態
 （run_answers_jp1.py が書く out/snap/odaiNNN.json）に、問い合わせ 1 件分の障害を入れたテンプレート。
 python3 gen_tshoot_jp1.py"""
 import json, os
@@ -66,7 +66,7 @@ NIGHTLY169_WEB01 = ["unit=NIGHTLY,,jp1admin,;", "{", "    ty=n;", "    sd=1,en;"
 FWD_STD = ["to-upper", "E.SEVERITY IN Emergency Alert Critical Error Warning", "OR", "B.ID IN 00000201", "end-to"]
 
 SCEN = [
-    # ---------------- お題 170 JP1/Base と JP1/IM3 の基本（お題 161）
+    # ---------------- お題 169 JP1/Base と JP1/IM3 の基本（お題 160）
     dict(id="ts170_1", no="170-1", base=161, title="WEB02 のイベントが JP1/IM3 に出ない",
          ticket="WEB02 で jevsend で出した Error のイベントが、JP1IM1 の IM - View に出ない。WEB01・AP01 のイベントは出る。作業記録：WEB02 は先週ディスクを交換したので、OS と JP1/Base を入れなおした（転送設定 forward は控えから戻した）。",
          steps=[LX("web2", ["jbsrt_del", "firewall-cmd --remove-port=20306/tcp --remove-port=20238/tcp --permanent", "firewall-cmd --reload",
@@ -81,7 +81,7 @@ SCEN = [
          ticket="今朝から WEB01 のイベントが IM - View に 1 件も出ない。WEB02・AP01 のイベントは出る。作業記録：WEB01 の /etc/hosts を整理して、古い行を消した。",
          steps=[LX("web1", ["sed -i '/jp1im1/d' /etc/hosts", "jevsend -i 101 -m 'disk usage 88%' -e SEVERITY=Warning"])],
          note=["WEB01 のイベントが届かない", "", "", "WEB01 で統合トレースログ", "/var/opt/hitachi/HNTRLib2/spool/hntr21.log", "→ 名前解決（getent hosts jp1im1）"]),
-    # ---------------- お題 171 ログの監視（お題 162）
+    # ---------------- お題 170 ログの監視（お題 161）
     dict(id="ts171_1", no="171-1", base=162, title="アプリの ERROR がイベントにならない",
          ticket="WEB01 のアプリ（/opt/minato/logs/app.log）に ERROR が出ているのに、JP1/IM3 に Error のイベント（00000111）が来ない。WARN（00000112）は来る。作業記録：applog.conf に FATAL の条件（Critical 00000113）を足して、jevlogreload で読み込みなおした。",
          steps=[LX("web1", HEREDOC("/etc/opt/jp1base/conf/event/applog.conf", ["FILETYPE=SEQ", 'MARKSTR="DEBUG"', 'ACTDEF=<Critical>00000113 "FATAL"', 'ACTDEF=<Error>00000111 "error"', 'ACTDEF=<Warning>00000112 "WARN"']) +
@@ -97,7 +97,7 @@ SCEN = [
          steps=[PS("ap1", ["Set-Service JP1_Base_Evtrap -StartupType Manual", "Restart-Computer -Force"]), WAIT(2),
                 PS("ap1", ["eventcreate /t ERROR /id 500 /so MinatoApp /l APPLICATION /d 'OrderExport failed: timeout'"])],
          note=["AP01 の再起動のあと届かない", "", "", "AP01 で Get-Service JP1_Base*", "→ スタートアップの種類"]),
-    # ---------------- お題 172 JP1/IM3 の統合監視（お題 163）
+    # ---------------- お題 171 JP1/IM3 の統合監視（お題 162）
     dict(id="ts172_1", no="172-1", base=163, title="WEB02 の httpd が自動で再起動されない",
          ticket="WEB02 の httpd が止まって、停止のイベント（00000141）も出たのに、自動で再起動されなかった（WEB01 では再起動される）。作業記録：WEB02 のユーザーマッピング（jp1BsUmap.conf）を、ほかのサーバーに合わせて書き直して jbsmkumap した。",
          steps=[LX("web2", HEREDOC(UMAP, UMAP_HEAD + ["jp1admin:ajs01:root"]) + ["jbsmkumap", "systemctl stop httpd", "jevsend -i 141 -m 'httpd stopped' -e SEVERITY=Error"]), WAIT(3)],
@@ -113,7 +113,7 @@ SCEN = [
                 LX("web1", ["systemctl stop httpd", "jevsend -i 141 -m 'httpd stopped' -e SEVERITY=Error"]), WAIT(3),
                 PS("ap1", ["eventcreate /t ERROR /id 500 /so MinatoApp /l APPLICATION /d 'OrderExport failed: disk full'"]), WAIT(3)],
          note=["Critical のメールが来ない", "（Error のメールは来た）", "", "JP1IM1 で jcashowa", "→ actdef.conf の MAIL-OPS"]),
-    # ---------------- お題 173 JP1/AJS3 の基本（お題 164）
+    # ---------------- お題 172 JP1/AJS3 の基本（お題 163）
     dict(id="ts173_1", no="173-1", base=164, title="夜間バッチの DBBKUP が起動失敗",
          ticket="夜間バッチ /MINATO/NIGHTLY が異常終了した（DBBKUP が起動失敗、LOGARC・EXPORT は動いていない）。作業記録：昨日、DB01 のユーザーマッピングを見直して、root だけにして jbsmkumap した。",
          steps=[LX("db1", HEREDOC(UMAP, UMAP_HEAD + ["jp1admin:ajs01:root"]) + ["jbsmkumap"]), PLANNOW("ajs", "/MINATO/NIGHTLY"), WAIT(4)],
@@ -126,7 +126,7 @@ SCEN = [
          ticket="夜間バッチの EXPORT（AP01 の PC ジョブ）だけ起動失敗になった。作業記録：AP01 の Administrator のパスワードを、定期変更の手順で P@ssw0rd2027 に変えた。",
          steps=[JS("const W=winOf(N.dev('ap1')); W.pw='P@ssw0rd2027'; const H=jbsOf(N.dev('ap1')); H.pw.administrator='P@ssw0rd';"), PLANNOW("ajs", "/MINATO/NIGHTLY"), WAIT(5)],
          note=["AP01 の PC ジョブが起動失敗", "", "", "AJS3 - View の実行結果詳細", "→ AP01 の統合トレースログと jbsmkpass"]),
-    # ---------------- お題 174 起動条件・リカバリー・再実行（お題 165）
+    # ---------------- お題 173 起動条件・リカバリー・再実行（お題 164）
     dict(id="ts174_1", no="174-1", base=165, title="売上ファイルを置いても SALES が動かない",
          ticket="DB01 の /data/in に売上ファイル（sales.csv）を置いたのに、/MINATO/SALES が動かない（10 分たってもファイルがそのまま）。作業記録：昨日、SALES が動くかを確かめるため、いったん登録解除して（ajsleave）、ajsentry -n で登録しなおした。",
          steps=[LX("ajs", ["ajsleave -F AJSROOT1 /MINATO/SALES", "ajsentry -F AJSROOT1 -n /MINATO/SALES"]), WAIT(5), LX("db1", ["echo 2026-11-29,1500 > /data/in/sales.csv", "chown batch:batch /data/in/sales.csv"]), WAIT(3)],
@@ -140,7 +140,7 @@ SCEN = [
          ticket="売上ファイルを置いてから 1 時間たっても、/MINATO/SALES が「実行中」のまま（DB01 では取り込みが終わっていて、ファイルは /data/done に移っている）。作業記録：AJS01 の firewalld を見直して、使っていないと思ったポートを閉じた。",
          steps=[LX("ajs", ["firewall-cmd --remove-port=20243/tcp --permanent", "firewall-cmd --reload"]), LX("db1", ["echo 2026-11-29,1600 > /data/in/sales.csv", "chown batch:batch /data/in/sales.csv"]), WAIT(16)],
          note=["実行中のまま", "（ジョブは DB01 で終わっている）", "", "AJS01 で ajsshow -R と firewall-cmd --list-ports", "→ 終わったことを知らせる通信の向き"]),
-    # ---------------- お題 175 カレンダーと実行エージェントグループ（お題 166）
+    # ---------------- お題 174 カレンダーと実行エージェントグループ（お題 165）
     dict(id="ts175_1", no="175-1", base=166, title="1 月の月次処理が 1/5 になっている",
          ticket="月次処理 /MINATO/MONTHLY の 1 月の実行予定が 2027/01/05（火）になっている。1 月の最初の営業日は 1/4（月）のはず。作業記録：年末年始のカレンダーを見直して、ジョブグループ MINATO を定義しなおした（ajsdefine -f）。",
          steps=[LX("ajs", ["ajsleave -F AJSROOT1 /MINATO/DAILY", "ajsleave -F AJSROOT1 /MINATO/MONTHLY", "ajsleave -F AJSROOT1 /MINATO/WEEKLY", "ajsleave -F AJSROOT1 /MINATO/REPORT"] + HEREDOC("/root/ajs/cal.txt", cal166("2027/1/4")) +
@@ -154,7 +154,7 @@ SCEN = [
          ticket="経理部から：1/1（金・休業日）の週の週次処理 /MINATO/WEEKLY が実行予定に出ていない。休業日の金曜は前の営業日に振り替える約束のはず（12/28（月）に動いてほしい）。",
          steps=[],
          note=["年始の週の週次がない", "", "", "AJS01 で ajsshow -s /MINATO/WEEKLY", "→ 振り替えの方向（sh）と最大振替日数（shd）"]),
-    # ---------------- お題 176 JP1/PFM の性能監視（お題 167）
+    # ---------------- お題 175 JP1/PFM の性能監視（お題 166）
     dict(id="ts176_1", no="176-1", base=167, title="DB01 の性能データが来ない",
          ticket="PFM - Web Console で DB01（UA1db01）の性能データが更新されず、DB01 のアラームも来ない。作業記録：DB01 の JP1/PFM - Agent を入れなおして、接続先の PFM - Manager を設定しなおした。",
          steps=[LX("db1", ["jpcspm stop -key all", "jpcconf mgrhost define -host pfm1 -y", "jpcspm start -key all"]), WAIT(8)],
@@ -167,7 +167,7 @@ SCEN = [
          ticket="WEB01 の CPU が高い（Error）ときのイベントは IM - View に来るが、正常に戻ったときのイベント（Information）が来ないので、回復したかどうかがわからない。作業記録：WEB01 の転送設定（forward）を、ほかのサーバーの標準の設定で上書きした。",
          steps=[LX("web1", HEREDOC(FWDP, FWD_STD) + ["jevreload", "stress-ng --cpu 2 --timeout 25s &"]), WAIT(40)],
          note=["回復の通知が来ない", "（異常の通知は来る）", "", "PFM - Web Console のイベントモニター", "→ WEB01 の jevexport と forward"]),
-    # ---------------- お題 177 JP1/NNMi の応用（お題 168）
+    # ---------------- お題 176 JP1/NNMi の応用（お題 167）
     dict(id="ts177_1", no="177-1", base=168, title="SW-FL2 が止まったのに何も出ない",
          ticket="2F のスイッチ SW-FL2 が止まって 2F の PC（PC-FL2）が使えなかったのに、NNMi にも JP1/IM3 にも何も出なかった。作業記録：先週の SW-FL2 の保守のとき、NNMi で保守中（サービス停止中）にした。",
          steps=[LX("nnm", ["nnmmanagementmode.ovpl -u system -p system -node.name SW-FL2 -mode OUTOFSERVICE"]), OFF("sw2"), WAIT(35)],
@@ -180,7 +180,7 @@ SCEN = [
          ticket="SW-FL1 のダウンが、IM - View で Warning（黄色）として出ていて見落とした。いつもは Critical（赤）。作業記録：夜間の電話が多いので、NNMi のインシデントの設定でいくつかの重大度を下げた。",
          steps=[JS("const M=nnmNg(nnmDb(lxOf(N.dev('nnm')))); M.icfg.NodeDown={sev:2}; M.icfg.InterfaceDown={sev:2};"), OFF("sw1"), WAIT(35)],
          note=["ノードのダウンが Warning", "", "", "NNMi のインシデント（重大度）", "→［インシデントの設定］"]),
-    # ---------------- お題 178 総合演習（お題 169）
+    # ---------------- お題 177 総合演習（お題 168）
     dict(id="ts178_1", no="178-1", base=169, title="保守中に出た WEB01 のイベントが消えた",
          ticket="JP1IM1 を止めた保守（20 分）のあいだに WEB01 で出たエラーのイベントが、保守のあとも IM - View に出ていない（同じ時間に WEB02 で出たイベントは届いた）。作業記録：WEB01 は先月、イベントサーバーの設定ファイル（conf）を別のシステムの設定に合わせた。",
          steps=[LX("web1", ["sed -i 's/^forward-limit .*/forward-limit 10/' " + CONFP, "jevreload"]), LX("im", ["/etc/opt/jp1base/jbs_stop"]),

@@ -1,5 +1,5 @@
 /* =====================================================================
-   Sandbox — 障害対応のお題（AWS 編：150〜160）：お題 139〜149 の完成形（その申告に関係する部分）に、問い合わせ 1 件分の障害を入れたテンプレート。
+   Sandbox — 障害対応のお題（AWS 編：150〜160）：お題 138〜148 の完成形（その申告に関係する部分）に、問い合わせ 1 件分の障害を入れたテンプレート。
    障害は運用担当の IAM ユーザー ope-sato の操作として入れるので、CloudTrail のイベント履歴に「だれが・いつ・何を」が残る。
    ===================================================================== */
 /* the operator who made the change (an IAM user with a key; the change shows up in CloudTrail) */
@@ -28,7 +28,7 @@ function tsAwsWaitUd(N){ TS_SV3_Q=TS_SV3_Q.then(function(){ return new Promise(f
 function tsTplBuild(B,id){ const T=ODAI_TPL_AWS.filter(function(t){ return t.id===id; })[0]; T.build(B); }
 /* stacks look as if they were made a while ago (the events and the status) */
 function tsCfnAgo(S,min){ const d=Date.now()-min*60000-(S.tEnd||Date.now()); S.events.forEach(function(e){ e.t+=d; }); S.t+=d; S.tEnd+=d; (S.progs||[]).forEach(function(p){ p[0]+=d; }); if(S.deleted) S.deleted+=d; Object.keys(S.res||{}).forEach(function(k){ S.res[k].t+=d; }); }
-/* お題 143 の完成形の DNS（www は ALB へのフェイルオーバー（プライマリ）と sorry（セカンダリ）、頂点は www へのエイリアス） */
+/* お題 142 の完成形の DNS（www は ALB へのフェイルオーバー（プライマリ）と sorry（セカンダリ）、頂点は www へのエイリアス） */
 function tsAwsR53(B){ const N=B.net; tsTplBuild(B,"odai143"); const z=axZoneBy(N,"minato-shop.jp"), lb=axLbBy(N,"web-alb"), ea=axEipBy(N,"sorry-eip");
   const hc=R53OP.createHc(N,{cfg:{Type:"HTTP",FullyQualifiedDomainName:lb.dns,Port:80,ResourcePath:"/health",RequestInterval:10,FailureThreshold:2},ref:"web-alb-hc-1"}).hc;
   R53OP.change(N,z.id,[{Action:"CREATE",ResourceRecordSet:{Name:"www.minato-shop.jp",Type:"A",SetIdentifier:"primary",Failover:"PRIMARY",HealthCheckId:hc.id,AliasTarget:{HostedZoneId:AX_R53_ALBZONE,DNSName:"dualstack."+lb.dns,EvaluateTargetHealth:true}}},
@@ -37,7 +37,7 @@ function tsAwsR53(B){ const N=B.net; tsTplBuild(B,"odai143"); const z=axZoneBy(N
   const A=axVpcs(N)[0].aws, pz=R53OP.createZone(N,{name:"minato.internal",priv:true,vpc:A.id,comment:"internal names"}).zone, bs=axInst(N,"bastion");
   R53OP.change(N,pz.id,[{Action:"CREATE",ResourceRecordSet:{Name:"bastion.minato.internal",Type:"A",TTL:300,ResourceRecords:[{Value:axInstNet(N,bs).ip}]}},{Action:"CREATE",ResourceRecordSet:{Name:"web.minato.internal",Type:"CNAME",TTL:300,ResourceRecords:[{Value:lb.dns}]}}]);
   B.lxPkg(bs.id,["bind-utils"]); tsAwsReady(N); N.recompute(); return {z:z,pz:pz,lb:lb,hc:hc,sorry:ea}; }
-/* お題 144 の完成形の一部（SNS トピック ops-alerts とメールの購読（確認済み）、アラーム web1-cpu-high、web1 に CloudWatch エージェントの設定ファイル） */
+/* お題 143 の完成形の一部（SNS トピック ops-alerts とメールの購読（確認済み）、アラーム web1-cpu-high、web1 に CloudWatch エージェントの設定ファイル） */
 var TS_CWA_CFG='{\n  "agent": {"run_as_user": "root"},\n  "logs": {"logs_collected": {"files": {"collect_list": [\n    {"file_path": "/var/log/httpd/access_log", "log_group_name": "/minato/web/httpd/access", "log_stream_name": "{instance_id}", "retention_in_days": 30},\n    {"file_path": "/var/log/httpd/error_log", "log_group_name": "/minato/web/httpd/error", "log_stream_name": "{instance_id}", "retention_in_days": 30}]}}},\n  "metrics": {"namespace": "CWAgent", "append_dimensions": {"InstanceId": "${aws:InstanceId}"}, "metrics_collected": {"mem": {"measurement": ["mem_used_percent"]}}}\n}\n';
 function tsAwsCw(B){ const N=B.net, b=awsOdai139Done(B,{web:true}), w1=axInst(N,"web1");
   const T=SNSOP.createTopic(N,"ops-alerts",{}).topic, sb=SNSOP.subscribe(N,T.arn,"email","ops@minato-shop.jp").sub; SNSOP.confirm(N,T.arn,sb.token); axSns(N).mail=[];
@@ -46,18 +46,18 @@ function tsAwsCw(B){ const N=B.net, b=awsOdai139Done(B,{web:true}), w1=axInst(N,
   tsAwsReady(N); N.recompute(); return Object.assign(b,{topic:T}); }
 /* インスタンスが起動しきって、ユーザーデータも終わるまで待つ（障害を入れる前に） */
 function tsAwsWaitRun(N){ TS_SV3_Q=TS_SV3_Q.then(function(){ return new Promise(function(done){ let i=0; const f=function(){ const L=axInstList(N).filter(function(d){ return axInstState(d)!=="terminated"; }); if(i++>480||L.every(function(d){ return axInstState(d)==="running"&&(!d.ec2.ud||d.ec2.udDone); })) done(true); else setTimeout(f,250); }; f(); }); }); }
-/* お題 145 の完成形の一部（isolated-a の batch1 と、ssm・ssmmessages・ec2messages のインターフェイス型エンドポイント） */
+/* お題 144 の完成形の一部（isolated-a の batch1 と、ssm・ssmmessages・ec2messages のインターフェイス型エンドポイント） */
 function tsAwsSsm(B){ const N=B.net; tsTplBuild(B,"odai145"); const A=axVpcs(N)[0].aws, iso=axSubBy(A,"isolated-a"); const g=AXOP.createSg(N,{vpc:A.id,name:"vpce-sg",desc:"interface endpoints"}).sg; AXOP.sgAuth(N,g.gid,"in",[{proto:"tcp",port:"443",peer:"10.139.0.0/16"}]);
   ["ssm","ssmmessages","ec2messages"].forEach(function(x){ AXOP.createIfEp(N,{vpc:A.id,svc:"com.amazonaws.ap-northeast-1."+x,subnets:[iso.sid],sgs:[g.gid],pdns:true,tags:{Name:x}}); });
   tsAwsReady(N); N.recompute(); return {A:A,vpceSg:g}; }
-/* お題 146 の完成形の一部：ピアリング minato-vpc ↔ dev-vpc（ルート・SG・NACL） */
+/* お題 145 の完成形の一部：ピアリング minato-vpc ↔ dev-vpc（ルート・SG・NACL） */
 function tsRtBy(N,name){ let r=null; axVpcs(N).forEach(function(v){ (v.aws.rts||[]).forEach(function(x){ if(x.name===name) r=x; }); }); return r; }
 function tsAwsPcx(B){ const N=B.net; tsTplBuild(B,"odai146"); const M=axVpcById(N,"minato-vpc").aws, D=axVpcById(N,"dev-vpc").aws;
   const P=PCXOP.create(N,{vpc:M.id,peer:D.id,name:"minato-dev"}).pcx; PCXOP.accept(N,P.id);
   ["private-rt-a","private-rt-c"].forEach(function(n){ AXOP.createRoute(N,tsRtBy(N,n).rid,"10.146.0.0/16",P.id); }); AXOP.createRoute(N,tsRtBy(N,"dev-rt").rid,"10.139.0.0/16",P.id);
   AXOP.sgAuth(N,axSgBy(M,"web-sg").gid,"in",[{proto:"tcp",port:"80",peer:"10.146.0.0/16"}]); const acl=(M.nacls||[]).filter(function(a){ return a.name==="private-acl"; })[0]; AXOP.naclEntry(N,acl.id,{n:120,proto:"all",cidr:"10.146.0.0/16",act:"allow"});
   tsAwsReady(N); N.recompute(); return {M:M,D:D,pcx:P}; }
-/* お題 146 の完成形の一部：Transit Gateway minato-tgw（rt-prod・rt-shared） */
+/* お題 145 の完成形の一部：Transit Gateway minato-tgw（rt-prod・rt-shared） */
 function tsAwsTgw(B){ const N=B.net; tsTplBuild(B,"odai146"); const M=axVpcById(N,"minato-vpc").aws, S=axVpcById(N,"shared-vpc").aws;
   const d=TGWOP.create(N,{name:"minato-tgw",desc:"minato",asn:64512,defAssoc:false,defProp:false,x:900,y:330}).tgw, T=d.aws.id;
   const am=TGWOP.attachVpc(N,T,M.id,["private-a","private-c"],{name:"minato"}).att, as=TGWOP.attachVpc(N,T,S.id,["shared-a","shared-c"],{name:"shared"}).att;
@@ -66,7 +66,7 @@ function tsAwsTgw(B){ const N=B.net; tsTplBuild(B,"odai146"); const M=axVpcById(
   ["private-rt-a","private-rt-c"].forEach(function(n){ AXOP.createRoute(N,tsRtBy(N,n).rid,"10.200.0.0/16",T); }); AXOP.createRoute(N,tsRtBy(N,"shared-rt").rid,"10.139.0.0/16",T);
   AXOP.sgAuth(N,axSgBy(S,"shared-sg").gid,"in",[{proto:"tcp",port:"80",peer:"10.139.0.0/16"}]);
   tsAwsReady(N); N.recompute(); return {M:M,S:S,tgw:d,am:am,as:as,rp:rp,rs:rs}; }
-/* お題 147 の完成形の一部（ACM の証明書（頂点と www）で HTTPS:443、頂点も ALB へのエイリアス） */
+/* お題 146 の完成形の一部（ACM の証明書（頂点と www）で HTTPS:443、頂点も ALB へのエイリアス） */
 function tsAcmValidate(N,z,C){ R53OP.change(N,z.id,C.sans.map(function(d){ const R=axAcmValRec(C,d); return {Action:"UPSERT",ResourceRecordSet:{Name:R.name,Type:"CNAME",TTL:300,ResourceRecords:[{Value:R.value}]}}; })); axAcmRefresh(N); }
 function tsAwsAcm(B){ const N=B.net; tsTplBuild(B,"odai147"); const z=axZoneBy(N,"minato-shop.jp"), lb=axLbBy(N,"web-alb"), tg=axTgBy(N,"web-tg"), A=axVpcs(N)[0].aws;
   const C=ACMOP.request(N,{domain:"minato-shop.jp",sans:["www.minato-shop.jp"],method:"DNS"}).cert; tsAcmValidate(N,z,C);
@@ -77,21 +77,21 @@ function tsAwsAcm(B){ const N=B.net; tsTplBuild(B,"odai147"); const z=axZoneBy(N
 var TS_WAF_VIS=function(n){ return {SampledRequestsEnabled:true,CloudWatchMetricsEnabled:true,MetricName:n}; };
 function tsWafRules(lim,win){ return [{Name:"aws-common",Priority:10,Statement:{ManagedRuleGroupStatement:{VendorName:"AWS",Name:"AWSManagedRulesCommonRuleSet"}},OverrideAction:{None:{}},VisibilityConfig:TS_WAF_VIS("aws-common")},
   {Name:"rate-limit",Priority:40,Statement:{RateBasedStatement:{Limit:lim,EvaluationWindowSec:win,AggregateKeyType:"IP"}},Action:{Block:{}},VisibilityConfig:TS_WAF_VIS("rate-limit")}]; }
-/* お題 148 の完成形の一部（efs-sg・minato-efs・マウントターゲット 2 つ） */
+/* お題 147 の完成形の一部（efs-sg・minato-efs・マウントターゲット 2 つ） */
 function tsAwsEfs(B){ const N=B.net, b=awsOdai139Done(B,{web:true}), A=b.A; const g=AXOP.createSg(N,{vpc:A.id,name:"efs-sg",desc:"EFS mount targets"}).sg; AXOP.sgAuth(N,g.gid,"in",[{proto:"tcp",port:"2049",peer:b.sgs.web.gid}]);
   const FS=EFSOP.create(N,{token:"minato-efs",perf:"generalPurpose",tput:"elastic",enc:true,tags:{Name:"minato-efs",backup:"daily"}}).fs;
   EFSOP.createMt(N,{fs:FS.id,subnet:b.subs.ra.sid,sgs:[g.gid]}); EFSOP.createMt(N,{fs:FS.id,subnet:b.subs.rc.sid,sgs:[g.gid]});
   ["web1","web2"].forEach(function(n){ B.lxPkg(axInst(N,n).id,["amazon-efs-utils"]); }); B.lxPkg("admin",["jq"]); tsAwsReady(N); N.recompute(); return Object.assign(b,{fs:FS,efsSg:g}); }
 function tsEfsMountSteps(N,FS){ const line=FS.id+":/ /var/www/html/shared efs _netdev,tls 0 0", w1=axInst(N,"web1").id, w2=axInst(N,"web2").id;
   return [{lx:w1,c:["mkdir -p /var/www/html/shared","echo '"+line+"' >> /etc/fstab","mount -a","echo '<h1>shared by web1</h1>' > /var/www/html/shared/hello.html"]},{lx:w2,c:["mkdir -p /var/www/html/shared","echo '"+line+"' >> /etc/fstab","mount -a"]}]; }
-/* お題 148 の AWS Backup（ボールト・ロール・プラン・タグで選択） */
+/* お題 147 の AWS Backup（ボールト・ロール・プラン・タグで選択） */
 function tsAwsBk(B){ const N=B.net, b=tsAwsEfs(B); BKOP.createVault(N,{name:"minato-vault"});
   AX_IAM.createRole(N,"minato-backup-role",JSON.stringify({Version:"2012-10-17",Statement:[{Effect:"Allow",Principal:{Service:"backup.amazonaws.com"},Action:"sts:AssumeRole"}]}),{});
   ["arn:aws:iam::aws:policy/service-role/AWSBackupServiceRolePolicyForBackup","arn:aws:iam::aws:policy/service-role/AWSBackupServiceRolePolicyForRestores"].forEach(function(a){ AX_IAM.attach(N,"role","minato-backup-role",a); });
   const P=BKOP.createPlan(N,{BackupPlanName:"minato-daily",Rules:[{RuleName:"daily-2am-jst",TargetBackupVaultName:"minato-vault",ScheduleExpression:"cron(0 17 * * ? *)",StartWindowMinutes:60,CompletionWindowMinutes:180,Lifecycle:{DeleteAfterDays:35}}]});
   const pid=P.plan?P.plan.id:(P.id||null); BKOP.createSel(N,pid,{SelectionName:"tag-daily",IamRoleArn:"arn:aws:iam::"+AWSX_ACCT+":role/minato-backup-role",ListOfTags:[{ConditionType:"STRINGEQUALS",ConditionKey:"backup",ConditionValue:"daily"}]});
   tsAwsReady(N); N.recompute(); return Object.assign(b,{planId:pid}); }
-/* お題 149：スタック（ずっと前に作った） */
+/* お題 148：スタック（ずっと前に作った） */
 function tsCfnMake(N,name,body,params,min){ const r=CFNOP.create(N,{name:name,body:body,params:params||[],caps:["CAPABILITY_IAM"],onFail:"ROLLBACK"}); if(r.stack) tsCfnAgo(r.stack,min); return r.stack; }
 var TS_AWS=[
 /* ---------- 150 VPC と EC2 ---------- */

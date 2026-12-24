@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""パラメータシート（お題 179〜183、無線 LAN）。解答例どおりに仕上げた状態（out/snap）と、テンプレートを開いただけの状態（out/init、dump_wl.py）を比べ、
+"""パラメータシート（お題 178〜182、無線 LAN）。解答例どおりに仕上げた状態（out/snap）と、テンプレートを開いただけの状態（out/init、dump_wl.py）を比べ、
 スイッチ・WLC・AP・ISE・端末の設定をシートにまとめる（形式は gen_parashi_jp1.py と同じ：Meiryo UI、見出し 1F4E79、表紙）。
 「区分」列：新規（テンプレートになかった）・変更（値が変わった）・既存（テンプレートのまま。参考）
 出力：out/parashi/お題NNN_題/お題NNN_題_無線LAN.xlsx と out/parashi/index_rows_wl.json

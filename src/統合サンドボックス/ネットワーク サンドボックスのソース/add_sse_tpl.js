@@ -1,5 +1,5 @@
 /* =====================================================================
-   項目 11 テンプレート — お題 242（支店のインターネットを Cisco Secure Access 経由にする：SASE）と障害対応 243-1〜5
+   項目 11 テンプレート — お題 241（支店のインターネットを Cisco Secure Access 経由にする：SASE）と障害対応 242-1〜5
      支店（BR-RT・PC01）、インターネット（INET・SW-NET・PUB-DNS・WEB・CASINO）、Secure Access の東京のデータセンター（SSE）
    ===================================================================== */
 var SSE_PSK="Lab2026SseTunnelKey01", SSE_GN="BR-OSAKA";
@@ -27,7 +27,7 @@ function sseBase(B,o){ o=o||{}; const N=B.net;
     "Add-DnsServerPrimaryZone -Name casino.example -ZoneFile casino.example.dns","Add-DnsServerResourceRecordA -ZoneName casino.example -Name \"@\" -IPv4Address 192.0.2.81",
     "Add-DnsServerPrimaryZone -Name games.example -ZoneFile games.example.dns","Add-DnsServerResourceRecordA -ZoneName games.example -Name \"@\" -IPv4Address 192.0.2.81"]);
   N.recompute(); }
-/* お題 242 を終えた形。o で 1 か所だけ崩す */
+/* お題 241 を終えた形。o で 1 か所だけ崩す */
 function sseDone(B,o){ o=o||{}; sseBase(B,Object.assign({done:true},o)); const N=B.net;
   B.sseDo("sse","groupAdd",{name:SSE_GN,psk:o.ssePsk||SSE_PSK,ranges:"10.20.10.0/24"});
   B.sseDo("sse","ruleAdd",{name:"Block Gambling",action:"block",dest:{kind:"category",value:"Gambling"}});

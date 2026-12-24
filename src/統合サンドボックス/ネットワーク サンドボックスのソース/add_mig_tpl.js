@@ -1,8 +1,8 @@
 /* =====================================================================
-   Sandbox V17 — お題 221〜223「機器の入れ替え（移行）」
-   221 拠点のスイッチの入れ替え（Catalyst 2960 → Catalyst 9200）：みなと支店、10.221.x
-   222 インターネットの出口の FW の入れ替え（ASA → FortiGate）：本社、10.222.x と 203.0.113.0/29
-   223 切りかえのあとのトラブル（障害対応 223-1〜223-6）
+   Sandbox V17 — お題 220〜222「機器の入れ替え（移行）」
+   220 拠点のスイッチの入れ替え（Catalyst 2960 → Catalyst 9200）：みなと支店、10.221.x
+   221 インターネットの出口の FW の入れ替え（ASA → FortiGate）：本社、10.222.x と 203.0.113.0/29
+   222 切りかえのあとのトラブル（障害対応 222-1〜222-6）
    ===================================================================== */
 const MIG_EN="Minato#En4ble", MIG_ADM="Minato#Adm1n";
 function migMgmt(host,ip){ return "hostname "+host+"\nenable secret "+MIG_EN+"\nusername netadmin privilege 15 secret "+MIG_ADM+"\nno ip domain-lookup\nip domain-name minato.local\ncrypto key generate rsa modulus 2048\nip ssh version 2\n"; }
@@ -121,7 +121,7 @@ const MIG_TPL=[
  desc:"本社の HQ-FW（旧、ASA）を、新しい FortiGate 100F（HQ-FW（新）、箱から出して電源を入れただけ）に入れ替えます。ASA の設定（NAT・ACL・セキュリティレベル）を読み解いて FortiGate のポリシーに直し、切りかえの手順書（ISP への連絡と切り戻しつき）を書いてから、ケーブルを差しかえます。ISP-RTR・ISP-SW・INET-SW・EXT-WEB・CUST は ISP とインターネットの側です。",saved:true,
  build:function(B){ migBase222(B,"old"); },
  notes:odaiNote(-360,40,["お題 222 FW の入れ替え","HQ-FW（旧）ASA → HQ-FW（新）FortiGate","","① 現行調査：show running-config","   show nat・show access-list・show xlate","② 通っている通信の一覧（暗黙の許可も）","③ FortiGate のポリシーに直す","④ 切りかえ：ケーブルを 3 本差しかえる","⑤ 前後比較：社内 → インターネット","   外 → 公開 Web・社内 → DMZ"])}];
-/* 障害対応 223-1〜223-6：申告、土台、メモ */
+/* 障害対応 222-1〜222-6：申告、土台、メモ */
 const MIG_TS=[
 ["1","PC2 もプリンターも使えなくなった","昨夜、みなと支店の BR-SW1 を Catalyst 9200 に入れ替えた。けさ、PC2 の田中さんから「ネットワークにつながらない」、総務から「プリンター（PRN1）に印刷できない」と連絡があった。PC1 は使えている。作業記録：配線は夜間に業者さんがポート対応表を見ながら差しかえた（ケーブルのラベルは旧スイッチのポート番号）。",
  function(B){ migBase221(B,"done",{swap:true}); },["PC2 とプリンターが使えない","","PC2：ipconfig・ping 10.221.10.1","BR-SW1：show interfaces status","show mac address-table","→ どのポートに、だれがいる？"]],

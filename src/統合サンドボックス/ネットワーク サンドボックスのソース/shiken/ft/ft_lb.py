@@ -1,4 +1,4 @@
-"""故障試験：お題 187〜191（BIG-IP と Palo Alto、完成形は LB_SNAP）"""
+"""故障試験：お題 186〜190（BIG-IP と Palo Alto、完成形は LB_SNAP）"""
 import sys, time; sys.path.insert(0, '.')
 from ftlib import *
 nos = [int(x) for x in sys.argv[1:]] or list(range(187, 192))

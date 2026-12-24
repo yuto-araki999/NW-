@@ -1,4 +1,4 @@
-"""お題 161〜169：パラシ用に、テンプレートを開いただけの状態（out/init/odaiNNN.json）と、
+"""お題 160〜168：パラシ用に、テンプレートを開いただけの状態（out/init/odaiNNN.json）と、
 完成形（out/snap）から JS でしか取り出しにくいもの（ユニット定義の ajsprint、Windows のファイル）を out/jp1dump/odaiNNN.json に書き出す"""
 import os, json
 from harness import H

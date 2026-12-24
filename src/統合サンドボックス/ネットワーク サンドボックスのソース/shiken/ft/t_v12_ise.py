@@ -1,4 +1,4 @@
-"""V12：ISE の pxGrid（Deployment）と Catalyst Center の連携の状態を確かめる（お題 13 の完成形）"""
+"""V12：ISE の pxGrid（Deployment）と Catalyst Center の連携の状態を確かめる（お題 79 の完成形）"""
 import sys, json; sys.path.insert(0, '.')
 from ftlib import *
 h = H(); open_json_snap(h, '/home/claude/lab/out/snap/odai13.json', 'v12ise')

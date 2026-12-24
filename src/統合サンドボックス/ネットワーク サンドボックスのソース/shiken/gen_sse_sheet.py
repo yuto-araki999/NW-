@@ -1,4 +1,4 @@
-"""SASE 設定シート.xlsx（お題 242・243 で使う、Cisco Secure Access のトンネルとルールの値を決めて手順を記録するシート）を作る。
+"""SASE 設定シート.xlsx（お題 241・242 で使う、Cisco Secure Access のトンネルとルールの値を決めて手順を記録するシート）を作る。
    シート：使い方・トンネル・ルール・作業の手順。書きこむ欄は薄い黄色、見出しは濃い青、例の行は灰色の斜体"""
 import sys, openpyxl
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side

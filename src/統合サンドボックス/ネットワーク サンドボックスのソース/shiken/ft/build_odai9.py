@@ -1,4 +1,4 @@
-"""お題 9 の完成形（お題 1 の完成形＋ANS1 と Ansible）を解答例どおりに組み、out/snap/odai9.json に書き出す"""
+"""お題 124 の完成形（お題 1 の完成形＋ANS1 と Ansible）を解答例どおりに組み、out/snap/odai9.json に書き出す"""
 import sys, os, json; sys.path.insert(0, '.')
 from ftlib import *
 from ansparse import blocks

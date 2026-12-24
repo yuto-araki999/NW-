@@ -1,4 +1,4 @@
-"""お題 13 の完成形（SD-Access）を解答例どおりに組み、out/snap/odai13.json に書き出す。
+"""お題 79 の完成形（SD-Access）を解答例どおりに組み、out/snap/odai13.json に書き出す。
    スイッチは CLI。ISE と Catalyst Center の GUI の操作は、画面と同じデータ（sda.ise）と関数（N.sdaIseAdd など）で行う"""
 import sys, os, json, re, time; sys.path.insert(0, '.')
 from ftlib import *

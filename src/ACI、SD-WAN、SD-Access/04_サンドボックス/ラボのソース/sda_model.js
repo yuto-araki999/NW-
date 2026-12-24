@@ -627,7 +627,7 @@ def("U P","show device-tracking database",function(s){ const V=V_(s), S=V.sda, L
   L[0]="Binding Table has "+n+" entries, "+n+" dynamic (limit 200000)"; return L; },{user:true,types:["l3switch"]});
 
 /* =====================================================================
-   Sandbox — troubleshooting exercises (お題 14〜17): the commands the answer keys use
+   Sandbox — troubleshooting exercises (お題 9・29・56・86。12/24 に振り直す前は 14〜17): the commands the answer keys use
    ===================================================================== */
 /* clear port-security sticky interface <if> / address <mac> (IOS clears only that port or that address) */
 def("P","clear port-security sticky interface <if>",function(s,a){ const n=ifExists(s,a[0]); if(!n) return ["% Invalid input detected at '^' marker."];

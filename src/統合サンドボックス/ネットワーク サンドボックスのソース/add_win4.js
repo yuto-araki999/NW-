@@ -1,5 +1,5 @@
 /* =====================================================================
-   Phase 46: お題 125 IIS と AD CS
+   Phase 46: お題 103 IIS と AD CS
    ・IIS：Web-Server を入れると Default Web Site。New-Website・Get-Website・Start/Stop/Remove-Website、
      Get/New/Remove-WebBinding（ホスト名・443・SNI）、(Get-WebBinding ...).AddSslCertificate(拇印,"My")、
      Set/Get-WebConfigurationProperty（匿名認証・Windows 認証）、appcmd、iisreset、W3C ログ

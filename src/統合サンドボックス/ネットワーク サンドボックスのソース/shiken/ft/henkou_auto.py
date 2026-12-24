@@ -1,4 +1,4 @@
-"""変更課題：お題 195〜199（ネットワークの自動化）。完成形（out/snap/odaiNNN.json）から解答例を流して確かめる。出力は out/henkou/<お題>.txt"""
+"""変更課題：お題 194〜198（ネットワークの自動化）。完成形（out/snap/odaiNNN.json）から解答例を流して確かめる。出力は out/henkou/<お題>.txt"""
 import sys, os, time; sys.path.insert(0, '.')
 from ftlib import *
 nos = [int(x) for x in sys.argv[1:]] or list(range(195, 200))

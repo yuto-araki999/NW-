@@ -1,5 +1,5 @@
 /* =====================================================================
-   Phase 46: お題 123 運用の仕組み（その 2）— 性能の数字
+   Phase 46: お題 101 運用の仕組み（その 2）— 性能の数字
    ・サーバーごとの負荷のモデル（L.perf）：OS とサービスの基本の負荷、アプリ（L.apps の cpu・memKB・leak）、
      決まった時刻のイベント（夜間バッチなど ev）、いま動いている重い処理（stress-ng・dd）
    ・top・ps・free・uptime・vmstat・pgrep・pkill・kill・nproc・lscpu・watch、sysstat（iostat・mpstat・pidstat・sar）

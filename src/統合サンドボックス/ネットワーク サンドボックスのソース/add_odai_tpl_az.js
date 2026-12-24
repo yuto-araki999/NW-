@@ -1,8 +1,8 @@
 /* =====================================================================
-   Azure 編：お題 203〜210 の共通部品とテンプレート
+   Azure 編：お題 202〜209 の共通部品とテンプレート
    オンプレ：INTERNET・R1（198.51.100.2、LAN 192.168.1.0/24 を NAT）・管理端末 ADMIN（Rocky Linux 9・Azure CLI、サインイン済み）
    Azure：サブスクリプション Minato-Azure（東日本）。お題ごとにリソース グループ rg-odaiNNN
-   azStartNNN＝お題の始まりの状態、azDoneNNN＝解答例どおりに仕上げた状態（障害対応 208〜210 の土台）
+   azStartNNN＝お題の始まりの状態、azDoneNNN＝解答例どおりに仕上げた状態（障害対応 207〜209 の土台）
    ===================================================================== */
 var AZ_PW="Minato#Azure2026", AZ_PSK="MinatoVpnKey2026", AZ_ST207="stminato207lab";
 function azOdaiBase(B,o){ o=o||{}; const N=B.net; B.inet("inet","INTERNET",o.ix!=null?o.ix:560,o.iy!=null?o.iy:40);

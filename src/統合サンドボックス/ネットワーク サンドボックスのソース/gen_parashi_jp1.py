@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""パラメータシート（お題 161〜169、JP1）。解答例どおりに仕上げた状態（out/snap）と、テンプレートを開いただけの状態（out/init）を比べ、
+"""パラメータシート（お題 160〜168、JP1）。解答例どおりに仕上げた状態（out/snap）と、テンプレートを開いただけの状態（out/init）を比べ、
 JP1 の設定を製品ごとのシートにまとめる（形式は gen_parashi.py と同じ：Meiryo UI、見出し 1F4E79、表紙）。
 入力：out/snap/odaiNNN.json、out/init/odaiNNN.json、out/jp1dump/odaiNNN.json（dump_jp1.py：ユニット定義・Windows のファイル）
 出力：out/parashi/お題NNN_題/お題NNN_題_JP1.xlsx と out/parashi/index_rows_jp1.json

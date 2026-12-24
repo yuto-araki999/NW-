@@ -1,5 +1,5 @@
-"""お題 214：安全な自動化の障害対応。各障害で、症状・証拠・直し方・直したあとを確かめる（out/sa/t_sa_*.txt に出力）。
-   お題 213 は SA_TPL=1 python3 sa/run_sa213.py（odai213 から解答例を流す）"""
+"""お題 213：安全な自動化の障害対応。各障害で、症状・証拠・直し方・直したあとを確かめる（out/sa/t_sa_*.txt に出力）。
+   お題 212 は SA_TPL=1 python3 sa/run_sa213.py（odai213 から解答例を流す）"""
 import sys, re, os, json, time; sys.path.insert(0, '.'); sys.path.insert(0, '/home/claude/lab/sa')
 from ftlib import *
 from sa_files import heredoc

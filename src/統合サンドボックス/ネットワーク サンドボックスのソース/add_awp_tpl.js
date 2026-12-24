@@ -1,7 +1,7 @@
 /* =====================================================================
    Sandbox V23 GUI — アライドテレシス CentreCOM x230：アイコン・パレット・コンソール・機器の画面
-   お題 234（構築）：本社 3 階のフロアスイッチ（AT-x230-18GT）を工場出荷から設定して、コア（Cisco）に LACP でつなぐ
-   お題 235（障害対応：235-1〜235-5）
+   お題 233（構築）：本社 3 階のフロアスイッチ（AT-x230-18GT）を工場出荷から設定して、コア（Cisco）に LACP でつなぐ
+   お題 234（障害対応：234-1〜234-5）
    VLAN 10 SALES 10.1.10.0/24・20 DEV 10.1.20.0/24・30 GUEST 10.1.30.0/24・99 MGMT 10.1.99.0/24・100 SERVER 10.1.100.0/24（HQ-CORE が SVI と DHCP）
    ===================================================================== */
 ICON.awp='<rect x="4" y="22" width="56" height="20" rx="3" class="d2"/><rect x="4" y="16" width="56" height="20" rx="3" class="d1"/>'+
@@ -28,10 +28,10 @@ function awpPaneHtml(dv){ const net=App.net, M=net.awpM(dv.id), V=net.view;
 (function(){ const i0=inspectOpts; inspectOpts=function(dv){ if(awpDev(dv)) return [["show running-config","設定（show running-config）"],["show vlan all","VLAN とメンバーポート"],["show interface brief","インタフェースの状態"],["show interface switchport","ポートの VLAN"],["show etherchannel summary","LACP"],["show ip interface","IP インタフェース"],["show ip route","経路"]]; return i0(dv); }; })();
 
 /* =====================================================================
-   お題 234・235 の土台
+   お題 233・234 の土台
    ===================================================================== */
 const AWP_ADMPW="Minato#Adm1n";
-/* 3 階の x230 の完成形（お題 234 の解答の形）。o で障害を入れる */
+/* 3 階の x230 の完成形（お題 233 の解答の形）。o で障害を入れる */
 function awpF3(o){ o=o||{}; const allow=o.no30?"10,20,99":"10,20,30,99";
   return ["hostname F3-SW","clock timezone JST plus 9:00","username netadmin privilege 15 password "+AWP_ADMPW,"no username manager",
     "vlan database"," vlan 10 name SALES"," vlan 20 name DEV"," vlan 30 name GUEST"," vlan 99 name MGMT"]
@@ -52,7 +52,7 @@ function awpCore(){ return "hostname HQ-CORE\nenable secret Minato#En4ble\nusern
   "ip dhcp excluded-address 10.1.10.1 10.1.10.99\nip dhcp excluded-address 10.1.20.1 10.1.20.99\nip dhcp excluded-address 10.1.30.1 10.1.30.99\n"+
   "ip dhcp pool F3-SALES\n network 10.1.10.0 255.255.255.0\n default-router 10.1.10.1\n dns-server 10.1.100.10\nip dhcp pool F3-DEV\n network 10.1.20.0 255.255.255.0\n default-router 10.1.20.1\n dns-server 10.1.100.10\n"+
   "ip dhcp pool F3-GUEST\n network 10.1.30.0 255.255.255.0\n default-router 10.1.30.1\n dns-server 10.1.100.10\nline vty 0 4\n login local\n transport input ssh\n"; }
-/* 土台。st：start（お題 234 のはじめ：F3-SW は工場出荷のまま）／fixed（234 を終えた形） */
+/* 土台。st：start（お題 233 のはじめ：F3-SW は工場出荷のまま）／fixed（234 を終えた形） */
 function awpBase234(B,st,o){ o=o||{}; const N=B.net;
   B.dev("l3switch","core","HQ-CORE",420,-120); B.dev("pc","adm","HQ-ADM",700,-260); B.linux("srv","HQ-SRV",700,-60,"10.1.100.10","255.255.255.0","10.1.100.1");
   B.awp("f3","F3-SW",420,120); B.dev("pc","pc1","F3-PC1",160,300); B.dev("pc","pc2","F3-PC2",420,320); B.dev("pc","pc3","F3-PC3",680,300);

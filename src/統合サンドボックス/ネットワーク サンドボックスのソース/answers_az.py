@@ -1,4 +1,4 @@
-"""お題 203〜207（Azure）の解答例（ADMIN の Azure CLI で作る例）。run_answers_az.py でサンドボックスに流して確かめる。
+"""お題 202〜206（Azure）の解答例（ADMIN の Azure CLI で作る例）。run_answers_az.py でサンドボックスに流して確かめる。
 ポータル（GUI）での手順は docs/tejun_az.md（手順書）。"""
 from answers import D, C
 

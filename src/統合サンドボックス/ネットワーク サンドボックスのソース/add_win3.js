@@ -1,5 +1,5 @@
 /* =====================================================================
-   Phase 46: お題 124 パッチ適用（Windows）— WSUS と Windows Update
+   Phase 46: お題 102 パッチ適用（Windows）— WSUS と Windows Update
    ・PowerShell：オブジェクトのメソッド呼び出し（$wsus.GetSubscription().StartSynchronization()）と
      プロパティへの代入（$c.TargetingMode = "Client"）
    ・WSUS：Install-WindowsFeature UpdateServices、wsusutil postinstall CONTENT_DIR=、Get-WsusServer、

@@ -1,4 +1,4 @@
-"""変更課題：完成形のテンプレートが無いお題（4・9・10・11・12・66）。build_odaiN.py が書いた out/snap/odaiN.json を開いて確かめる。
+"""変更課題：完成形のテンプレートが無いお題（8・66・78・124・137・255）。build_odaiN.py が書いた out/snap/odaiN.json を開いて確かめる。
    出力は out/henkou/<お題>.txt。1 回に 1 つのお題（python3 henkou_rest.py 10）。"""
 import sys, os, re, time; sys.path.insert(0, '.')
 from ftlib import *

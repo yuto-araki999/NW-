@@ -1,5 +1,5 @@
 /* ===== Cisco Nexus 9000（NX-OS）：設定のモデル・コマンド・running-config =====
-   お題 238・239（vPC と VXLAN EVPN）。N9K-C93180YC-FX（Ethernet1/1〜48 は 25G、1/49〜54 は 100G、mgmt0）。
+   お題 237・238（vPC と VXLAN EVPN）。N9K-C93180YC-FX（Ethernet1/1〜48 は 25G、1/49〜54 は 100G、mgmt0）。
    設定は cfg.nx の run（すぐ動く）と saved（copy running-config startup-config）。
    実機で確かめたもの（Cisco のドキュメント 118978・217989・設定ガイド）：
      ・ポートは工場出荷でレイヤー 3（N9K の設定ガイド「By default, all ports on the device are Layer 3 ports」）。switchport で L2 にする

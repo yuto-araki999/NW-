@@ -1,4 +1,4 @@
-"""変更課題：お題 203〜207（Azure）。完成形（ftAzBase）から、変更課題の解答例を流して確かめる。
+"""変更課題：お題 202〜206（Azure）。完成形（ftAzBase）から、変更課題の解答例を流して確かめる。
    結果は out/henkou/<お題>.txt（解答例に載せる出力）と、最後の OK/NG。"""
 import sys, os, time; sys.path.insert(0, '.')
 from ftlib import *

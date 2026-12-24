@@ -1,4 +1,4 @@
-/* AWS 編：お題 139〜149（配置のみ）の共通部品とテンプレート */
+/* AWS 編：お題 138〜148（配置のみ）の共通部品とテンプレート */
 /* オンプレ：INTERNET・R1（198.51.100.2、LAN を NAT）・管理端末 ADMIN（Rocky Linux 9・AWS CLI v2）。AWS：アカウントと管理者の IAM ユーザーだけ */
 function awsOdaiBase(B,o){ o=o||{}; const N=B.net; B.inet("inet","INTERNET",o.ix!=null?o.ix:520,o.iy!=null?o.iy:40);
   B.dev("router","r1","R1",o.rx!=null?o.rx:140,o.ry!=null?o.ry:40); B.linux("admin","ADMIN",o.ax!=null?o.ax:140,o.ay!=null?o.ay:220,"192.168.1.10","255.255.255.0","192.168.1.1");
@@ -13,7 +13,7 @@ function awsOdaiBase(B,o){ o=o||{}; const N=B.net; B.inet("inet","INTERNET",o.ix
   B.lxFile("admin","/root/.aws/config","[default]\nregion = ap-northeast-1\noutput = json\n",{o:"root",g:"root",m:"644"});
   X.console={user:"minato-admin",ip:"198.51.100.2"}; X.ct.events=[]; N.recompute(); }
 
-/* お題 139 の完成形（VPC・サブネット 4・IGW・NAT×2・S3 エンドポイント・SG・NACL・キーペア・web-role・bastion）。o.web で web1/web2 も */
+/* お題 138 の完成形（VPC・サブネット 4・IGW・NAT×2・S3 エンドポイント・SG・NACL・キーペア・web-role・bastion）。o.web で web1/web2 も */
 var AX_WEB_UD="#!/bin/bash\ndnf install -y httpd\nTOKEN=$(curl -s -X PUT http://169.254.169.254/latest/api/token -H \"X-aws-ec2-metadata-token-ttl-seconds: 300\")\nAZ=$(curl -s -H \"X-aws-ec2-metadata-token: $TOKEN\" http://169.254.169.254/latest/meta-data/placement/availability-zone)\necho \"$(hostname -s) $AZ\" > /var/www/html/index.html\nsystemctl enable --now httpd\n";
 function awsOdai139Done(B,o){ o=o||{}; const N=B.net; awsOdaiBase(B,{ix:520,iy:40});
   const v=AXOP.createVpc(N,{cidr:"10.139.0.0/16",name:"minato-vpc",x:520,y:420}), A=v.A, vid=A.id; A.dns.hostnames=true;
@@ -36,7 +36,7 @@ function awsOdai139Done(B,o){ o=o||{}; const N=B.net; awsOdaiBase(B,{ix:520,iy:4
   if(o.web){ N.axRunInstances({ami:AX_AMIS[0].id,type:"t3.small",key:"minato-key",subnet:ra.sid,sgs:[wsg.gid],name:"web1",profile:"web-role",tokens:"required",userData:AX_WEB_UD,x:470,y:640}); N.axRunInstances({ami:AX_AMIS[0].id,type:"t3.small",key:"minato-key",subnet:rc.sid,sgs:[wsg.gid],name:"web2",profile:"web-role",tokens:"required",userData:AX_WEB_UD,x:640,y:640}); }
   const X=awx(N); X.ct.events=[]; N.recompute(); return {vpc:v.vpc,A:A,subs:{pa:pa,pc:pc,ra:ra,rc:rc},sgs:{bastion:bsg,web:wsg},bastion:b}; }
 
-/* お題 140 の完成形（ALB web-alb・web-tg・起動テンプレート web-lt・Auto Scaling web-asg） */
+/* お題 139 の完成形（ALB web-alb・web-tg・起動テンプレート web-lt・Auto Scaling web-asg） */
 var AX_ASG_UD="#!/bin/bash\ndnf install -y httpd\nTOKEN=$(curl -s -X PUT http://169.254.169.254/latest/api/token -H \"X-aws-ec2-metadata-token-ttl-seconds: 300\")\nID=$(curl -s -H \"X-aws-ec2-metadata-token: $TOKEN\" http://169.254.169.254/latest/meta-data/instance-id)\nAZ=$(curl -s -H \"X-aws-ec2-metadata-token: $TOKEN\" http://169.254.169.254/latest/meta-data/placement/availability-zone)\necho \"$ID $AZ\" > /var/www/html/index.html\necho ok > /var/www/html/health\nsystemctl enable --now httpd\n";
 function awsOdai140Done(B,o){ const N=B.net, b=awsOdai139Done(B,o), A=b.A, vid=A.id;
   const asg=AXOP.createSg(N,{vpc:vid,name:"alb-sg",desc:"alb"}).sg; AXOP.sgAuth(N,asg.gid,"in",[{proto:"tcp",port:"80",peer:"0.0.0.0/0"}]);

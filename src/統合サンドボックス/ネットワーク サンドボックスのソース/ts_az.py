@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""障害対応 208〜210（Azure）の 9 件：申告どおりに再現する → 直す（az コマンド）→ 確かめる。python3 ts_az.py [ts208_1 ...]"""
+"""障害対応 207〜209（Azure）の 9 件：申告どおりに再現する → 直す（az コマンド）→ 確かめる。python3 ts_az.py [ts208_1 ...]"""
 import sys
 from harness import H
 PW = "Minato#Azure2026"

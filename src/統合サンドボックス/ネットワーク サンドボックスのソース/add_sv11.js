@@ -1,5 +1,5 @@
 /* =====================================================================
-   Phase 46: お題 128 Pacemaker（pcs・corosync）の HA クラスター
+   Phase 46: お題 106 Pacemaker（pcs・corosync）の HA クラスター
    ・HighAvailability リポジトリ（rocky-addons.repo、既定は無効）：pcs・pacemaker・corosync・resource-agents・fence-agents-all
    ・pcsd（2224/tcp）と hacluster のパスワード、firewalld の high-availability
    ・pcs host auth／cluster setup（corosync.conf・two_node）／cluster start・stop・enable・status・destroy

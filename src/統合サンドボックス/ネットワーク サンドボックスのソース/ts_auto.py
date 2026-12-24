@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""障害対応 200〜202 の解答（原因・直し方）。python3 ts_auto.py [200-1 …] で、再現 → 直す → 確かめる をサンドボックスで流す。
+"""障害対応 199〜201 の解答（原因・直し方）。python3 ts_auto.py [200-1 …] で、再現 → 直す → 確かめる をサンドボックスで流す。
 gen_answer_md_auto.py もこれを読む。"""
 import sys
 from harness import H
 
 PW, EN, VP = "Minato#Adm1n", "Minato#En4ble", "Vault#Pass1"
-LOGIN = ["netadmin", PW, EN]   # aaa new-model のあと（お題 198 の土台）のコンソール
+LOGIN = ["netadmin", PW, EN]   # aaa new-model のあと（お題 197 の土台）のコンソール
 
 
 def cli(dev, lines, ans):

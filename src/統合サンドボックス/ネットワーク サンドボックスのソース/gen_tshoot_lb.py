@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""add_tshoot_lb.js：障害対応（BIG-IP と Palo Alto 編）お題 192〜194。お題 188・190・191 を解答例どおりに仕上げた状態
+"""add_tshoot_lb.js：障害対応（BIG-IP と Palo Alto 編）お題 191〜193。お題 187・189・190 を解答例どおりに仕上げた状態
 （run_answers_lb.py が書く out/snap/odaiNNN.json）に、問い合わせ 1 件分の障害を入れたテンプレート。
 python3 gen_tshoot_lb.py"""
 import json, os
@@ -14,7 +14,7 @@ def js(s):
 BASES = {187: "BIG-IP の基本", 188: "HTTPS とパーシステンス", 189: "Palo Alto の基本", 190: "Palo Alto で DMZ を公開", 191: "BIG-IP の冗長化と Palo Alto"}
 OWN1 = 'N.data.f5own={"bigip1.minato.local|bigip2.minato.local":"bigip1.minato.local"};'
 SCEN = [
-    # ---------------- お題 192 BIG-IP（お題 188）
+    # ---------------- お題 191 BIG-IP（お題 187）
     dict(id="ts192_1", no="192-1", base=188, title="www が開けない",
          ticket="朝から https://www.minato.local/ も http://www.minato.local/ も開けない（curl は Connection reset by peer）。WEB1・WEB2 にログインすると、httpd は動いていて、自分で curl http://localhost/ すると表示される。作業記録：昨夜、ヘルスチェックの内容を見直した（mon_web）。",
          fault=r"""lbTmsh(B,"bigip",["modify ltm monitor http mon_web recv \"Welcome\""]);""",
@@ -27,7 +27,7 @@ SCEN = [
          ticket="http://www.minato.local/ を開くと https に転送されるが、https のページが表示されない（curl -k https://www.minato.local/ は Connection reset by peer）。プールのメンバーは 2 台とも緑。作業記録：vs_web_https の設定を整理した。",
          fault=r"""lbTmsh(B,"bigip",["modify ltm virtual vs_web_https source-address-translation { type none }"]);""",
          note=["HTTPS だけだめ（メンバーは緑）", "", "BIG-IP：list ltm virtual vs_web_https", "→ サーバーの戻りは BIG-IP を通る？", "（WEB のゲートウェイは CORE）"]),
-    # ---------------- お題 193 Palo Alto（お題 190）
+    # ---------------- お題 192 Palo Alto（お題 189）
     dict(id="ts193_1", no="193-1", base=190, title="公開している Web が見えない",
          ticket="インターネットから http://203.0.113.10/ が見えなくなった（EXT-CL の curl がタイムアウト）。社内からインターネットは見える。作業記録：昨夜、インターネットからの不審な通信を止めるルール（block-untrust）を足した。",
          fault=r"""paCli(B,"pa",["set rulebase security rules block-untrust from untrust to any source any destination any application any service any action deny","move rulebase security rules block-untrust top"]);""",
@@ -40,7 +40,7 @@ SCEN = [
          ticket="管理者が CL1 から DMZ-WEB（10.190.20.10）に ssh できない（タイムアウト）。作業記録：昨日、PA1 の画面で allow-admin-ssh のルールを作り直した。画面にはルールが出ている。",
          fault=r"""paCli(B,"pa",["delete rulebase security rules allow-admin-ssh"]); paCli(B,"pa",["set rulebase security rules allow-admin-ssh from trust to dmz source 10.190.10.0/24 destination web-dmz application ssh service application-default action allow","move rulebase security rules allow-admin-ssh after allow-web-in"],false);""",
          note=["DMZ-WEB に ssh できない", "", "画面にはルールがある", "→ 動いているのはコミット済みの設定", "show running security-policy"]),
-    # ---------------- お題 194 冗長化と組み合わせ（お題 191）
+    # ---------------- お題 193 冗長化と組み合わせ（お題 190）
     dict(id="ts194_1", no="194-1", base=191, title="BIGIP2 が Active になると Web が見えない",
          ticket="フェイルオーバーの試験で BIGIP1 を Standby にした（いまは BIGIP2 が Active）。それからインターネットから http://203.0.113.12/ が見えない（EXT-CL の curl は Connection reset by peer）。BIGIP1 が Active のときは見えていた。作業記録：先月、BIGIP2 のケーブルを差し直した。",
          fault=r"""N.data.f5own={"bigip1.minato.local|bigip2.minato.local":"bigip2.minato.local"}; lbTmsh(B,"bigip2",["modify net vlan internal interfaces replace-all-with { 1.4 { untagged } }"]);""",

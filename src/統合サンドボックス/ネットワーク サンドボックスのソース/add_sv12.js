@@ -1,5 +1,5 @@
 /* =====================================================================
-   Phase 46: お題 129 Apache → Tomcat → PostgreSQL（Java の 3 層）
+   Phase 46: お題 107 Apache → Tomcat → PostgreSQL（Java の 3 層）
    ・PostgreSQL 13（postgresql-server・postgresql）：postgresql-setup --initdb、postgresql.conf（listen_addresses・port・
      password_encryption）、pg_hba.conf（local/host・all/名前・CIDR・peer/ident/md5/scram-sha-256/trust/reject）、5432/tcp
      psql（-h -p -U -d -c -f -l、PGPASSWORD・~/.pgpass、対話はプロンプトで）、SQL（CREATE/ALTER/DROP ROLE・USER、

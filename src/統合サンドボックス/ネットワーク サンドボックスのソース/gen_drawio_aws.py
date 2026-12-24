@@ -1,4 +1,4 @@
-"""AWS 編（お題 139〜149）の構成図（.drawio）を作る。入力は out/awsdump/odai<N>.json（確認項目が通った状態）。
+"""AWS 編（お題 138〜148）の構成図（.drawio）を作る。入力は out/awsdump/odai<N>.json（確認項目が通った状態）。
 AWS の図の決まりに寄せて、リージョン → VPC → AZ → サブネット → リソースの入れ子で描き、左に社内（オンプレ）を置く。"""
 import html, json, os, re, sys
 

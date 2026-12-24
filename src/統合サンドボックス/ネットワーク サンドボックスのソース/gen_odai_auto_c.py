@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""docs/odai_auto_c.md（お題 200〜202 障害対応）を gen_tshoot_auto.py の申告から作る。"""
+"""docs/odai_auto_c.md（お題 199〜201 障害対応）を gen_tshoot_auto.py の申告から作る。"""
 import importlib.util, os
 D = os.path.dirname(os.path.abspath(__file__))
 spec = importlib.util.spec_from_file_location("g", os.path.join(D, "gen_tshoot_auto.py")); g = importlib.util.module_from_spec(spec); spec.loader.exec_module(g)

@@ -1,4 +1,4 @@
-"""お題 145：Systems Manager（マネージドノード・Session Manager・Run Command・パラメータストア・エンドポイント・Patch Manager）"""
+"""お題 144：Systems Manager（マネージドノード・Session Manager・Run Command・パラメータストア・エンドポイント・Patch Manager）"""
 from harness import H
 import json, re
 h = H()

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""パラメータシート（お題 121〜129）。見本（ユーザーのフォルダのパラメータシート）と同じ形式の .xlsx を、
+"""パラメータシート（お題 99〜107）。見本（ユーザーのフォルダのパラメータシート）と同じ形式の .xlsx を、
 解答例どおりに仕上げた状態（out/snap）とテンプレートを開いただけの状態（out/init）の差分から作る。
 出力：out/parashi/お題NNN_題/お題NNN_題_機種.xlsx と out/parashi/index_rows.json（00_一覧.xlsx に足す行）
 python3 gen_parashi.py [121 ...]"""

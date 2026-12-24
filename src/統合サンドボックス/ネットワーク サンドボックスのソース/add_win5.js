@@ -1,5 +1,5 @@
 /* =====================================================================
-   Phase 46: お題 126 Windows フェイルオーバークラスタ（iSCSI）
+   Phase 46: お題 104 Windows フェイルオーバークラスタ（iSCSI）
    ・iSCSI ターゲット（FS-iSCSITarget-Server、WinTarget、3260/tcp）：New/Get/Remove-IscsiVirtualDisk、
      New/Get/Set/Remove-IscsiServerTarget（InitiatorIds）、Add/Remove-IscsiVirtualDiskTargetMapping
    ・iSCSI イニシエーター（MSiSCSI は手動・停止が既定）：New/Get/Remove-IscsiTargetPortal、Get-IscsiTarget、

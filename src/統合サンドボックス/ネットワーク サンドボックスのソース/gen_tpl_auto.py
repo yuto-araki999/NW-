@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""add_odai_tpl_auto.js（お題 195〜199 のテンプレート）を作る。AUTO1 に置くファイルは auto_files.py から。"""
+"""add_odai_tpl_auto.js（お題 194〜198 のテンプレート）を作る。AUTO1 に置くファイルは auto_files.py から。"""
 import json
 import auto_files as F
 

@@ -1,4 +1,4 @@
-"""お題 213 の解答例をお題 199 の完成形から流し、出力（out/sa/213.txt）と完成形のスナップショット（out/sa/snap213.json）を書く。
+"""お題 212 の解答例をお題 198 の完成形から流し、出力（out/sa/213.txt）と完成形のスナップショット（out/sa/snap213.json）を書く。
    python3 sa/run_sa213.py"""
 import sys, os, json, re
 sys.path.insert(0, '/home/claude/lab/shiken/ft'); sys.path.insert(0, '/home/claude/lab'); sys.path.insert(0, '/home/claude/lab/sa')

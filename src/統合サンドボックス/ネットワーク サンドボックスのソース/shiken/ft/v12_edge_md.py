@@ -1,4 +1,4 @@
-"""お題 12 の解答例「### エッジ（C8300）」を、commit 3 回の形に組み直す（out/answers_all.md から作る）"""
+"""お題 78 の解答例「### エッジ（C8300）」を、commit 3 回の形に組み直す（out/answers_all.md から作る）"""
 import re, sys
 src = open('/home/claude/lab/out/answers_all.md', encoding='utf8').read()
 i = src.index('### エッジ（C8300）', src.index('## お題 12'))

@@ -1,4 +1,4 @@
-"""お題 228・229「セキュリティ事故の一次対応」：解答例の手順を流し、結果を out/ir/t_ir_NNN.txt に出す。
+"""お題 227・228「セキュリティ事故の一次対応」：解答例の手順を流し、結果を out/ir/t_ir_NNN.txt に出す。
    python3 t_ir.py [228 229-1 ...]"""
 import sys, re, os, time; sys.path.insert(0, '.')
 from ftlib import *

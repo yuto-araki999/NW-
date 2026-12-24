@@ -1,4 +1,4 @@
-"""お題 195〜199：パラシ用に、テンプレートを開いただけの状態（out/init）と、スイッチの running-config・AUTO1 のパッケージとファイル
+"""お題 194〜198：パラシ用に、テンプレートを開いただけの状態（out/init）と、スイッチの running-config・AUTO1 のパッケージとファイル
 （テンプレートのまま＝init、解答例どおり＝snap）を out/cfgtxt/odaiNNN.json に書き出す"""
 import os, json
 from harness import H

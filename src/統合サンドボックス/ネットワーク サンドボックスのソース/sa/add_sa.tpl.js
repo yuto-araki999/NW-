@@ -1,6 +1,6 @@
 /* =====================================================================
-   Sandbox V15 — お題 213 安全に変更を流す（お題 199 の完成形から）と、お題 214 障害対応 101（安全な自動化）
-   SA_SNAP は sa/run_sa213.py が書く out/sa/snap213.json（お題 213 を解答例どおりに仕上げた状態）。
+   Sandbox V15 — お題 212 安全に変更を流す（お題 198 の完成形から）と、お題 213 障害対応 54（安全な自動化）
+   SA_SNAP は sa/run_sa213.py が書く out/sa/snap213.json（お題 212 を解答例どおりに仕上げた状態）。
    gen_sa.py が埋め込む — do not edit add_sa.js by hand（sa/add_sa.tpl.js を直して python3 sa/gen_sa.py）
    ===================================================================== */
 const SA_SNAP=__SNAP__;
@@ -9,7 +9,7 @@ function tsSaBase(B){ const S=JSON.parse(JSON.stringify(SA_SNAP)), D=B.net.data;
   S.devs.forEach(function(d){ D.devs.push(d); }); S.links.forEach(function(l){ D.links.push(l); });
   Object.keys(S).forEach(function(x){ if(x==="devs"||x==="links") return; if(x==="seq") D.seq=Math.max(D.seq||0,S.seq||0); else D[x]=S[x]; });
   saAge(B); B.net.recompute(); }
-/* お題 213 の作業（コミットとバックアップ）を 3 日前の午後のことにする（障害のコミットより前になるように） */
+/* お題 212 の作業（コミットとバックアップ）を 3 日前の午後のことにする（障害のコミットより前になるように） */
 function saAge(B){ const L=lxOf(B.net.dev("auto1")), R=L.git[SA_DIR], old={}; JSON.parse(JSON.stringify(AUTO_SNAP["199"])).devs.forEach(function(d){ const g=d.cfg&&d.cfg.lx&&d.cfg.lx.git&&d.cfg.lx.git[SA_DIR]; if(g) Object.keys(g.commits).forEach(function(k){ old[k]=1; }); });
   const nw=Object.keys(R.commits).filter(function(k){ return !old[k]; }).map(function(k){ return R.commits[k]; }).sort(function(a,b){ return a.t-b.t; }); if(!nw.length) return;
   const d=new Date(); d.setDate(d.getDate()-3); d.setHours(14,10,0,0); const last0=nw[nw.length-1].t;

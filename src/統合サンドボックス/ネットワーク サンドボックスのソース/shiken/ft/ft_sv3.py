@@ -1,4 +1,4 @@
-"""故障試験：お題 121〜129（完成形は SV3_SNAP）"""
+"""故障試験：お題 99〜107（完成形は SV3_SNAP）"""
 import sys; sys.path.insert(0, '.')
 from ftlib import *
 nos = [int(x) for x in sys.argv[1:]] or list(range(121, 130))

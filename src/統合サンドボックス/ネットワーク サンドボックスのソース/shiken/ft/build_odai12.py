@@ -1,4 +1,4 @@
-"""お題 12 の完成形（SD-WAN）を解答例どおりに組み、out/snap/odai12.json に書き出す。Manager の GUI の操作は、画面のボタンと同じ関数（N.sdwSettings など）で行う"""
+"""お題 78 の完成形（SD-WAN）を解答例どおりに組み、out/snap/odai12.json に書き出す。Manager の GUI の操作は、画面のボタンと同じ関数（N.sdwSettings など）で行う"""
 import sys, os, json, time; sys.path.insert(0, '.')
 from ftlib import *
 from ansparse import blocks

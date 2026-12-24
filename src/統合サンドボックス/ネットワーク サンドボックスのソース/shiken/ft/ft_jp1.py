@@ -1,4 +1,4 @@
-"""故障試験：お題 161〜169（完成形は JP1_SNAP）"""
+"""故障試験：お題 160〜168（完成形は JP1_SNAP）"""
 import sys, re, time; sys.path.insert(0, '.')
 from ftlib import *
 TRACE = "/var/opt/hitachi/HNTRLib2/spool/hntr21.log"

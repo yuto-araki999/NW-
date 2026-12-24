@@ -1,4 +1,4 @@
-"""お題 234・235「アライドテレシス x230 でフロアスイッチを入れる」：解答例の手順を流し、結果を out/awp/t_awp_NNN.txt に出す。
+"""お題 233・234「アライドテレシス x230 でフロアスイッチを入れる」：解答例の手順を流し、結果を out/awp/t_awp_NNN.txt に出す。
    python3 t_awp.py [234 234c 234f 235-1 ...]"""
 import sys, re, os, time; sys.path.insert(0, '.')
 from ftlib import *

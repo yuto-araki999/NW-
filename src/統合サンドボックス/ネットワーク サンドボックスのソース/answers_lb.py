@@ -1,4 +1,4 @@
-"""お題 187〜191（F5 BIG-IP と Palo Alto）の解答例（サンドボックスで実際に通る手順）。形式は answers.py と同じ。
+"""お題 186〜190（F5 BIG-IP と Palo Alto）の解答例（サンドボックスで実際に通る手順）。形式は answers.py と同じ。
 BIG-IP は tmsh、Palo Alto は CLI の設定モード（set … と commit）で書く。W(秒) はヘルスモニターなどを待つ。"""
 from answers import D, C, J
 

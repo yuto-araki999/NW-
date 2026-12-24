@@ -1,4 +1,4 @@
-"""お題 236・237「Juniper SRX300 と EX2300 で営業所をつくる」：解答例の手順を流し、結果を out/jun/t_jun_NNN.txt に出す。
+"""お題 235・236「Juniper SRX300 と EX2300 で営業所をつくる」：解答例の手順を流し、結果を out/jun/t_jun_NNN.txt に出す。
    python3 t_jun.py [236 236c 236f 237-1 ...]"""
 import sys, re, os; sys.path.insert(0, '.')
 from ftlib import *

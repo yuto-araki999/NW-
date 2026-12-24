@@ -1,4 +1,4 @@
-"""お題 238・239（Nexus の vPC と VXLAN EVPN）の確認。出力は out/nx/t_nx_NNN.txt
+"""お題 237・238（Nexus の vPC と VXLAN EVPN）の確認。出力は out/nx/t_nx_NNN.txt
    python3 t_nx.py [238 238c 238f 239-1 ...]"""
 import os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

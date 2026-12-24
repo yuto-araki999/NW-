@@ -97,7 +97,7 @@ function teAct(net,act,o){ const S=teState(net); o=o||{}; const R=function(ok,ms
 (function(){ const t0=svTrustCerts; svTrustCerts=function(){ const r=t0.apply(this,arguments); if(typeof SE_ROOT!=="undefined"&&!r.some(function(c){ return c&&c.id===SE_ROOT.id; })) r.push(SE_ROOT); return r; }; })();
 /* つながりが変わったらエージェントの状態を見直す（あとで 1 回） */
 (function(){ const r0=Net.prototype.recompute; Net.prototype.recompute=function(){ const V=r0.apply(this,arguments); const self=this;
-  if(!self._teBusy&&!self._tePend&&self.data&&self.data.devs&&self.data.devs.some(teCloudDev)){ self._tePend=true; Promise.resolve().then(function(){ self._tePend=false; if(self._teBusy) return; self._teBusy=true; try{ teSync(self); }catch(e){} finally{ self._teBusy=false; } }); } return V; }; })();
+  if(!self._teBusy&&!self._tePend&&!self._mkBusy&&self.data&&self.data.devs&&self.data.devs.some(teCloudDev)){ self._tePend=true; Promise.resolve().then(function(){ self._tePend=false; if(self._teBusy) return; self._teBusy=true; try{ teSync(self); }catch(e){} finally{ self._teBusy=false; } }); } return V; }; })();
 /* ---------- 置く ---------- */
 Net.prototype.makeTe=function(id){ const dv=this.dev(id); if(!dv) return null; dv.tecloud={v:1}; TEC(dv.cfg); return dv; };
 Builder.prototype.teCloud=function(id,label,x,y,ip,mask,gw,dns){ this.net.addDevice("server",x,y,{id:id,label:label,host:label}); this.net.makeTe(id); this.pc(id,ip,mask,gw); if(dns) this.net.dev(id).cfg.dns=[dns]; return this; };

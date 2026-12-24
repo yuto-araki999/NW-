@@ -1,5 +1,5 @@
 /* =====================================================================
-   Sandbox V16 — お題 215〜220「設計の比較」：同じ要件を A 案と B 案で作り、並べて確かめる検証環境
+   Sandbox V16 — お題 214〜219「設計の比較」：同じ要件を A 案と B 案で作り、並べて確かめる検証環境
    どのテンプレートも、左に A 案・右に B 案（機器名の頭に A- / B-）。アドレスは 10.<お題>.x
    ===================================================================== */
 function dzOspf(rid,nets,passive){ return "router ospf 1\n router-id "+rid+"\n"+nets.map(function(n){ return " network "+n+" area 0\n"; }).join("")+(passive||[]).map(function(p){ return " passive-interface "+p+"\n"; }).join(""); }
@@ -127,7 +127,7 @@ function dzBase218(B){ const N=B.net;
   [["aweb1","A-WEB1",110,"MASTER"],["aweb2","A-WEB2",100,"BACKUP"]].forEach(function(x){ B.lxPkgs(x[0],["keepalived"]); B.lxFile(x[0],"/etc/keepalived/keepalived.conf",dzKa(x[1],x[2],x[3])); B.lx(x[0],["firewall-cmd --add-rich-rule='rule protocol value=\"vrrp\" accept' --permanent","firewall-cmd --reload","systemctl enable --now keepalived"]); });
   B.lxPkgs("blb",["haproxy"]); B.lxFile("blb","/etc/haproxy/haproxy.cfg",DZ_HAP); B.lx("blb",["firewall-cmd --add-service=http --permanent","firewall-cmd --reload","systemctl enable --now haproxy"]);
   N.recompute(); }
-/* ---------- 219 無線：拠点の AP をローカルモードにするか FlexConnect にするか（お題 182 の完成形の AP-BR-02 だけローカルモードに） ---------- */
+/* ---------- 219 無線：拠点の AP をローカルモードにするか FlexConnect にするか（お題 181 の完成形の AP-BR-02 だけローカルモードに） ---------- */
 function dzBase219(B){ tsWlBase(B,"182"); const N=B.net, w=N.dev("wlc").cfg.wl, k=wlApMac("bap2").replace(/[^0-9a-f]/gi,"").toLowerCase();
   Object.keys(w.aps).forEach(function(m){ if(m.replace(/[^0-9a-f]/gi,"").toLowerCase()===k) w.aps[m]={ptag:"PT-HQ",stag:"default-site-tag",rtag:null}; });
   N.recompute(); }

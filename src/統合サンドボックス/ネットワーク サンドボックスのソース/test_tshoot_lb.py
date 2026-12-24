@@ -1,4 +1,4 @@
-"""障害対応のお題 192〜194（BIG-IP と Palo Alto 編）：テンプレートを開くと申告どおりの症状が出て、解答例どおりに直すと戻ることを確かめる。
+"""障害対応のお題 191〜193（BIG-IP と Palo Alto 編）：テンプレートを開くと申告どおりの症状が出て、解答例どおりに直すと戻ることを確かめる。
 python3 test_tshoot_lb.py [ts192_1 ...]"""
 import sys, time
 from harness import H

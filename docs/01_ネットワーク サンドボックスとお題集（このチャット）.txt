@@ -25,7 +25,7 @@
 2. 成果物の種類
 ----------------------------------------------------------
  ・ネットワーク サンドボックス（1 ファイルの HTML。テンプレート 546 件。claude.ai のアーティファクト）
- ・お題集（Claude Docs。はじめに＋分野別 15 タブ＋総合演習＋解答例）と、その PDF
+ ・お題集（Claude Docs。はじめに＋分野別のタブ＋総合演習＋総合演習 手順書＋解答例）と、その PDF
  ・解答例（お題 1〜254・255。CLI のコマンドと確認の出力。障害対応は再現→直す→確認）
  ・手順書（Claude Docs。GUI のある機器は画面操作だけで設定する手順）
  ・機器ガイドとコマンド集（Claude Docs。シミュレーターで使える操作とコマンドの一覧）
@@ -37,34 +37,35 @@
 ----------------------------------------------------------
 3. 流れ（だいたいの時系列）
 ----------------------------------------------------------
- （この節の番号は作った当時のもの。12/24 に番号を振り直したので、今の番号は「7. 分野とお題の番号」の表を見る）
+ （この節の番号は、12/24 に振り直したあとの今の番号で書いた。作った当時の番号は docs/お題/番号の対応表.md の「前の番号」の列にある）
 【〜11 月前半】土台づくりとネットワークの分野
  ・Catalyst の L2／L3（VLAN・STP・EtherChannel・HSRP・OSPF・EIGRP・BGP など）から始め、
    FW（ASA・FTD・IPCOM、のちに FortiGate・Firepower）、Linux サーバーと Ansible・Zabbix、
    Catalyst 8000V、AWS の VPC、NFV、ACI、NetFlow・JP1（NNMi・IM）、SD-WAN・SD-Access を順に追加。
- ・お題 1〜13（基本の構成）→ 障害対応のお題 14〜18 → 19〜24 → 25〜27 → 28〜34 → 35〜43 →
-   QoS・経路フィルター（44〜53）→ MPLS L3VPN・スマートライセンス（54〜57）→
-   Flexible NetFlow・IP SLA・SPAN・CoPP（58〜61）→ アクセス層の機能（62〜65）→
-   VSS の 3 層構成（66）→ ASA・IPCOM の冗長化と VPN（67〜72）→ IPS・FortiGate（73〜76）→
-   FTD と FW の現場障害（77・78）→ ACI（79〜86）→ サーバー（87〜98）→ Firepower（99〜106）→
-   Ubuntu・ESXi・Proxmox・Docker・Kubernetes・Ansible（107〜120）。
+ ・基本の構成（お題 1〜3・17・18・44・66・78・79・81・124・137・255）→ その障害対応（9・29・56・80・86）→
+   L2・L3・WAN・FW の構成と障害対応（4〜6・10〜13・19〜25・30〜34・67・68・73・82・87・88）→
+   QoS・経路フィルター（14・15・26・35〜41）→ MPLS L3VPN・スマートライセンス（27・42・83・89）→
+   Flexible NetFlow・IP SLA・SPAN・CoPP（84・85・90・91）→ アクセス層の機能（7・16・28・43）→
+   VSS の 3 層構成（8）→ ASA・IPCOM の冗長化と VPN（45〜47・57〜59）→ IPS・FortiGate（48〜50・60）→
+   FTD と FW の現場障害（51・61）→ ACI（69〜72・74〜77）→ サーバー（92〜97・108〜113）→ Firepower（52〜55・62〜65）→
+   Ubuntu・ESXi・Proxmox・Docker・Kubernetes・Ansible（98・114・125〜136）。
  ・パラメータシート（Excel）・手順書（GUI の機器）・機器ガイドもこのころに作った。
 
-【11/14〜】サーバー編 3（121〜138）：NFS・Samba、AD 参加、運用の仕組み、パッチ、IIS と AD CS、
+【11/14〜】サーバー編 3（99〜107・115〜123）：NFS・Samba、AD 参加、運用の仕組み、パッチ、IIS と AD CS、
           Windows フェイルオーバークラスタ、メールとプロキシ、Pacemaker、Java の 3 層、障害対応
  ・11/15 にクラウドの作業環境がリセットされてソースが消えた。公開中の版から取り出して土台にし、
    作り直した。以後は区切りごとに「開発用ソース」のアーティファクトにバックアップしている。
 
-【11/21〜】AWS（139〜160）：VPC・ALB/ASG・RDS・S3/IAM・Route 53・CloudWatch・SSM・社内接続・
+【11/21〜】AWS（138〜159）：VPC・ALB/ASG・RDS・S3/IAM・Route 53・CloudWatch・SSM・社内接続・
           ACM/WAF・EFS/Backup・CloudFormation と障害対応
 【11/28】お題集を分野ごとのタブに分け、確かめる項目を「試験項目一覧」（Excel）に移した。
          故障試験（機器・回線・サービスを止めて、冗長化で続くか・戻したら元どおりか）を足した。
-【11/29〜】JP1（161〜178）：Base・IM3・AJS3・PFM・NNMi
-【12/05〜】無線 LAN（179〜186）：Catalyst 9800 WLC と AP、PSK と 802.1X、FlexConnect、電波とローミング
-【12/06】BIG-IP と Palo Alto（187〜194）、ネットワークの自動化（195〜202：Python・Netmiko・Jinja2・
+【11/29〜】JP1（160〜177）：Base・IM3・AJS3・PFM・NNMi
+【12/05〜】無線 LAN（178〜185）：Catalyst 9800 WLC と AP、PSK と 802.1X、FlexConnect、電波とローミング
+【12/06】BIG-IP と Palo Alto（186〜193）、ネットワークの自動化（194〜201：Python・Netmiko・Jinja2・
          RESTCONF・NETCONF・Ansible のリソースモジュール・Git）
          手元の NW検証環境フォルダを最新の成果物で上書き。
-【12/06〜12/12】Azure（203〜210）：VNet・NSG・Bastion・Load Balancer・NAT ゲートウェイ・ピアリングと UDR・
+【12/06〜12/12】Azure（202〜209）：VNet・NSG・Bastion・Load Balancer・NAT ゲートウェイ・ピアリングと UDR・
          Azure Firewall・VPN ゲートウェイと BGP・プライベート DNS とプライベート エンドポイント
          ・DNS Private Resolver。統合サンドボックスに載せて公開（Version 8）。
 【12/12】レビュー用に全成果物の zip とこのまとめを作成。
@@ -76,6 +77,9 @@
 【12/24】4 つ目は Cisco Meraki（ダッシュボードで MX と MS を設定し、Auto VPN で本社とつなぐ。構築 249・障害対応 250）。統合サンドボックス Version 32。
 【12/24】5 つ目は Cisco Secure Network Analytics（ルーターの Flexible NetFlow のフローを集め、ホスト グループとアラームで怪しい通信を見つける。構築 251・障害対応 252）。統合サンドボックス Version 33。
 【12/24】6 つ目は Cisco ThousandEyes（本社と支店の Linux に Enterprise Agent を入れ、SaaS を HTTP Server と Agent to Server のテストで測る。Path Visualization とアラート。構築 253・障害対応 254）。統合サンドボックス Version 34。Cisco 製品の追加（#240）はこれで終わり。
+【12/24】総合演習（255）に Cisco の 6 製品を入れた。社内 DNS（Windows Server）・メール（MAIL1 と Secure Email）・Web のプロキシ（Secure Web）・端末（Secure Endpoint）・名古屋営業所（Meraki の Auto VPN）・通信の分析（Secure Network Analytics）・見え方の監視（ThousandEyes）。
+         テンプレートは「配置のみ」と「完成形」（全部の設定が入った形）の 2 つ。お題集に「総合演習 手順書」タブ（13 の段階の構築の順番と、段階ごとの確認）を足した。試験項目は 25 件 → 41 件。
+         あわせて、ほかのチャットのページとコードのコメントに残っていた古いお題の番号も新しい番号にした。
 
 ----------------------------------------------------------
 4. 作成方針（ユーザーとの決めごと）

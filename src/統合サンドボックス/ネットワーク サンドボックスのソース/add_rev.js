@@ -189,6 +189,6 @@ function rvTick(net,getSess){ (net.data.devs||[]).forEach(function(dv){ if(dv.rl
     }
   }
   return ex.apply(this,arguments); }; })();
-/* 停電のあとの起動（お題 227-4）：dv.rvPwr のとき show version は「power-on」 */
+/* 停電のあとの起動（お題 226-4）：dv.rvPwr のとき show version は「power-on」 */
 (function(){ const v0=shVer; shVer=function(s){ const L=v0.apply(this,arguments); if(!s.dv||!s.dv.rvPwr||!Array.isArray(L)) return L;
   return L.map(function(l){ return l==="System returned to ROM by reload"?"System returned to ROM by power-on":l; }); }; })();

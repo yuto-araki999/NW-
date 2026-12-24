@@ -1,5 +1,5 @@
 /* =====================================================================
-   Phase 46: お題 127 メール（Postfix）とプロキシ（Squid）
+   Phase 46: お題 105 メール（Postfix）とプロキシ（Squid）
    ・Postfix：main.cf／master.cf／/etc/aliases、postconf（-n・-d・-x・-e・-X）、postfix check/reload/status、newaliases、
      sendmail・mail（s-nail）、postqueue -p/-f、mailq、postsuper -d、SMTP（25/tcp）でサーバー間を配送
      （mydestination・mynetworks・relayhost・MX、Relay access denied・User unknown・接続できないときは deferred）、

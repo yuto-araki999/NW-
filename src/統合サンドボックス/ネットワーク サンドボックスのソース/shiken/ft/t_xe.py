@@ -1,4 +1,4 @@
-"""お題 224・225「IOS XE のバージョンアップ」：解答例の手順を流し、結果を out/xe/t_xe_NNN.txt に出す。
+"""お題 223・224「IOS XE のバージョンアップ」：解答例の手順を流し、結果を out/xe/t_xe_NNN.txt に出す。
    python3 t_xe.py [224 225-1 ...]"""
 import sys, re, os; sys.path.insert(0, '.')
 from ftlib import *

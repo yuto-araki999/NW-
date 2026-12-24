@@ -1,4 +1,4 @@
-"""変更課題：お題 161〜169（JP1）。完成形（out/snap/odaiNNN.json）から流して確かめる。出力は out/henkou/<お題>.txt"""
+"""変更課題：お題 160〜168（JP1）。完成形（out/snap/odaiNNN.json）から流して確かめる。出力は out/henkou/<お題>.txt"""
 import sys, os, time, json; sys.path.insert(0, '.')
 from ftlib import *
 nos = [int(x) for x in sys.argv[1:]] or list(range(161, 170))

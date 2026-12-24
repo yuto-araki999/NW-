@@ -1,4 +1,4 @@
-"""故障試験：お題 179〜183（無線 LAN、完成形は WL_SNAP）"""
+"""故障試験：お題 178〜182（無線 LAN、完成形は WL_SNAP）"""
 import sys, time, json; sys.path.insert(0, '.')
 from ftlib import *
 nos = [int(x) for x in sys.argv[1:]] or list(range(179, 184))

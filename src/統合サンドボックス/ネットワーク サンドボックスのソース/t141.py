@@ -1,4 +1,4 @@
-"""お題 141：RDS for MySQL（Multi-AZ・フェイルオーバー・リードレプリカ・スナップショット）"""
+"""お題 140：RDS for MySQL（Multi-AZ・フェイルオーバー・リードレプリカ・スナップショット）"""
 from harness import H
 import json, re
 h = H()

@@ -31,14 +31,15 @@ function mkOnline(net,d){ const S=mkState(net), C=mkCloud(net); if(!S||!C||C.off
   if(!N) return {on:false,why:"ダッシュボードのネットワークに入っていない（Inventory のまま）"}; const L=d.mk.local||{};
   if(!L.ip) return {on:false,why:"ローカルの IP がない"};
   if(L.dns){ const f=net.flow(d.id,ip2n(L.dns),53,false); if(!f.ok) return {on:false,why:"DNS サーバー（"+L.dns+"）に届かない。クラウドの名前を引けない"}; } else return {on:false,why:"DNS サーバーがない"};
-  const f=net.flow(d.id,ip2n(MK_CLOUD_IP),443,false); if(!f.ok) return {on:false,why:"Meraki のクラウドに TCP 443 で届かない"};
+  const f=net.flow(d.id,ip2n((C.cfg&&C.cfg.ip)||MK_CLOUD_IP),443,false); if(!f.ok) return {on:false,why:"Meraki のクラウドに TCP 443 で届かない"};
   return {on:true,why:""}; }
 /* ---------- Auto VPN の組 ---------- */
 function mkVpnPairs(net,S){ const P=[], names=Object.keys(S.nets).sort(); names.forEach(function(sn){ const N=S.nets[sn]; if(N.vpn.mode!=="spoke") return;
     (N.vpn.hubs||[]).forEach(function(hn){ const H=S.nets[hn]; if(!H||H.vpn.mode!=="hub"||hn===sn) return; P.push({spoke:sn,hub:hn}); }); });
   P.forEach(function(p,i){ p.k=i+1; const mxOf=function(n){ return net.data.devs.filter(function(d){ return d.mk&&d.mk.kind==="mx"&&mkNetOf(S,d)===S.nets[n]; })[0]||null; };
     p.sMx=mxOf(p.spoke); p.hMx=mxOf(p.hub); p.up=!!(p.sMx&&p.hMx&&p.sMx.mk.online&&p.hMx.mk.online);
-    const sv=S.nets[p.spoke].vlans.filter(function(v){ return v.vpn; }), hv=S.nets[p.hub].vlans.filter(function(v){ return v.vpn; });
+    const rv=function(n){ return (S.nets[n].routes||[]).filter(function(r){ return r.vpn; }).map(function(r){ return {subnet:r.subnet}; }); };
+    const sv=S.nets[p.spoke].vlans.filter(function(v){ return v.vpn; }).concat(rv(p.spoke)), hv=S.nets[p.hub].vlans.filter(function(v){ return v.vpn; }).concat(rv(p.hub));
     p.conflict=[]; sv.forEach(function(a){ hv.forEach(function(b){ if(mkOverlap(a.subnet,b.subnet)) p.conflict.push(a.subnet); }); });
     p.sNets=sv.map(function(v){ return v.subnet; }).filter(function(s){ return p.conflict.indexOf(s)<0; }); p.hNets=hv.map(function(v){ return v.subnet; }).filter(function(s){ return !sv.some(function(a){ return mkOverlap(a.subnet,s); }); }); });
   return P; }
@@ -51,10 +52,12 @@ function mkGenMx(net,d,S,N,pairs){ const L=d.mk.local, nm=d.label||d.id, out=["h
     out.push("interface "+ifn," description VLAN "+v.id+" "+v.name); if(v.id!==1) out.push(" encapsulation dot1Q "+v.id);
     out.push(" ip address "+v.mxip+" "+mkMaskOf(c.len)," ip nat inside"); if(acl) out.push(" ip access-group MX-FW in"); out.push(" no shutdown"); });
   if(!vl.some(function(v){ return v.id===1; })) out.push("interface GigabitEthernet0/1"," no shutdown");
-  const local=vl.map(function(v){ return mkCidr(v.subnet); }).filter(Boolean), remote=[];
+  const local=vl.map(function(v){ return mkCidr(v.subnet); }).filter(Boolean).concat((N.routes||[]).map(function(r){ return mkCidr(r.subnet); }).filter(Boolean)), remote=[];
+  (N.routes||[]).forEach(function(r){ const c=mkCidr(r.subnet); if(c&&r.gw) out.push("ip route "+c.ip+" "+mkMaskOf(c.len)+" "+r.gw); });
   const my=pairs.filter(function(p){ return p.up&&(p.sMx===d||p.hMx===d); });
   my.forEach(function(p){ const hub=p.hMx===d, peer=hub?p.sMx:p.hMx, nets=hub?p.sNets:p.hNets;
-    out.push("interface Tunnel"+p.k," description AutoVPN "+(hub?p.spoke:p.hub)+"（ラボでは GRE で表す）"," ip address 172.31."+p.k+"."+(hub?1:2)+" 255.255.255.252"," tunnel source GigabitEthernet0/0"," tunnel destination "+peer.mk.local.ip," no shutdown");
+    /* 実機の MX も Auto VPN を通る TCP の MSS を小さくする（1500 − Auto VPN のヘッダー 68 − IP と TCP 40 = 1392） */
+    out.push("interface Tunnel"+p.k," description AutoVPN "+(hub?p.spoke:p.hub)+"（ラボでは GRE で表す）"," ip address 172.31."+p.k+"."+(hub?1:2)+" 255.255.255.252"," ip tcp adjust-mss 1392"," tunnel source GigabitEthernet0/0"," tunnel destination "+peer.mk.local.ip," no shutdown");
     nets.forEach(function(s){ const c=mkCidr(s); remote.push(c); out.push("ip route "+c.ip+" "+mkMaskOf(c.len)+" Tunnel"+p.k); }); });
   if(acl){ out.push("ip access-list extended MX-FW"); fw.forEach(function(r){ const ad=function(x){ if(!x||x==="any") return "any"; const vm=/^vlan\s*(\d+)$/i.exec(x); if(vm){ const v=vl.filter(function(y){ return y.id===+vm[1]; })[0]; x=v?v.subnet:x; } const c=mkCidr(x.indexOf("/")<0?x+"/32":x); return !c?"any":c.len===32?"host "+c.ip:c.ip+" "+mkWild(c.len); };
       const pr=r.proto==="any"?"ip":r.proto, pt=(r.proto==="tcp"||r.proto==="udp")&&r.dport&&r.dport!=="any"?" eq "+r.dport:""; out.push(" "+(r.pol==="allow"?"permit":"deny")+" "+pr+" "+ad(r.src)+" "+ad(r.dst)+pt); }); out.push(" permit ip any any"); }
@@ -76,20 +79,22 @@ function mkHash(s){ let h=0; for(let i=0;i<s.length;i++){ h=((h<<5)-h+s.charCode
 /* ---------- 同期（オンラインの判定と、設定を届ける） ---------- */
 function mkSync(net){ if(net._mkBusy) return; const S=mkState(net); if(!S) return; net._mkBusy=true;
   try{ const devs=net.data.devs.filter(mkDev).sort(function(a,b){ return (a.mk.kind==="mx"?0:1)-(b.mk.kind==="mx"?0:1); });
-    for(let pass=0;pass<4;pass++){ let ch=false; net.recompute();
+    let any=false; for(let pass=0;pass<4;pass++){ let ch=false; net.recompute();
       devs.forEach(function(d){ const o=mkOnline(net,d), was=!!d.mk.online; d.mk.online=o.on; d.mk.why=o.why; const N=mkNetOf(S,d), I=mkInv(S,d.mk.serial);
         if(o.on!==was){ ch=true; mkEv(S,I&&I.net,(d.label||d.id)+"（"+d.mk.serial+"）が"+(o.on?"オンラインになった":"オフラインになった："+o.why)); } });
       const pairs=mkVpnPairs(net,S);
       devs.forEach(function(d){ if(!d.mk.online) return; const N=mkNetOf(S,d); const txt=d.mk.kind==="mx"?mkGenMx(net,d,S,N,pairs):mkGenMs(net,d,S,N), h=mkHash(txt);
         if(d.mk.applied!==h){ mkApply(net,d,txt); d.mk.applied=h; d.mk.appliedAt=Date.now(); ch=true; } });
       S.vpn=pairs.map(function(p){ return {spoke:p.spoke,hub:p.hub,up:p.up,conflict:p.conflict,sNets:p.sNets,hNets:p.hNets}; });
-      if(!ch) break; }
-    net.recompute(); }
+      if(ch) any=true; if(!ch) break; }
+    net.recompute(); net._mkAny=any; }
   catch(e){ if(typeof console!=="undefined") console.error(e); }
-  finally{ net._mkBusy=false; } }
+  finally{ net._mkBusy=false; }
+  /* 変わったときだけ、もう 1 回 recompute（ThousandEyes などのほかの同期にも知らせる。変わらなければ止まる） */
+  if(net._mkAny){ net._mkAny=false; Promise.resolve().then(function(){ try{ net.recompute(); }catch(e){} }); } }
 /* つながりが変わったら（リンク・設定・電源）同期する。recompute の中からは呼ばず、あとで 1 回 */
 (function(){ const r0=Net.prototype.recompute; Net.prototype.recompute=function(){ const V=r0.apply(this,arguments); const self=this;
-  if(!self._mkBusy&&self.data&&self.data.devs&&self.data.devs.some(mkDev)&&!self._mkPend){ self._mkPend=true; Promise.resolve().then(function(){ self._mkPend=false; try{ mkSync(self); }catch(e){} }); } return V; }; })();
+  if(!self._mkBusy&&!self._teBusy&&self.data&&self.data.devs&&self.data.devs.some(mkDev)&&!self._mkPend){ self._mkPend=true; Promise.resolve().then(function(){ self._mkPend=false; try{ mkSync(self); }catch(e){} }); } return V; }; })();
 /* クラウドは 443（ダッシュボード）を受ける */
 (function(){ const l0=Net.prototype.listens; Net.prototype.listens=function(d,port){ const dv=this.dev(d); if(mkCloudDev(dv)) return !dv.off&&(port===443||port===7351)?"ok":"refused"; return l0.apply(this,arguments); }; })();
 
@@ -106,6 +111,13 @@ function mkAct(net,act,o){ const S=mkState(net); o=o||{}; const R=function(ok,ms
     const ov=N.vlans.filter(function(v){ return v.id!==id&&mkOverlap(v.subnet,c.txt); })[0]; if(ov) return R(false,"VLAN "+ov.id+" のサブネットと重なっています");
     const V={id:id,name:String(o.name||("VLAN "+id)).trim(),subnet:c.txt,mxip:ip,vpn:ex?ex.vpn:false}; if(o.vpn!=null) V.vpn=!!o.vpn;
     if(ex) Object.assign(ex,V); else N.vlans.push(V); return done("Addressing & VLANs：VLAN "+id+"（"+V.name+"・"+c.txt+"・MX "+ip+"）を保存しました"); }
+  if(act==="routeAdd"){ if(needN()) return needN(); const c=mkCidr(o.subnet), gw=String(o.gw||"").trim(), nm=String(o.name||"").trim()||String(o.subnet);
+    if(!c) return R(false,"Subnet は 10.1.0.0/16 の形で入れます"); if(!ip2n(gw)&&ip2n(gw)!==0) return R(false,"Next hop IP を入れます");
+    const inV=N.vlans.some(function(v){ const x=mkCidr(v.subnet); return x&&mkOverlap(v.subnet,x.ip+"/"+x.len)&&band(ip2n(gw),len2mask(x.len))===band(ip2n(x.ip),len2mask(x.len)); });
+    if(!inV) return R(false,"Next hop IP は、どれかの VLAN のサブネットの中のアドレスにします");
+    N.routes=(N.routes||[]).filter(function(r){ return r.subnet!==c.ip+"/"+c.len; }); N.routes.push({name:nm,subnet:c.ip+"/"+c.len,gw:gw,vpn:!!o.vpn});
+    return done("Static routes："+nm+"（"+c.ip+"/"+c.len+" → "+gw+(o.vpn?"、In VPN":"")+"）を保存しました"); }
+  if(act==="routeDel"){ if(needN()) return needN(); N.routes=(N.routes||[]).filter(function(r){ return r.subnet!==o.subnet; }); return done("Static routes："+o.subnet+" を消しました"); }
   if(act==="vlanDel"){ if(needN()) return needN(); N.vlans=N.vlans.filter(function(v){ return v.id!==+o.id; }); return done("VLAN "+o.id+" を消しました"); }
   if(act==="vlanVpn"){ if(needN()) return needN(); const v=N.vlans.filter(function(x){ return x.id===+o.id; })[0]; if(!v) return R(false,"その VLAN はありません"); v.vpn=!!o.vpn; return done("Site-to-site VPN：VLAN "+v.id+"（"+v.subnet+"）を VPN に"+(v.vpn?"入れました（Yes）":"入れません（No）")); }
   if(act==="vpnSet"){ if(needN()) return needN(); if(["off","hub","spoke"].indexOf(o.mode)<0) return R(false,"Type は Off・Hub・Spoke"); const hubs=[].concat(o.hubs||[]).filter(function(h){ return S.nets[h]&&h!==o.net; });

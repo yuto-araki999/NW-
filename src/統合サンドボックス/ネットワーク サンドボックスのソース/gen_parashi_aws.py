@@ -1,4 +1,4 @@
-"""AWS 編（お題 139〜149）のパラメータシートを作る。
+"""AWS 編（お題 138〜148）のパラメータシートを作る。
 入力：out/awsdump/odai<N>.json（確認項目が通った状態）と odai<N>.init.json（テンプレートを開いた直後）。
 どちらも awsdump.py が ADMIN の AWS CLI の describe／list／get の出力を集めたもの。
 出力：out/parashi/お題<N>_<短い名前>/お題<N>_<短い名前>_AWS.xlsx と out/parashi/index_rows_aws.json"""

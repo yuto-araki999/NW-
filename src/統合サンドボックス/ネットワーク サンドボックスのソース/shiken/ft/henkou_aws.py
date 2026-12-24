@@ -1,4 +1,4 @@
-"""変更課題：お題 139〜149（AWS）。完成形は t1xx.py を確認の番号まで流して作る。出力は out/henkou/<お題>.txt"""
+"""変更課題：お題 138〜148（AWS）。完成形は t1xx.py を確認の番号まで流して作る。出力は out/henkou/<お題>.txt"""
 import sys, os, re, json, time; sys.path.insert(0, '.')
 from ftlib import *
 SN = {139: 12, 140: 6, 141: 12, 142: 10, 143: 7, 144: 30, 145: 21, 146: 26, 147: 16, 148: 16, 149: 5}

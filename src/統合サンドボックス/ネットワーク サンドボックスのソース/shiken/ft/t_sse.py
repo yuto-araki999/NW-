@@ -1,4 +1,4 @@
-"""お題 242・243（SASE：Cisco Secure Access）の確認。出力は out/sse/t_sse_NNN.txt
+"""お題 241・242（SASE：Cisco Secure Access）の確認。出力は out/sse/t_sse_NNN.txt
    python3 t_sse.py [242 242c 242f 243-1 ...]"""
 import os, re, sys, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

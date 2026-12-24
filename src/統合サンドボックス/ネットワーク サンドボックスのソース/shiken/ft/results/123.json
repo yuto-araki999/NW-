@@ -6,7 +6,7 @@
    "proc": "APP01 で kill -9 $(pgrep -f minato)（プロセスを強制終了）→ systemctl is-active minato-app → systemctl start minato-app",
    "expect": "failed のまま止まる（ユニットに Restart= がないので自動では戻らない）。start で active に戻り、journalctl -u minato-app に停止と起動の記録が残る",
    "ok": true,
-   "out": "[root@app01 ~]# kill -9 $(pgrep -f minato)\n[root@app01 ~]# systemctl is-active minato-app\nfailed\n[root@app01 ~]# systemctl status minato-app | head -3\n× minato-app.service - Minato order application\n     Loaded: loaded (/etc/systemd/system/minato-app.service; enabled; preset: disabled)\n     Active: failed (Result: exit-code) since Thu 2026-12-24 07:37:16 JST; 0s ago[root@app01 ~]# systemctl start minato-app\n[root@app01 ~]# systemctl is-active minato-app\nactive\n[root@app01 ~]# journalctl -u minato-app | tail -3\nDec 24 07:37:16 app01 systemd[1]: minato-app.service: Failed with result 'signal'.\nDec 24 07:37:16 app01 systemd[1]: Starting Minato order application...\nDec 24 07:37:16 app01 systemd[1]: Started Minato order application.",
+   "out": "[root@app01 ~]# kill -9 $(pgrep -f minato)\n[root@app01 ~]# systemctl is-active minato-app\nfailed\n[root@app01 ~]# systemctl status minato-app | head -3\n× minato-app.service - Minato order application\n     Loaded: loaded (/etc/systemd/system/minato-app.service; enabled; preset: disabled)\n     Active: failed (Result: exit-code) since Thu 2026-12-24 18:43:32 JST; 0s ago[root@app01 ~]# systemctl start minato-app\n[root@app01 ~]# systemctl is-active minato-app\nactive\n[root@app01 ~]# journalctl -u minato-app | tail -3\nDec 24 18:43:32 app01 systemd[1]: minato-app.service: Failed with result 'signal'.\nDec 24 18:43:32 app01 systemd[1]: Starting Minato order application...\nDec 24 18:43:32 app01 systemd[1]: Started Minato order application.",
    "note": ""
   },
   {
@@ -14,9 +14,9 @@
    "proc": "APP01 で fallocate -l 9.6G /data/fill.img（98%）→ systemctl start check-disk.service → journalctl -t diskcheck → ファイルを消す",
    "expect": "journalctl -t diskcheck に WARNING: /data is 98% used（しきい値 85% を超えると記録）",
    "ok": true,
-   "out": "[root@app01 ~]# fallocate -l 9.6G /data/fill.img\n[root@app01 ~]# df -h /data | tail -1\n/dev/mapper/vgdata-lvdata   10G  9.8G  271M  98% /data\n[root@app01 ~]# systemctl start check-disk.service\n[root@app01 ~]# journalctl -t diskcheck | tail -1\nDec 24 07:37:16 app01 diskcheck: WARNING: /data is 98% used\n[root@app01 ~]# rm -f /data/fill.img",
+   "out": "[root@app01 ~]# fallocate -l 9.6G /data/fill.img\n[root@app01 ~]# df -h /data | tail -1\n/dev/mapper/vgdata-lvdata   10G  9.8G  271M  98% /data\n[root@app01 ~]# systemctl start check-disk.service\n[root@app01 ~]# journalctl -t diskcheck | tail -1\nDec 24 18:43:32 app01 diskcheck: WARNING: /data is 98% used\n[root@app01 ~]# rm -f /data/fill.img",
    "note": ""
   }
  ],
- "at": "2026-12-24 07:37"
+ "at": "2026-12-24 18:43"
 }

@@ -1,5 +1,5 @@
 /* =====================================================================
-   Sandbox V24 GUI — Juniper SRX300・EX2300：アイコン・パレット・コンソール・機器の画面・お題 236・237
+   Sandbox V24 GUI — Juniper SRX300・EX2300：アイコン・パレット・コンソール・機器の画面・お題 235・236
    福岡営業所：FUK-SRX（SRX300）ge-0/0/0 → ISP、ge-0/0/1（vlan-tagging）→ FUK-SW（EX2300）ge-0/0/11（trunk）
    VLAN 10 SALES 10.40.10.0/24（trust）・20 GUEST 10.40.20.0/24（guest）・99 MGMT 10.40.99.0/24（trust、EX は irb.99 10.40.99.2）
    ===================================================================== */
@@ -31,11 +31,11 @@ function junPaneHtml(dv){ const net=App.net, M=net.junM(dv.id); const tag=functi
   return i0.apply(this,arguments); }; })();
 
 /* =====================================================================
-   お題 236・237 の土台
+   お題 235・236 の土台
    ===================================================================== */
 const JUN_ROOTPW="Minato#Root1", JUN_ADMPW="Minato#Adm1n";
 function junKit(host){ return ["set system host-name "+host,"set system root-authentication plain-text-password pw:"+JUN_ROOTPW].join("\n"); }
-/* FUK-SRX の完成形（お題 236 の解答の形）。o で障害を入れる */
+/* FUK-SRX の完成形（お題 235 の解答の形）。o で障害を入れる */
 function srxFuk(o){ o=o||{}; const L=["set system time-zone Asia/Tokyo","set system login user netadmin class super-user authentication plain-text-password pw:"+JUN_ADMPW,"set system services ssh",
   "set system services dhcp-local-server group LAN interface ge-0/0/1.10","set system services dhcp-local-server group LAN interface ge-0/0/1.20",
   "set interfaces ge-0/0/0 description to-ISP","set interfaces ge-0/0/0 unit 0 family inet address 203.0.113.42/30",
@@ -66,7 +66,7 @@ function exFuk(o){ o=o||{}; const L=["set system time-zone Asia/Tokyo","set syst
     "set interfaces ge-0/0/11 description to-FUK-SRX","set interfaces ge-0/0/11 unit 0 family ethernet-switching interface-mode trunk vlan members [ SALES GUEST MGMT ]",
     "set interfaces irb unit 99 family inet address 10.40.99.2/24","set routing-options static route 0.0.0.0/0 next-hop 10.40.99.1");
   return L.join("\n"); }
-/* 土台。st：start（お題 236 のはじめ：2 台ともキッティング（ホスト名と root のパスワード）だけ）／fixed（236 を終えた形） */
+/* 土台。st：start（お題 235 のはじめ：2 台ともキッティング（ホスト名と root のパスワード）だけ）／fixed（236 を終えた形） */
 function junBase236(B,st,o){ o=o||{}; const N=B.net, now=Date.now();
   B.dev("router","isp","ISP",420,-150); B.dev("server","dns","ISP-DNS",130,-290); B.linux("web","INET-WEB",700,-290,"198.51.100.130","255.255.255.192","198.51.100.129"); B.linux("share","INET-SHARE",820,-130,"198.51.100.70","255.255.255.192","198.51.100.65");
   B.srx("srx","FUK-SRX",420,30); B.ex("sw","FUK-SW",420,190); B.dev("pc","pc1","FUK-PC1",160,360); B.dev("pc","pc2","FUK-PC2",380,380); B.dev("pc","gst","FUK-GUEST",640,360);

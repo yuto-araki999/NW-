@@ -6,7 +6,7 @@
    "proc": "DC01 の電源を切る → APP01 で sssctl domain-status minato.local と id tanaka@minato.local → OPS01 から ssh tanaka@minato.local@app01（パスワード）",
    "expect": "SSSD は Online status: Offline になるが、前にログインしたことのある tanaka は id が引け、キャッシュした資格情報で ssh ログインできる（cache_credentials = True）",
    "ok": true,
-   "out": "[root@app01 ~]# sssctl domain-status minato.local | head -1\nOnline status: Offline\n[root@app01 ~]# id tanaka@minato.local\nuid=503001103(tanaka@minato.local) gid=503000513(domain users@minato.local) groups=503000513(domain users@minato.local),503001106(linux-admins@minato.local)[root@ops01 ~]# ssh tanaka@minato.local@app01\ntanaka@minato.local@app01's password: \nLast login: Thu Dec 24 05:37:15 2026 from 10.122.20.31[tanaka@minato.local@app01 ~]$ whoami\ntanaka@minato.local\n[tanaka@minato.local@app01 ~]$ exit\nlogout\nConnection to app01 closed.",
+   "out": "[root@app01 ~]# sssctl domain-status minato.local | head -1\nOnline status: Offline\n[root@app01 ~]# id tanaka@minato.local\nuid=503001103(tanaka@minato.local) gid=503000513(domain users@minato.local) groups=503000513(domain users@minato.local),503001106(linux-admins@minato.local)[root@ops01 ~]# ssh tanaka@minato.local@app01\ntanaka@minato.local@app01's password: \nLast login: Thu Dec 24 16:43:30 2026 from 10.122.20.31[tanaka@minato.local@app01 ~]$ whoami\ntanaka@minato.local\n[tanaka@minato.local@app01 ~]$ exit\nlogout\nConnection to app01 closed.",
    "note": ""
   },
   {
@@ -26,5 +26,5 @@
    "note": ""
   }
  ],
- "at": "2026-12-24 07:37"
+ "at": "2026-12-24 18:43"
 }

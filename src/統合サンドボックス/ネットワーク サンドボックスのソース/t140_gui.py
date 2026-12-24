@@ -1,4 +1,4 @@
-"""お題 140 をコンソールで：ターゲットグループ・ALB・起動テンプレート・Auto Scaling グループ"""
+"""お題 139 をコンソールで：ターゲットグループ・ALB・起動テンプレート・Auto Scaling グループ"""
 from harness import H
 import json, re
 h = H()

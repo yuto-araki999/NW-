@@ -235,7 +235,7 @@ Checkpoint-VM -Name WEB01 -SnapshotName "OS インストール直後"`, { h: 2.6
     { icon: "FaScaleBalanced", title: "クォーラム（監視）", body: "分断したときに、どちらが動き続けるかを決める投票。監視（ディスク・共有・クラウド）を足す", color: "accent5" },
     { icon: "FaRightLeft", title: "ライブ マイグレーション", body: "動いたまま VM を別のノードへ移す（ホストの保守に使う）", color: "accent3" },
   ], { x: 0.6, y: 1.85, w: 12.13, h: 3.8, cols: 2, size: 14, titleSize: 16 });
-  await D.callout(s, "お題集のお題 126（Windows フェイルオーバークラスタ）で、統合サンドボックスを使って iSCSI の共有ディスクでクラスターを作れる。作る前に Test-Cluster で検証する", { x: 0.6, y: 5.85, w: 12.13, h: 0.85, kind: "tip" });
+  await D.callout(s, "お題集のお題 104（Windows フェイルオーバークラスタ）で、統合サンドボックスを使って iSCSI の共有ディスクでクラスターを作れる。作る前に Test-Cluster で検証する", { x: 0.6, y: 5.85, w: 12.13, h: 0.85, kind: "tip" });
 
   s = D.slide("DHCP フェールオーバー", "2 台の DHCP サーバーでリースの情報を共有し、片方が止まっても IP を配れる（ミッション L-2）");
   D.table(s, [

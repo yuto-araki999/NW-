@@ -1,4 +1,4 @@
-"""Nexus 設定シート.xlsx（お題 238・239 で使う、Cisco Nexus 9000 の vPC と VXLAN EVPN の値を決めて手順を記録するシート）を作る。
+"""Nexus 設定シート.xlsx（お題 237・238 で使う、Cisco Nexus 9000 の vPC と VXLAN EVPN の値を決めて手順を記録するシート）を作る。
    シート：使い方・vPC・VLAN と VNI・アンダーレイと BGP・作業の手順。
    書きこむ欄は薄い黄色（FFF8E1）、見出しは濃い青（1F4E79）、例の行は灰色の斜体（インシデント対応記録シートと同じ形）"""
 import sys, openpyxl

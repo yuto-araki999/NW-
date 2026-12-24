@@ -1,4 +1,4 @@
-/* JP1 編：お題 161〜169（配置のみ）の共通部品とテンプレート */
+/* JP1 編：お題 160〜168（配置のみ）の共通部品とテンプレート */
 /* jpLab(B, no, list): GW-RT と SW-SRV、JP1IM1（JP1/IM3 - Manager）と、list のサーバー（[id, ラベル, IP の末尾, "lx"|"win", 製品, x, y]）
    サーバーのセグメントは 10.<no>.10.0/24、ホスト名は小文字の短い名前、名前は hosts で引く */
 function jpLab(B,no,list,o){ o=o||{}; const N=B.net, net="10."+no+".10.", gw=net+"1";

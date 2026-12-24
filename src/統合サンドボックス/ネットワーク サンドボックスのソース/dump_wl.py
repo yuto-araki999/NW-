@@ -1,4 +1,4 @@
-"""お題 179〜183：パラシ用に、テンプレートを開いただけの状態を out/init/odaiNNN.json に書き出す"""
+"""お題 178〜182：パラシ用に、テンプレートを開いただけの状態を out/init/odaiNNN.json に書き出す"""
 import os, json
 from harness import H
 HERE = os.path.dirname(os.path.abspath(__file__))

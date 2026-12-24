@@ -22,8 +22,10 @@ function snaInside(T,ip){ return !!snaGroupOf(T,ip); }
 function snaGrpTxt(T,ip){ const g=snaGroupOf(T,ip); return g?"Inside Hosts › "+g:"Outside Hosts（Catch All）"; }
 function snaFmtB(b){ return b>=1e9?(b/1e9).toFixed(2)+" GB":b>=1e6?(b/1e6).toFixed(1)+" MB":b>=1e3?(b/1e3).toFixed(1)+" KB":b+" B"; }
 /* ---------- 取り込み ---------- */
-function snaIngest(net,sd,d,name,recs){ const T=snaOf(sd), dv=net.dev(d), c=dv.cfg, M=c.flow&&c.flow.monitors[name], R=M&&c.flow.records[M.record]||null;
-  const exIp=(function(){ const V=net.view||net.recompute(); return net.srcIpFor(d,ip2n(sd.cfg.ip)); })(), E=T.exp[c.host]||(T.exp[c.host]={host:c.host,ip:exIp!=null?n2ip(exIp):"",flows:0,last:0,ifs:{}});
+function snaIngest(net,sd,d,name,recs,x){ const T=snaOf(sd), dv=net.dev(d), c=dv.cfg, M=c.flow&&c.flow.monitors[name], R=M&&c.flow.records[M.record]||null;
+  /* エクスポーターの送信元：flow exporter の source があればそのインターフェースのアドレス、なければ出ていくインターフェースのアドレス */
+  const exIp=(function(){ const XE=x&&c.flow&&c.flow.exporters&&c.flow.exporters[x.name], sf=XE&&XE.src&&c.ifs&&c.ifs[XE.src]; if(sf&&sf.ip) return ip2n(sf.ip); const V=net.view||net.recompute(); return net.srcIpFor(d,ip2n(sd.cfg.ip)); })(), E=T.exp[c.host]||(T.exp[c.host]={host:c.host,ip:exIp!=null?n2ip(exIp):"",flows:0,last:0,ifs:{}});
+  if(exIp!=null) E.ip=n2ip(exIp);
   const m=R?R.match:{}, need=["src","dst","proto","sport","dport"].filter(function(k){ return !m[k]; });
   if(R&&need.length){ T.drop.template+=recs.length; E.bad="レコードに "+need.map(function(k){ return {src:"ipv4 source address",dst:"ipv4 destination address",proto:"ipv4 protocol",sport:"transport source-port",dport:"transport destination-port"}[k]; }).join("・")+" の match がない"; return; }
   const noBytes=R&&!R.collect.bytes, noPk=R&&!R.collect.pkts; E.bad=noBytes||noPk?"レコードに collect counter "+[noBytes?"bytes":null,noPk?"packets":null].filter(Boolean).join("・")+" がない（"+(noBytes?"バイト数":"パケット数")+"は 0 として扱う）":null;
@@ -44,7 +46,7 @@ function snaAnalyze(T){ const al=[], add=function(host,name,cat,peer,detail){ co
   const old={}; (T.alarms||[]).forEach(function(a){ old[a.k]=a.ts; }); al.forEach(function(a){ a.ts=old[a.k]||Date.now(); }); T.alarms=al.sort(function(a,b){ return b.ts-a.ts; }); }
 (function(){ const e0=Net.prototype.nfExportBatch; Net.prototype.nfExportBatch=function(d,name,x,recs){ const st0=((this.r(d).nfx||{})[x.name]||{}).pk||0; e0.apply(this,arguments);
   try{ const st1=((this.r(d).nfx||{})[x.name]||{}).pk||0; if(st1<=st0) return; const sd=svOwnerOfIp(this,ip2n(x.ip),this.dev(d)); if(!sd||!snaDev(sd)||sd.off) return; const T=snaOf(sd);
-    if((x.port||9995)!==T.port){ T.drop.port+=recs.length; T.drop.portLast=(x.port||9995); return; } snaIngest(this,sd,d,name,recs); }catch(e){ if(typeof console!=="undefined") console.error(e); } }; })();
+    if((x.port||9995)!==T.port){ T.drop.port+=recs.length; T.drop.portLast=(x.port||9995); return; } snaIngest(this,sd,d,name,recs,x); }catch(e){ if(typeof console!=="undefined") console.error(e); } }; })();
 /* ---------- 画面の操作（画面とテストで共通） ---------- */
 function snaAct(net,dv,act,o){ const T=snaOf(dv); o=o||{}; const R=function(ok,msg){ return {ok:ok,msg:msg}; }; if(!T) return R(false,"Secure Network Analytics ではありません");
   const nm=String(o.name||"").trim();

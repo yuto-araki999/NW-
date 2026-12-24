@@ -1,4 +1,4 @@
-"""お題 4 の完成形（AWS との VPN を 2 台で二重化）を解答例どおりに組み、out/snap/odai4.json に書き出す。
+"""お題 137 の完成形（AWS との VPN を 2 台で二重化）を解答例どおりに組み、out/snap/odai4.json に書き出す。
    AWS コンソールの操作は、画面と同じデータ（VPC の aws）と関数（awsNewVpn・awsCgwConfig）で行う"""
 import sys, os, json, re, time; sys.path.insert(0, '.')
 from ftlib import *

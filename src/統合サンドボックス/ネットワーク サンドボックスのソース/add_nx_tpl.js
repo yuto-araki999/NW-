@@ -1,5 +1,5 @@
 /* =====================================================================
-   Sandbox V25 GUI — Cisco Nexus 9000（NX-OS）：アイコン・パレット・コンソール・機器の画面・お題 238・239
+   Sandbox V25 GUI — Cisco Nexus 9000（NX-OS）：アイコン・パレット・コンソール・機器の画面・お題 237・238
    データセンター：SPINE1（ルートリフレクター）・LEAF1／LEAF2（vPC ドメイン 10）・LEAF3、ACC1（Catalyst）が vPC 11 で LEAF1・LEAF2 につながる
    VLAN 10 SERVER-A → VNI 10010（192.168.10.0/24、LEAF1・2・3）、VLAN 20 SERVER-B → VNI 10020（192.168.20.0/24、LEAF3 だけ）、VRF TENANT-A → L3VNI 50000（VLAN 500）
    ===================================================================== */
@@ -30,7 +30,7 @@ function nxPaneHtml(dv){ const net=App.net, M=net.nxM(dv.id), S=net._nxS, SD=S&&
   return i0.apply(this,arguments); }; })();
 
 /* =====================================================================
-   お題 238・239 の土台
+   お題 237・238 の土台
    ===================================================================== */
 const NX_ADMPW="Minato#Adm1n";
 function nxUp(n,desc,ip){ return ["interface "+n,"  description "+desc,"  no switchport","  mtu 9216","  ip address "+ip,"  ip ospf network point-to-point","  ip router ospf UNDERLAY area 0.0.0.0","  no shutdown"].join("\n"); }
@@ -45,7 +45,7 @@ function nxKitLeaf(n,o){ o=o||{}; const L=["hostname LEAF"+n,"username admin pas
   "interface loopback1","  description NVE source","  ip address 10.0.1.1"+n+"/32"].concat(o.lo1NoOspf&&n===3?[]:["  ip router ospf UNDERLAY area 0.0.0.0"]);
   if(n<=2) L.push("interface mgmt0","  ip address 172.16.0."+n+"/30");
   L.push("router ospf UNDERLAY","  router-id 10.0.0.1"+n); return L.join("\n"); }
-/* リーフの完成形（お題 238 の解答の形）。o で障害を入れる */
+/* リーフの完成形（お題 237 の解答の形）。o で障害を入れる */
 function nxLeafFix(n,o){ o=o||{}; const vpc=n<=2, v10=o.vniTypo&&n===3?10011:10010, v20=n===3||!!o.v20;
   const L=["feature bgp","feature fabric forwarding","feature interface-vlan","feature vn-segment-vlan-based"].concat(vpc?["feature lacp","feature vpc"]:[]).concat(["feature nv overlay","nv overlay evpn",
     "fabric forwarding anycast-gateway-mac 2020.0000.00aa","vlan 10","  name SERVER-A","  vn-segment "+v10]);
@@ -77,7 +77,7 @@ function nxAcc(o){ o=o||{}; const al=o.v20?"10,20":"10"; return "hostname ACC1\n
   "interface Port-channel1\n description to LEAF1/LEAF2 (vPC 11)\n switchport mode trunk\n switchport trunk allowed vlan "+al+"\n switchport nonegotiate\n"+
   "interface GigabitEthernet1/0/3\n description SRV1\n switchport mode access\n switchport access vlan 10\n spanning-tree portfast\n"+
   "interface GigabitEthernet1/0/4\n description SRV4\n switchport mode access\n switchport access vlan 20\n spanning-tree portfast\nline vty 0 4\n login local\n transport input ssh\n"; }
-/* 土台。st：start（お題 238 のはじめ：アンダーレイだけ）／fixed（238 を終えた形） */
+/* 土台。st：start（お題 237 のはじめ：アンダーレイだけ）／fixed（238 を終えた形） */
 function nxBase238(B,st,o){ o=Object.assign({},o||{}); if(st==="fixed"&&o.v20===undefined) o.v20=true; const N=B.net;
   B.nx("sp","SPINE1",440,-300,NX_SPINE_MODEL); B.nx("l1","LEAF1",180,-60); B.nx("l2","LEAF2",440,-60); B.nx("l3","LEAF3",760,-60);
   B.dev("l3switch","acc","ACC1",310,140);

@@ -1,7 +1,7 @@
 /* =====================================================================
    Sandbox V22 GUI — NEC UNIVERGE IX2215：アイコン・パレット・コンソール・機器の画面
-   お題 232（構築）：名古屋営業所に IX2215 を入れて、インターネット（PPPoE）と本社への VPN（IPsec）をつなぐ
-   お題 233（障害対応：233-1〜233-5）
+   お題 231（構築）：名古屋営業所に IX2215 を入れて、インターネット（PPPoE）と本社への VPN（IPsec）をつなぐ
+   お題 232（障害対応：232-1〜232-5）
    本社 10.230.0.0/16（HQ-RTR は Cisco、トンネルは VTI）、名古屋営業所 192.168.232.0/24（NAGOYA-IX）
    インターネット側：ISP（BAS 203.0.113.33）、本社 198.51.100.2、INET-WEB 198.51.100.130、ISP-DNS 198.51.100.53
    ===================================================================== */
@@ -32,10 +32,10 @@ function ixPaneHtml(dv){ const net=App.net, M=net.ixM(dv.id), rt=net.r(dv.id), P
 setInterval(function(){ try{ const N=App.net; if(!N) return; N.data.devs.forEach(function(dv){ if(ixDev(dv)&&!dv.off) N.ixTunTrans(dv); }); }catch(e){} },5000);
 
 /* =====================================================================
-   お題 232・233 の土台
+   お題 231・232 の土台
    ===================================================================== */
 const IX_PSK="Nagoya-Vpn-2026", IX_PPU="nagoya232@isp.example", IX_PPW="Pppoe-Nagoya232";
-/* 名古屋営業所の IX2215 の完成形（お題 232 の解答の形）。o で障害を入れる */
+/* 名古屋営業所の IX2215 の完成形（お題 231 の解答の形）。o で障害を入れる */
 function ixNagoya(o){ o=o||{};
   return ["hostname NAGOYA-IX","timezone +09 00","username admin password plain 1 Nagoya#Adm1n administrator",
     "ip route default GigaEthernet0.1","ip route 10.230.0.0/16 Tunnel0.0",
@@ -58,7 +58,7 @@ function ixHq(){ return "hostname HQ-RTR\nenable secret Minato#En4ble\nusername 
   "interface GigabitEthernet0/0\n description ISP\n ip address 198.51.100.2 255.255.255.252\n no shutdown\ninterface GigabitEthernet0/1\n description HQ-LAN\n ip address 10.230.10.1 255.255.255.0\n no shutdown\n"+
   "interface Tunnel2\n description VPN to NAGOYA-IX\n ip address 172.16.232.1 255.255.255.252\n tunnel source GigabitEthernet0/0\n tunnel mode ipsec ipv4\n tunnel destination 203.0.113.34\n tunnel protection ipsec profile VPN-NAGOYA\n"+
   "ip route 0.0.0.0 0.0.0.0 198.51.100.1\nip route 192.168.232.0 255.255.255.0 Tunnel2\nline vty 0 4\n login local\n transport input ssh\n"; }
-/* 土台。st：start（お題 232 のはじめ：名古屋の IX は工場出荷のまま）／fixed（232 を終えた形） */
+/* 土台。st：start（お題 231 のはじめ：名古屋の IX は工場出荷のまま）／fixed（232 を終えた形） */
 function ixBase232(B,st,o){ o=o||{}; const N=B.net;
   B.dev("router","isp","ISP",420,-130); B.dev("server","dns","ISP-DNS",150,-270); B.linux("web","INET-WEB",690,-270,"198.51.100.130","255.255.255.192","198.51.100.129");
   B.dev("router","hq","HQ-RTR",760,20); B.linux("hqsrv","HQ-SRV",760,180,"10.230.10.10","255.255.255.0","10.230.10.1");

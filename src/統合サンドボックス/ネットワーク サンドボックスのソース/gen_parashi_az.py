@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""パラメータシート（お題 203〜207、Azure）。解答例どおりに仕上げた状態（out/snap）と、テンプレートを開いただけの状態（out/init、dump_init_az.py）を比べ、
+"""パラメータシート（お題 202〜206、Azure）。解答例どおりに仕上げた状態（out/snap）と、テンプレートを開いただけの状態（out/init、dump_init_az.py）を比べ、
 Azure のリソース（net.data.azx）と社内の機器の設定をシートにまとめる（形式は gen_parashi_auto.py と同じ）。
 出力：out/parashi/お題NNN_題/お題NNN_題_Azure.xlsx と out/parashi/index_rows_az.json
 python3 gen_parashi_az.py [203 ...]"""

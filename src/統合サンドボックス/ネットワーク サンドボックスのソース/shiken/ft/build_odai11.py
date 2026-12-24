@@ -1,4 +1,4 @@
-"""お題 11 の完成形のうち、本社 LAN とインターネット境界（CORE-9400・FL-STK・HQ-SRVSW・HQ-FW・HQ-LB・HQ-DMZSW）を解答例どおりに組み、
+"""お題 255 の完成形のうち、本社 LAN とインターネット境界（CORE-9400・FL-STK・HQ-SRVSW・HQ-FW・HQ-LB・HQ-DMZSW）を解答例どおりに組み、
    out/snap/odai11.json に書き出す（変更課題は境界の中で完結するので、DC・WAN・AWS・監視は組まない）"""
 import sys, os, json, re, time; sys.path.insert(0, '.')
 from ftlib import *

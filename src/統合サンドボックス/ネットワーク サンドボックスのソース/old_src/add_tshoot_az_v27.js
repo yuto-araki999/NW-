@@ -1,5 +1,5 @@
 /* =====================================================================
-   Sandbox — 障害対応のお題（Azure 編：208〜210）：お題 204・205・206＋207 を解答例どおりに仕上げた状態に、問い合わせ 1 件分の障害を入れたテンプレート
+   Sandbox — 障害対応のお題（Azure 編：208〜210）：お題 203〜205＋207 を解答例どおりに仕上げた状態に、問い合わせ 1 件分の障害を入れたテンプレート
    ===================================================================== */
 function ftAzBase(B,key){ azOdaiBase(B); const N=B.net; ({"203":azDone203,"204":azDone204,"205":azDone205,"206":azDone206,"207":azDone207})[String(key)](N,B); N.recompute(); }
 function tsAzBase(B,no){ azOdaiBase(B); const N=B.net; if(no===204) azDone204(N); else if(no===205) azDone205(N); else azDone207(N,B); N.recompute(); }

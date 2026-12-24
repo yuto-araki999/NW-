@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""add_sa.js を作る：sa/add_sa.tpl.js に out/sa/snap213.json（sa/run_sa213.py が書くお題 213 の完成形）を埋め込む。
+"""add_sa.js を作る：sa/add_sa.tpl.js に out/sa/snap213.json（sa/run_sa213.py が書くお題 212 の完成形）を埋め込む。
 python3 sa/gen_sa.py"""
 import os
 D = os.path.dirname(os.path.abspath(__file__))

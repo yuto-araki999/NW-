@@ -1,4 +1,4 @@
-"""お題 215〜220「設計の比較」：A 案・B 案の検証環境で、解答例の実験を流して違いを確かめる（out/dz/t_dz_NNN.txt に出力）。
+"""お題 214〜219「設計の比較」：A 案・B 案の検証環境で、解答例の実験を流して違いを確かめる（out/dz/t_dz_NNN.txt に出力）。
    python3 t_dz.py [215 216 ...]"""
 import sys, re, time; sys.path.insert(0, '.')
 from ftlib import *

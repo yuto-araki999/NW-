@@ -1,4 +1,4 @@
-"""お題 240・241（Microsoft 365・Entra ID）の確認。出力は out/m365/t_m365_NNN.txt
+"""お題 239・240（Microsoft 365・Entra ID）の確認。出力は out/m365/t_m365_NNN.txt
    python3 t_m365.py [240 241-1 ...]"""
 import os, re, sys, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

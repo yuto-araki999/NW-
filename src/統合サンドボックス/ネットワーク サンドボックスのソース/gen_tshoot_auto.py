@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""add_tshoot_auto.js：障害対応（ネットワークの自動化編）お題 200〜202。お題 196・198・199 を解答例どおりに仕上げた状態
+"""add_tshoot_auto.js：障害対応（ネットワークの自動化編）お題 199〜201。お題 195・197・198 を解答例どおりに仕上げた状態
 （run_answers_auto.py が書く out/snap/odaiNNN.json）に、問い合わせ 1 件分の障害を入れたテンプレート。
 python3 gen_tshoot_auto.py"""
 import json, os
@@ -38,7 +38,7 @@ access:
       vlan: 30
 """
 SCEN = [
-    # ---------------- お題 200 Python と Netmiko（お題 196）
+    # ---------------- お題 199 Python と Netmiko（お題 195）
     dict(id="ts200_1", no="200-1", base=196, title="collect.py で ACC2 だけ NG",
          ticket="AUTO1 で ./collect.py を流すと、ACC2 だけ「NG  NetmikoTimeoutException」になる（CORE・ACC1 は OK）。AUTO1 から ACC2（10.196.99.12）に ping は通り、PC2 もふつうに使えている。作業記録：先週、古い監視ツールからもつなげるように ACC2 の vty の設定を変えた。",
          fault=r"""tsAutoConf(B,"acc2","line vty 0 4\n transport input telnet");""",
@@ -51,7 +51,7 @@ SCEN = [
          ticket="./collect.py を流すと、CORE だけ「NG  NetmikoAuthenticationException」になる。パスワードは ACC1・ACC2 と同じで、ACC1・ACC2 は OK。CORE のコンソールにはつながる。作業記録：昨日、CORE の vty にパスワードを付けた（念のため）。",
          fault=r"""tsAutoConf(B,"core","line vty 0 4\n password Vty#Pass1\n login");""",
          note=["collect.py：CORE だけ Authentication", "", "AUTO1：ssh netadmin@core", "CORE：show running-config | section line vty", "→ login と login local のちがい"]),
-    # ---------------- お題 201 RESTCONF・NETCONF（お題 198）
+    # ---------------- お題 200 RESTCONF・NETCONF（お題 197）
     dict(id="ts201_1", no="201-1", base=198, title="CORE の RESTCONF が 401",
          ticket="./restconf_if.py を流すと「HTTP 401」と出て Traceback（requests.exceptions.HTTPError: 401 Client Error: Unauthorized）。パスワードは合っている。ssh netadmin@core ではログインできるが、プロンプトが CORE>（前は CORE#）。作業記録：CORE の AAA の設定を整理した。",
          fault=r"""tsAutoConf(B,"core","no aaa authorization exec default local");""",
@@ -64,7 +64,7 @@ SCEN = [
          ticket="./nc_vlan.py list を流すと、CORE・ACC1 は VLAN が出るが、ACC2 で Traceback（ncclient.transport.errors.SSHError: Could not open socket to 10.198.99.12:830）が出る。RESTCONF（./restconf_if.py 10.198.99.12）は動く。作業記録：ACC2 の NETCONF を管理 VLAN（10.198.99.0/24）からだけにした。",
          fault=r"""tsAutoConf(B,"acc2","ip access-list standard NETCONF-ACL\n permit 10.198.99.0 255.255.255.0\nnetconf-yang ssh ipv4 access-list name NETCONF-ACL");""",
          note=["ACC2：NETCONF（830）だけ開けない", "", "ACC2：show running-config | include netconf", "show access-lists NETCONF-ACL", "→ ワイルドカードマスクとサブネットマスク"]),
-    # ---------------- お題 202 Ansible と Git（お題 199）
+    # ---------------- お題 201 Ansible と Git（お題 198）
     dict(id="ts202_1", no="202-1", base=199, title="acc2 だけ fatal（Connection refused）",
          ticket="~/netops で ansible-playbook gather.yml --ask-vault-pass（vault のパスワードは Vault#Pass1）を流すと、acc2 だけ fatal: [acc2]: FAILED!（ssh connection failed: ssh connect failed: Connection refused）になる。AUTO1 から ACC2 に ping は通る。作業記録：ACC2 の SSH の鍵を作り直そうとして、古い鍵を消したところで時間切れになった。",
          fault=r"""tsAutoConf(B,"acc2","crypto key zeroize rsa");""",
