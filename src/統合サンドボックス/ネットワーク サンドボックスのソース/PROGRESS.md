@@ -515,4 +515,18 @@
   - 文書：お題集に新しいタブ（file 563f121f-4ce7 / node 7ed07d21-d23d、order b0999999999）、解答例（お題 255 の前）、はじめに（表の行 .30148・ロードマップ 249・250）、機器ガイドの節（Linux の節の前、見出し mcrvfw69f8w.175119）。試験項目一覧_Meraki.xlsx（shiken/gen_shiken_mk.py、16 件）、Meraki 設定シート.xlsx（shiken/gen_mk_sheet.py：使い方・VLAN とポート（本社と重なるサブネット・ない VLAN の警告）・Firewall と VPN（すべてを止めるルール・Hub のない Spoke・VPN の先の DNS・MS のゲートウェイ・入れるネットワーク）・作業の手順）。PDF：お題集_33（7 ページ）・解答例 Meraki・00_はじめに（25）・機器ガイド（152）。
   - 回帰 out/reg32（reg31 の本数＋t_mk）：すべて rc=0（82 本）。
   - 統合サンドボックス Version 32（1798069270-fd4d）。直前に V31 のまま・7 本ともほかのチャットの変更なしを確認、out/v31/built/index.html から make_integrated（相手の追加・変更 182 行で V27 から作っても同じ）、integ_smoke（タイル 55・テンプレート 656・お題 633・並び OK・エラー 0）、index.html だけ更新、返ってくる版の sha（614f5dd1…）が予想と同じ。out/v32/built に 7 本。
-  - 次：#240-5 Secure Network Analytics（add_sna*.js・t_sna.py・docs/sna はできている。build.py に入れる）と #240-6 ThousandEyes（add_te.js・add_te_gui.js・add_te_tpl.js・shiken/ft/t_te.py を作っている。build_te.py で sandbox_te.html を作って試している）。
+- #240-5 Cisco Secure Network Analytics（お題 251・252）
+  - エンジン add_sna.js（nfExportBatch を包んで UDP 2055 だけ取りこむ。ほかのポートは drop.port、レコードの項目不足は drop.template、counter bytes がないとバイト数 0。アラームはラボのしきい値：Recon＝短い TCP フロー 15 以上、Data Hoarding・Data Loss＝100 MB 以上、Custom Security Event＝Subject・Peer のグループとポート）、iperf3 -R を足した。GUI add_sna_gui.js（Dashboard・Alarms・Flow Search・Host Groups・Custom Security Events・Network Devices）、テンプレート add_sna_tpl.js（odai251・ts252_1〜5）。
+  - 試験 shiken/ft/t_sna.py すべて OK。試験項目一覧_SNA.xlsx（17 件）・SNA 設定シート.xlsx。
+  - 文書：お題集に新しいタブ（file 1ee64e38-4b3a / node 051f751c-36a2、order b09999999995）、解答例（お題 255 の前）、はじめに（表の行 .30314・道のり「SNA 251、」「・252（SNA）」）、機器ガイド（Linux の見出しの前）。
+  - build.py：ENGINE に add_sna.js、GUI に add_sna_gui.js・add_sna_tpl.js、タイルは Meraki MS のあと、サーバーの画面の条件に &&!dv.sna。old_patch_lines.js に V32 の形（12/24 に、Python の書き方で入れてしまっていたのを JS の行に直した。直す前は make_integrated が「両方が変えた」を出していた）。
+  - 注意：TEST=1 python3 build.py は sandbox.html にもテスト用のフックを入れてしまう。本番用は NOTEST=1 python3 build.py か、python3 build.py だけで作る。
+  - 回帰 reg33：12/24 朝に途中（30 本）で止まった（作業の中断）。12:34 にやり直し。t_smoke の ts160_2 が 1 回だけ落ちた（同時に別の試験を流していて重かった。単独で流し直すと OK）。
+  - 回帰 reg33：ほかはすべて rc=0（82 本）。t_smoke は単独で流し直して 0 errors（ts160_2・160-1・160-3 を 3 回流しても OK。AWS のスタックの時刻で状態が変わるテンプレートで、重いときだけ落ちることがある）。
+  - 統合サンドボックス Version 33（1798085127-11b8）。直前に V32 のまま・7 本ともほかのチャットの変更なしを確認、make_integrated（182 行、V27 から作っても同じ）、integ_smoke（タイル 56・テンプレート 662・お題 639・並び OK・エラー 0）、index.html だけ更新、返ってくる版の sha（996c58b5…）が予想と同じ。out/v33/built に 7 本。
+- #240-6 Cisco ThousandEyes（お題 253・254）
+  - エンジン add_te.js：プラットフォーム（dv.tecloud、192.0.2.60、c1・downloads.thousandeyes.com）と SaaS のサイト（dv.teweb、app.saas.example）。エージェントは Linux に install_thousandeyes.sh -b トークン（隠しコマンド __te_install）で te-agent を入れる。Online＝te-agent が動いている＋トークンが合う＋c1 の TCP 443 に届く。名前はホスト名の最初の部分。テストは HTTP Server（svHttpReq）と Agent to Server（net.flow）、Path Visualization は walk のホップ。Default のアラート ルール 2 つ（新しいテストに付く）。ログ /var/log/agent/te-agent.log は実行時のもの（lxRt）。sudo ./スクリプト を動かせるように sudo を包んだ。Linux の curl でも SaaS・TE の返事が見えるように svCurlMine と svTrustCerts（Lab Public Root CA）を包んだ。
+  - 調べたこと：インストールの 3 行と「Welcome to ThousandEyes」「[ OK ] checking installation privileges」、トークンは 32 文字（+ Add New Enterprise Agent）、/etc/te-agent.cfg、ログの場所、エージェントは c1.thousandeyes.com などへ TCP 443、メニュー（Network & App Synthetics > Agent Settings・Test Settings・Views、Alerts > Alert Rules）、Default HTTP Server Alert Rule 2.0・Default Network Alert Rule 2.0。
+  - GUI add_te_gui.js（Agent Settings・Test Settings・Views・Alerts。スマホの幅でも読めるよう、テストとアラートはカードで並べた）、テンプレート add_te_tpl.js（odai253・ts254_1〜5：LAN-IN が c1 の 443 を止める／トークンちがい／BR-IN が支店から SaaS の 443 を止める／Alerts のチェックなし＋SAAS 停止／URL が /logn）。
+  - 試験 shiken/ft/t_te.py（253：変更課題 SaaS-Down・故障試験（SAAS 停止・te-agent 停止）を含む、254-1〜5）すべて OK。試験項目一覧_ThousandEyes.xlsx（18 件）・ThousandEyes 設定シート.xlsx。
+  - 文書：お題集に新しいタブ（file 000d9672-3f7e / node 45adae95-e35e、order b099999999995）、解答例、はじめに（表の行 .30489・道のり）、機器ガイド。

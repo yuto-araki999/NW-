@@ -724,6 +724,7 @@ details.guide .in p{margin:0 0 8px}
       <div class="tile" data-type="wsa" draggable="true" title="Cisco Secure Web Appliance（Web のセキュリティ。明示プロキシ・Identification Profile・Access Policy・URL カテゴリーと Talos の WBRS・AMP・Web Tracking・Commit Changes。CLI は accesslogs）をキャンバスへ"><svg viewBox="0 0 64 64" id="tileWsa"></svg><b>Secure Web</b><span>WSA</span></div>
       <div class="tile" data-type="mkmx" draggable="true" title="Cisco Meraki MX（クラウドで管理するセキュリティ アプライアンス。ダッシュボードで VLAN・Firewall・Auto VPN。置くと Meraki のクラウドも置く）をキャンバスへ"><svg viewBox="0 0 64 64" id="tileMkmx"></svg><b>Meraki MX</b><span>SD-WAN</span></div>
       <div class="tile" data-type="mkms" draggable="true" title="Cisco Meraki MS（クラウドで管理するスイッチ。ダッシュボードの Switch ports で設定）をキャンバスへ"><svg viewBox="0 0 64 64" id="tileMkms"></svg><b>Meraki MS</b><span>スイッチ</span></div>
+      <div class="tile" data-type="sna" draggable="true" title="Cisco Secure Network Analytics（NetFlow のフローを集めて分析。Host Groups・アラーム・Flow Search・Custom Security Events）をキャンバスへ"><svg viewBox="0 0 64 64" id="tileSna"></svg><b>Secure NA</b><span>NetFlow</span></div>
       <div class="tile" data-type="awsvpc" draggable="true" title="AWS の VPC（サブネット・ルートテーブル・セキュリティグループ）をキャンバスへ"><svg viewBox="0 0 64 64" id="tileVpc"></svg><b>VPC</b><span>AWS</span></div>
       <div class="tile" data-type="awsigw" draggable="true" title="AWS のインターネットゲートウェイ（Elastic IP の NAT）をキャンバスへ"><svg viewBox="0 0 64 64" id="tileIgw"></svg><b>IGW</b><span>AWS</span></div>
       <div class="tile" data-type="awsvgw" draggable="true" title="AWS の仮想プライベートゲートウェイ（Site-to-Site VPN＋BGP）をキャンバスへ"><svg viewBox="0 0 64 64" id="tileVgw"></svg><b>VGW</b><span>AWS VPN</span></div>
@@ -49125,6 +49126,92 @@ Builder.prototype.mkDo=function(act,o){ const r=mkAct(this.net,act,o); if(!r.ok)
 Builder.prototype.mkSync=function(){ mkSync(this.net); return this; };
 
 /* =====================================================================
+   #240-5 — Cisco Secure Network Analytics（SNA。前の名前は Stealthwatch）エンジン
+     機器：type server＋dv.sna（Manager と Flow Collector をラボでは 1 台にした）。状態は cfg.sna。
+     受け取り：ルーターの Flexible NetFlow の出力（base の nfExportBatch）をラップし、宛先が SNA で UDP ポートが Flow Collector のポート（既定 2055）なら取り込む。
+       Flow Collector が使うには、レコードに 送信元・宛先の IP、ポート、プロトコル、バイト数、パケット数 がいる（Cisco の文書 220518）。
+       match が足りないレコードは取り込めない（数える）。collect counter bytes がないとバイト数は 0。
+     Host Groups：Inside Hosts の下に自分で作るグループ（CIDR）。どれにも当たらないホストは Outside Hosts（Catch All）。
+     アラーム（このラボの判定。しきい値はラボの値）：
+       Recon … Inside のホストが、短いフロー（パケット 3 つ以下）で 15 以上の「宛先・ポート」に触った
+       Suspect Data Hoarding … Inside のホストが、Inside のホストから 100 MB 以上を受け取った
+       Suspect Data Loss（Exfiltration）… Inside のホストが、Outside のホストへ 100 MB 以上を送った
+       Custom Security Event … 自分で作るルール（送信元のホスト グループ・宛先のホスト グループ・宛先ポート）に当たるフロー
+     iperf3 に -R（逆向き：サーバーからクライアントへ送る）を足した。
+   ===================================================================== */
+var SNA_TH={recon:15,hoard:100e6,loss:100e6};
+function snaDev(d){ return !!(d&&d.sna); }
+function snaFactory(){ return {host:"sna-mgr",port:2055,groups:[],cse:[],flows:[],exp:{},drop:{port:0,template:0},alarms:[],n:0}; }
+function SNAC(c){ return c.sna||(c.sna=snaFactory()); }
+function snaOf(dv){ return dv&&dv.sna?SNAC(dv.cfg):null; }
+function snaGroupOf(T,ip){ let best=null; T.groups.forEach(function(G){ G.cidrs.forEach(function(c){ const C=m365Cidr(c); if(C&&((ip&C.mask)>>>0)===C.net&&(!best||C.len>best.len)) best={name:G.name,len:C.len}; }); }); return best?best.name:null; }
+function snaInside(T,ip){ return !!snaGroupOf(T,ip); }
+function snaGrpTxt(T,ip){ const g=snaGroupOf(T,ip); return g?"Inside Hosts › "+g:"Outside Hosts（Catch All）"; }
+function snaFmtB(b){ return b>=1e9?(b/1e9).toFixed(2)+" GB":b>=1e6?(b/1e6).toFixed(1)+" MB":b>=1e3?(b/1e3).toFixed(1)+" KB":b+" B"; }
+/* ---------- 取り込み ---------- */
+function snaIngest(net,sd,d,name,recs){ const T=snaOf(sd), dv=net.dev(d), c=dv.cfg, M=c.flow&&c.flow.monitors[name], R=M&&c.flow.records[M.record]||null;
+  const exIp=(function(){ const V=net.view||net.recompute(); return net.srcIpFor(d,ip2n(sd.cfg.ip)); })(), E=T.exp[c.host]||(T.exp[c.host]={host:c.host,ip:exIp!=null?n2ip(exIp):"",flows:0,last:0,ifs:{}});
+  const m=R?R.match:{}, need=["src","dst","proto","sport","dport"].filter(function(k){ return !m[k]; });
+  if(R&&need.length){ T.drop.template+=recs.length; E.bad="レコードに "+need.map(function(k){ return {src:"ipv4 source address",dst:"ipv4 destination address",proto:"ipv4 protocol",sport:"transport source-port",dport:"transport destination-port"}[k]; }).join("・")+" の match がない"; return; }
+  const noBytes=R&&!R.collect.bytes, noPk=R&&!R.collect.pkts; E.bad=noBytes||noPk?"レコードに collect counter "+[noBytes?"bytes":null,noPk?"packets":null].filter(Boolean).join("・")+" がない（"+(noBytes?"バイト数":"パケット数")+"は 0 として扱う）":null;
+  recs.forEach(function(e){ E.flows++; E.last=Date.now(); if(e.inIf) E.ifs[e.inIf]=(E.ifs[e.inIf]||0)+1;
+    T.flows.push({ts:Date.now(),exp:c.host,src:e.src,dst:e.dst,proto:e.proto,sport:e.sport,dport:e.dport,bytes:noBytes?0:e.bytes,pkts:noPk?0:e.pkts,inIf:e.inIf||"",outIf:e.outIf||""}); });
+  if(T.flows.length>2000) T.flows.splice(0,T.flows.length-2000); snaAnalyze(T); }
+/* ---------- 判定（毎回、保存しているフロー全部から作り直す） ---------- */
+function snaAnalyze(T){ const al=[], add=function(host,name,cat,peer,detail){ const k=host+"|"+name+"|"+(peer||""); if(al.some(function(a){ return a.k===k; })) return; al.push({k:k,host:host,name:name,cat:cat,peer:peer||"",detail:detail}); };
+  const by={}; T.flows.forEach(function(f){ const s=f.src, d=f.dst;
+    if(snaInside(T,s)){ const X=by[s]||(by[s]={scan:{},hoard:0,loss:0,lossPeer:{},hoardPeer:{}}); if(f.pkts<=3&&f.proto===6&&f.dport<49152) X.scan[d+":"+f.dport]=1; if(!snaInside(T,d)){ X.loss+=f.bytes; X.lossPeer[d]=(X.lossPeer[d]||0)+f.bytes; } }
+    if(snaInside(T,d)&&snaInside(T,s)){ const Y=by[d]||(by[d]={scan:{},hoard:0,loss:0,lossPeer:{},hoardPeer:{}}); Y.hoard+=f.bytes; Y.hoardPeer[s]=(Y.hoardPeer[s]||0)+f.bytes; }
+    T.cse.forEach(function(r){ if(r.off) return; const gs=snaGroupOf(T,s), gd=snaGroupOf(T,d); const okS=r.src==="Any"||(r.src==="Outside Hosts"?!gs:gs===r.src), okD=r.dst==="Any"||(r.dst==="Outside Hosts"?!gd:gd===r.dst);
+      if(okS&&okD&&(r.port==="any"||+r.port===f.dport)&&(r.proto==="any"||(r.proto==="tcp"?f.proto===6:f.proto===17))) add(n2ip(s),"Custom Security Event："+r.name,"Custom",n2ip(d)+(f.dport?":"+f.dport:""),"ルール「"+r.name+"」に当たるフロー（"+(r.src)+" → "+(r.dst)+(r.port!=="any"?"・ポート "+r.port:"")+"）"); }); });
+  Object.keys(by).forEach(function(ip){ const X=by[ip], h=n2ip(+ip), n=Object.keys(X.scan).length;
+    if(n>=SNA_TH.recon) add(h,"Recon","Recon","","短いフローで "+n+" 個の宛先・ポートに触った（ポート スキャンのような動き。このラボのしきい値 "+SNA_TH.recon+"）");
+    if(X.hoard>=SNA_TH.hoard){ const p=Object.keys(X.hoardPeer).sort(function(a,b){ return X.hoardPeer[b]-X.hoardPeer[a]; })[0]; add(h,"Suspect Data Hoarding","Data Hoarding",n2ip(+p),"Inside のホストから "+snaFmtB(X.hoard)+" を受け取った（このラボのしきい値 100 MB）"); }
+    if(X.loss>=SNA_TH.loss){ const p=Object.keys(X.lossPeer).sort(function(a,b){ return X.lossPeer[b]-X.lossPeer[a]; })[0]; add(h,"Suspect Data Loss","Exfiltration",n2ip(+p),"Outside のホストへ "+snaFmtB(X.loss)+" を送った（このラボのしきい値 100 MB）"); } });
+  const old={}; (T.alarms||[]).forEach(function(a){ old[a.k]=a.ts; }); al.forEach(function(a){ a.ts=old[a.k]||Date.now(); }); T.alarms=al.sort(function(a,b){ return b.ts-a.ts; }); }
+(function(){ const e0=Net.prototype.nfExportBatch; Net.prototype.nfExportBatch=function(d,name,x,recs){ const st0=((this.r(d).nfx||{})[x.name]||{}).pk||0; e0.apply(this,arguments);
+  try{ const st1=((this.r(d).nfx||{})[x.name]||{}).pk||0; if(st1<=st0) return; const sd=svOwnerOfIp(this,ip2n(x.ip),this.dev(d)); if(!sd||!snaDev(sd)||sd.off) return; const T=snaOf(sd);
+    if((x.port||9995)!==T.port){ T.drop.port+=recs.length; T.drop.portLast=(x.port||9995); return; } snaIngest(this,sd,d,name,recs); }catch(e){ if(typeof console!=="undefined") console.error(e); } }; })();
+/* ---------- 画面の操作（画面とテストで共通） ---------- */
+function snaAct(net,dv,act,o){ const T=snaOf(dv); o=o||{}; const R=function(ok,msg){ return {ok:ok,msg:msg}; }; if(!T) return R(false,"Secure Network Analytics ではありません");
+  const nm=String(o.name||"").trim();
+  if(act==="grpAdd"||act==="grpSet"){ if(!/^[A-Za-z0-9][A-Za-z0-9 ._-]{0,30}$/.test(nm)) return R(false,"名前は英数字で入れます（例 Servers）"); const cs=String(o.cidrs||"").split(/[\s,]+/).filter(Boolean).map(function(x){ const c=m365Cidr(x); return c?c.txt:null; });
+    if(!cs.length||cs.some(function(x){ return !x; })) return R(false,"範囲は CIDR で入れます（例 10.251.10.0/24）"); const G=T.groups.filter(function(g){ return g.name===nm; })[0];
+    if(act==="grpAdd"){ if(G) return R(false,"同じ名前のホスト グループがあります"); T.groups.push({name:nm,cidrs:cs}); } else { if(!G) return R(false,"そのホスト グループはありません"); G.cidrs=cs; }
+    snaAnalyze(T); return R(true,"Host Groups：Inside Hosts › "+nm+"（"+cs.join(", ")+"）を保存しました"); }
+  if(act==="grpDel"){ T.groups=T.groups.filter(function(g){ return g.name!==nm; }); snaAnalyze(T); return R(true,"ホスト グループ "+nm+" を消しました"); }
+  if(act==="cseAdd"){ if(!nm) return R(false,"名前を入れます"); const gs=T.groups.map(function(g){ return g.name; }).concat(["Outside Hosts","Any"]); if(gs.indexOf(o.src)<0||gs.indexOf(o.dst)<0) return R(false,"Subject と Peer のホスト グループを選びます");
+    const port=String(o.port||"any").trim(); if(port!=="any"&&!(+port>=1&&+port<=65535)) return R(false,"ポートは any か 1〜65535"); T.cse=T.cse.filter(function(r){ return r.name!==nm; });
+    T.cse.push({name:nm,src:o.src,dst:o.dst,port:port,proto:["tcp","udp","any"].indexOf(o.proto)>=0?o.proto:"tcp"}); snaAnalyze(T); return R(true,"Custom Security Event「"+nm+"」（"+o.src+" → "+o.dst+(port!=="any"?"・"+(o.proto||"tcp")+" "+port:"")+"）を保存しました"); }
+  if(act==="cseDel"){ T.cse=T.cse.filter(function(r){ return r.name!==nm; }); snaAnalyze(T); return R(true,"Custom Security Event「"+nm+"」を消しました"); }
+  if(act==="clear"){ T.flows=[]; T.alarms=[]; T.exp={}; T.drop={port:0,template:0}; return R(true,"（シミュレーター）保存しているフローとアラームを消しました"); }
+  return R(false,"（シミュレーター）この操作はありません："+act); }
+/* Flow Search（画面とテストで共通） */
+function snaSearch(T,o){ o=o||{}; const s=o.subject?ip2n(String(o.subject).trim()):null, p=o.peer?ip2n(String(o.peer).trim()):null, port=o.port?+o.port:null;
+  return T.flows.filter(function(f){ return (s==null||f.src===s||f.dst===s)&&(p==null||f.src===p||f.dst===p)&&(port==null||f.dport===port||f.sport===port); }).slice(-200).reverse(); }
+/* SNA は NetFlow（UDP）を受けるだけ。管理の画面は右のペイン */
+(function(){ const l0=Net.prototype.listens; Net.prototype.listens=function(d,port){ const dv=this.dev(d); if(snaDev(dv)) return !dv.off&&port===443?"ok":"refused"; return l0.apply(this,arguments); }; })();
+/* ---------- iperf3 -R（サーバーからクライアントへ送る） ---------- */
+(function(){ const i0=LX_CMDS.iperf3; LX_CMDS.iperf3=function(sh,a,io){ const ri=a.indexOf("-R"); if(ri<0) return i0.apply(this,arguments);
+  if(!sh.need("iperf3","iperf3",io)) return 127; const b=a.slice(); b.splice(ri,1); const o=lxOpts(b,["c","t","p","b","P","l","n","i"]), net=sh.net, port=+(o.p||5201); if(!o.c) return i0.call(this,sh,b,io);
+  const dst=lxResolve(net,sh.dv,o.c); if(dst==null){ io.err("iperf3: error - unable to connect to server: Name or service not known"); return 1; }
+  const f=net.flow(sh.id,dst,port,false); if(!f.ok){ io.err("iperf3: error - unable to connect to server: "+(f.why==="refused"?"Connection refused":"Connection timed out")); return 1; }
+  const secs=Math.min(30,Math.max(1,+(o.t||10))), src=lxIp(sh.dv), lp=40000+(h32(sh.id+Date.now())%20000), seg=1448+52, per=Math.round(94e6/8/seg), sd=f.end;
+  io.out(["Connecting to host "+o.c+", port "+port,"Reverse mode, remote host "+o.c+" is sending","[  5] local "+n2ip(src)+" port "+lp+" connected to "+n2ip(dst)+" port "+port,"[ ID] Interval           Transfer     Bitrate"]);
+  let t=0; const t0=Date.now()-1000;
+  const tick=function(){ if(sh.abort||t>=secs) return done(); t++; const ctx={nat:{}}, vt=t0+t*1000;
+    const w=net.walk(sd,{proto:"tcp",src:f.dstSeen!=null?f.dstSeen:dst,dst:f.seenSrc!=null?f.seenSrc:src,sport:port,dport:lp,len:seg,vt:vt},{learn:true,ctx:ctx,n:per});
+    if(w.ok) net.walk(sh.id,{proto:"tcp",src:src,dst:dst,sport:lp,dport:port,len:66,vt:vt},{learn:true,ctx:{nat:{}},n:Math.max(1,Math.round(per/2))});
+    io.out("[  5]   "+(t-1).toFixed(2)+"-"+t.toFixed(2)+"   sec  "+padL((per*1448/1048576).toFixed(1)+" MBytes",10)+"  "+padL((per*1448*8/1e6).toFixed(1)+" Mbits/sec",15)); return lxSleep(sh,300).then(tick); };
+  const done=function(){ const by=per*1448*t; io.out(["- - - - - - - - - - - - - - - - - - - - - - - - -","[ ID] Interval           Transfer     Bitrate         Retr","[  5]   0.00-"+t.toFixed(2)+"  sec  "+(by/1048576).toFixed(1)+" MBytes  "+(by*8/t/1e6).toFixed(1)+" Mbits/sec    0             sender",
+      "[  5]   0.00-"+t.toFixed(2)+"  sec  "+(by/1048576).toFixed(1)+" MBytes  "+(by*8/t/1e6).toFixed(1)+" Mbits/sec                  receiver","","iperf Done."]); return 0; };
+  return tick(); }; })();
+/* ---------- 置く ---------- */
+Net.prototype.makeSna=function(id){ const dv=this.dev(id); if(!dv) return null; dv.sna={v:1}; SNAC(dv.cfg); return dv; };
+Builder.prototype.sna=function(id,label,x,y,ip,mask,gw){ this.net.addDevice("server",x,y,{id:id,label:label,host:label}); this.net.makeSna(id); this.pc(id,ip,mask,gw); return this; };
+Builder.prototype.snaDo=function(id,act,o){ const r=snaAct(this.net,this.net.dev(id),act,o); if(!r.ok) throw new Error("snaDo "+act+": "+r.msg); return r; };
+
+/* =====================================================================
    CCNP Lab — guided labs (topology, preconfig, tasks with live checks)
    ===================================================================== */
 /* drop the "not supported yet" placeholders that a real command now covers */
@@ -49950,7 +50037,7 @@ function renderDevPane(){
   h+=powerHtml(dv);
   if(dv.lx) h+=lxPaneHtml(dv);
   if(dv.win) h+=winPaneHtml(dv);
-  if(dv.type==="server"&&!dv.lx&&!dv.win&&!dv.m365&&!dv.secep&&!dv.esa&&!dv.wsa&&!dv.wsaweb&&!dv.mkcloud){
+  if(dv.type==="server"&&!dv.lx&&!dv.win&&!dv.m365&&!dv.secep&&!dv.esa&&!dv.wsa&&!dv.wsaweb&&!dv.mkcloud&&!dv.sna){
     h+='<div class="h3">サービス</div><div class="row" style="gap:18px;margin-bottom:6px"><label class="chk"><input type="checkbox" id="fHttp"'+(dv.cfg.http!==false?" checked":"")+'>HTTP（80）</label><label class="chk"><input type="checkbox" id="fHttps"'+(dv.cfg.https!==false?" checked":"")+'>HTTPS（443）</label></div>';
     const SL=(net.r(dv.id).syslog||[]).slice(-8).reverse();
     h+='<div class="h3">Syslog（受信 UDP 514）<span>'+SL.length+' 件</span></div>';
@@ -64427,6 +64514,111 @@ MK_TS.forEach(function(x){ const no="250-"+x[0];
   MK_TPL.push({id:"ts250_"+x[0],_renum:1,name:"お題 "+no+" "+x[1]+"（障害あり）",tag:"障害対応",desc:"お題集のお題 "+no+"。"+x[2]+"［お題 249（大阪の支店を Cisco Meraki の MX と MS でつくる）を終えた形に、この申告の障害を入れてあります］",
     saved:true,tsNo:no,tsTicket:x[2],tsLive:[],tsLiveFn:null,build:function(B){ x[3](B); B.net.recompute(); },notes:odaiNote(-330,-40,["お題 "+no+" "+x[1],"障害対応：お題集の「お題 "+no+"」",""].concat(x[4]))}); });
 TS_TPL.push.apply(TS_TPL,MK_TPL.filter(function(T){ return /^ts/.test(T.id); })); TEMPLATES.push.apply(TEMPLATES,MK_TPL);
+
+/* =====================================================================
+   #240-5 GUI — Cisco Secure Network Analytics：アイコン・パレット、Manager の画面（SNA をクリック）
+   ===================================================================== */
+ICON.sna='<rect x="10" y="18" width="44" height="30" rx="3" class="d1"/><path d="M15 40l8-9 6 5 9-12 6 6 5-5" style="fill:none;stroke:#049fd9;stroke-width:2.4"/><circle cx="38" cy="24" r="2.4" style="fill:#e2231a"/>';
+try{ const e=$("tileSna"); if(e) e.innerHTML=ICON.sna; }catch(e){}
+(function(){ const i0=devIcon, k0=devKind, m0=devModel; devIcon=function(d){ if(snaDev(d)) return "sna"; return i0(d); };
+  devKind=function(d){ if(snaDev(d)) return "フローの分析（Cisco Secure Network Analytics）"; return k0(d); };
+  devModel=function(d){ if(snaDev(d)) return "Manager＋Flow Collector（ラボでは 1 台）"; return m0.apply(this,arguments); }; })();
+(function(){ const a0=addDevice; addDevice=function(type,x,y){ if(type!=="sna") return a0.apply(this,arguments);
+  const d=a0.call(this,"server",x,y); try{ const N=App.net; d.label="SNA"; N.makeSna(d.id); N.recompute(); renderCanvas(); renderDevPane();
+    toast("Cisco Secure Network Analytics を置きました。IP を入れ、ルーターの Flexible NetFlow の出力先をこの IP の UDP 2055 にします"); }catch(e){ if(typeof console!=="undefined") console.error(e); } return d; }; })();
+var SNA_TABS=[["dash","Dashboard"],["al","Alarms"],["fs","Flow Search"],["hg","Host Groups"],["cse","Custom Security Events"],["nd","Network Devices"]];
+function snaPaneHtml(dv){ const T=SNAC(dv.cfg), tab=(App.snatab||{})[dv.id]||"dash", row=function(r){ return '<tr>'+r.map(function(x,i){ return i===0?'<th style="white-space:nowrap">'+x+'</th>':'<td>'+x+'</td>'; }).join("")+'</tr>'; };
+  let h='<div class="h3">Secure Network Analytics Manager<span>'+esc(dv.cfg.ip||"")+'</span></div><p class="sylog-empty" style="margin-top:0">（シミュレーター）実際の Manager の画面を簡単にした画面です。メニューの名前は実機に合わせていますが、並びや見た目は違います。アラームの判定としきい値はこのラボのものです。</p>'+
+    '<div class="m3tabs" role="tablist">'+SNA_TABS.map(function(t){ return '<button class="btn sm" data-snat="'+t[0]+'" aria-pressed="'+(t[0]===tab)+'">'+t[1]+'</button>'; }).join("")+'</div>'+
+    ((App.snamsg||{})[dv.id]?'<p class="sylog-empty" style="margin:4px 0;color:'+(App.snamsg[dv.id].ok?"var(--ok)":"var(--ng)")+'">'+esc(App.snamsg[dv.id].msg)+'</p>':'');
+  if(tab==="dash"){ const cats={}; T.alarms.forEach(function(a){ cats[a.cat]=(cats[a.cat]||0)+1; }); const hosts={}; T.alarms.forEach(function(a){ hosts[a.host]=(hosts[a.host]||0)+1; });
+    h+='<div class="m3box"><b>Security Insight Dashboard</b><table class="addr iftbl m3tbl"><tbody>'+row(["Alarming Hosts",String(Object.keys(hosts).length)])+["Recon","Data Hoarding","Exfiltration","Custom"].map(function(c){ return row([esc(c),String(cats[c]||0)]); }).join("")+row(["受け取ったフロー",String(T.flows.length)])+'</tbody></table></div>'+
+      '<div class="m3box"><b>Top Alarming Hosts</b><div style="font-size:12px;margin:4px 0">'+(Object.keys(hosts).length?Object.keys(hosts).sort(function(a,b){ return hosts[b]-hosts[a]; }).map(function(hst){ return esc(hst)+"（"+esc(snaGrpTxt(T,ip2n(hst)))+"）："+hosts[hst]+" 件"; }).join("<br>"):"（なし）")+'</div></div>'; }
+  if(tab==="al"){ h+=T.alarms.length?'<table class="addr iftbl m3tbl"><tbody>'+row(["Host","Alarm","Category","Peer","Details"])+T.alarms.map(function(a){ return row([esc(a.host)+"<br><small>"+esc(snaGrpTxt(T,ip2n(a.host)))+"</small>",esc(a.name),esc(a.cat),esc(a.peer),esc(a.detail)]); }).join("")+'</tbody></table>':'<p class="sylog-empty">（アラームはありません）</p>'; }
+  if(tab==="fs"){ const q=(App.snaq||{})[dv.id]||{}, L=snaSearch(T,q).slice(0,40);
+    h+='<div class="m3box"><b>Flow Search</b><div class="m3fm"><input type="text" id="snaQs" value="'+esc(q.subject||"")+'" placeholder="Subject の IP" aria-label="Subject"><input type="text" id="snaQp" value="'+esc(q.peer||"")+'" placeholder="Peer の IP" aria-label="Peer"><input type="text" id="snaQport" value="'+esc(q.port||"")+'" placeholder="Port" aria-label="Port" style="width:80px"><button class="btn sm pri" data-sna="search">Search</button></div></div>'+
+      (L.length?'<table class="addr iftbl m3tbl"><tbody>'+row(["Start","Subject","Peer","Port","Bytes","Packets","Exporter"])+L.map(function(f){ return row([esc(esaTs(f.ts).slice(4,19)),esc(n2ip(f.src))+"<br><small>"+esc(snaGrpTxt(T,f.src))+"</small>",esc(n2ip(f.dst))+"<br><small>"+esc(snaGrpTxt(T,f.dst))+"</small>",esc((f.proto===6?"TCP/":f.proto===17?"UDP/":f.proto===1?"ICMP":"IP")+(f.proto===6||f.proto===17?f.dport:"")),esc(snaFmtB(f.bytes)),String(f.pkts),esc(f.exp+(f.inIf?"（"+shortIf(f.inIf)+" input）":""))]); }).join("")+'</tbody></table>':'<p class="sylog-empty">（フローはありません）</p>'); }
+  if(tab==="hg"){ h+='<div class="m3box"><b>Host Group Management › Inside Hosts</b>'+(T.groups.length?T.groups.map(function(G){ return '<div style="font-size:12px;margin:4px 0"><b>'+esc(G.name)+'</b>：'+esc(G.cidrs.join(", "))+' <button class="btn sm danger" data-sna="grpDel" data-n="'+esc(G.name)+'">消す</button></div>'; }).join(""):'<div style="font-size:12px;margin:4px 0">（ホスト グループはありません。社内のホストも Outside Hosts と見なされます）</div>')+
+      '<div class="m3fm"><input type="text" id="snaGn" placeholder="名前（例 Servers）" aria-label="名前"><input type="text" id="snaGc" placeholder="範囲（例 10.251.10.0/24）" aria-label="範囲"><button class="btn sm pri" data-sna="grpSave">保存（足す・変える）</button></div></div>'+
+      '<div class="m3box"><b>Outside Hosts › Catch All</b>（Inside Hosts のどのグループにも入らないホスト）</div><p class="sylog-empty">アラームの多くは「Inside のホスト」について出ます。社内のアドレスを Inside Hosts のグループに入れないと、社内のホストも外のホストと見なされます。</p>'; }
+  if(tab==="cse"){ const gs=T.groups.map(function(g){ return g.name; }).concat(["Outside Hosts","Any"]);
+    h+=(T.cse.length?'<table class="addr iftbl m3tbl"><tbody>'+row(["Name","Subject Host Groups","Peer Host Groups","Port",""])+T.cse.map(function(r){ return row([esc(r.name),esc(r.src),esc(r.dst),esc(r.port==="any"?"Any":r.proto.toUpperCase()+"/"+r.port),'<button class="btn sm danger" data-sna="cseDel" data-n="'+esc(r.name)+'">消す</button>']); }).join("")+'</tbody></table>':'<p class="sylog-empty">（Custom Security Event はありません）</p>')+
+      '<div class="m3box"><b>Custom Security Event を足す</b><div class="m3fm"><input type="text" id="snaCn" placeholder="名前" aria-label="名前"> Subject <select id="snaCs" aria-label="Subject">'+m3Opt(gs,gs[0])+'</select> Peer <select id="snaCd" aria-label="Peer">'+m3Opt(gs,gs[1]||gs[0])+'</select><select id="snaCpr" aria-label="Protocol">'+m3Opt([["tcp","TCP"],["udp","UDP"],["any","Any"]],"tcp")+'</select><input type="text" id="snaCp" placeholder="Port（any）" aria-label="Port" style="width:80px"><button class="btn sm pri" data-sna="cseAdd">保存</button></div></div>'+
+      '<p class="sylog-empty">Subject（送る側）と Peer（受ける側）のホスト グループと、Peer のポートで、「あってはいけない通信」を決めます。</p>'; }
+  if(tab==="nd"){ const E=Object.keys(T.exp).map(function(k){ return T.exp[k]; });
+    h+='<div class="m3box"><b>Flow Collector</b><table class="addr iftbl m3tbl"><tbody>'+row(["NetFlow を受けるポート","UDP "+T.port])+row(["受け取ったフロー",String(T.flows.length)])+row(["ポートがちがうので捨てた",T.drop.port+(T.drop.port?"（UDP "+T.drop.portLast+" に届いた）":"")])+row(["レコードの項目が足りないので捨てた",String(T.drop.template)])+'</tbody></table></div>'+
+      '<div class="m3box"><b>Network Devices（Exporters）</b>'+(E.length?'<table class="addr iftbl m3tbl"><tbody>'+row(["Exporter","IP","Flows","Interfaces","注意"])+E.map(function(x){ return row([esc(x.host),esc(x.ip),String(x.flows),esc(Object.keys(x.ifs).map(function(n){ return shortIf(n)+"（"+x.ifs[n]+"）"; }).join(", ")),esc(x.bad||"")]); }).join("")+'</tbody></table>':'<div style="font-size:12px;margin:4px 0">（まだ NetFlow を受け取っていません）</div>')+'</div>'+
+      '<p class="sylog-empty">（シミュレーター）ルーターはフローが終わってから（cache timeout inactive の秒数のあと）出力します。すぐ出すには clear flow monitor name 名前 force-export。</p>'; }
+  return h; }
+function snaClick(b,dv){ const net=App.net, say=function(r){ (App.snamsg||(App.snamsg={}))[dv.id]=r; if(r.msg) toast(r.msg); net.recompute(); renderDevPane(); scheduleSave(); return true; };
+  if(b.dataset.snat){ (App.snatab||(App.snatab={}))[dv.id]=b.dataset.snat; if(App.snamsg) delete App.snamsg[dv.id]; renderDevPane(); return true; }
+  const a=b.dataset.sna;
+  if(a==="search"){ (App.snaq||(App.snaq={}))[dv.id]={subject:m3V("snaQs"),peer:m3V("snaQp"),port:m3V("snaQport")}; renderDevPane(); return true; }
+  if(a==="grpSave"){ const T=SNAC(dv.cfg), nm=m3V("snaGn"); return say(snaAct(net,dv,T.groups.some(function(g){ return g.name===nm; })?"grpSet":"grpAdd",{name:nm,cidrs:m3V("snaGc")})); }
+  if(a==="grpDel"||a==="cseDel") return say(snaAct(net,dv,a,{name:b.dataset.n}));
+  if(a==="cseAdd") return say(snaAct(net,dv,a,{name:m3V("snaCn"),src:m3V("snaCs"),dst:m3V("snaCd"),proto:m3V("snaCpr"),port:m3V("snaCp")||"any"}));
+  return false; }
+(function(){ const p0=powerHtml; powerHtml=function(dv){ if(!snaDev(dv)) return p0.apply(this,arguments); let h=p0.apply(this,arguments); try{ if(!dv.off) h+=snaPaneHtml(dv); }catch(e){ if(typeof console!=="undefined") console.error(e); } return h; }; })();
+(function(){ const c0=moreClick; moreClick=function(b){ const dv=App.sel?App.net.dev(App.sel):null; if(dv&&snaDev(dv)&&(b.dataset.sna||b.dataset.snat)){ if(snaClick(b,dv)) return true; } return c0(b); }; })();
+
+/* =====================================================================
+   #240-5 テンプレート — お題 251（本社の通信を Cisco Secure Network Analytics で見る：Flexible NetFlow・ホスト グループ・アラーム）と障害対応 252-1〜5
+     本社（HQ-RT・SW-SRV・SW-CLI・SRV-FILE・SRV-DB・SNA・WS01・PC02）、インターネット（INET・DROP＝外のサーバー）
+     新しい番号で作ったテンプレートなので、_renum:1
+   ===================================================================== */
+var SNA_FNF={rec:["flow record SNA-REC"," match ipv4 source address"," match ipv4 destination address"," match ipv4 protocol"," match transport source-port"," match transport destination-port"," match interface input"," collect counter bytes"," collect counter packets"," collect interface output"," collect timestamp sys-uptime first"," collect timestamp sys-uptime last"],
+  exp:["flow exporter SNA-EXP"," destination 10.251.10.50"," source GigabitEthernet0/1"," transport udp 2055"," export-protocol netflow-v9"],mon:["flow monitor SNA-MON"," record SNA-REC"," exporter SNA-EXP"," cache timeout active 60"," cache timeout inactive 15"]};
+function snaHqRt(){ return "hostname HQ-RT\nno ip domain-lookup\nip access-list standard NAT-IN\n permit 10.251.0.0 0.0.255.255\n"+
+  "interface GigabitEthernet0/0\n description to INET\n ip address 203.0.113.2 255.255.255.252\n ip nat outside\n no shutdown\n"+
+  "interface GigabitEthernet0/1\n description SERVERS\n ip address 10.251.10.1 255.255.255.0\n ip nat inside\n no shutdown\n"+
+  "interface GigabitEthernet0/2\n description CLIENTS\n ip address 10.251.20.1 255.255.255.0\n ip nat inside\n no shutdown\n"+
+  "ip nat inside source list NAT-IN interface GigabitEthernet0/0 overload\nip route 0.0.0.0 0.0.0.0 203.0.113.1\n"; }
+function snaBase(B){ const N=B.net;
+  B.dev("router","inet","INET",470,40); B.dev("router","hq","HQ-RT",470,200); B.dev("switch","sws","SW-SRV",250,330); B.dev("switch","swc","SW-CLI",690,330);
+  B.linux("drop","DROP",760,40,"198.51.100.200","255.255.255.0","198.51.100.1"); B.lxSet("drop",{host:"drop.example"});
+  B.linux("file","SRV-FILE",100,460,"10.251.10.20","255.255.255.0","10.251.10.1"); B.lxSet("file",{host:"srv-file.minato.example"});
+  B.linux("db","SRV-DB",250,520,"10.251.10.30","255.255.255.0","10.251.10.1"); B.lxSet("db",{host:"srv-db.minato.example"});
+  B.sna("sna","SNA",400,460,"10.251.10.50","255.255.255.0","10.251.10.1");
+  B.linux("ws","WS01",600,460,"10.251.20.21","255.255.255.0","10.251.20.1"); B.lxSet("ws",{host:"ws01.minato.example"});
+  B.win("pc2","PC02",790,460,"10.251.20.22","255.255.255.0","10.251.20.1","cli",[]);
+  B.link("inet","GigabitEthernet0/0","hq","GigabitEthernet0/0"); B.link("inet","GigabitEthernet0/1","drop","Ethernet0");
+  B.link("hq","GigabitEthernet0/1","sws","GigabitEthernet0/1"); B.link("hq","GigabitEthernet0/2","swc","GigabitEthernet0/1");
+  B.link("sws","FastEthernet0/1","file","Ethernet0"); B.link("sws","FastEthernet0/2","db","Ethernet0"); B.link("sws","FastEthernet0/3","sna","Ethernet0"); B.link("swc","FastEthernet0/1","ws","Ethernet0"); B.link("swc","FastEthernet0/2","pc2","Ethernet0");
+  B.conf("inet","hostname INET\nno ip domain-lookup\ninterface GigabitEthernet0/0\n description HQ\n ip address 203.0.113.1 255.255.255.252\n no shutdown\ninterface GigabitEthernet0/1\n description OUTSIDE\n ip address 198.51.100.1 255.255.255.0\n no shutdown\n");
+  B.conf("hq",snaHqRt()); B.winSet("pc2",{host:"PC02"}); N.recompute();
+  ["file","drop"].forEach(function(id){ B.lxPkgs(id,["iperf3"]); B.lx(id,["firewall-cmd --permanent --add-port=5201/tcp","firewall-cmd --reload","iperf3 -s -D"]); });
+  B.lxPkgs("ws",["iperf3","nmap"]); N.recompute(); }
+/* お題 251 を終えた形。o で 1 か所だけ崩す */
+function snaDone(B,o){ o=o||{}; snaBase(B); const N=B.net;
+  const rec=SNA_FNF.rec.filter(function(l){ return !(o.noBytes&&/counter bytes/.test(l)); }), exp=SNA_FNF.exp.filter(function(l){ return !(o.port9995&&/transport udp/.test(l)); });
+  B.conf("hq",rec.concat(exp,SNA_FNF.mon,["interface GigabitEthernet0/1"," ip flow monitor SNA-MON input"]).concat(o.noCli?[]:["interface GigabitEthernet0/2"," ip flow monitor SNA-MON input"]).join("\n"));
+  if(!o.noGroups){ B.snaDo("sna","grpAdd",{name:"Servers",cidrs:"10.251.10.0/24"}); B.snaDo("sna","grpAdd",{name:"Clients",cidrs:"10.251.20.0/24"}); }
+  if(!o.noGroups) B.snaDo("sna","cseAdd",o.cseRev?{name:"DB-from-Clients",src:"Servers",dst:"Clients",proto:"tcp",port:"3306"}:{name:"DB-from-Clients",src:"Clients",dst:"Servers",proto:"tcp",port:"3306"});
+  N.recompute(); }
+var SNA_STEPS=["WS01：nmap -p 1-30 10.251.10.30（ポート スキャン）","WS01：iperf3 -c 10.251.10.20 -R -t 10（ファイル サーバーから集める）","WS01：iperf3 -c 198.51.100.200 -t 10（外へ送る）","WS01：nmap -Pn -p 3306 10.251.10.30（DB に直接）","HQ-RT：clear flow monitor name SNA-MON force-export"];
+var SNA_TPL=[
+{id:"odai251",_renum:1,name:"お題 251 本社の通信を Cisco Secure Network Analytics で見る（Flexible NetFlow・ホスト グループ・アラーム）",tag:"お題",
+ desc:"本社（東京）のルーター HQ-RT で Flexible NetFlow を設定し、通信の記録（フロー）を Cisco Secure Network Analytics（SNA、10.251.10.50、UDP 2055）に送ります。"+
+  "SNA の Manager で、ホスト グループ（Inside Hosts の Servers＝10.251.10.0/24、Clients＝10.251.20.0/24）と、Custom Security Event（Clients から Servers の TCP 3306）を設定します。"+
+  "WS01 からポート スキャン・大量のダウンロード・外への大量の送信・DB への直接の接続をすると、Recon・Suspect Data Hoarding・Suspect Data Loss・Custom Security Event のアラームが出れば完成です。",
+ build:function(B){ snaBase(B); },
+ notes:odaiNote(-330,-40,["お題 251 Cisco Secure Network Analytics","","① HQ-RT：flow record・flow exporter（10.251.10.50 の UDP 2055）","   flow monitor → Gi0/1・Gi0/2 に ip flow monitor … input","② SNA：Host Groups（Servers・Clients）","   Custom Security Events（Clients → Servers の TCP 3306）","③ WS01 で（試しの通信）："].concat(SNA_STEPS.map(function(s){ return "   "+s; })).concat(["④ SNA：Alarms・Flow Search・Network Devices"]))},
+];
+var SNA_TS=[
+["1","SNA にフローがひとつも出てこない","情報システムから：「HQ-RT の NetFlow を設定したのに、SNA の Flow Search に何も出てこない」。ネットワークの担当のメモ：「flow exporter は、宛先の IP だけ入れた。ほかは初めのまま」。",
+ function(B){ snaDone(B,{port9995:true}); },["HQ-RT：show flow exporter（宛先のポート）","HQ-RT：show flow monitor SNA-MON cache","SNA：Network Devices"]],
+["2","外への大量の送信のアラームが出ない","セキュリティの担当から：「WS01 から外へ大量に送った試しをしたのに、Suspect Data Loss が出ない。サーバーどうしの通信はフローに出ている」。",
+ function(B){ snaDone(B,{noCli:true}); },["SNA：Flow Search（Subject 10.251.20.21）・Network Devices（Interfaces）","HQ-RT：show running-config | section interface","HQ-RT：show flow interface"]],
+["3","フローは出ているのに、アラームがひとつも出ない","セキュリティの担当から：「SNA の Flow Search にはフローが出ている。でもポート スキャンをしても Recon が出ない」。情報システムのメモ：「SNA は入れ直したばかり」。",
+ function(B){ snaDone(B,{noGroups:true}); },["SNA：Flow Search（Subject と Peer のホスト グループ）","SNA：Host Groups","SNA：Alarms"]],
+["4","大量の通信のアラームだけ出ない","セキュリティの担当から：「Recon は出るのに、大量のダウンロードや外への送信のアラームが出ない。Flow Search のバイト数が全部 0 B」。ネットワークの担当のメモ：「flow record は、項目を減らして作り直した」。",
+ function(B){ snaDone(B,{noBytes:true}); },["SNA：Flow Search（Bytes）・Network Devices（注意）","HQ-RT：show flow record","HQ-RT：show flow monitor SNA-MON cache"]],
+["5","DB への直接の接続のアラームが出ない","セキュリティの担当から：「WS01 から SRV-DB の 3306 につないだのに、Custom Security Event のアラームが出ない。Flow Search にはそのフローがある」。",
+ function(B){ snaDone(B,{cseRev:true}); },["SNA：Flow Search（Port 3306）","SNA：Custom Security Events（Subject と Peer）","SNA：Alarms"]]];
+SNA_TS.forEach(function(x){ const no="252-"+x[0];
+  SNA_TPL.push({id:"ts252_"+x[0],_renum:1,name:"お題 "+no+" "+x[1]+"（障害あり）",tag:"障害対応",desc:"お題集のお題 "+no+"。"+x[2]+"［お題 251（本社の通信を Cisco Secure Network Analytics で見る）を終えた形に、この申告の障害を入れてあります］",
+    saved:true,tsNo:no,tsTicket:x[2],tsLive:[],tsLiveFn:null,build:function(B){ x[3](B); B.net.recompute(); },notes:odaiNote(-330,-40,["お題 "+no+" "+x[1],"障害対応：お題集の「お題 "+no+"」",""].concat(x[4]).concat(["","試しの通信："].concat(SNA_STEPS)))}); });
+TS_TPL.push.apply(TS_TPL,SNA_TPL.filter(function(T){ return /^ts/.test(T.id); })); TEMPLATES.push.apply(TEMPLATES,SNA_TPL);
 
 /* ======================================================================
    12/24 お題の番号の振り直し（旧 → 新。お題集のタブの順に、構築 → 障害対応の順で 1〜243。12/24 に総合演習を 255 に移した）
