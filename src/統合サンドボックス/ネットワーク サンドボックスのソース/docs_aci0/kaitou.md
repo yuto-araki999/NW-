@@ -219,19 +219,278 @@ WEB1 と WEB2 の間だけが止まり、MNT1 からの保守と WEB1 から AP1
 1. BD は「どのサブネットにいるか（ゲートウェイとブロードキャストの範囲）」を決め、EPG は「どのルールを当てるか（だれと話してよいか）」を決めます。同じ BD でも EPG がちがえば、コントラクトがない限り話せません。Catalyst でいうと、BD が VLAN と SVI、EPG が「そのポートに当てる ACL のグループ」に近いものです。
 2. 同じ役割のサーバーどうしが話す必要がないグループです。たとえば Web サーバーの群れ（ほかの Web サーバーとは話さない）、利用者の PC、カメラなどの IoT 機器。1 台が乗っ取られても、同じグループのほかの台に広がりにくくなります。
 
-## お題 71 障害対応 ACI 入門
+## お題 71 ACI 入門 ⑥ APIC の REST API を Python で使う（ログイン・読む・作る・消す）
+
+AUTO1 で作業します（ssh か、キャンバスの AUTO1 をダブルクリック）。スクリプトはすべて /root/aci に置きます。
+
+1. OOB の HTTPS に届くかを確かめる
+
+```
+[root@auto1 ~]# ping -c 2 -W 1 10.60.99.1
+2 packets transmitted, 2 received, 0% packet loss
+[root@auto1 ~]# curl -s -m 5 -o /dev/null -w "%{http_code}\n" https://10.60.99.1/; echo rc=$?
+000
+rc=60
+[root@auto1 ~]# curl -sk -o /dev/null -w "%{http_code}\n" https://10.60.99.1/
+200
+```
+
+rc=60 は証明書を確かめられなかったという意味です（APIC の証明書は自己署名）。ラボでは -k（確かめない）で進めます。
+
+2. curl でログインして読む
+
+```
+[root@auto1 ~]# cd /root/aci
+[root@auto1 aci]# curl -sk -X POST https://10.60.99.1/api/aaaLogin.json -d '{"aaaUser":{"attributes":{"name":"admin","pwd":"ApicLab#2026"}}}' -c cookie.txt -o /dev/null -w '%{http_code}\n'
+200
+[root@auto1 aci]# grep -c APIC-cookie cookie.txt
+1
+[root@auto1 aci]# curl -sk -b cookie.txt 'https://10.60.99.1/api/class/fvTenant.json?query-target-filter=eq(fvTenant.name,"TENANT01")' | python3 -m json.tool | grep -E 'totalCount|"dn"'
+    "totalCount": "1",
+                    "dn": "uni/tn-TENANT01",
+```
+
+-c cookie.txt でログインの返事の Cookie（APIC-cookie）を保存し、-b cookie.txt でそれを送ります。トークンなしで送ると 403「Need a valid webtoken cookie (named APIC-Cookie) …」、パスワードがちがうと 401「User credential is incorrect - FAILED local authentication」が返ります。
+
+3. 共通の部品 apic.py
+
+```
+"""APIC の REST API を使うための共通の関数（お題 71）"""
+import requests
+import urllib3
+
+urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+APIC = "https://10.60.99.1"
+USER = "admin"
+PASSWORD = "ApicLab#2026"   # ラボ用の値。本番ではスクリプトに書かない
+
+
+def login():
+    """ログインして、トークン（Cookie の APIC-cookie）を持った Session を返す"""
+    s = requests.Session()
+    s.verify = False             # APIC の証明書は自己署名
+    body = {"aaaUser": {"attributes": {"name": USER, "pwd": PASSWORD}}}
+    r = s.post(f"{APIC}/api/aaaLogin.json", json=body, timeout=10)
+    r.raise_for_status()
+    return s
+
+
+def get(s, path, params=None):
+    """GET して imdata（MO のリスト）を返す"""
+    r = s.get(f"{APIC}/api/{path}", params=params, timeout=10)
+    r.raise_for_status()
+    return r.json()["imdata"]
+```
+
+requests.Session は、ログインの返事の Set-Cookie（APIC-cookie）を覚えて、そのあとの s.get・s.post で自動で送ります。
+
+4. ログインの確かめ login_test.py
+
+```
+#!/usr/bin/env python3
+"""ログインだけして、トークンの情報を表示する"""
+from apic import APIC, login
+
+s = login()
+print("APIC     :", APIC)
+print("Cookie   :", list(s.cookies.keys()))
+r = s.get(f"{APIC}/api/aaaRefresh.json", timeout=10)
+a = r.json()["imdata"][0]["aaaLogin"]["attributes"]
+print("ユーザー :", a["userName"])
+print("有効期限 :", a["refreshTimeoutSeconds"], "秒（使うだけでは延びない。延ばすには aaaRefresh）")
+```
+
+```
+[root@auto1 aci]# python3 login_test.py
+APIC     : https://10.60.99.1
+Cookie   : ['APIC-cookie']
+ユーザー : admin
+有効期限 : 600 秒（使うだけでは延びない。延ばすには aaaRefresh）
+```
+
+5. 読む：list_epg.py と faults.py
+
+```
+#!/usr/bin/env python3
+"""EPG の一覧（BD・ドメイン・スタティック ポート・コントラクト）を表示する"""
+import re
+
+from apic import get, login
+
+s = login()
+n = 0
+epgs = get(s, "class/fvAEPg.json", {"rsp-subtree": "children", "order-by": "fvAEPg.dn"})
+print(f"{'TENANT':<10}{'EPG':<11}{'BD':<8}{'PROV':<16}{'CONS':<16}PORTS")
+for mo in epgs:
+    a = mo["fvAEPg"]["attributes"]
+    tenant = a["dn"].split("/")[1][3:]          # uni/tn-TENANT01/... の TENANT01
+    if tenant in ("common", "infra", "mgmt"):
+        continue
+    bd, prov, cons, ports = "-", [], [], []
+    for k in mo["fvAEPg"].get("children", []):
+        cls, attr = list(k.items())[0]
+        attr = attr["attributes"]
+        if cls == "fvRsBd":
+            bd = attr["tnFvBDName"]
+        elif cls == "fvRsProv":
+            prov.append(attr["tnVzBrCPName"])
+        elif cls == "fvRsCons":
+            cons.append(attr["tnVzBrCPName"])
+        elif cls == "fvRsPathAtt":
+            m = re.search(r"paths-(\d+)/pathep-\[(.+)\]", attr["tDn"])
+            ports.append(f"{m.group(1)} {m.group(2)} {attr['encap']}")
+    n += 1
+    print(f"{tenant:<10}{a['name']:<11}{bd:<8}{','.join(prov) or '-':<16}{','.join(cons) or '-':<16}{', '.join(ports) or '-'}")
+print(f"{n} 件")
+```
+
+```
+#!/usr/bin/env python3
+"""ファブリックのノードと、いま出ているフォルトを表示する（フォルトがあれば終了コード 1）"""
+import sys
+
+from apic import get, login
+
+s = login()
+print("--- ノード（fabricNode）")
+for mo in get(s, "class/fabricNode.json", {"order-by": "fabricNode.id"}):
+    a = mo["fabricNode"]["attributes"]
+    print(f"{a['id']:>4} {a['name']:<10}{a['role']:<12}{a['serial']:<14}{a['fabricSt']}")
+print("--- フォルト（faultInst）")
+faults = get(s, "class/faultInst.json", {"query-target-filter": 'ne(faultInst.severity,"cleared")'})
+for mo in faults:
+    a = mo["faultInst"]["attributes"]
+    print(f"{a['severity']:<9}{a['code']:<7}{a['dn']}")
+    print(f"         {a['descr']}")
+print(f"{len(faults)} 件")
+sys.exit(1 if faults else 0)
+```
+
+```
+[root@auto1 aci]# python3 list_epg.py
+TENANT    EPG        BD      PROV            CONS            PORTS
+TENANT01  EPG-AP     BD-AP   AP-SVC          DB-SVC          101 eth1/2 vlan-120
+TENANT01  EPG-DB     BD-DB   DB-SVC          -               102 eth1/2 vlan-130
+TENANT01  EPG-MNT    BD-WEB  -               MNT-SVC         101 eth1/3 vlan-150
+TENANT01  EPG-WEB    BD-WEB  MNT-SVC         AP-SVC          101 eth1/1 vlan-110, 102 eth1/1 vlan-110
+4 件
+[root@auto1 aci]# python3 faults.py; echo rc=$?
+--- ノード（fabricNode）
+   1 apic1     controller  WZP25237453   commissioned
+ 101 leaf101   leaf        FDO2435D9D8   active
+ 102 leaf102   leaf        FDO233DEBED   active
+ 201 spine201  spine       FDO25CE35E5   active
+ 202 spine202  spine       FDO241903CE   active
+--- フォルト（faultInst）
+0 件
+rc=0
+```
+
+rsp-subtree=children で、EPG の子（fvRsBd・fvRsPathAtt・fvRsProv・fvRsCons など）もいっしょに返ります。EPG-WEB だけにしぼるときは {"query-target-filter": 'eq(fvAEPg.name,"EPG-WEB")'} を足します。
+
+6. 作る：epg_batch.json と add_epg.py
+
+```
+{
+  "fvAEPg": {
+    "attributes": {
+      "dn": "uni/tn-TENANT01/ap-AP-PROFILE01/epg-EPG-BATCH",
+      "name": "EPG-BATCH",
+      "descr": "バッチサーバー BATCH1"
+    },
+    "children": [
+      {"fvRsBd": {"attributes": {"tnFvBDName": "BD-AP"}}},
+      {"fvRsDomAtt": {"attributes": {"tDn": "uni/phys-PHYS-DOM01"}}},
+      {"fvRsPathAtt": {"attributes": {"tDn": "topology/pod-1/paths-102/pathep-[eth1/3]", "encap": "vlan-160", "mode": "untagged"}}},
+      {"fvRsCons": {"attributes": {"tnVzBrCPName": "DB-SVC"}}}
+    ]
+  }
+}
+```
+
+```
+#!/usr/bin/env python3
+"""JSON ファイルに書いた EPG を APIC に作る／消す"""
+import json
+import sys
+
+from apic import APIC, login
+
+USAGE = """使い方：
+  python3 add_epg.py epg_batch.json            作る（もうあれば、書いた値に直す）
+  python3 add_epg.py epg_batch.json --delete   消す"""
+if len(sys.argv) < 2:
+    sys.exit(USAGE)
+with open(sys.argv[1]) as f:
+    body = json.load(f)
+dn = body["fvAEPg"]["attributes"]["dn"]
+if "--delete" in sys.argv:
+    body = {"fvAEPg": {"attributes": {"dn": dn, "status": "deleted"}}}
+s = login()
+r = s.post(f"{APIC}/api/mo/{dn}.json", json=body, timeout=10)
+print(f"HTTP {r.status_code} {r.text}")
+r.raise_for_status()
+print("消しました：" if "--delete" in sys.argv else "作りました：", dn)
+```
+
+```
+[root@auto1 aci]# python3 add_epg.py epg_batch.json
+HTTP 200 {"totalCount":"0","imdata":[]}
+作りました： uni/tn-TENANT01/ap-AP-PROFILE01/epg-EPG-BATCH
+[root@auto1 aci]# python3 list_epg.py
+TENANT    EPG        BD      PROV            CONS            PORTS
+TENANT01  EPG-AP     BD-AP   AP-SVC          DB-SVC          101 eth1/2 vlan-120
+TENANT01  EPG-BATCH  BD-AP   -               DB-SVC          102 eth1/3 vlan-160
+TENANT01  EPG-DB     BD-DB   DB-SVC          -               102 eth1/2 vlan-130
+TENANT01  EPG-MNT    BD-WEB  -               MNT-SVC         101 eth1/3 vlan-150
+TENANT01  EPG-WEB    BD-WEB  MNT-SVC         AP-SVC          101 eth1/1 vlan-110, 102 eth1/1 vlan-110
+5 件
+[root@batch1 ~]# ping -c 2 -W 1 10.60.20.1
+2 packets transmitted, 2 received, 0% packet loss
+[root@batch1 ~]# timeout 3 bash -c "</dev/tcp/10.60.30.11/3306"; echo rc=$?
+rc=0
+[root@batch1 ~]# curl -s -m 3 -o /dev/null -w "%{http_code}\n" http://10.60.20.11/
+000
+```
+
+APIC1 の画面でも、Tenants → TENANT01 → AP-PROFILE01 に EPG-BATCH ができ、Static Ports が deployed、System → History に「REST API（admin・10.60.99.10）：created …」の行が並びます。BATCH1 は AP1 と同じ BD-AP ですが、EPG がちがうので AP1 の Web には届きません。
+
+7. 消す・作り直す
+
+```
+[root@auto1 aci]# python3 add_epg.py epg_batch.json --delete
+HTTP 200 {"totalCount":"0","imdata":[]}
+消しました： uni/tn-TENANT01/ap-AP-PROFILE01/epg-EPG-BATCH
+[root@batch1 ~]# ping -c 2 -W 1 10.60.20.1
+2 packets transmitted, 0 received, 100% packet loss, time 1003ms
+[root@auto1 aci]# python3 add_epg.py epg_batch.json
+HTTP 200 {"totalCount":"0","imdata":[]}
+作りました： uni/tn-TENANT01/ap-AP-PROFILE01/epg-EPG-BATCH
+```
+
+消すときは、DN と "status": "deleted" だけの本文を送ります。EPG を消すと、その子（ポートやコントラクトの関係）もいっしょに消えます。
+
+### 考えてみよう の答え（お題 71）
+
+1. スクリプトが向いているのは、同じ形のものをたくさん作るとき（サーバー 50 台分の EPG とポート）、毎日同じことを確かめるとき（フォルトの見回り）、作ったものを記録に残して同じものを作り直したいとき（JSON が設計書になる）。画面のほうがよいのは、1 回だけの小さな変更や、状態を見ながら考えるとき、はじめて使う機能を試すときです。
+2. スクリプトはコピーされたり、Git に入れられたりして、パスワードが思わぬ人の目にふれるからです。本番では、実行するときに入力する（getpass）、環境変数や権限をしぼったファイルから読む、パスワードを保管する仕組み（Vault など）を使う、REST API 用に権限をしぼったユーザーを作る、といった方法をとります。
+
+## お題 72 障害対応 ACI 入門
 
 | No | 原因 | 直し方 |
 | --- | --- | --- |
-| 71-1 | EPG-WEB の LEAF102 eth1/1 の Port Encap を 210 にした。210 は VLAN プール（100〜199）の外で、展開に失敗（F0467 invalid-vlan） | Port Encap を 110 に（行を消して足し直す） |
-| 71-2 | EPG-DB を作り直したときに、Domains（PHYS-DOM01）を付け忘れた（F0467 invalid-path） | EPG-DB の Domains に PHYS-DOM01 を足す |
-| 71-3 | BD-AP のサブネット 10.60.20.1/24 を消した。ゲートウェイがなくなった（フォルトは出ない） | BD-AP の Subnets に 10.60.20.1/24 を足す |
-| 71-4 | AP-SVC の Provider と Consumer を逆に付けた（EPG-WEB が提供、EPG-AP が利用） | EPG-AP が Provided、EPG-WEB が Consumed に直す |
-| 71-5 | LEAF101-SRV のポートを 2-3 にして、eth1/1 がセレクターから外れた（F0467 invalid-path） | LEAF101-SRV を Interfaces 1-3 で作り直す |
+| 72-1 | EPG-WEB の LEAF102 eth1/1 の Port Encap を 210 にした。210 は VLAN プール（100〜199）の外で、展開に失敗（F0467 invalid-vlan） | Port Encap を 110 に（行を消して足し直す） |
+| 72-2 | EPG-DB を作り直したときに、Domains（PHYS-DOM01）を付け忘れた（F0467 invalid-path） | EPG-DB の Domains に PHYS-DOM01 を足す |
+| 72-3 | BD-AP のサブネット 10.60.20.1/24 を消した。ゲートウェイがなくなった（フォルトは出ない） | BD-AP の Subnets に 10.60.20.1/24 を足す |
+| 72-4 | AP-SVC の Provider と Consumer を逆に付けた（EPG-WEB が提供、EPG-AP が利用） | EPG-AP が Provided、EPG-WEB が Consumed に直す |
+| 72-5 | LEAF101-SRV のポートを 2-3 にして、eth1/1 がセレクターから外れた（F0467 invalid-path） | LEAF101-SRV を Interfaces 1-3 で作り直す |
+| 72-6 | apic.py の login() が、保存したトークン（token.txt）を使い回していた。トークンは 600 秒で切れる（403 Token was invalid (Error: Token timeout)） | 毎回ログインする apic.py に戻し、token.txt を消す |
+| 72-7 | apic.py の get() を requests.get に変えたので、トークン（Cookie）が送られない（403 Need a valid webtoken cookie …） | get() を s.get（Session）に戻す |
+| 72-8 | epg_batch.json の encap を vlan-260 にした。260 は VLAN プール（100〜199）の外。POST は 200 でも展開に失敗（F0467 invalid-vlan） | vlan-160 に戻して add_epg.py をもう一度実行する |
 
-APIC のスタティックポートとインターフェースセレクターは、後から値を変えられないので、その行を消して正しい値で足し直します。
+APIC のスタティックポートとインターフェースセレクターは、画面では後から値を変えられないので、その行を消して正しい値で足し直します（REST API では、同じ DN に新しい値を POST すると直ります）。
 
-### 71-1 WEB2 だけがゲートウェイにも届かない
+### 72-1 WEB2 だけがゲートウェイにも届かない
 
 切り分け
 
@@ -247,7 +506,7 @@ APIC のスタティックポートとインターフェースセレクターは
 
 再発防止：VLAN の番号を変えるときは、VLAN プールの範囲に入っているかを先に確かめる。210 を使いたいなら、先にプールに 200〜299 を足す。
 
-### 71-2 DB1 がゲートウェイにも届かない
+### 72-2 DB1 がゲートウェイにも届かない
 
 切り分け
 
@@ -263,7 +522,7 @@ APIC のスタティックポートとインターフェースセレクターは
 
 再発防止：EPG を作り直すときは、BD・ドメイン・スタティックポート・コントラクトの 4 つを控えてから消す。作ったあとは Static Ports の Status とフォルトを見る。
 
-### 71-3 AP1 からどこにも届かない
+### 72-3 AP1 からどこにも届かない
 
 切り分け
 
@@ -280,7 +539,7 @@ APIC のスタティックポートとインターフェースセレクターは
 
 再発防止：フォルトが出ない障害もある。BD を見直したあとは、サーバーからゲートウェイへの ping まで確かめる。
 
-### 71-4 WEB1 から AP1 の Web が見えない
+### 72-4 WEB1 から AP1 の Web が見えない
 
 切り分け
 
@@ -296,7 +555,7 @@ APIC のスタティックポートとインターフェースセレクターは
 
 再発防止：コントラクトは「サービスを出す側が Provider」と覚える。付けたあとは、許したい向きと、許してはいけない逆向きの両方を試す。
 
-### 71-5 LEAF101 の WEB1 だけがつながらない
+### 72-5 LEAF101 の WEB1 だけがつながらない
 
 切り分け
 
@@ -311,3 +570,69 @@ APIC のスタティックポートとインターフェースセレクターは
 確認：フォルトが消え、WEB1 から 10.60.10.1 に届く。MNT1 から WEB1 の SSH が rc=0。
 
 再発防止：セレクターの範囲を変える前に、その範囲のポートを使っている EPG（Static Ports）を確かめる。変えたあとはフォルトを見る。
+
+### 72-6 毎朝のスクリプトが 403 で止まる
+
+切り分け
+
+1. list_epg.py が「403 Client Error: Forbidden」で止まる。r.raise_for_status() の行で止まっているので、返事の text を見る
+2. 同じ URL を、スクリプトが送っているトークンで送ってみる
+
+```
+[root@auto1 aci]# curl -sk -H "Cookie: APIC-cookie=$(cat token.txt)" https://10.60.99.1/api/class/fvTenant.json; echo
+{"totalCount":"1","imdata":[{"error":{"attributes":{"code":"403","text":"Token was invalid (Error: Token timeout)"}}}]}
+```
+
+3. apic.py の login()：token.txt があれば、ログインせずにそのトークンを使っている
+
+原因：12/25 にログインの回数を減らすため、最初にもらったトークンを token.txt に保存して使い回すようにした。トークンは 600 秒で切れる（使っても延びない）ので、10 分たつと 403（Token timeout）になる。
+
+対処（AUTO1）：apic.py を、毎回ログインする形（お題 71 の apic.py）に戻し、token.txt を消す。token.txt を消すだけでは、またすぐに切れる。
+
+確認：list_epg.py と faults.py が動く（rc=0）。
+
+再発防止：スクリプトは動かすたびにログインする。長く動かすスクリプトは、600 秒より前に GET /api/aaaRefresh.json でトークンを延ばすか、403 が返ったらログインし直す。トークンはパスワードと同じように大事なものなので、ファイルに残さない。
+
+### 72-7 読むスクリプトだけが 403 で止まる
+
+切り分け
+
+1. list_epg.py と faults.py は 403、login_test.py と add_epg.py は動く → ログインはできている。読むところ（apic.py の get()）だけがおかしい
+2. get() が s.get ではなく requests.get を使っている
+
+```
+[root@auto1 aci]# python3 -c 'import requests; r = requests.get("https://10.60.99.1/api/class/fvTenant.json", verify=False); print(r.status_code, r.text)'
+403 {"totalCount":"1","imdata":[{"error":{"attributes":{"code":"403","text":"Need a valid webtoken cookie (named APIC-Cookie) or a signed request with signature in the cookie APIC-Request-Signature for all REST API requests"}}}]}
+```
+
+原因：requests.get は、ログインした Session（s）とは別の、まっさらな呼び出し。Session が覚えている Cookie（APIC-cookie）が送られないので、APIC には「トークンのない呼び出し」に見える。
+
+対処（AUTO1）：get() の中を r = s.get(f"{APIC}/api/{path}", params=params, timeout=10) に戻す。
+
+確認：list_epg.py と faults.py が動く。
+
+再発防止：ログインのあとの呼び出しは、すべて login() が返した Session（s.get・s.post）で行う。「ほかと同じ書き方にそろえる」ときは、何が送られるか（Cookie・ヘッダー）まで同じかを確かめる。
+
+### 72-8 スクリプトは成功と出たのに BATCH1 がつながらない
+
+切り分け
+
+1. BATCH1 から ping 10.60.20.1 → 応答なし。add_epg.py は HTTP 200 だった
+2. faults.py でフォルトを見る
+
+```
+[root@auto1 aci]# python3 faults.py; echo rc=$?
+--- フォルト（faultInst）
+minor    F0467  uni/tn-TENANT01/ap-AP-PROFILE01/epg-EPG-BATCH/fault-F0467
+         EPG EPG-BATCH の展開に失敗（node-102 eth1/3 vlan-260）：invalid-vlan：VLAN 260 がドメインの VLAN プールにありません
+1 件
+rc=1
+```
+
+原因：epg_batch.json の encap を vlan-260 にした。VLAN-POOL01 は 100〜199 なので、260 はポートで使えない。APIC は設定そのものは受け付ける（HTTP 200）が、リーフへの展開に失敗してフォルトを出す。
+
+対処（AUTO1）：epg_batch.json の encap を "vlan-160" に戻し、python3 add_epg.py epg_batch.json をもう一度実行する（同じ DN に新しい値を送ると直る）。
+
+確認：faults.py が 0 件・rc=0、BATCH1 から 10.60.20.1 と DB1 の 3306 に届く。
+
+再発防止：POST が 200 でも安心しない。add_epg.py のあとに faults.py を続けて動かし、フォルトがあれば知らせる（faults.py の終了コード 1 を使う）。VLAN を変えるときは、先に VLAN プールの範囲を確かめる。

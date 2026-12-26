@@ -1,9 +1,9 @@
-"""試験項目一覧_ACI入門.xlsx をつくる（12/26 V37）。ACI 入門のお題 66〜71。
+"""試験項目一覧_ACI入門.xlsx をつくる（12/26 V37、V38 で 71 REST API と 72-6〜8 を足した）。ACI 入門のお題 66〜72。
    書式は 試験項目一覧_バージョンアップ.xlsx（お題 223＝構築・224＝障害対応のシート）を借りる。期待結果は shiken/ft/t_aci0.py・g_aci0.py で流した出力から"""
 import openpyxl, copy, sys
 from openpyxl.worksheet.datavalidation import DataValidation
 SRC = '/home/claude/nw-/artifacts/07_お題系/試験項目一覧/試験項目一覧_バージョンアップ.xlsx'
-OUT = sys.argv[1] if len(sys.argv) > 1 else '/home/claude/lab/out/v37/試験項目一覧_ACI入門.xlsx'
+OUT = sys.argv[1] if len(sys.argv) > 1 else '/home/claude/lab/out/v38/試験項目一覧_ACI入門.xlsx'
 S = {}
 S[66] = ('ACI 入門 ① ファブリックを立ち上げる', [
  ('正常系', '登録待ちの順番', 'APIC1：Fabric › Inventory › Fabric Membership › Nodes Pending Registration', '最初は LEAF101・LEAF102 の 2 台だけ（APIC につながっているリーフ）。2 台を登録すると SPINE201・SPINE202 が現れる'),
@@ -58,16 +58,36 @@ S[70] = ('ACI 入門 ⑤ BD と EPG のちがいを確かめる（1 つの BD �
  ('セキュリティ', 'Intra EPG Isolation', 'EPG-WEB の Intra EPG Isolation を Enforced → WEB1：ping -c 2 -W 1 10.60.10.12', '100% packet loss（同じ EPG の中が止まる）'),
  ('正常系', 'Isolation のあと', 'MNT1：ping -c 2 -W 1 10.60.10.12、WEB1：curl -s -m 3 http://10.60.20.11/', 'MNT1 から WEB2 に届く。WEB1 から AP1 の HTTP も今までどおり'),
 ])
-S[71] = ('障害対応 ACI 入門', [
- ('復旧確認', '71-1 WEB2 だけがゲートウェイにも届かない', 'EPG-WEB の 102 eth1/1 の Port Encap を 110 にする（行を消して足し直す）。F0467 invalid-vlan が消え、WEB2 から 10.60.10.1 に届く'),
- ('復旧確認', '71-2 DB1 がゲートウェイにも届かない', 'EPG-DB の Domains に PHYS-DOM01 を足す。F0467 invalid-path が消え、AP1 から DB1 の 3306 に届く（rc=0）'),
- ('復旧確認', '71-3 AP1 からどこにも届かない', 'BD-AP の Subnets に 10.60.20.1/24 を足す。LEAF101 の show ip interface brief vrf TENANT01:VRF01 に 10.60.20.1/24 が出て、AP1 から DB1 の 3306 に届く'),
- ('復旧確認', '71-4 WEB1 から AP1 の Web が見えない', 'AP-SVC を EPG-AP が Provided、EPG-WEB が Consumed に直す。WEB1 から curl http://10.60.20.11 が 200、AP1 から WEB1 の HTTP は 000'),
- ('復旧確認', '71-5 LEAF101 の WEB1 だけがつながらない', 'LEAF101-SRV のポートを 1-3 に戻す。F0467 invalid-path が消え、WEB1 から 10.60.10.1 に届き、MNT1 から WEB1 の SSH が rc=0'),
+S[71] = ('ACI 入門 ⑥ APIC の REST API を Python で使う（ログイン・読む・作る・消す）', [
+ ('正常系', 'OOB に届く', 'AUTO1：ping -c 2 -W 1 10.60.99.1、curl -sk -o /dev/null -w "%{http_code}\\n" https://10.60.99.1/', 'ping は 0% packet loss、curl は 200'),
+ ('セキュリティ', '証明書を確かめると止まる', 'AUTO1：curl -s -m 5 -o /dev/null -w "%{http_code}\\n" https://10.60.99.1/; echo rc=$?', '000・rc=60（APIC の証明書は自己署名。ラボでは curl -k・Python の verify=False で進める）'),
+ ('正常系', 'curl でログイン', 'AUTO1：curl -sk -X POST https://10.60.99.1/api/aaaLogin.json -d \'{"aaaUser":{"attributes":{"name":"admin","pwd":"ApicLab#2026"}}}\' -c cookie.txt -o /dev/null -w "%{http_code}\\n"、grep APIC-cookie cookie.txt', '200。cookie.txt に APIC-cookie の行がある'),
+ ('正常系', 'フィルターで 1 つにしぼる', 'AUTO1：curl -sk -b cookie.txt \'https://10.60.99.1/api/class/fvTenant.json?query-target-filter=eq(fvTenant.name,"TENANT01")\' | python3 -m json.tool', 'totalCount が "1"、dn が uni/tn-TENANT01'),
+ ('セキュリティ', 'トークンなしは断られる', 'AUTO1：curl -sk https://10.60.99.1/api/class/fvTenant.json', '403。text は Need a valid webtoken cookie (named APIC-Cookie) or a signed request …'),
+ ('セキュリティ', 'パスワードがちがう', 'AUTO1：curl -sk -X POST https://10.60.99.1/api/aaaLogin.json（pwd をちがう値にする）', '401。text は User credential is incorrect - FAILED local authentication'),
+ ('正常系', 'login_test.py', 'AUTO1：cd /root/aci; python3 login_test.py', "Cookie : ['APIC-cookie']、ユーザー : admin、有効期限 : 600 秒"),
+ ('正常系', 'list_epg.py', 'AUTO1：python3 list_epg.py', 'TENANT01 の EPG 4 つ（EPG-AP・EPG-DB・EPG-MNT・EPG-WEB）と BD・コントラクト・ポート（EPG-WEB は 101 eth1/1 vlan-110, 102 eth1/1 vlan-110）、4 件'),
+ ('正常系', 'faults.py', 'AUTO1：python3 faults.py; echo rc=$?', 'ノード 5 台（1 apic1 controller commissioned、101・102・201・202 は active）、フォルト 0 件、rc=0'),
+ ('正常系', 'EPG-BATCH を作る', 'AUTO1：python3 add_epg.py epg_batch.json', 'HTTP 200 {"totalCount":"0","imdata":[]}、作りました：uni/tn-TENANT01/ap-AP-PROFILE01/epg-EPG-BATCH'),
+ ('正常系', '画面とリストに出る', 'AUTO1：python3 list_epg.py、APIC1：Tenants › TENANT01 › EPG-BATCH の Static Ports、System › History', 'EPG-BATCH・BD-AP・DB-SVC・102 eth1/3 vlan-160。Static Ports は deployed。History に「REST API（admin・10.60.99.10）：created …」の行'),
+ ('正常系', 'BATCH1 がつながる', 'BATCH1：ping -c 2 -W 1 10.60.20.1、timeout 3 bash -c "</dev/tcp/10.60.30.11/3306"; echo rc=$?', '0% packet loss、rc=0'),
+ ('セキュリティ', '同じ BD でも別の EPG', 'BATCH1：curl -s -m 3 -o /dev/null -w "%{http_code}\\n" http://10.60.20.11/', '000（AP1 は同じ BD-AP だが EPG がちがう）'),
+ ('正常系', '消す', 'AUTO1：python3 add_epg.py epg_batch.json --delete → python3 list_epg.py、BATCH1：ping -c 2 -W 1 10.60.20.1', 'HTTP 200・消しました。EPG-BATCH がリストから消えて 4 件。BATCH1 は 100% packet loss'),
+ ('正常系', '作り直す・もう一度送る', 'AUTO1：python3 add_epg.py epg_batch.json を 2 回', 'どちらも HTTP 200（2 回目は同じ値なので何も変わらない）。BATCH1 から 10.60.20.1 に届く'),
+])
+S[72] = ('障害対応 ACI 入門', [
+ ('復旧確認', '72-1 WEB2 だけがゲートウェイにも届かない', 'EPG-WEB の 102 eth1/1 の Port Encap を 110 にする（行を消して足し直す）。F0467 invalid-vlan が消え、WEB2 から 10.60.10.1 に届く'),
+ ('復旧確認', '72-2 DB1 がゲートウェイにも届かない', 'EPG-DB の Domains に PHYS-DOM01 を足す。F0467 invalid-path が消え、AP1 から DB1 の 3306 に届く（rc=0）'),
+ ('復旧確認', '72-3 AP1 からどこにも届かない', 'BD-AP の Subnets に 10.60.20.1/24 を足す。LEAF101 の show ip interface brief vrf TENANT01:VRF01 に 10.60.20.1/24 が出て、AP1 から DB1 の 3306 に届く'),
+ ('復旧確認', '72-4 WEB1 から AP1 の Web が見えない', 'AP-SVC を EPG-AP が Provided、EPG-WEB が Consumed に直す。WEB1 から curl http://10.60.20.11 が 200、AP1 から WEB1 の HTTP は 000'),
+ ('復旧確認', '72-5 LEAF101 の WEB1 だけがつながらない', 'LEAF101-SRV のポートを 1-3 に戻す。F0467 invalid-path が消え、WEB1 から 10.60.10.1 に届き、MNT1 から WEB1 の SSH が rc=0'),
+ ('復旧確認', '72-6 毎朝のスクリプトが 403 で止まる', 'apic.py を毎回ログインする形に戻し、token.txt を消す。list_epg.py と faults.py が rc=0'),
+ ('復旧確認', '72-7 読むスクリプトだけが 403 で止まる', 'apic.py の get() を s.get（Session）に戻す。list_epg.py と faults.py が rc=0'),
+ ('復旧確認', '72-8 スクリプトは成功と出たのに BATCH1 がつながらない', 'epg_batch.json の encap を vlan-160 に直して add_epg.py をもう一度実行する。faults.py が 0 件・rc=0、BATCH1 から 10.60.20.1 と DB1 の 3306 に届く'),
 ])
 NOS = sorted(S)
 wb = openpyxl.load_workbook(SRC)
-m_build, m_ts = wb['お題 223'], wb['お題 224']
+_os = [n for n in wb.sheetnames if n.startswith('お題 ')]; m_build, m_ts = wb[_os[0]], wb[_os[1]]   # 1 つ目＝構築、2 つ目＝障害対応のひな形
 def fill(ws, title, note, rows, ts):
     st = [copy.copy(ws.cell(row=5, column=c)._style) for c in range(1, 10)]
     hgt = ws.row_dimensions[5].height
@@ -96,7 +116,7 @@ def fill(ws, title, note, rows, ts):
 def kc(R, k): return sum(1 for x in R if x[0] == k)
 NOTE = '黄色の欄（結果・実施日・実施者・備考）に記入する。結果は OK／NG／保留／対象外 から選ぶ'
 for no in NOS:
-    T, R = S[no]; ts = (no == 71)
+    T, R = S[no]; ts = (no == 72)
     ws = wb.copy_worksheet(m_ts if ts else m_build); ws.title = 'お題 %d' % no
     if ts: note = '障害対応のお題：直したあとの確認（%d 件：復旧確認 %d）。' % (len(R), kc(R, '復旧確認')) + NOTE
     else:
@@ -115,7 +135,7 @@ for r in range(5, L.max_row + 1):
 data = []
 for no in NOS:
     T, R = S[no]
-    data.append(('お題 %d' % no, T, '障害対応' if no == 71 else '構築', kc(R, '正常系'), kc(R, 'セキュリティ'), kc(R, '故障試験'), kc(R, '復旧確認')))
+    data.append(('お題 %d' % no, T, '障害対応' if no == 72 else '構築', kc(R, '正常系'), kc(R, 'セキュリティ'), kc(R, '故障試験'), kc(R, '復旧確認')))
 for i, d in enumerate(data):
     r = 5 + i
     for k in range(1, 15): L.cell(row=r, column=k)._style = copy.copy(st_d[k - 1])
@@ -134,8 +154,8 @@ L.cell(row=rt, column=14).value = '=IF(H{0}=0,0,(H{0}-M{0})/H{0})'.format(rt)
 c = wb['表紙']
 tot = {k: sum(kc(S[no][1], k) for no in NOS) for k in ('正常系', 'セキュリティ', '故障試験', '復旧確認')}
 c['A1'] = '試験項目一覧（ACI 入門）'
-c['B3'] = 'ACI 入門（ファブリックの立ち上げ・論理の部品・アクセスポリシー・コントラクト・BD と EPG・障害対応）'
-c['B4'] = '構築 66〜70／障害対応 71'
+c['B3'] = 'ACI 入門（ファブリックの立ち上げ・論理の部品・アクセスポリシー・コントラクト・BD と EPG・REST API・障害対応）'
+c['B4'] = '構築 66〜71／障害対応 72'
 c['B6'] = '2026/12/26'
 c['B7'] = '%d 件（正常系 %d・セキュリティ %d・故障試験 %d・復旧確認 %d）' % (sum(tot.values()), tot['正常系'], tot['セキュリティ'], tot['故障試験'], tot['復旧確認'])
 c['B16'] = '結果：OK\u3000実施日：2026/12/01\u3000実施者：山田\u3000備考：SPINE201 を止めている間も WEB1 から WEB2 に届いた'

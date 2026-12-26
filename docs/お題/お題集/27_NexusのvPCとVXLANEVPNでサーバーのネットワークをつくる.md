@@ -1,13 +1,13 @@
 # Nexus の vPC と VXLAN EVPN でサーバーのネットワークをつくる
 
-Cisco Nexus 9000 は、データセンターで使う Cisco のスイッチです。OS は NX-OS で、コマンドの形は Catalyst（IOS）に近いのですが、機能を `feature` で入れてから使う、ポートが工場出荷でレイヤー 3、アドレスを `/24` の形で書く、などのちがいがあります。データセンターでは、2 台のスイッチを 1 台に見せる vPC と、ルーティングのネットワーク（アンダーレイ）の上に L2 を伸ばす VXLAN EVPN がよく使われます。このお題では、NX-OS の決まりをつかんでから、スパイン 1 台とリーフ 3 台のデータセンターに vPC と VXLAN EVPN を入れます。構築のお題 253、障害対応のお題 254（254-1〜254-5）。
+Cisco Nexus 9000 は、データセンターで使う Cisco のスイッチです。OS は NX-OS で、コマンドの形は Catalyst（IOS）に近いのですが、機能を `feature` で入れてから使う、ポートが工場出荷でレイヤー 3、アドレスを `/24` の形で書く、などのちがいがあります。データセンターでは、2 台のスイッチを 1 台に見せる vPC と、ルーティングのネットワーク（アンダーレイ）の上に L2 を伸ばす VXLAN EVPN がよく使われます。このお題では、NX-OS の決まりをつかんでから、スパイン 1 台とリーフ 3 台のデータセンターに vPC と VXLAN EVPN を入れます。構築のお題 254、障害対応のお題 255（255-1〜255-5）。
 
 確かめる項目は、このタブには書かず「試験項目一覧\_Nexus.xlsx」（Excel、お題ごとのシート）にまとめています。設定を決めるときは「Nexus 設定シート.xlsx」（書きこみ用。シートは 使い方・vPC・VLAN と VNI・アンダーレイと BGP・作業の手順）を使います。答えは 解答例 タブにあります。
 
 | お題 | 内容 | おもな機器・技術 | 難しさ | 目安 |
 | --- | --- | --- | --- | --- |
-| 253 Nexus の vPC と VXLAN EVPN でサーバーのネットワークをつくる | アンダーレイだけ入れたリーフに、vPC（ピアリンク・キープアライブ・vPC 11）と VXLAN EVPN（VNI・nve1・BGP EVPN・VRF と L3VNI・エニーキャスト ゲートウェイ）を入れる | Cisco Nexus 9000（NX-OS）、feature、vpc domain・vpc peer-link・vpc N、vn-segment、interface nve1、evpn、router bgp（l2vpn evpn）、vrf context、fabric forwarding | ★★★★ | 3 時間 |
-| 254 障害対応 Nexus | お題 253 を終えたデータセンターに起きた 5 つの障害 | vPC と LACP、VNI の打ちまちがい、send-community extended、VTEP のループバックと OSPF、L3VNI | ★★★★ | 2 時間 |
+| 254 Nexus の vPC と VXLAN EVPN でサーバーのネットワークをつくる | アンダーレイだけ入れたリーフに、vPC（ピアリンク・キープアライブ・vPC 11）と VXLAN EVPN（VNI・nve1・BGP EVPN・VRF と L3VNI・エニーキャスト ゲートウェイ）を入れる | Cisco Nexus 9000（NX-OS）、feature、vpc domain・vpc peer-link・vpc N、vn-segment、interface nve1、evpn、router bgp（l2vpn evpn）、vrf context、fabric forwarding | ★★★★ | 3 時間 |
+| 255 障害対応 Nexus | お題 254 を終えたデータセンターに起きた 5 つの障害 | vPC と LACP、VNI の打ちまちがい、send-community extended、VTEP のループバックと OSPF、L3VNI | ★★★★ | 2 時間 |
 
 ## NX-OS の基本（Catalyst とのちがい）
 
@@ -69,7 +69,7 @@ Cisco Nexus 9000 は、データセンターで使う Cisco のスイッチで�
 
 > 実機とのちがい（このシミュレーターでは簡単にしています）：ホストは、通信しなくても学習済みとあつかいます。BUM（ブロードキャストなど）はイングレス レプリケーション（BGP）だけで、マルチキャストのアンダーレイは作っていません。タイプ 5（プレフィックスの経路）と ARP 抑制は作っていません。スパインは 1 台にしています（実機は 2 台以上）。vPC の VTEP で実機に要るバックアップの経路（`system nve infra-vlans` とピアリンク越しの SVI）は、このお題では入れません。アドレスやパスワードは、ラボ用の値です。
 
-## お題 253 Nexus の vPC と VXLAN EVPN でサーバーのネットワークをつくる
+## お題 254 Nexus の vPC と VXLAN EVPN でサーバーのネットワークをつくる
 
 みなと商事のデータセンターに、Cisco Nexus 9000 を 4 台置きました。スパインの SPINE1（N9K-C9336C-FX2）と、リーフの LEAF1・LEAF2・LEAF3（N9K-C93180YC-FX）です。キッティングで、アンダーレイ（アップリンクの /31・loopback0 と loopback1・OSPF UNDERLAY）と、SPINE1 の BGP（AS 65000、EVPN のルートリフレクター）まで入れてあります。LEAF1 と LEAF2 を vPC のペアにして、サーバー用のスイッチ ACC1（Catalyst。設定済み）をつなぎ、3 台のリーフに VXLAN EVPN を入れて、サーバーをつなぎます。
 
@@ -148,39 +148,39 @@ Cisco Nexus 9000 は、データセンターで使う Cisco のスイッチで�
 
 ### 確かめる項目
 
-確かめる項目は「試験項目一覧\_Nexus.xlsx」のお題 253 のシートにあります。
+確かめる項目は「試験項目一覧\_Nexus.xlsx」のお題 254 のシートにあります。
 
-## お題 254 障害対応 Nexus
+## お題 255 障害対応 Nexus
 
-お題 253 を終えたデータセンターで、5 つの障害の申告がありました。どれも、お題 253 の完成形（254-5 以外は変更課題まで終えた形）に、障害を 1 つ入れてあります。申告を読み、原因を見つけて直し、報告します。
+お題 254 を終えたデータセンターで、5 つの障害の申告がありました。どれも、お題 254 の完成形（255-5 以外は変更課題まで終えた形）に、障害を 1 つ入れてあります。申告を読み、原因を見つけて直し、報告します。
 
 Nexus では `show vpc brief`（vPC）・`show port-channel summary`（LACP）・`show nve peers`（VTEP の相手）・`show nve vni`（VNI）・`show bgp l2vpn evpn summary`（BGP）・`show l2route evpn mac all`（EVPN の MAC）・`show ip route vrf TENANT-A`（VRF の経路）が大きな手がかりになります。設定は `show running-config` と、その一部（`show running-config interface nve1`・`show running-config bgp`・`| section vlan`）で見ます。ACC1（Catalyst）は `show etherchannel summary` です。
 
-### 254-1 LEAF1 を止めたら、ACC1 のサーバーが全部止まった
+### 255-1 LEAF1 を止めたら、ACC1 のサーバーが全部止まった
 
 > データセンターの運用から：「昨夜、LEAF1 のソフトウェアの更新で LEAF1 を止めたら、ACC1 につないだサーバー（SRV1 など）がすべて通信できなくなった。LEAF1 が戻ったら元に戻った。vPC で 2 本つないでいるので、片方を止めても大丈夫なはず。次の保守（来週）までに原因を見つけて直してほしい」
 
 ヒント：LEAF2 の `show vpc brief` で vPC 11 の状態を、`show port-channel summary` でメンバーの状態を見ます。LEAF2 側だけでなく、ACC1 側の port-channel も見ます。
 
-### 254-2 同じサブネットのサーバーどうしが届かない（ちがうサブネットは届く）
+### 255-2 同じサブネットのサーバーどうしが届かない（ちがうサブネットは届く）
 
 > アプリの担当から：「LEAF3 につないだ SRV2（192.168.10.12）から、同じサブネットの SRV1（192.168.10.11）に届かない。SRV3（192.168.20.13）から SRV1 には届く」。前任者のメモ：「LEAF3 の VXLAN の設定は、LEAF1 の設定を写して入れた」
 
 ヒント：LEAF3 の `show nve vni` と、LEAF1 の `show nve vni` を比べます。
 
-### 254-3 LEAF3 のサーバーだけ、ほかのリーフのサーバーと通信できない
+### 255-3 LEAF3 のサーバーだけ、ほかのリーフのサーバーと通信できない
 
 > アプリの担当から：「LEAF3 の SRV2・SRV3 が、SRV1 と通信できない。LEAF3 の中（SRV2 と SRV3）は届く。BGP は Established になっている」。前任者のメモ：「LEAF3 の BGP の設定を作り直した」
 
 ヒント：LEAF3 の `show nve peers` と、LEAF1 の `show nve peers` を比べます。BGP が Established なのに、片方からしか相手が見えないのは、経路は届いているのに取りこまれていないときです。
 
-### 254-4 LEAF3 の VTEP が、ほかのリーフから見えない
+### 255-4 LEAF3 の VTEP が、ほかのリーフから見えない
 
 > ネットワークの監視から：「LEAF1 の show nve peers に、LEAF3（10.0.1.13）が出てこない。SRV2・SRV3 から SRV1 に届かない。BGP のセッションはすべて Established」。前任者のメモ：「LEAF3 のループバックを作り直した」
 
 ヒント：LEAF1 から、LEAF3 の VTEP のアドレス（10.0.1.13）への経路があるかを `show ip route 10.0.1.13` で見ます。
 
-### 254-5 LEAF3 のサーバーに、ほかのサブネットから届かない（同じサブネットは届く）
+### 255-5 LEAF3 のサーバーに、ほかのサブネットから届かない（同じサブネットは届く）
 
 > アプリの担当から：「SRV1（192.168.10.11）から SRV3（192.168.20.13）に届かない。SRV1 から SRV2（同じ 192.168.10.0/24）には届く。LEAF3 の中では、SRV2 から SRV3 に届く」
 
@@ -188,4 +188,4 @@ Nexus では `show vpc brief`（vPC）・`show port-channel summary`（LACP）�
 
 ### 直したあとの確認
 
-申告ごとの確認（5 つの申告の確認の手順と期待する結果）は「試験項目一覧\_Nexus.xlsx」のお題 254 のシートにあります。どの障害でも、最後にサーバーどうしの ping（SRV1 ⇔ SRV2・SRV1 ⇔ SRV3）と、直したリーフの `copy running-config startup-config` をします。
+申告ごとの確認（5 つの申告の確認の手順と期待する結果）は「試験項目一覧\_Nexus.xlsx」のお題 255 のシートにあります。どの障害でも、最後にサーバーどうしの ping（SRV1 ⇔ SRV2・SRV1 ⇔ SRV3）と、直したリーフの `copy running-config startup-config` をします。

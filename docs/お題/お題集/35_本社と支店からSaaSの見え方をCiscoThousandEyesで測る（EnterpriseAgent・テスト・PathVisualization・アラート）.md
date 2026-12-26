@@ -1,13 +1,13 @@
 # 本社と支店から SaaS の見え方を Cisco ThousandEyes で測る（Enterprise Agent・テスト・Path Visualization・アラート）
 
-Cisco ThousandEyes は、「社員から見て、アプリやサイトがちゃんと使えているか」と「その途中のネットワークのどこで問題が起きているか」を、いろいろな場所から測って見せるサービスです。測る役は「エージェント」で、自分の会社の中に置く Enterprise Agent と、ThousandEyes が世界中に用意している Cloud Agent があります。エージェントはクラウドの ThousandEyes から「何を測るか」（テスト）を受け取り、決まった間隔で測って結果を送ります。このお題では、本社と支店の Linux に Enterprise Agent を入れ、SaaS（app.saas.example）を測るテストとアラートを作ります。構築のお題 269、障害対応のお題 270（270-1〜270-5）。
+Cisco ThousandEyes は、「社員から見て、アプリやサイトがちゃんと使えているか」と「その途中のネットワークのどこで問題が起きているか」を、いろいろな場所から測って見せるサービスです。測る役は「エージェント」で、自分の会社の中に置く Enterprise Agent と、ThousandEyes が世界中に用意している Cloud Agent があります。エージェントはクラウドの ThousandEyes から「何を測るか」（テスト）を受け取り、決まった間隔で測って結果を送ります。このお題では、本社と支店の Linux に Enterprise Agent を入れ、SaaS（app.saas.example）を測るテストとアラートを作ります。構築のお題 270、障害対応のお題 271（271-1〜271-5）。
 
 確かめる項目は、このタブには書かず「試験項目一覧\_ThousandEyes.xlsx」（Excel、お題ごとのシート）にまとめています。設定を決めるときは「ThousandEyes 設定シート.xlsx」（書きこみ用。シートは 使い方・エージェント・テストとアラート・作業の手順）を使います。答えは 解答例 タブにあります。
 
 | お題 | 内容 | おもな機器・技術 | 難しさ | 目安 |
 | --- | --- | --- | --- | --- |
-| 269 本社と支店から SaaS の見え方を Cisco ThousandEyes で測る（Enterprise Agent・テスト・Path Visualization・アラート） | Enterprise Agent のインストールと登録（Account Group Installation Token）、Cloud Agent、HTTP Server と Agent to Server のテスト、Views・Path Visualization、Alert Rules | ThousandEyes（クラウド）、Linux（Rocky Linux 9）の Enterprise Agent、Catalyst（IOS）の ACL と NAT | ★★★ | 2 時間 |
-| 270 障害対応 ThousandEyes | お題 269 を終えた本社と支店に起きた 5 つの障害 | エージェントの通信（TCP 443）、トークン、途中の ACL、アラート ルールの付け忘れ、テストの URL | ★★★ | 1.5 時間 |
+| 270 本社と支店から SaaS の見え方を Cisco ThousandEyes で測る（Enterprise Agent・テスト・Path Visualization・アラート） | Enterprise Agent のインストールと登録（Account Group Installation Token）、Cloud Agent、HTTP Server と Agent to Server のテスト、Views・Path Visualization、Alert Rules | ThousandEyes（クラウド）、Linux（Rocky Linux 9）の Enterprise Agent、Catalyst（IOS）の ACL と NAT | ★★★ | 2 時間 |
+| 271 障害対応 ThousandEyes | お題 270 を終えた本社と支店に起きた 5 つの障害 | エージェントの通信（TCP 443）、トークン、途中の ACL、アラート ルールの付け忘れ、テストの URL | ★★★ | 1.5 時間 |
 
 ## Cisco ThousandEyes のしくみ
 
@@ -37,7 +37,7 @@ Cisco ThousandEyes は、「社員から見て、アプリやサイトがちゃ�
 - （シミュレーター）ThousandEyes のクラウドは、ラボでは 1 台（TE、192.0.2.60）にしました。c1.thousandeyes.com と downloads.thousandeyes.com の名前は PUB-DNS に登録してあります。実機のエージェントは、c1 のほかにもデータの送り先などへ TCP 443 でつなぎます
 - （シミュレーター）実機はテストの間隔（2 分など）ごとに測りますが、ラボでは、つながり・電源・設定が変わるとすぐに測り直します（Run Now でも測れます）。応答時間・遅れの数字と、アラートの判定（1 回の結果で決める）はこのラボのものです。Cloud Agent の Tokyo, Japan は、TE の機器から測ります
 
-## お題 269 本社と支店から SaaS の見え方を Cisco ThousandEyes で測る（Enterprise Agent・テスト・Path Visualization・アラート）
+## お題 270 本社と支店から SaaS の見え方を Cisco ThousandEyes で測る（Enterprise Agent・テスト・Path Visualization・アラート）
 
 本社（東京）と支店（大阪）の社員は、SaaS（https://app.saas.example/login）を使っています。支店からインターネットへは、HQ-RT を通って出ます。情報システムは、「SaaS が遅い・使えない」と言われたときに、社内のネットワーク・インターネット・SaaS のどこが悪いかをすぐ見分けられるようにしたいと考えています。ThousandEyes のアカウントはあり、エージェントもテストもまだありません。
 
@@ -99,39 +99,39 @@ SaaS が使えなくなったら、SaaS の担当にも知らせたいので、S
 
 ### 確かめる項目
 
-確かめる項目は「試験項目一覧\_ThousandEyes.xlsx」のお題 269 のシートにあります。
+確かめる項目は「試験項目一覧\_ThousandEyes.xlsx」のお題 270 のシートにあります。
 
-## お題 270 障害対応 ThousandEyes
+## お題 271 障害対応 ThousandEyes
 
-お題 269 を終えた本社と支店で、5 つの障害の申告がありました。どれも、お題 269 の完成形に障害を 1 つ入れてあります。申告を読み、原因を見つけて直し、報告します。
+お題 270 を終えた本社と支店で、5 つの障害の申告がありました。どれも、お題 270 の完成形に障害を 1 つ入れてあります。申告を読み、原因を見つけて直し、報告します。
 
 ThousandEyes の障害では、まず「エージェントが Online か」（Agent Settings、Linux の te-agent とログ）と、「テストの結果が、どの場所から・どこまで届いて止まっているか」（Views の Error と Path Visualization）を分けて考えます。全部の場所で悪いなら SaaS かテストの設定、一部の場所だけ悪いならその場所のネットワークを疑います。
 
-### 270-1 本社のエージェントだけ Offline になった
+### 271-1 本社のエージェントだけ Offline になった
 
 > ネットワークの担当から：「きのう HQ-RT に、本社の LAN から外へ出る通信を絞る ACL を入れた。けさから ThousandEyes で TE-AGT-HQ が Offline になり、SaaS-App の本社の結果が出ない。PC01 から SaaS は使える」
 
 ヒント：TE-AGT-HQ から `curl -v https://c1.thousandeyes.com` と、HQ-RT の `show access-lists LAN-IN` を見ます。
 
-### 270-2 支店のエージェントが Agent Settings に出てこない
+### 271-2 支店のエージェントが Agent Settings に出てこない
 
 > 情報システムから：「支店の TE-AGT-BR にもエージェントを入れて、te-agent も動いている。でも Agent Settings に出てこないので、テストに選べない」。入れた人のメモ：「トークンは、前に試したときのメモからコピーした」
 
 ヒント：`cat /var/log/agent/te-agent.log` と `cat /etc/te-agent.cfg` を見て、Agent Settings のトークンと比べます。
 
-### 270-3 支店からだけ SaaS-App が 0% になる
+### 271-3 支店からだけ SaaS-App が 0% になる
 
 > 支店（大阪）から：「SaaS が使えない」。ThousandEyes の SaaS-App は、本社と Tokyo, Japan は 100%、te-agt-br だけ 0%。ネットワークの担当のメモ：「前に、支店から別の SaaS を使わせないための設定を入れたことがある」
 
 ヒント：Views の Path Visualization で、te-agt-br の経路がどこで止まっているかを見ます。
 
-### 270-4 SaaS が止まったのにアラートが出ない
+### 271-4 SaaS が止まったのにアラートが出ない
 
 > 情報システムから：「SAAS が止まっている。ThousandEyes の Views では 0% になっているのに、Alerts には何も出ていない」。テストを作った人のメモ：「テストを作るとき、知らないチェックは外した」
 
 ヒント：Alerts の Alert Rules の Tests の欄と、Test Settings のテストの Alerts を見ます。
 
-### 270-5 どこからでも SaaS-App が 0% になる
+### 271-5 どこからでも SaaS-App が 0% になる
 
 > 情報システムから：「ThousandEyes の SaaS-App が、本社・支店・Tokyo, Japan の全部で 0%。でも PC01・PC02 のブラウザーでは https://app.saas.example/login が開ける」
 
@@ -139,4 +139,4 @@ ThousandEyes の障害では、まず「エージェントが Online か」（Ag
 
 ### 直したあとの確認
 
-申告ごとの確認（5 つの申告の確認の手順と期待する結果）は「試験項目一覧\_ThousandEyes.xlsx」のお題 270 のシートにあります。どの障害でも、最後に Views で SaaS-App が 3 か所とも 100%、SaaS-Net が Loss 0%、Alerts にアラートがないことを確かめます。
+申告ごとの確認（5 つの申告の確認の手順と期待する結果）は「試験項目一覧\_ThousandEyes.xlsx」のお題 271 のシートにあります。どの障害でも、最後に Views で SaaS-App が 3 か所とも 100%、SaaS-Net が Loss 0%、Alerts にアラートがないことを確かめます。

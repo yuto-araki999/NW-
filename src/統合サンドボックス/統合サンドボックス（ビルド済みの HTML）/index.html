@@ -42207,7 +42207,7 @@ const RespCls=ncls("Response","requests.models",{
   json:function(a){ try{ return P.jsonLoads(a[0].js.text); }catch(e){ if(e instanceof P.Throw){ raise(E.RqJSONDecodeError,P.str(e.inst)); } throw e; } },
   raise_for_status:function(a){ const r=a[0].js; if(r.code>=400) raise(E.HTTPError,r.code+" "+(r.code<500?"Client":"Server")+" Error: "+(SV_REASON[r.code]||"")+" for url: "+r.url); return null; },
   iter_lines:function(a){ return new PyIter(a[0].js.text.split("\n")[Symbol.iterator](),"generator"); }, close:function(){ return null; }
-},{ getattr:function(o,n){ const r=o.js; switch(n){ case "status_code": return r.code; case "ok": return r.code<400; case "reason": return SV_REASON[r.code]||""; case "text": return r.text; case "content": return new PyBytes(unescape(encodeURIComponent(r.text))); case "url": return r.url; case "headers": return r.hdrs; case "encoding": return "utf-8"; case "elapsed": return null; case "request": return null; case "history": return []; } },
+},{ getattr:function(o,n){ const r=o.js; switch(n){ case "status_code": return r.code; case "ok": return r.code<400; case "reason": return SV_REASON[r.code]||""; case "text": return r.text; case "content": return new PyBytes(unescape(encodeURIComponent(r.text))); case "url": return r.url; case "headers": return r.hdrs; case "encoding": return "utf-8"; case "elapsed": return null; case "request": return null; case "history": return []; case "cookies": return r.cookies||new PyDict(); } },
   nativeRepr:function(o){ return "<Response ["+o.js.code+"]>"; }, nativeBool:function(o){ return o.js.code<400; } });
 const AuthCls=ncls("HTTPBasicAuth","requests.auth",{},{nativeRepr:function(){ return "<requests.auth.HTTPBasicAuth object at 0x7f3a1c2b6a30>"; }}); AuthCls.native=nf("HTTPBasicAuth",function(a){ return inst(AuthCls,{u:str(a[0]),p:str(a[1])}); });
 function rqHdrs(rt,h){ const out=[]; if(h instanceof PyDict) h.m.forEach(function(e){ out.push(str(e[0])+": "+str(e[1])); }); return out; }
@@ -42215,7 +42215,9 @@ async function rqDo(rt,method,url,kw,sess){ const H=rt.host, sh=rt.sh, net=sh.ne
   const params=kwv(kw,"params",null); if(params instanceof PyDict&&params.m.size){ const q=[]; params.m.forEach(function(e){ q.push(encodeURIComponent(str(e[0]))+"="+encodeURIComponent(str(e[1]))); }); url+=(url.indexOf("?")>=0?"&":"?")+q.join("&"); }
   const m=/^(https?):\/\/([^/:?#]+)(?::(\d+))?([^#]*)$/i.exec(url); if(!m){ if(!/^[a-z]+:\/\//i.test(url)) raise(E.MissingSchema,"Invalid URL "+repr(url)+": No scheme supplied. Perhaps you meant https://"+url+"?"); raise(E.InvalidURL,"Invalid URL "+repr(url)); }
   const tls=m[1].toLowerCase()==="https", host=m[2], port=m[3]?+m[3]:(tls?443:80), path=m[4]||"/";
-  let hdrs=rqHdrs(rt,sess&&sess.headers).concat(rqHdrs(rt,kwv(kw,"headers",null))); let body=null; const js=kwv(kw,"json",null), data=kwv(kw,"data",null);
+  let hdrs=rqHdrs(rt,sess&&sess.headers).concat(rqHdrs(rt,kwv(kw,"headers",null))); let body=null;
+  { const cp=[], add=function(d){ if(d instanceof PyDict) d.m.forEach(function(e){ cp.push(str(e[0])+"="+str(e[1])); }); }; add(sess&&sess.cookies); add(kwv(kw,"cookies",null));
+    if(cp.length&&!hdrs.some(function(h){ return /^cookie:/i.test(h); })) hdrs.push("Cookie: "+cp.join("; ")); } const js=kwv(kw,"json",null), data=kwv(kw,"data",null);
   if(js!=null){ body=await P.jsonDumps(rt,js,{}); if(!hdrs.some(function(h){ return /^content-type:/i.test(h); })) hdrs.push("Content-Type: application/json"); }
   else if(data!=null){ if(data instanceof PyDict){ const q=[]; data.m.forEach(function(e){ q.push(encodeURIComponent(str(e[0]))+"="+encodeURIComponent(str(e[1]))); }); body=q.join("&"); hdrs.push("Content-Type: application/x-www-form-urlencoded"); } else body=data instanceof PyBytes?data.s:str(data); }
   let auth=kwv(kw,"auth",sess?sess.auth:null), up=null; if(auth instanceof PyTuple) up=str(auth.a[0])+":"+str(auth.a[1]); else if(auth instanceof PyInst&&auth.cls===AuthCls) up=auth.js.u+":"+auth.js.p; else if(auth!=null) TE("'"+tn(auth)+"' object is not callable");
@@ -42233,14 +42235,15 @@ async function rqDo(rt,method,url,kw,sess){ const H=rt.host, sh=rt.sh, net=sh.ne
   if(tls&&r.cert){ const trust=typeof svTrustCerts==="function"?svTrustCerts(sh.L,typeof verify==="string"?H.abspath(verify):null):[]; if(verify!==false&&truthy(verify)){ const v=svCertVerify(r.cert,host,trust); if(v){ raise(E.SSLError,pool+": Max retries exceeded with url: "+path+" (Caused by SSLError(SSLCertVerificationError(1, '[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: "+(/self.signed/i.test(v.msg.join(" "))?"self signed certificate":/hostname/i.test(v.msg.join(" "))?"Hostname mismatch, certificate is not valid for '"+host+"'.":"unable to get local issuer certificate")+" (_ssl.c:1129)')))"); } }
     else if(!PY_WARN_OFF&&!rt.warnOff){ rt.write("/usr/local/lib/python3.9/site-packages/urllib3/connectionpool.py:1099: InsecureRequestWarning: Unverified HTTPS request is being made to host '"+host+"'. Adding certificate verification is strongly advised. See: https://urllib3.readthedocs.io/en/latest/advanced-usage.html#tls-warnings\n  warnings.warn(\n",true); } }
   const hd=new PyDict(); if(r.server) dset(hd,"Server",r.server); dset(hd,"Date",new Date().toUTCString()); dset(hd,"Content-Type",r.ctype||"text/html; charset=UTF-8"); if(r.location) dset(hd,"Location",r.location); (r.hdr||[]).forEach(function(h){ const i=h.indexOf(":"); if(i>0) dset(hd,h.slice(0,i),h.slice(i+1).trim()); });
-  const resp=inst(RespCls,{code:r.code,text:(r.body||[]).join("\n")+((r.body&&r.body.length&&!r.noNl)?"\n":""),url:url,hdrs:hd});
+  const rck=new PyDict(); (r.hdr||[]).forEach(function(h){ const m2=/^set-cookie:\s*([^=;\s]+)=([^;]*)/i.exec(h); if(m2){ dset(rck,m2[1],m2[2]); if(sess&&sess.cookies instanceof PyDict) dset(sess.cookies,m2[1],m2[2]); } });
+  const resp=inst(RespCls,{code:r.code,text:(r.body||[]).join("\n")+((r.body&&r.body.length&&!r.noNl)?"\n":""),url:url,hdrs:hd,cookies:rck});
   if(r.code>=300&&r.code<400&&r.location&&kwv(kw,"allow_redirects",method!=="HEAD")!==false&&(kw._hops||0)<10){ const k2=Object.assign({},kw,{_hops:(kw._hops||0)+1}); return rqDo(rt,r.code===303?"GET":method,r.location.indexOf("://")>0?r.location:m[1]+"://"+host+(m[3]?":"+m[3]:"")+r.location,k2,sess); }
   return resp; }
 P.MODS.requests=async function(rt){ const ex=P.mod("requests.exceptions",null,{RequestException:E.RequestException,ConnectionError:E.RqConnectionError,HTTPError:E.HTTPError,Timeout:E.Timeout,ConnectTimeout:E.ConnectTimeout,ReadTimeout:E.ReadTimeoutR,SSLError:E.SSLError,InvalidURL:E.InvalidURL,MissingSchema:E.MissingSchema,JSONDecodeError:E.RqJSONDecodeError});
   const mk=function(meth){ return nf(meth.toLowerCase(),function(a,kw,rt){ return rqDo(rt,meth,a.length?a[0]:kw.url,kw); }); };
   const SessCls=ncls("Session","requests.sessions",{ get:function(a,kw,rt){ return rqDo(rt,"GET",a[1],kw,a[0].js); }, post:function(a,kw,rt){ return rqDo(rt,"POST",a[1],kw,a[0].js); }, put:function(a,kw,rt){ return rqDo(rt,"PUT",a[1],kw,a[0].js); }, patch:function(a,kw,rt){ return rqDo(rt,"PATCH",a[1],kw,a[0].js); }, delete:function(a,kw,rt){ return rqDo(rt,"DELETE",a[1],kw,a[0].js); }, request:function(a,kw,rt){ return rqDo(rt,str(a[1]),a[2],kw,a[0].js); }, close:function(){ return null; }, __enter__:function(a){ return a[0]; }, __exit__:function(){ return false; } },
-    { getattr:function(o,n){ if(n==="headers") return o.js.headers; if(n==="auth") return o.js.auth; if(n==="verify") return o.js.verify; }, setattr:function(o,n,v){ if(n==="headers"||n==="auth"||n==="verify"){ o.js[n]=v; return true; } } });
-  SessCls.native=nf("Session",function(){ return inst(SessCls,{headers:mkdict({"User-Agent":"python-requests/2.32.3","Accept-Encoding":"gzip, deflate","Accept":"*/*","Connection":"keep-alive"}),auth:null,verify:true}); });
+    { getattr:function(o,n){ if(n==="headers") return o.js.headers; if(n==="auth") return o.js.auth; if(n==="verify") return o.js.verify; if(n==="cookies") return o.js.cookies; }, setattr:function(o,n,v){ if(n==="headers"||n==="auth"||n==="verify"||n==="cookies"){ o.js[n]=v; return true; } } });
+  SessCls.native=nf("Session",function(){ return inst(SessCls,{headers:mkdict({"User-Agent":"python-requests/2.32.3","Accept-Encoding":"gzip, deflate","Accept":"*/*","Connection":"keep-alive"}),auth:null,verify:true,cookies:new PyDict()}); });
   const u3=await rt.importModule("urllib3");
   return P.mod("requests","/usr/local/lib/python3.9/site-packages/requests/__init__.py",{ get:mk("GET"),post:mk("POST"),put:mk("PUT"),patch:mk("PATCH"),delete:mk("DELETE"),head:mk("HEAD"),options:mk("OPTIONS"), request:nf("request",function(a,kw,rt){ return rqDo(rt,str(a[0]),a[1],kw); }),
     Session:SessCls, session:SessCls.native, exceptions:ex, auth:P.mod("requests.auth",null,{HTTPBasicAuth:AuthCls}), packages:P.mod("requests.packages",null,{urllib3:u3}), Response:RespCls, __version__:"2.32.3",
@@ -49337,6 +49340,294 @@ Net.prototype.makeTe=function(id){ const dv=this.dev(id); if(!dv) return null; d
 Builder.prototype.teCloud=function(id,label,x,y,ip,mask,gw,dns){ this.net.addDevice("server",x,y,{id:id,label:label,host:label}); this.net.makeTe(id); this.pc(id,ip,mask,gw); if(dns) this.net.dev(id).cfg.dns=[dns]; return this; };
 Builder.prototype.teWeb=function(id,label,x,y,ip,mask,gw){ const d=this.net.addDevice("server",x,y,{id:id,label:label,host:label}); d.teweb={v:1}; this.pc(id,ip,mask,gw); return this; };
 Builder.prototype.teDo=function(act,o){ const r=teAct(this.net,act,o); if(!r.ok) throw new Error("teDo "+act+": "+r.msg); return r; };
+
+/* ===================================================================================================
+   APIC の REST API（V38、お題 71 ACI 入門 ⑥）
+     APIC の OOB 管理ポート eth1-1（oobmgmt）に IP があると、Linux の curl や Python の requests から HTTPS 443 で使える。
+     - ログイン：POST /api/aaaLogin.json（トークンは Cookie「APIC-cookie」、600 秒で切れる）、GET /api/aaaRefresh.json、POST /api/aaaLogout.json
+     - 読む：GET /api/class/<クラス>.json、GET /api/mo/<DN>.json（/api/node/class・/api/node/mo も同じ）
+         query-target（self・children・subtree）、target-subtree-class、query-target-filter（eq・ne・lt・gt・le・ge・bw・wcard・and・or・not）、
+         rsp-subtree（no・children・full）、rsp-subtree-class、order-by、page-size・page
+     - 書く：POST /api/mo/<DN>.json（JSON。status "deleted" で消す）、DELETE /api/mo/<DN>.json。書けるのはテナントの下（fvTenant 以下）だけ
+     MO（管理オブジェクト）はその場で APIC のポリシー（dv.aci.pol）と計算結果（aciCompute）から作る。書き込みはポリシーに戻して GUI と同じ流れで反映する。
+     メッセージは実機で確かめたものだけを英語で出し、確かめていないものは「（シミュレーター）」をつけた日本語にしている。
+   =================================================================================================== */
+var APIC_OOB_PORT="eth1-1", APIC_TOKEN_SEC=600, APIC_LAB_PWD="ApicLab#2026";
+function apicOobIf(dv){ const f=dv&&dv.aci&&dv.aci.k==="apic"&&dv.cfg&&dv.cfg.ifs?dv.cfg.ifs[APIC_OOB_PORT]:null; return f&&f.ip&&!f.shut?f:null; }
+/* テンプレート用：APIC1 の OOB に IP をつける（実機では最初のセットアップで入れる値） */
+Builder.prototype.apicOob=function(id,ip,mask){ const dv=this.net.dev(id); if(dv.ports.indexOf(APIC_OOB_PORT)<0) dv.ports.unshift(APIC_OOB_PORT);
+  dv.cfg.ifs[APIC_OOB_PORT]={desc:"oobmgmt",ip:ip,mask:mask,shut:false,ospf:{},bw:null,dly:null,cdp:false}; return dv; };
+function apicUsers(P){ return P.users&&P.users.length?P.users:[{name:"admin",pwd:APIC_LAB_PWD,role:"admin"}]; }
+function apicRt(net,dv){ const r=net.r(dv.id); if(!r.apicTok) r.apicTok={}; return r.apicTok; }
+function apicNewToken(dv){ let s=""; const ab="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"; for(let i=0;i<180;i++) s+=ab[Math.floor(Math.random()*64)]; return "eyJhbGciOiJSUzI1NiIsImtpZCI6Im"+s.slice(0,40)+"."+s.slice(40,150)+"."+s.slice(150)+"=="; }
+function apicTs(t){ const d=new Date(t||Date.now()), z=function(n,k){ return String(n).padStart(k||2,"0"); }; return d.getFullYear()+"-"+z(d.getMonth()+1)+"-"+z(d.getDate())+"T"+z(d.getHours())+":"+z(d.getMinutes())+":"+z(d.getSeconds())+"."+z(d.getMilliseconds(),3)+"+09:00"; }
+function apicImdata(list){ return JSON.stringify({totalCount:String(list.length),imdata:list}); }
+function apicErr(code,http,text){ return {code:http,ctype:"application/json",body:[apicImdata([{error:{attributes:{code:String(code),text:text}}}])],noNl:true}; }
+function apicSim(t){ return "（シミュレーター）"+t; }
+/* ---------- MIT：ポリシーと計算結果から MO の木をつくる ---------- */
+var APIC_NPORT={20:"ftpData",25:"smtp",53:"dns",80:"http",110:"pop3",443:"https",554:"rtsp",22:"ssh"};
+function apicPortName(p){ if(p===""||p==null) return "unspecified"; const n=+p; return APIC_NPORT[n]||String(p); }
+function apicPortNum(v){ if(v==null||v===""||v==="unspecified") return ""; const k=Object.keys(APIC_NPORT).find(function(n){ return APIC_NPORT[n]===v; }); if(k) return k; return /^\d+$/.test(String(v))?String(+v):null; }
+function apicMacFmt(m){ const h=String(m||"").replace(/[^0-9a-f]/gi,"").toUpperCase(); return h.length===12?h.match(/../g).join(":"):String(m||""); }
+function apicMit(net,dv){ const P=dv.aci.pol, R=net.aciV||net.aciCompute(), V=net.view||net.recompute(), ts=apicTs(dv.aci.restTs||Date.now()), all=[], byDn={};
+  const cfgA={annotation:"",childAction:"",descr:"",extMngdBy:"",lcOwn:"local",modTs:ts,nameAlias:"",ownerKey:"",ownerTag:"",status:"",uid:"15374",userdom:":all:"};
+  const mo=function(c,par,rn,a,plain,src){ const dn=par?(par.dn?par.dn+"/"+rn:rn):rn; const o={c:c,rn:rn,dn:dn,a:Object.assign({},plain?{childAction:"",lcOwn:"local",modTs:ts,status:""}:cfgA,a,src&&src.descr?{descr:src.descr}:{},{dn:dn}),k:[],p:par}; if(par) par.k.push(o); all.push(o); byDn[dn]=o; return o; };
+  const rs=function(c,par,rn,tDn,tCl,ok,a){ return mo(c,par,rn,Object.assign({forceResolve:"yes",rType:"mo",state:ok?"formed":"missing-target",stateQual:ok?"none":"default-target",tCl:tCl,tDn:tDn,tType:"name"},a),true); };
+  const top=mo("topRoot",null,"",{},true); delete top.a.dn; top.dn="";
+  const uni=mo("polUni",null,"uni",{name:""}); top.k.push(uni);
+  const ten=function(name){ return P.tenants.find(function(t){ return t.name===name; }); };
+  P.tenants.forEach(function(T){ const t=mo("fvTenant",uni,"tn-"+T.name,{name:T.name,monPolDn:"uni/tn-common/monepg-default"},false,T);
+    (T.vrfs||[]).forEach(function(v){ const rv=R.vrfs[T.name+":"+v.name]||{}; mo("fvCtx",t,"ctx-"+v.name,{name:v.name,bdEnforcedEnable:"no",ipDataPlaneLearning:"enabled",knwMcastAct:"permit",pcEnfDir:"ingress",pcEnfPref:v.enforce===false?"unenforced":"enforced",pcTag:String(rv.pcTag||""),scope:String(rv.scope||""),seg:String(rv.scope||"")},false,v); });
+    (T.bds||[]).forEach(function(b){ const rb=R.bds[T.name+"/"+b.name]||{}; const vt=aciObjTen(P,T,"vrfs",b.vrf);
+      const o=mo("fvBD",t,"BD-"+b.name,{name:b.name,arpFlood:b.arpFlood?"yes":"no",limitIpLearnToSubnets:"yes",mac:"00:22:BD:F8:19:FF",pcTag:"",seg:String(rb.vnid||""),type:"regular",unicastRoute:b.routing===false?"no":"yes",unkMacUcastAct:b.unkUni||rb.unkUni||"proxy"},false,b);
+      rs("fvRsCtx",o,"rsctx",vt?"uni/tn-"+vt.name+"/ctx-"+b.vrf:"",  "fvCtx",!!vt,{tnFvCtxName:b.vrf||""});
+      (b.subnets||[]).forEach(function(s){ mo("fvSubnet",o,"subnet-["+s.gw+"]",{name:"",ctrl:"",ip:s.gw,preferred:"no",scope:(s.pub?"public":"private")+(s.shared?",shared":""),virtual:"no"}); }); });
+    (T.aps||[]).forEach(function(A){ const ap=mo("fvAp",t,"ap-"+A.name,{name:A.name,prio:"unspecified"},false,A);
+      (A.epgs||[]).forEach(function(E){ const key="epg:"+T.name+"/"+A.name+"/"+E.name, rc=R.cls[key]||{}; const bt=aciObjTen(P,T,"bds",E.bd);
+        const e=mo("fvAEPg",ap,"epg-"+E.name,{name:E.name,floodOnEncap:"disabled",isAttrBasedEPg:"no",matchT:"AtleastOne",pcEnfPref:E.isolate?"enforced":"unenforced",pcTag:String(rc.pcTag||""),prefGrMemb:"exclude",prio:"unspecified",shutdown:"no"},false,E);
+        rs("fvRsBd",e,"rsbd",bt?"uni/tn-"+bt.name+"/BD-"+E.bd:"","fvBD",!!bt,{tnFvBDName:E.bd||""});
+        (E.doms||[]).forEach(function(d){ const D=((P.access||{}).doms||[]).find(function(x){ return x.name===d; }); const td=(D&&D.type==="l3"?"uni/l3dom-":"uni/phys-")+d;
+          rs("fvRsDomAtt",e,"rsdomAtt-["+td+"]",td,D&&D.type==="l3"?"l3extDomP":"physDomP",!!D,{tType:"mo",instrImedcy:"lazy",resImedcy:"immediate"}); });
+        (E.paths||[]).forEach(function(pt){ const tdn=pt.ipg?"topology/pod-1/"+(pt.type==="vpc"||pt.nodes?"protpaths-"+pt.nodes:"paths-"+pt.node)+"/pathep-["+pt.ipg+"]":"topology/pod-1/paths-"+pt.node+"/pathep-["+String(pt.port||"").replace(/^Ethernet/i,"eth")+"]";
+          rs("fvRsPathAtt",e,"rspathAtt-["+tdn+"]",tdn,"fabricPathEp",true,{tType:"mo",encap:"vlan-"+pt.encap,instrImedcy:"lazy",mode:pt.mode==="untagged"?"untagged":pt.mode==="native"?"native":"regular",primaryEncap:"unknown"}); });
+        (E.prov||[]).forEach(function(c){ const ct=aciObjTen(P,T,"contracts",c); rs("fvRsProv",e,"rsprov-"+c,ct?"uni/tn-"+ct.name+"/brc-"+c:"","vzBrCP",!!ct,{tnVzBrCPName:c,matchT:"AtleastOne",prio:"unspecified"}); });
+        (E.cons||[]).forEach(function(c){ const ct=aciObjTen(P,T,"contracts",c); rs("fvRsCons",e,"rscons-"+c,ct?"uni/tn-"+ct.name+"/brc-"+c:"","vzBrCP",!!ct,{tnVzBrCPName:c,prio:"unspecified"}); });
+        (V.aciEpL||[]).filter(function(ep){ return ep.epgKey===key; }).forEach(function(ep){ const st=R.sw[ep.leaf]||{}, id=st.reg?st.reg.id:"";
+          const c=mo("fvCEp",e,"cep-"+apicMacFmt(ep.mac),{name:apicMacFmt(ep.mac),encap:"vlan-"+ep.vlan,fabricPathDn:"topology/pod-1/paths-"+id+"/pathep-["+aciEth(ep.port).toLowerCase().replace(/^ethernet/,"eth")+"]",id:"0",ip:n2ip(ep.ip),lcC:"learned",mac:apicMacFmt(ep.mac),mcastAddr:"not-applicable"},true);
+          mo("fvIp",c,"ip-["+n2ip(ep.ip)+"]",{addr:n2ip(ep.ip),createTs:ts,debugMACMessage:"",fabricPathDn:c.a.fabricPathDn},true); }); }); });
+    (T.filters||[]).forEach(function(F){ const f=mo("vzFilter",t,"flt-"+F.name,{name:F.name,fwdId:"",txId:"",unsupportedEntries:"no",unsupportedMgmtEntries:"no"},false,F);
+      (F.entries||[]).forEach(function(x){ const pr=x.proto||"unspecified", d=String(x.dport||""), rg=d.split("-");
+        mo("vzEntry",f,"e-"+x.name,{name:x.name,applyToFrag:"no",arpOpc:"unspecified",dFromPort:apicPortName(rg[0]),dToPort:apicPortName(rg[1]!=null?rg[1]:rg[0]),etherT:pr==="arp"?"arp":pr==="unspecified"?"unspecified":"ip",icmpv4T:"unspecified",matchDscp:"unspecified",prot:pr==="arp"?"unspecified":pr,sFromPort:"unspecified",sToPort:"unspecified",stateful:"no",tcpRules:""}); }); });
+    (T.contracts||[]).forEach(function(C){ const c=mo("vzBrCP",t,"brc-"+C.name,{name:C.name,intent:"install",prio:"unspecified",scope:C.scope||"context",targetDscp:"unspecified"},false,C);
+      (C.subjects||[]).forEach(function(S){ const s=mo("vzSubj",c,"subj-"+S.name,{name:S.name,consMatchT:"AtleastOne",prio:"unspecified",provMatchT:"AtleastOne",revFltPorts:"yes",targetDscp:"unspecified"});
+        (S.filters||[]).forEach(function(fn){ const ft=aciObjTen(P,T,"filters",fn); rs("vzRsSubjFiltAtt",s,"rssubjFiltAtt-"+fn,ft?"uni/tn-"+ft.name+"/flt-"+fn:"","vzFilter",!!ft,{tnVzFilterName:fn,action:"permit",directives:"",priorityOverride:"default"}); }); }); });
+    (T.l3outs||[]).forEach(function(L){ mo("l3extOut",t,"out-"+L.name,{name:L.name,enforceRtctrl:"export",targetDscp:"unspecified"}); }); });
+  /* アクセスポリシー（読むだけ） */
+  const A=P.access||{}, infra=mo("infraInfra",uni,"infra",{name:""}), fp=mo("infraFuncP",infra,"funcprof",{name:""});
+  (A.pools||[]).forEach(function(p){ const o=mo("fvnsVlanInstP",infra,"vlanns-["+p.name+"]-"+(p.alloc||"static"),{name:p.name,allocMode:p.alloc||"static"}); mo("fvnsEncapBlk",o,"from-[vlan-"+p.from+"]-to-[vlan-"+p.to+"]",{name:"",allocMode:"inherit",from:"vlan-"+p.from,role:"external",to:"vlan-"+p.to}); });
+  (A.doms||[]).forEach(function(d){ const o=mo(d.type==="l3"?"l3extDomP":"physDomP",uni,(d.type==="l3"?"l3dom-":"phys-")+d.name,{name:d.name}); const pl=(A.pools||[]).find(function(p){ return p.name===d.pool; });
+    if(d.pool) rs("infraRsVlanNs",o,"rsvlanNs",pl?"uni/infra/vlanns-["+d.pool+"]-"+(pl.alloc||"static"):"","fvnsVlanInstP",!!pl,{tType:"mo"}); });
+  (A.aaeps||[]).forEach(function(x){ const o=mo("infraAttEntityP",infra,"attentp-"+x.name,{name:x.name}); (x.doms||[]).forEach(function(d){ const D=(A.doms||[]).find(function(y){ return y.name===d; }); const td=(D&&D.type==="l3"?"uni/l3dom-":"uni/phys-")+d; rs("infraRsDomP",o,"rsdomP-["+td+"]",td,D&&D.type==="l3"?"l3extDomP":"physDomP",!!D,{tType:"mo"}); }); });
+  (A.ipgs||[]).forEach(function(g){ const b=g.type==="pc"||g.type==="vpc"; const o=mo(b?"infraAccBndlGrp":"infraAccPortGrp",fp,(b?"accbundle-":"accportgrp-")+g.name,b?{name:g.name,lagT:g.type==="vpc"?"node":"link"}:{name:g.name});
+    rs("infraRsAttEntP",o,"rsattEntP",g.aaep?"uni/infra/attentp-"+g.aaep:"","infraAttEntityP",!!(A.aaeps||[]).find(function(x){ return x.name===g.aaep; }),{tType:"mo"}); });
+  (A.sels||[]).forEach(function(s){ const np=mo("infraNodeP",infra,"nprof-"+s.name,{name:s.name}), ls=mo("infraLeafS",np,"leaves-"+s.name+"-typ-range",{name:s.name,type:"range"});
+    String(s.nodes||"").split(",").forEach(function(r,i){ const q=r.split("-"); mo("infraNodeBlk",ls,"nodeblk-blk"+(i+1),{name:"blk"+(i+1),from_:q[0],to_:q[1]||q[0]}); });
+    rs("infraRsAccPortP",np,"rsaccPortP-[uni/infra/accportprof-"+s.name+"]","uni/infra/accportprof-"+s.name,"infraAccPortP",true,{tType:"mo"});
+    const pp=mo("infraAccPortP",infra,"accportprof-"+s.name,{name:s.name}), hs=mo("infraHPortS",pp,"hports-"+s.name+"-typ-range",{name:s.name,type:"range"});
+    String(s.ports||"").split(",").forEach(function(r,i){ const q=r.split("-"); mo("infraPortBlk",hs,"block"+(i+2),{name:"block"+(i+2),fromCard:"1",fromPort:q[0],toCard:"1",toPort:q[1]||q[0]}); });
+    const g=(A.ipgs||[]).find(function(x){ return x.name===s.ipg; }), gb=g&&(g.type==="pc"||g.type==="vpc");
+    rs("infraRsAccBaseGrp",hs,"rsaccBaseGrp",s.ipg?"uni/infra/funcprof/"+(gb?"accbundle-":"accportgrp-")+s.ipg:"",gb?"infraAccBndlGrp":"infraAccPortGrp",!!g,{tType:"mo",fexId:"101"}); });
+  /* ファブリック：ノードとフォルト */
+  const topo=mo("fabricTopology",null,"topology",{},true); top.k.push(topo); const pod=mo("fabricPod",topo,"pod-1",{id:"1",podType:"physical"},true);
+  const F=R.fab[dv.id]||{byId:{},faults:[]}, oob=apicOobIf(dv);
+  const node=function(id,name,role,serial,model,ver,st,addr,oobIp){ const n=mo("fabricNode",pod,"node-"+id,{adSt:"on",address:addr,delayedHeartbeat:"no",fabricSt:st,id:String(id),lastStateModTs:ts,model:model,monPolDn:"uni/fabric/monfab-default",name:name,nameAlias:"",nodeType:"unspecified",role:role,serial:serial,vendor:"Cisco Systems, Inc",version:ver},true);
+    mo("topSystem",n,"sys",{address:addr,fabricId:"1",id:String(id),inbMgmtAddr:"0.0.0.0",name:name,oobMgmtAddr:oobIp||"0.0.0.0",podId:"1",role:role,serial:serial,state:st==="active"||st==="commissioned"?"in-service":"out-of-service",systemUpTime:"03:04:12:31.000",version:ver},true); };
+  node(1,String(dv.cfg.host||dv.label||"apic1").toLowerCase(),"controller",dv.aci.sn,ACI.apicModel,ACI.ver,"commissioned","10.0.0.1",oob?oob.ip:null);
+  Object.keys(F.byId).map(Number).sort(function(a,b){ return a-b; }).forEach(function(id){ const s=F.byId[id], d=net.dev(s.dev); node(id,s.reg.name,s.reg.role||s.k,s.reg.sn,d&&d.aci?d.aci.model:"",(s.k==="spine"||s.k==="leaf")?"n9000-"+ACI.swVer:ACI.swVer,s.active?"active":"inactive",s.tep||"0.0.0.0"); });
+  (F.faults||[]).forEach(function(f,i){ const par=byDn[f.dn]||null; const created=apicTs((dv.aci.restTs||Date.now())-60000*(i+3));
+    const o={c:"faultInst",rn:"fault-"+f.code,dn:(f.dn||"uni")+"/fault-"+f.code,a:{ack:"no",cause:"",changeSet:"",childAction:"",code:f.code,created:created,delegated:"no",descr:f.descr,domain:f.kind==="epg"||f.ten?"tenant":"infra",highestSeverity:f.sev,lastTransition:created,lc:"raised",occur:"1",origSeverity:f.sev,prevSeverity:f.sev,rule:"",severity:f.sev,status:"",subject:"",type:"config"},k:[],p:par};
+    o.a.dn=o.dn; delete o.a.cause; delete o.a.rule; delete o.a.subject; delete o.a.changeSet; if(par) par.k.push(o); all.push(o); byDn[o.dn]=o; });
+  return {all:all,byDn:byDn,top:top}; }
+var APIC_CLASSES=["polUni","fvTenant","fvCtx","fvBD","fvRsCtx","fvSubnet","fvAp","fvAEPg","fvRsBd","fvRsDomAtt","fvRsPathAtt","fvRsProv","fvRsCons","fvCEp","fvIp","vzFilter","vzEntry","vzBrCP","vzSubj","vzRsSubjFiltAtt","l3extOut",
+  "infraInfra","infraFuncP","fvnsVlanInstP","fvnsEncapBlk","physDomP","l3extDomP","infraRsVlanNs","infraAttEntityP","infraRsDomP","infraAccPortGrp","infraAccBndlGrp","infraRsAttEntP","infraNodeP","infraLeafS","infraNodeBlk","infraRsAccPortP","infraAccPortP","infraHPortS","infraPortBlk","infraRsAccBaseGrp",
+  "fabricTopology","fabricPod","fabricNode","topSystem","faultInst"];
+/* ---------- 読む：フィルター・木の出力 ---------- */
+function apicFilterParse(s){ let i=0; const ws=function(){ while(/\s/.test(s[i]||"")) i++; };
+  const val=function(){ ws(); if(s[i]==='"'){ let j=i+1, o=""; while(j<s.length&&s[j]!=='"'){ if(s[j]==="\\"&&j+1<s.length){ o+=s[j+1]; j+=2; continue; } o+=s[j++]; } if(s[j]!=='"') throw new Error("quote"); i=j+1; return {v:o}; }
+    const m=/^[A-Za-z][\w]*\.[A-Za-z_][\w]*/.exec(s.slice(i)); if(m){ i+=m[0].length; const p=m[0].split("."); return {cls:p[0],prop:p[1]}; }
+    const m2=/^[^,)]+/.exec(s.slice(i)); if(m2){ i+=m2[0].length; return {v:m2[0].trim()}; } throw new Error("value"); };
+  const expr=function(){ ws(); const m=/^([a-z]+)\s*\(/.exec(s.slice(i)); if(!m) throw new Error("op"); const op=m[1]; i+=m[0].length; const args=[];
+    if(["and","or","not"].indexOf(op)>=0){ for(;;){ ws(); if(s[i]===")"){ i++; break; } args.push(expr()); ws(); if(s[i]===","){ i++; continue; } if(s[i]===")"){ i++; break; } throw new Error("sep"); } }
+    else { for(;;){ args.push(val()); ws(); if(s[i]===","){ i++; continue; } if(s[i]===")"){ i++; break; } throw new Error("sep"); } }
+    if(["eq","ne","lt","gt","le","ge","wcard","bw","and","or","not"].indexOf(op)<0) throw new Error("op "+op); return {op:op,args:args}; };
+  const e=expr(); ws(); if(i<s.length) throw new Error("trail"); return e; }
+function apicFilterEval(e,o){ const g=function(a){ if(a.v!=null) return a.v; if(a.cls!==o.c) return undefined; return o.a[a.prop]; };
+  const cmp=function(x,y){ const nx=+x, ny=+y; if(x!==""&&y!==""&&!isNaN(nx)&&!isNaN(ny)) return nx-ny; return String(x)<String(y)?-1:String(x)>String(y)?1:0; };
+  switch(e.op){ case "and": return e.args.every(function(x){ return apicFilterEval(x,o); }); case "or": return e.args.some(function(x){ return apicFilterEval(x,o); }); case "not": return !apicFilterEval(e.args[0],o); }
+  const a=g(e.args[0]), b=e.args[1]?g(e.args[1]):undefined; if(a===undefined) return false;
+  switch(e.op){ case "eq": return String(a)===String(b); case "ne": return String(a)!==String(b); case "lt": return cmp(a,b)<0; case "gt": return cmp(a,b)>0; case "le": return cmp(a,b)<=0; case "ge": return cmp(a,b)>=0;
+    case "bw": return cmp(a,b)>=0&&cmp(a,g(e.args[2]))<=0; case "wcard": try{ return new RegExp(String(b)).test(String(a)); }catch(x){ return String(a).indexOf(String(b))>=0; } } return false; }
+function apicSortA(a){ const o={}; Object.keys(a).sort().forEach(function(k){ o[k]=a[k]; }); return o; }
+function apicOut(o,mode,cls,isTop){ const at=Object.assign({},o.a); if(!isTop){ delete at.dn; at.rn=o.rn; }
+  const r={}; r[o.c]={attributes:apicSortA(at)};
+  if(mode==="children"||mode==="full"){ const kids=[]; o.k.forEach(function(k){ if(mode==="children"){ if(!cls||cls.indexOf(k.c)>=0) kids.push(apicOut(k,"no",null,false)); }
+      else { if(!cls||cls.indexOf(k.c)>=0||apicHasDesc(k,cls)){ const x=apicOut(k,"full",cls,false); if(cls&&cls.indexOf(k.c)<0&&!x[k.c].children) return; kids.push(x); } } });
+    if(kids.length) r[o.c].children=kids; }
+  return r; }
+function apicHasDesc(o,cls){ return o.k.some(function(k){ return cls.indexOf(k.c)>=0||apicHasDesc(k,cls); }); }
+function apicDesc(o,out){ o.k.forEach(function(k){ out.push(k); apicDesc(k,out); }); return out; }
+function apicQs(qs){ const o={}; String(qs||"").split("&").forEach(function(p){ if(!p) return; const i=p.indexOf("="); const k=decodeURIComponent((i<0?p:p.slice(0,i)).replace(/\+/g," ")), v=i<0?"":decodeURIComponent(p.slice(i+1).replace(/\+/g," ")); o[k]=v; }); return o; }
+function apicQuery(M,base,isClass,cls,qs){ const Q=apicQs(qs); let list;
+  if(isClass) list=M.all.filter(function(o){ return o.c===cls; });
+  else { const o=M.byDn[base]; if(!o) return {list:[]}; const qt=Q["query-target"]||"self";
+    if(qt==="self") list=[o]; else if(qt==="children") list=o.k.slice(); else if(qt==="subtree") list=[o].concat(apicDesc(o,[])); else return {err:apicErr(400,400,apicSim("query-target の値は self・children・subtree のどれかです："+qt))};
+    if(Q["target-subtree-class"]&&qt!=="self"){ const tc=Q["target-subtree-class"].split(","); list=list.filter(function(x){ return tc.indexOf(x.c)>=0; }); } }
+  if(Q["query-target-filter"]){ let e; try{ e=apicFilterParse(Q["query-target-filter"]); }catch(x){ return {err:apicErr(400,400,apicSim("query-target-filter の書き方がちがいます："+Q["query-target-filter"]+"（例：eq(fvTenant.name,\"TENANT01\")）"))}; } list=list.filter(function(o){ return apicFilterEval(e,o); }); }
+  if(Q["order-by"]){ const ob=Q["order-by"].split(",")[0].split("|"), pr=ob[0].split(".")[1], desc=ob[1]==="desc"; if(pr) list=list.slice().sort(function(a,b){ const x=String(a.a[pr]==null?"":a.a[pr]), y=String(b.a[pr]==null?"":b.a[pr]); const r=x.localeCompare(y,"en",{numeric:true}); return desc?-r:r; }); }
+  const total=list.length; if(Q["page-size"]){ const ps=Math.max(1,+Q["page-size"]||1), pg=Math.max(0,+Q.page||0); list=list.slice(pg*ps,pg*ps+ps); }
+  const mode=Q["rsp-subtree"]||"no", rc=Q["rsp-subtree-class"]?Q["rsp-subtree-class"].split(","):null;
+  return {list:list.map(function(o){ return apicOut(o,mode,rc,true); }),total:total}; }
+/* ---------- 書く：JSON → ポリシー ---------- */
+var APIC_RN={fvTenant:["tn-","name"],fvCtx:["ctx-","name"],fvBD:["BD-","name"],fvSubnet:["subnet-[","ip","]"],fvAp:["ap-","name"],fvAEPg:["epg-","name"],fvRsBd:["rsbd"],fvRsCtx:["rsctx"],fvRsDomAtt:["rsdomAtt-[","tDn","]"],fvRsPathAtt:["rspathAtt-[","tDn","]"],
+  fvRsProv:["rsprov-","tnVzBrCPName"],fvRsCons:["rscons-","tnVzBrCPName"],vzFilter:["flt-","name"],vzEntry:["e-","name"],vzBrCP:["brc-","name"],vzSubj:["subj-","name"],vzRsSubjFiltAtt:["rssubjFiltAtt-","tnVzFilterName"]};
+var APIC_PARENT={fvTenant:"polUni",fvCtx:"fvTenant",fvBD:"fvTenant",fvAp:"fvTenant",vzFilter:"fvTenant",vzBrCP:"fvTenant",fvSubnet:"fvBD",fvRsCtx:"fvBD",fvAEPg:"fvAp",fvRsBd:"fvAEPg",fvRsDomAtt:"fvAEPg",fvRsPathAtt:"fvAEPg",fvRsProv:"fvAEPg",fvRsCons:"fvAEPg",vzEntry:"vzFilter",vzSubj:"vzBrCP",vzRsSubjFiltAtt:"vzSubj"};
+function apicRnOf(c,a){ const r=APIC_RN[c]; if(!r) return null; if(r.length===1) return r[0]; const v=a[r[1]]; if(v==null||v==="") return null; return r[0]+v+(r[2]||""); }
+/* DN を「クラスと名前」の並びに分ける（uni/tn-X/ap-Y/epg-Z → [{c:fvTenant,n:X},…]） */
+function apicDnParse(dn){ const parts=[]; let s=String(dn||""); if(s==="uni") return []; if(s.indexOf("uni/")!==0) return null; s=s.slice(4); let i=0; const segs=[]; let cur="", depth=0;
+  for(;i<s.length;i++){ const ch=s[i]; if(ch==="[") depth++; if(ch==="]") depth--; if(ch==="/"&&depth===0){ segs.push(cur); cur=""; continue; } cur+=ch; } if(cur) segs.push(cur);
+  const pre=[["tn-","fvTenant"],["ctx-","fvCtx"],["BD-","fvBD"],["subnet-[","fvSubnet"],["ap-","fvAp"],["epg-","fvAEPg"],["rsbd","fvRsBd"],["rsctx","fvRsCtx"],["rsdomAtt-[","fvRsDomAtt"],["rspathAtt-[","fvRsPathAtt"],["rsprov-","fvRsProv"],["rscons-","fvRsCons"],["flt-","vzFilter"],["e-","vzEntry"],["brc-","vzBrCP"],["subj-","vzSubj"],["rssubjFiltAtt-","vzRsSubjFiltAtt"]];
+  for(const g of segs){ const p=pre.find(function(x){ return g.indexOf(x[0])===0; }); if(!p) return null; let n=g.slice(p[0].length); if(p[0].slice(-1)==="[") n=n.replace(/\]$/,""); parts.push({c:p[1],n:n}); }
+  return parts; }
+function apicPathParse(tdn){ let m=/^topology\/pod-1\/paths-(\d+)\/pathep-\[(eth\d+\/\d+)\]$/.exec(tdn); if(m) return {node:+m[1],port:m[2]};
+  m=/^topology\/pod-1\/protpaths-(\d+-\d+)\/pathep-\[([^\]]+)\]$/.exec(tdn); if(m) return {nodes:m[1],ipg:m[2],type:"vpc"};
+  m=/^topology\/pod-1\/paths-(\d+)\/pathep-\[([^\]]+)\]$/.exec(tdn); if(m) return {node:+m[1],ipg:m[2],type:"pc"}; return null; }
+function apicApply(P,c,a,ctx,del,log){ const r0=apicApply0(P,c,a,ctx,del,log); if(!r0.err&&!del&&!/deleted/.test(String(a.status||""))&&a.descr!=null){ const o=r0.ctx&&({fvTenant:r0.ctx.T,fvCtx:r0.ctx.vrf,fvBD:r0.ctx.bd,fvAp:r0.ctx.ap,fvAEPg:r0.ctx.epg,vzFilter:r0.ctx.flt,vzBrCP:r0.ctx.brc}[c]); if(o){ if(a.descr) o.descr=String(a.descr); else delete o.descr; } } return r0; }
+function apicApply0(P,c,a,ctx,del,log){ /* ctx：{T,bd,ap,epg,flt,brc,subj}。返り値：{ctx} か {err} */
+  const nm=a.name, T=ctx.T, X=function(t){ return {err:apicErr(400,400,apicSim(t))}; }, find=function(L,n){ return (L||[]).find(function(x){ return x.name===n; }); }, rm=function(L,n){ const i=(L||[]).findIndex(function(x){ return x.name===n; }); if(i>=0) L.splice(i,1); return i>=0; };
+  const st=String(a.status||""); del=del||/deleted/.test(st);
+  switch(c){
+    case "fvTenant": { if(!nm) return X("fvTenant の name がありません"); let t=find(P.tenants,nm); if(del){ if(t&&t.sys) return X("テナント "+nm+" は消せません（システムのテナント）"); if(t){ rm(P.tenants,nm); log("deleted uni/tn-"+nm); } return {ctx:{}}; }
+      if(!t){ t={name:nm,vrfs:[],bds:[],aps:[],contracts:[],filters:[],l3outs:[]}; P.tenants.push(t); log("created uni/tn-"+nm); } return {ctx:{T:t}}; }
+    case "fvCtx": { if(!T) return X("fvCtx はテナントの下に置きます"); if(!nm) return X("fvCtx の name がありません"); let v=find(T.vrfs,nm); if(del){ if(rm(T.vrfs,nm)) log("deleted uni/tn-"+T.name+"/ctx-"+nm); return {ctx:ctx}; }
+      if(!v){ v={name:nm,enforce:true}; T.vrfs.push(v); log("created uni/tn-"+T.name+"/ctx-"+nm); } if(a.pcEnfPref!=null){ if(["enforced","unenforced"].indexOf(a.pcEnfPref)<0) return X("pcEnfPref は enforced か unenforced です："+a.pcEnfPref); v.enforce=a.pcEnfPref!=="unenforced"; } return {ctx:Object.assign({},ctx,{vrf:v})}; }
+    case "fvBD": { if(!T) return X("fvBD はテナントの下に置きます"); if(!nm) return X("fvBD の name がありません"); let b=find(T.bds,nm); if(del){ if(rm(T.bds,nm)) log("deleted uni/tn-"+T.name+"/BD-"+nm); return {ctx:ctx}; }
+      if(!b){ b={name:nm,vrf:"",routing:true,subnets:[],l3outs:[]}; T.bds.push(b); log("created uni/tn-"+T.name+"/BD-"+nm); }
+      if(a.unicastRoute!=null){ if(["yes","no"].indexOf(a.unicastRoute)<0) return X("unicastRoute は yes か no です："+a.unicastRoute); b.routing=a.unicastRoute!=="no"; } if(a.arpFlood!=null) b.arpFlood=a.arpFlood==="yes"; return {ctx:Object.assign({},ctx,{bd:b})}; }
+    case "fvRsCtx": { if(!ctx.bd) return X("fvRsCtx は fvBD の下に置きます"); ctx.bd.vrf=del?"":(a.tnFvCtxName||""); log((del?"deleted":"modified")+" uni/tn-"+T.name+"/BD-"+ctx.bd.name+"/rsctx"); return {ctx:ctx}; }
+    case "fvSubnet": { if(!ctx.bd) return X("fvSubnet は fvBD の下に置きます"); const ip=a.ip; if(!ip||!/^\d+\.\d+\.\d+\.\d+\/\d+$/.test(ip)||ip2n(ip.split("/")[0])==null) return X("fvSubnet の ip は「10.60.10.1/24」のようにゲートウェイのアドレス／長さで書きます："+(ip||"（なし）"));
+      const L=ctx.bd.subnets||(ctx.bd.subnets=[]), i=L.findIndex(function(s){ return s.gw===ip; }); if(del){ if(i>=0){ L.splice(i,1); log("deleted uni/tn-"+T.name+"/BD-"+ctx.bd.name+"/subnet-["+ip+"]"); } return {ctx:ctx}; }
+      const sc=String(a.scope||"private"); const s=i>=0?L[i]:{gw:ip}; if(sc.indexOf("public")>=0) s.pub=true; else delete s.pub; if(sc.indexOf("shared")>=0) s.shared=true; else delete s.shared; if(i<0){ L.push(s); log("created uni/tn-"+T.name+"/BD-"+ctx.bd.name+"/subnet-["+ip+"]"); } return {ctx:ctx}; }
+    case "fvAp": { if(!T) return X("fvAp はテナントの下に置きます"); if(!nm) return X("fvAp の name がありません"); let p=find(T.aps,nm); if(del){ if(rm(T.aps,nm)) log("deleted uni/tn-"+T.name+"/ap-"+nm); return {ctx:ctx}; }
+      if(!p){ p={name:nm,epgs:[]}; T.aps.push(p); log("created uni/tn-"+T.name+"/ap-"+nm); } return {ctx:Object.assign({},ctx,{ap:p})}; }
+    case "fvAEPg": { if(!ctx.ap) return X("fvAEPg は fvAp の下に置きます"); if(!nm) return X("fvAEPg の name がありません"); const where="uni/tn-"+T.name+"/ap-"+ctx.ap.name+"/epg-"+nm; let e=find(ctx.ap.epgs,nm);
+      if(del){ if(rm(ctx.ap.epgs,nm)) log("deleted "+where); return {ctx:ctx}; }
+      if(!e){ e={name:nm,bd:"",doms:[],paths:[],prov:[],cons:[]}; ctx.ap.epgs.push(e); log("created "+where); }
+      if(a.pcEnfPref!=null){ if(["enforced","unenforced"].indexOf(a.pcEnfPref)<0) return X("pcEnfPref は enforced か unenforced です："+a.pcEnfPref); if(a.pcEnfPref==="enforced") e.isolate=true; else delete e.isolate; } return {ctx:Object.assign({},ctx,{epg:e,where:where})}; }
+    case "fvRsBd": { if(!ctx.epg) return X("fvRsBd は fvAEPg の下に置きます"); ctx.epg.bd=del?"":(a.tnFvBDName||""); log((del?"deleted ":"modified ")+ctx.where+"/rsbd"); return {ctx:ctx}; }
+    case "fvRsDomAtt": { if(!ctx.epg) return X("fvRsDomAtt は fvAEPg の下に置きます"); const m=/^uni\/(?:phys|l3dom)-(.+)$/.exec(a.tDn||""); if(!m) return X("fvRsDomAtt の tDn は「uni/phys-ドメイン名」のように書きます："+(a.tDn||"（なし）"));
+      const L=ctx.epg.doms||(ctx.epg.doms=[]), i=L.indexOf(m[1]); if(del){ if(i>=0){ L.splice(i,1); log("deleted "+ctx.where+"/rsdomAtt-["+a.tDn+"]"); } } else if(i<0){ L.push(m[1]); log("created "+ctx.where+"/rsdomAtt-["+a.tDn+"]"); } return {ctx:ctx}; }
+    case "fvRsPathAtt": { if(!ctx.epg) return X("fvRsPathAtt は fvAEPg の下に置きます"); const p=apicPathParse(a.tDn||""); if(!p) return X("fvRsPathAtt の tDn は「topology/pod-1/paths-101/pathep-[eth1/1]」のように書きます："+(a.tDn||"（なし）"));
+      const L=ctx.epg.paths||(ctx.epg.paths=[]), same=function(x){ return p.ipg?(x.ipg===p.ipg&&String(x.nodes||x.node)===String(p.nodes||p.node)):(!x.ipg&&+x.node===p.node&&aciEth(x.port).toLowerCase()===aciEth(p.port).toLowerCase()); }, i=L.findIndex(same);
+      if(del){ if(i>=0){ L.splice(i,1); log("deleted "+ctx.where+"/rspathAtt-["+a.tDn+"]"); } return {ctx:ctx}; }
+      const em=/^vlan-(\d+)$/.exec(a.encap||""); if(!em||+em[1]<1||+em[1]>4094) return X("fvRsPathAtt の encap は「vlan-110」のように書きます："+(a.encap||"（なし）"));
+      const md=a.mode||"regular"; if(["regular","native","untagged"].indexOf(md)<0) return X("fvRsPathAtt の mode は regular（Trunk）・native（802.1P）・untagged（Access (Untagged)）のどれかです："+md);
+      const o=Object.assign({},p,{encap:+em[1],mode:md}); if(i>=0) L[i]=o; else L.push(o); log((i>=0?"modified ":"created ")+ctx.where+"/rspathAtt-["+a.tDn+"]"); return {ctx:ctx}; }
+    case "fvRsProv": case "fvRsCons": { if(!ctx.epg) return X(c+" は fvAEPg の下に置きます"); const n=a.tnVzBrCPName; if(!n) return X(c+" の tnVzBrCPName がありません"); const k=c==="fvRsProv"?"prov":"cons", L=ctx.epg[k]||(ctx.epg[k]=[]), i=L.indexOf(n);
+      if(del){ if(i>=0){ L.splice(i,1); log("deleted "+ctx.where+"/"+(k==="prov"?"rsprov-":"rscons-")+n); } } else if(i<0){ L.push(n); log("created "+ctx.where+"/"+(k==="prov"?"rsprov-":"rscons-")+n); } return {ctx:ctx}; }
+    case "vzFilter": { if(!T) return X("vzFilter はテナントの下に置きます"); if(!nm) return X("vzFilter の name がありません"); let f=find(T.filters,nm); if(del){ if(rm(T.filters,nm)) log("deleted uni/tn-"+T.name+"/flt-"+nm); return {ctx:ctx}; }
+      if(!f){ f={name:nm,entries:[]}; T.filters.push(f); log("created uni/tn-"+T.name+"/flt-"+nm); } return {ctx:Object.assign({},ctx,{flt:f})}; }
+    case "vzEntry": { if(!ctx.flt) return X("vzEntry は vzFilter の下に置きます"); if(!nm) return X("vzEntry の name がありません"); const L=ctx.flt.entries, i=L.findIndex(function(x){ return x.name===nm; }); if(del){ if(i>=0){ L.splice(i,1); log("deleted uni/tn-"+T.name+"/flt-"+ctx.flt.name+"/e-"+nm); } return {ctx:ctx}; }
+      const et=a.etherT||"unspecified", pr=et==="arp"?"arp":(a.prot||"unspecified"); if(["tcp","udp","icmp","unspecified","arp"].indexOf(pr)<0) return X("vzEntry の prot は tcp・udp・icmp・unspecified のどれかにしてください（このシミュレーターで使えるもの）："+pr);
+      const df=apicPortNum(a.dFromPort), dt=apicPortNum(a.dToPort!=null?a.dToPort:a.dFromPort); if(df==null||dt==null) return X("vzEntry の dFromPort・dToPort は番号か http・https などの名前で書きます");
+      const o={name:nm,proto:pr,dport:df===dt||!dt?df:df+"-"+dt}; if(i>=0) L[i]=o; else L.push(o); log((i>=0?"modified ":"created ")+"uni/tn-"+T.name+"/flt-"+ctx.flt.name+"/e-"+nm); return {ctx:ctx}; }
+    case "vzBrCP": { if(!T) return X("vzBrCP はテナントの下に置きます"); if(!nm) return X("vzBrCP の name がありません"); let b=find(T.contracts,nm); if(del){ if(rm(T.contracts,nm)) log("deleted uni/tn-"+T.name+"/brc-"+nm); return {ctx:ctx}; }
+      if(!b){ b={name:nm,subjects:[]}; T.contracts.push(b); log("created uni/tn-"+T.name+"/brc-"+nm); } if(a.scope) b.scope=a.scope; return {ctx:Object.assign({},ctx,{brc:b})}; }
+    case "vzSubj": { if(!ctx.brc) return X("vzSubj は vzBrCP の下に置きます"); if(!nm) return X("vzSubj の name がありません"); const L=ctx.brc.subjects, i=L.findIndex(function(x){ return x.name===nm; }); if(del){ if(i>=0){ L.splice(i,1); log("deleted uni/tn-"+T.name+"/brc-"+ctx.brc.name+"/subj-"+nm); } return {ctx:ctx}; }
+      let s=L[i]; if(!s){ s={name:nm,filters:[]}; L.push(s); log("created uni/tn-"+T.name+"/brc-"+ctx.brc.name+"/subj-"+nm); } return {ctx:Object.assign({},ctx,{subj:s})}; }
+    case "vzRsSubjFiltAtt": { if(!ctx.subj) return X("vzRsSubjFiltAtt は vzSubj の下に置きます"); const n=a.tnVzFilterName; if(!n) return X("vzRsSubjFiltAtt の tnVzFilterName がありません"); const L=ctx.subj.filters, i=L.indexOf(n);
+      if(del){ if(i>=0) L.splice(i,1); } else if(i<0) L.push(n); log((del?"deleted ":"created ")+"uni/tn-"+T.name+"/brc-"+ctx.brc.name+"/subj-"+ctx.subj.name+"/rssubjFiltAtt-"+n); return {ctx:ctx}; } }
+  return X("このシミュレーターの REST API では、クラス "+c+" は作れません（作れるのは fvTenant・fvCtx・fvBD・fvSubnet・fvAp・fvAEPg・vzFilter・vzEntry・vzBrCP・vzSubj と、その下の fvRs…・vzRs…）"); }
+/* URL の DN までのコンテキスト（ある物だけ）。ないときは null */
+function apicCtxOf(P,parts){ let ctx={}; for(const p of parts){ const T=ctx.T, f=function(L){ return (L||[]).find(function(x){ return x.name===p.n; }); };
+    switch(p.c){ case "fvTenant": { const t=f(P.tenants); if(!t) return {miss:p}; ctx={T:t}; break; }
+      case "fvBD": { const b=f(T.bds); if(!b) return {miss:p}; ctx=Object.assign({},ctx,{bd:b}); break; }
+      case "fvAp": { const a=f(T.aps); if(!a) return {miss:p}; ctx=Object.assign({},ctx,{ap:a}); break; }
+      case "fvAEPg": { const e=f(ctx.ap.epgs); if(!e) return {miss:p}; ctx=Object.assign({},ctx,{epg:e,where:"uni/tn-"+T.name+"/ap-"+ctx.ap.name+"/epg-"+e.name}); break; }
+      case "vzFilter": { const x=f(T.filters); if(!x) return {miss:p}; ctx=Object.assign({},ctx,{flt:x}); break; }
+      case "vzBrCP": { const x=f(T.contracts); if(!x) return {miss:p}; ctx=Object.assign({},ctx,{brc:x}); break; }
+      case "vzSubj": { const x=f(ctx.brc.subjects); if(!x) return {miss:p}; ctx=Object.assign({},ctx,{subj:x}); break; }
+      default: return {leaf:p,ctx:ctx}; } }
+  return {ctx:ctx}; }
+function apicNameAttr(c,n){ const r=APIC_RN[c]; const o={}; if(r&&r[1]) o[r[1]]=n; return o; }
+function apicWrite(net,dv,dn,body,isDel,user,from){ const P=dv.aci.pol, before=JSON.stringify(P), logs=[], log=function(t){ logs.push(t); };
+  const fail=function(r){ dv.aci.pol=JSON.parse(before); return r; };
+  const parts=apicDnParse(dn); if(parts==null) return apicErr(400,400,apicSim("この DN には書けません（書けるのは uni と、テナントの下だけです）："+dn));
+  if(isDel){ if(!parts.length) return apicErr(400,400,apicSim("uni は消せません")); const up=apicCtxOf(P,parts.slice(0,-1)); if(up.miss||up.leaf) return {code:200,ctype:"application/json",body:[apicImdata([])],noNl:true};
+    const last=parts[parts.length-1]; const r=apicApply(P,last.c,apicNameAttr(last.c,last.n),up.ctx,true,log); if(r.err) return fail(r.err); }
+  else { let J; try{ J=JSON.parse(body||""); }catch(e){ return apicErr(400,400,apicSim("JSON を読めません（"+e.message+"）")); }
+    if(!J||typeof J!=="object"||Array.isArray(J)||Object.keys(J).length!==1) return apicErr(400,400,apicSim("本文は {\"クラス名\": {\"attributes\": {…}, \"children\": […]}} の形で、いちばん外は 1 つのオブジェクトにします"));
+    const walk=function(node,pctx,pcls,pdn){ const c=Object.keys(node)[0], v=node[c]||{}, a=v.attributes||{};
+      if(!APIC_PARENT[c]&&c!=="polUni") return apicErr(400,400,apicSim("このシミュレーターの REST API では、クラス "+c+" は作れません（クラス名は大文字と小文字を区別します）"));
+      let ctx=pctx, mydn;
+      if(c==="polUni"){ mydn="uni"; }
+      else { if(APIC_PARENT[c]!==pcls) return apicErr(400,400,apicSim(c+" は "+APIC_PARENT[c]+" の下に置きます（いまは "+(pcls||"なし")+" の下）"));
+        let rn=apicRnOf(c,a); if(!rn&&a.dn){ const pp=apicDnParse(a.dn), last=pp&&pp[pp.length-1]; if(last&&last.c===c){ Object.assign(a,apicNameAttr(c,last.n)); rn=apicRnOf(c,a); } }
+        if(!rn) return apicErr(400,400,apicSim(c+" の名前の属性（"+APIC_RN[c][1]+"）がありません"));
+        mydn=pdn+"/"+rn; if(a.dn&&a.dn!==mydn) return apicErr(400,400,apicSim("dn と名前が合いません：dn は "+a.dn+"、名前からは "+mydn));
+        const r=apicApply(P,c,a,pctx,false,log); if(r.err) return r.err; ctx=r.ctx; }
+      for(const ch of (v.children||[])){ if(!ch||typeof ch!=="object") continue; const e=walk(ch,ctx,c,mydn); if(e) return e; } return null; };
+    const c0=Object.keys(J)[0], a0=(J[c0]||{}).attributes||{};
+    /* いちばん外の MO の親：attributes.dn があればその親、なければ URL の DN（URL の DN がこの MO 自身ならその親） */
+    let pdn; if(a0.dn){ const i=a0.dn.lastIndexOf("/"); let dep=0, k=-1; for(let j=0;j<a0.dn.length;j++){ const ch=a0.dn[j]; if(ch==="[") dep++; else if(ch==="]") dep--; else if(ch==="/"&&dep===0) k=j; } pdn=k>0?a0.dn.slice(0,k):"uni"; void i; }
+    else { const rn=apicRnOf(c0,a0); if(c0==="polUni") pdn=""; else if(rn&&(dn===rn||dn.slice(-(rn.length+1))==="/"+rn)) pdn=dn.slice(0,dn.length-rn.length-1)||"uni"; else pdn=dn; }
+    if(c0==="polUni"){ const e=walk(J,{},null,""); if(e) return fail(e); }
+    else { const pp=apicDnParse(pdn); if(pp==null) return apicErr(400,400,apicSim("この DN には書けません："+pdn)); const up=apicCtxOf(P,pp);
+      if(up.miss){ const miss=up.miss; return fail(apicErr(400,400,apicSim("親の "+miss.c+" "+miss.n+" がありません（先に作るか、同じ本文の children に入れます）"))); }
+      const pc=pp.length?pp[pp.length-1].c:"polUni"; const e=walk(J,up.ctx,pc,pdn); if(e) return fail(e); } }
+  if(logs.length){ const H=P.audit||(P.audit=[]); logs.slice(0,20).forEach(function(t){ H.unshift({t:Date.now(),msg:"REST API（"+user+"・"+from+"）："+t}); }); if(H.length>100) H.length=100;
+    dv.aci.restTs=Date.now(); net.recompute(); net.recompute();
+    try{ if(typeof scheduleSave==="function"){ scheduleUpdate(); scheduleSave(); } if(typeof renderCanvas==="function") renderCanvas(); if(typeof apicRender==="function") apicRender(); }catch(e){} }
+  return {code:200,ctype:"application/json",body:[apicImdata([])],noNl:true}; }
+/* ---------- 入口 ---------- */
+function apicRest(net,dv,q){ const hd={}; (q.hdrs||[]).forEach(function(h){ const i=h.indexOf(":"); if(i>0) hd[h.slice(0,i).trim().toLowerCase()]=h.slice(i+1).trim(); });
+  const base={cert:apicCert(dv)}; const R=function(o){ return Object.assign({},base,o); };
+  const full=q.path||"/", path=full.split("?")[0], qs=full.indexOf("?")>=0?full.slice(full.indexOf("?")+1):"", method=String(q.method||"GET").toUpperCase(), from=q.from||"0.0.0.0";
+  if(!/^\/api\//.test(path)) return R({code:200,ctype:"text/html",body:["<!DOCTYPE html>","<html>","<head><title>APIC</title></head>","<body></body>","</html>"]});
+  const m=/^\/api\/(.+)\.(json|xml)$/.exec(path); if(!m) return R(apicErr(400,400,apicSim("URL は /api/class/クラス名.json か /api/mo/DN.json の形です："+path)));
+  if(m[2]==="xml") return R(apicErr(400,400,apicSim("このシミュレーターの REST API は JSON（.json）だけです")));
+  const what=m[1], T=apicRt(net,dv), now=Date.now();
+  Object.keys(T).forEach(function(k){ if(T[k].exp<now-3600000) delete T[k]; });
+  const P=dv.aci.pol;
+  if(what==="aaaLogin"){ if(method!=="POST") return R(apicErr(400,400,apicSim("aaaLogin は POST で送ります")));
+    let J=null; try{ J=JSON.parse(q.body||""); }catch(e){} const at=J&&J.aaaUser&&J.aaaUser.attributes; if(!at) return R(apicErr(400,400,apicSim("本文は {\"aaaUser\": {\"attributes\": {\"name\": \"admin\", \"pwd\": \"…\"}}} の形です")));
+    const u=apicUsers(P).find(function(x){ return x.name===String(at.name||"").replace(/^apic[:#]fallback\\\\?/,""); });
+    if(!u||u.pwd!==at.pwd){ const H=P.audit||(P.audit=[]); H.unshift({t:now,msg:"REST API：ログイン失敗（ユーザー "+(at.name||"")+"・"+from+"）"}); return R(apicErr(401,401,"User credential is incorrect - FAILED local authentication")); }
+    return R(apicLoginResp(T,u,now)); }
+  const ck={}; String(hd.cookie||"").split(";").forEach(function(p){ const i=p.indexOf("="); if(i>0) ck[p.slice(0,i).trim().toLowerCase()]=p.slice(i+1).trim(); });
+  const tok=ck["apic-cookie"]; if(!tok) return R(apicErr(403,403,"Need a valid webtoken cookie (named APIC-Cookie) or a signed request with signature in the cookie APIC-Request-Signature for all REST API requests"));
+  const S=T[tok]; if(!S||S.exp<now||S.out) return R(apicErr(403,403,"Token was invalid (Error: Token timeout)"));
+  const u=apicUsers(P).find(function(x){ return x.name===S.user; })||{name:S.user,role:"admin"};
+  if(what==="aaaRefresh"){ S.exp=now+APIC_TOKEN_SEC*1000; return R(apicLoginResp(T,u,now,tok)); }
+  if(what==="aaaLogout"){ S.out=true; return R({code:200,ctype:"application/json",body:[apicImdata([])],noNl:true}); }
+  S.exp=Math.max(S.exp,now); /* 使っても延びない（実機と同じく、延ばすには aaaRefresh） */
+  const cm=/^(?:node\/)?class\/([A-Za-z0-9]+)$/.exec(what), mm=/^(?:node\/)?mo\/(.+)$/.exec(what);
+  if(method==="GET"){ const M=apicMit(net,dv);
+    if(cm){ if(APIC_CLASSES.indexOf(cm[1])<0) return R(apicErr(400,400,apicSim("クラス "+cm[1]+" はありません（このシミュレーターで読めるクラスでもありません。クラス名は大文字と小文字を区別します）")));
+      const r=apicQuery(M,null,true,cm[1],qs); if(r.err) return R(r.err); return R({code:200,ctype:"application/json",body:[JSON.stringify({totalCount:String(r.total),imdata:r.list})],noNl:true}); }
+    if(mm){ const dn=decodeURIComponent(mm[1]); const r=apicQuery(M,dn,false,null,qs); if(r.err) return R(r.err); return R({code:200,ctype:"application/json",body:[JSON.stringify({totalCount:String(r.total||r.list.length),imdata:r.list})],noNl:true}); }
+    return R(apicErr(400,400,apicSim("URL は /api/class/クラス名.json か /api/mo/DN.json の形です："+path))); }
+  if(method==="POST"||method==="DELETE"){ if(!mm) return R(apicErr(400,400,apicSim("書き込み（POST・DELETE）は /api/mo/DN.json に送ります")));
+    if(u.role&&u.role!=="admin") return R(apicErr(403,403,apicSim("ユーザー "+u.name+" には書き込みの権限がありません")));
+    return R(apicWrite(net,dv,decodeURIComponent(mm[1]),q.body,method==="DELETE",u.name,from)); }
+  return R(apicErr(400,400,apicSim("このシミュレーターの REST API で使えるのは GET・POST・DELETE です"))); }
+function apicLoginResp(T,u,now,old){ const tok=old||apicNewToken(); if(!old) T[tok]={user:u.name,exp:now+APIC_TOKEN_SEC*1000,created:now};
+  const a={buildTime:"Fri Oct 20 18:46:57 UTC 2023",changePassword:"no",creationTime:String(Math.floor((T[tok].created)/1000)),firstLoginTime:String(Math.floor(T[tok].created/1000)),firstName:"",guiIdleTimeoutSeconds:"1200",lastName:"",maximumLifetimeSeconds:"86400",node:"topology/pod-1/node-1",refreshTimeoutSeconds:String(APIC_TOKEN_SEC),remoteUser:"false",restTimeoutSeconds:"90",sessionId:"lAbR"+tok.slice(40,52)+"==",siteFingerprint:"sbx3lzs8yc8s9twe",token:tok,unixUserId:"15374",userName:u.name,version:ACI.ver};
+  return {code:200,ctype:"application/json",hdr:["Set-Cookie: APIC-cookie="+tok+"; path=/; secure; HttpOnly"],body:[apicImdata([{aaaLogin:{attributes:a,children:[{aaaUserDomain:{attributes:{name:"all",rolesR:u.role||"admin",rolesW:u.role||"admin"}}}]}}])],noNl:true}; }
+function apicCert(dv){ if(!dv.aci.cert){ const n=(h32(dv.id+"apic")%4000000000)+100000000; const cn=String(dv.cfg.host||dv.label||"apic1").toLowerCase(); dv.aci.cert={id:"apic-"+dv.id+"-"+n,key:"apic-key-"+n,issKey:"apic-key-"+n,sub:{CN:cn},iss:{CN:cn},nb:Date.now()-86400000*90,na:Date.parse("2033-01-01T00:00:00Z"),san:null}; } return dv.aci.cert; }
+/* HTTPS 443 を APIC の OOB で受ける */
+(function(){ const l0=Net.prototype.listens; Net.prototype.listens=function(d,port){ const dv=this.dev(d); if(dv&&dv.aci&&dv.aci.k==="apic"&&apicOobIf(dv)&&port===443) return "ok"; return l0.apply(this,arguments); }; })();
+(function(){ const h0=svHttpReq; svHttpReq=function(net,from,q){ const r=h0.apply(this,arguments); if(r&&r.ok&&r.end&&r.end.aci&&r.end.aci.k==="apic"&&apicOobIf(r.end)&&q.port===443){
+    if(!q.tls) return Object.assign({},r,{generic:false,code:400,ctype:"text/html",body:["<html>","<head><title>400 The plain HTTP request was sent to HTTPS port</title></head>","<body>","<center><h1>400 Bad Request</h1></center>","<center>The plain HTTP request was sent to HTTPS port</center>","</body>","</html>"]});
+    return Object.assign({ok:true,f:r.f,end:r.end,dst:r.dst},apicRest(net,r.end,Object.assign({},q,{from:q.from||n2ip(lxIp(from)||0)}))); } return r; }; })();
+(function(){ const m0=svCurlMine; svCurlMine=function(net,dv,host,port){ const dst=dv.lx?lxResolve(net,dv,host):ip2n(String(host)); if(dst!=null&&port===443){ for(const d of net.data.devs){ const f=apicOobIf(d); if(f&&ip2n(f.ip)===dst) return true; } } return m0.apply(this,arguments); }; })();
+/* curl の -b（--cookie）と -c（--cookie-jar）：APIC のトークンを Cookie で受け渡すため */
+var APIC_CURL_JAR=null;
+(function(){ const h0=svHttpReq; svHttpReq=function(net,from,q){ const r=h0.apply(this,arguments); const J=APIC_CURL_JAR;
+    if(J&&r&&r.hdr){ const ck=r.hdr.map(function(h){ return /^set-cookie:\s*([^=;\s]+)=([^;]*)(.*)$/i.exec(h); }).filter(Boolean);
+      if(ck.length){ const L=["# Netscape HTTP Cookie File","# https://curl.se/docs/http-cookies.html","# This file was generated by libcurl! Edit at your own risk.",""];
+        ck.forEach(function(m){ const http=/httponly/i.test(m[3]), sec=/secure/i.test(m[3]); L.push((http?"#HttpOnly_":"")+String(q.host)+"\tFALSE\t/\t"+(sec?"TRUE":"FALSE")+"\t0\t"+m[1]+"\t"+m[2]); });
+        J.text=L.join("\n")+"\n"; } }
+    return r; }; })();
+(function(){ const c0=LX_CMDS.curl; lxCmd("curl",function(sh,a,io){ const b=[]; let jar=null;
+    for(let i=0;i<a.length;i++){ const x=a[i];
+      if(x==="-b"||x==="--cookie"){ const v=a[++i]; if(v==null) continue; if(v.indexOf("=")>=0) b.push("-H","Cookie: "+v);
+        else { const t=lxRead(sh.net,sh.dv,sh.path(v)); if(t!=null){ const ck=String(t).split("\n").filter(function(l){ return l&&(!/^#/.test(l)||/^#HttpOnly_/.test(l)); }).map(function(l){ return l.split("\t"); }).filter(function(f){ return f.length>=7; }).map(function(f){ return f[5]+"="+f[6]; }); if(ck.length) b.push("-H","Cookie: "+ck.join("; ")); } }
+        continue; }
+      if(x==="-c"||x==="--cookie-jar"){ jar=a[++i]; continue; }
+      b.push(x); }
+    if(!jar) return c0.call(this,sh,b,io);
+    const J={text:null}; APIC_CURL_JAR=J; const done=function(){ APIC_CURL_JAR=null; lxWrite(sh.net,sh.dv,sh.path(jar),J.text||"# Netscape HTTP Cookie File\n# https://curl.se/docs/http-cookies.html\n# This file was generated by libcurl! Edit at your own risk.\n\n"); };
+    try{ const r=c0.call(this,sh,b,io); if(r&&typeof r.then==="function") return r.then(function(x){ done(); return x; },function(e){ done(); throw e; }); done(); return r; }catch(e){ done(); throw e; } }); })();
 
 /* =====================================================================
    CCNP Lab — guided labs (topology, preconfig, tasks with live checks)
@@ -66191,9 +66482,11 @@ TS_TPL.push.apply(TS_TPL,NXFT_TPL.filter(function(T){ return /^ts/.test(T.id); }
        68 ③ サーバーをつなぐ（VLAN プール → ドメイン → AAEP → インターフェース ポリシー グループ → ポート、EPG のドメインとスタティック ポート）
        69 ④ コントラクトで EPG の間を開ける（Filter・Subject・Contract・Provider と Consumer）
        70 ⑤ BD と EPG のちがいを確かめる（1 つの BD に 2 つの EPG、Intra EPG Isolation）
-       71 障害対応 ACI 入門（71-1〜71-5：切り分けの順番）
+       71 ⑥ APIC の REST API を Python で使う（ログイン・読む・作る・消す）
+       72 障害対応 ACI 入門（72-1〜72-5：切り分けの順番、72-6〜72-8：REST API のスクリプト）
      機器：APIC1・SPINE201・SPINE202・LEAF101・LEAF102、サーバー（Linux）WEB1・WEB2（10.60.10.0/24）・AP1（10.60.20.0/24）・DB1（10.60.30.0/24）、⑤から MNT1（10.60.10.50）
-     新しい番号で作ったテンプレートなので、_renum:1・_renum2:1・_renum3:1（66 以降を後ろにずらす対象外）
+     V38：⑥ 71 APIC の REST API を Python で使う（OOB-SW・AUTO1 10.60.99.10・BATCH1 10.60.20.12、APIC1 の OOB 10.60.99.1）を足し、障害対応は 72（72-1〜72-8）にした
+     新しい番号で作ったテンプレートなので、_renum:1〜_renum4:1（後ろにずらす対象外）
    ===================================================================== */
 function a0Base(B,st,o){ o=o||{}; const N=B.net;
   B.aci("apic","apic1","APIC1",60,110); B.aci("spine","s201","SPINE201",330,40); B.aci("spine","s202","SPINE202",610,40);
@@ -66206,11 +66499,16 @@ function a0Base(B,st,o){ o=o||{}; const N=B.net;
   B.link("web1","Ethernet0","l101","Ethernet1/1"); B.link("ap1","Ethernet0","l101","Ethernet1/2");
   B.link("web2","Ethernet0","l102","Ethernet1/1"); B.link("db1","Ethernet0","l102","Ethernet1/2");
   if(st>=5||o.mnt){ B.linux("mnt1","MNT1",60,520,"10.60.10.50","255.255.255.0","10.60.10.1"); B.link("mnt1","Ethernet0","l101","Ethernet1/3"); }
+  const auto=st>=6||o.auto;
+  if(auto){ B.dev("switch","oobsw","OOB-SW",-170,200); B.apicOob("apic1","10.60.99.1","255.255.255.0"); B.link("apic1","eth1-1","oobsw","FastEthernet0/1");
+    B.linux("auto1","AUTO1",-170,380,"10.60.99.10","255.255.255.0",""); B.link("auto1","Ethernet0","oobsw","FastEthernet0/2");
+    B.linux("batch1","BATCH1",940,380,"10.60.20.12","255.255.255.0","10.60.20.1"); B.link("batch1","Ethernet0","l102","Ethernet1/3"); }
   N.recompute();
+  if(auto){ B.lxPkg("auto1",["python3-pip"]); autoPip(B,"auto1",["requests"]); autoFiles(B,"auto1",{"/root/aci/README.txt":A0_README}); if(st>=6) autoFiles(B,"auto1",A0_PY); }
   ["web1","web2","ap1"].forEach(function(id){ B.lxPkgs(id,["httpd"]); B.lx(id,["echo '"+id.toUpperCase()+"（ACI 入門のサーバー）' > /var/www/html/index.html","systemctl enable --now httpd","firewall-cmd --add-service=http --permanent","firewall-cmd --reload"]); });
   B.lxPkgs("db1",["mariadb-server"]); B.lx("db1",["systemctl enable --now mariadb","firewall-cmd --add-service=mysql --permanent","firewall-cmd --reload"]);
   return a0Pol(N,st); }
-/* お題 66〜70 の完成形までの設定（st＝1：66、2：67、3：68、4：69、5：70）。テンプレートと試験で使う */
+/* お題 66〜71 の完成形までの設定（st＝1：66、2：67、3：68、4：69、5：70、6：71）。テンプレートと試験で使う */
 function a0Pol(N,st){ const P=N.dev("apic1").aci.pol, sn=function(id){ return N.dev(id).aci.sn; };
   if(st>=1){ P.nodes=[{sn:sn("l101"),id:101,name:"leaf101",role:"leaf"},{sn:sn("l102"),id:102,name:"leaf102",role:"leaf"},
       {sn:sn("s201"),id:201,name:"spine201",role:"spine"},{sn:sn("s202"),id:202,name:"spine202",role:"spine"}];
@@ -66235,29 +66533,39 @@ function a0Pol(N,st){ const P=N.dev("apic1").aci.pol, sn=function(id){ return N.
     T.contracts.push({name:"MNT-SVC",subjects:[{name:"MNT-SVC",filters:["SSH","icmp"]}]});
     T.aps[0].epgs.push({name:"EPG-MNT",bd:"BD-WEB",doms:["PHYS-DOM01"],paths:[{node:101,port:"eth1/3",encap:150,mode:"untagged"}],prov:[],cons:["MNT-SVC"]});
     E("EPG-WEB").prov=["MNT-SVC"]; E("EPG-WEB").isolate=true; }
+  if(st>=6){ T.aps[0].epgs.push({name:"EPG-BATCH",bd:"BD-AP",doms:["PHYS-DOM01"],paths:[{node:102,port:"eth1/3",encap:160,mode:"untagged"}],prov:[],cons:["DB-SVC"],descr:"バッチサーバー BATCH1"}); }
   N.recompute(); N.recompute(); return {N:N,P:P,T:T,E:E}; }
+var A0_README="APIC の REST API を使うためのメモ（お題 71）\n  APIC1 の OOB 管理アドレス：https://10.60.99.1\n  ユーザー：admin　パスワード：ApicLab#2026（ラボ用の値）\n  このサーバー（AUTO1）には Python 3 と requests が入っています。\n  例：curl -sk -X POST https://10.60.99.1/api/aaaLogin.json -d '{\"aaaUser\":{\"attributes\":{\"name\":\"admin\",\"pwd\":\"ApicLab#2026\"}}}'\n";
+var A0_PY={"/root/aci/apic.py": "\"\"\"APIC の REST API を使うための共通の関数（お題 71）\"\"\"\nimport requests\nimport urllib3\n\nurllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)\nAPIC = \"https://10.60.99.1\"\nUSER = \"admin\"\nPASSWORD = \"ApicLab#2026\"   # ラボ用の値。本番ではスクリプトに書かない\n\n\ndef login():\n    \"\"\"ログインして、トークン（Cookie の APIC-cookie）を持った Session を返す\"\"\"\n    s = requests.Session()\n    s.verify = False             # APIC の証明書は自己署名\n    body = {\"aaaUser\": {\"attributes\": {\"name\": USER, \"pwd\": PASSWORD}}}\n    r = s.post(f\"{APIC}/api/aaaLogin.json\", json=body, timeout=10)\n    r.raise_for_status()\n    return s\n\n\ndef get(s, path, params=None):\n    \"\"\"GET して imdata（MO のリスト）を返す\"\"\"\n    r = s.get(f\"{APIC}/api/{path}\", params=params, timeout=10)\n    r.raise_for_status()\n    return r.json()[\"imdata\"]\n", "/root/aci/login_test.py": "#!/usr/bin/env python3\n\"\"\"ログインだけして、トークンの情報を表示する\"\"\"\nfrom apic import APIC, login\n\ns = login()\nprint(\"APIC     :\", APIC)\nprint(\"Cookie   :\", list(s.cookies.keys()))\nr = s.get(f\"{APIC}/api/aaaRefresh.json\", timeout=10)\na = r.json()[\"imdata\"][0][\"aaaLogin\"][\"attributes\"]\nprint(\"ユーザー :\", a[\"userName\"])\nprint(\"有効期限 :\", a[\"refreshTimeoutSeconds\"], \"秒（使うだけでは延びない。延ばすには aaaRefresh）\")\n", "/root/aci/list_epg.py": "#!/usr/bin/env python3\n\"\"\"EPG の一覧（BD・ドメイン・スタティック ポート・コントラクト）を表示する\"\"\"\nimport re\n\nfrom apic import get, login\n\ns = login()\nn = 0\nepgs = get(s, \"class/fvAEPg.json\", {\"rsp-subtree\": \"children\", \"order-by\": \"fvAEPg.dn\"})\nprint(f\"{'TENANT':<10}{'EPG':<11}{'BD':<8}{'PROV':<16}{'CONS':<16}PORTS\")\nfor mo in epgs:\n    a = mo[\"fvAEPg\"][\"attributes\"]\n    tenant = a[\"dn\"].split(\"/\")[1][3:]          # uni/tn-TENANT01/... の TENANT01\n    if tenant in (\"common\", \"infra\", \"mgmt\"):\n        continue\n    bd, prov, cons, ports = \"-\", [], [], []\n    for k in mo[\"fvAEPg\"].get(\"children\", []):\n        cls, attr = list(k.items())[0]\n        attr = attr[\"attributes\"]\n        if cls == \"fvRsBd\":\n            bd = attr[\"tnFvBDName\"]\n        elif cls == \"fvRsProv\":\n            prov.append(attr[\"tnVzBrCPName\"])\n        elif cls == \"fvRsCons\":\n            cons.append(attr[\"tnVzBrCPName\"])\n        elif cls == \"fvRsPathAtt\":\n            m = re.search(r\"paths-(\\d+)/pathep-\\[(.+)\\]\", attr[\"tDn\"])\n            ports.append(f\"{m.group(1)} {m.group(2)} {attr['encap']}\")\n    n += 1\n    print(f\"{tenant:<10}{a['name']:<11}{bd:<8}{','.join(prov) or '-':<16}{','.join(cons) or '-':<16}{', '.join(ports) or '-'}\")\nprint(f\"{n} 件\")\n", "/root/aci/faults.py": "#!/usr/bin/env python3\n\"\"\"ファブリックのノードと、いま出ているフォルトを表示する（フォルトがあれば終了コード 1）\"\"\"\nimport sys\n\nfrom apic import get, login\n\ns = login()\nprint(\"--- ノード（fabricNode）\")\nfor mo in get(s, \"class/fabricNode.json\", {\"order-by\": \"fabricNode.id\"}):\n    a = mo[\"fabricNode\"][\"attributes\"]\n    print(f\"{a['id']:>4} {a['name']:<10}{a['role']:<12}{a['serial']:<14}{a['fabricSt']}\")\nprint(\"--- フォルト（faultInst）\")\nfaults = get(s, \"class/faultInst.json\", {\"query-target-filter\": 'ne(faultInst.severity,\"cleared\")'})\nfor mo in faults:\n    a = mo[\"faultInst\"][\"attributes\"]\n    print(f\"{a['severity']:<9}{a['code']:<7}{a['dn']}\")\n    print(f\"         {a['descr']}\")\nprint(f\"{len(faults)} 件\")\nsys.exit(1 if faults else 0)\n", "/root/aci/add_epg.py": "#!/usr/bin/env python3\n\"\"\"JSON ファイルに書いた EPG を APIC に作る／消す\"\"\"\nimport json\nimport sys\n\nfrom apic import APIC, login\n\nUSAGE = \"\"\"使い方：\n  python3 add_epg.py epg_batch.json            作る（もうあれば、書いた値に直す）\n  python3 add_epg.py epg_batch.json --delete   消す\"\"\"\nif len(sys.argv) < 2:\n    sys.exit(USAGE)\nwith open(sys.argv[1]) as f:\n    body = json.load(f)\ndn = body[\"fvAEPg\"][\"attributes\"][\"dn\"]\nif \"--delete\" in sys.argv:\n    body = {\"fvAEPg\": {\"attributes\": {\"dn\": dn, \"status\": \"deleted\"}}}\ns = login()\nr = s.post(f\"{APIC}/api/mo/{dn}.json\", json=body, timeout=10)\nprint(f\"HTTP {r.status_code} {r.text}\")\nr.raise_for_status()\nprint(\"消しました：\" if \"--delete\" in sys.argv else \"作りました：\", dn)\n", "/root/aci/epg_batch.json": "{\n  \"fvAEPg\": {\n    \"attributes\": {\n      \"dn\": \"uni/tn-TENANT01/ap-AP-PROFILE01/epg-EPG-BATCH\",\n      \"name\": \"EPG-BATCH\",\n      \"descr\": \"バッチサーバー BATCH1\"\n    },\n    \"children\": [\n      {\"fvRsBd\": {\"attributes\": {\"tnFvBDName\": \"BD-AP\"}}},\n      {\"fvRsDomAtt\": {\"attributes\": {\"tDn\": \"uni/phys-PHYS-DOM01\"}}},\n      {\"fvRsPathAtt\": {\"attributes\": {\"tDn\": \"topology/pod-1/paths-102/pathep-[eth1/3]\", \"encap\": \"vlan-160\", \"mode\": \"untagged\"}}},\n      {\"fvRsCons\": {\"attributes\": {\"tnVzBrCPName\": \"DB-SVC\"}}}\n    ]\n  }\n}\n"};
+var A0_PY6="\"\"\"APIC の REST API を使うための共通の関数（お題 71）\"\"\"\nimport os\n\nimport requests\nimport urllib3\n\nurllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)\nAPIC = \"https://10.60.99.1\"\nUSER = \"admin\"\nPASSWORD = \"ApicLab#2026\"   # ラボ用の値。本番ではスクリプトに書かない\nTOKEN_FILE = \"/root/aci/token.txt\"   # 12/25 追加\n\n\ndef login():\n    \"\"\"ログインして、トークン（Cookie の APIC-cookie）を持った Session を返す\"\"\"\n    s = requests.Session()\n    s.verify = False             # APIC の証明書は自己署名\n    if os.path.exists(TOKEN_FILE):   # 12/25 追加：毎回ログインしないように、前のトークンを使い回す\n        with open(TOKEN_FILE) as f:\n            s.cookies[\"APIC-cookie\"] = f.read().strip()\n        return s\n    body = {\"aaaUser\": {\"attributes\": {\"name\": USER, \"pwd\": PASSWORD}}}\n    r = s.post(f\"{APIC}/api/aaaLogin.json\", json=body, timeout=10)\n    r.raise_for_status()\n    with open(TOKEN_FILE, \"w\") as f:   # 12/25 追加\n        f.write(s.cookies[\"APIC-cookie\"])\n    return s\n\n\ndef get(s, path, params=None):\n    \"\"\"GET して imdata（MO のリスト）を返す\"\"\"\n    r = s.get(f\"{APIC}/api/{path}\", params=params, timeout=10)\n    r.raise_for_status()\n    return r.json()[\"imdata\"]\n", A0_PY7="\"\"\"APIC の REST API を使うための共通の関数（お題 71）\"\"\"\nimport requests\nimport urllib3\n\nurllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)\nAPIC = \"https://10.60.99.1\"\nUSER = \"admin\"\nPASSWORD = \"ApicLab#2026\"   # ラボ用の値。本番ではスクリプトに書かない\n\n\ndef login():\n    \"\"\"ログインして、トークン（Cookie の APIC-cookie）を持った Session を返す\"\"\"\n    s = requests.Session()\n    s.verify = False             # APIC の証明書は自己署名\n    body = {\"aaaUser\": {\"attributes\": {\"name\": USER, \"pwd\": PASSWORD}}}\n    r = s.post(f\"{APIC}/api/aaaLogin.json\", json=body, timeout=10)\n    r.raise_for_status()\n    return s\n\n\ndef get(s, path, params=None):\n    \"\"\"GET して imdata（MO のリスト）を返す\"\"\"\n    r = requests.get(f\"{APIC}/api/{path}\", params=params, verify=False, timeout=10)   # 12/25：ほかのスクリプトと同じ書き方にそろえた\n    r.raise_for_status()\n    return r.json()[\"imdata\"]\n", A0_JSON8="{\n  \"fvAEPg\": {\n    \"attributes\": {\n      \"dn\": \"uni/tn-TENANT01/ap-AP-PROFILE01/epg-EPG-BATCH\",\n      \"name\": \"EPG-BATCH\",\n      \"descr\": \"バッチサーバー BATCH1\"\n    },\n    \"children\": [\n      {\"fvRsBd\": {\"attributes\": {\"tnFvBDName\": \"BD-AP\"}}},\n      {\"fvRsDomAtt\": {\"attributes\": {\"tDn\": \"uni/phys-PHYS-DOM01\"}}},\n      {\"fvRsPathAtt\": {\"attributes\": {\"tDn\": \"topology/pod-1/paths-102/pathep-[eth1/3]\", \"encap\": \"vlan-260\", \"mode\": \"untagged\"}}},\n      {\"fvRsCons\": {\"attributes\": {\"tnVzBrCPName\": \"DB-SVC\"}}}\n    ]\n  }\n}\n", A0_TOK6="eyJhbGciOiJSUzI1NiIsImtpZCI6ImR4bHVrY3Z3ZXh0Z2ZvZ2Jub2V5aWR6aGJ0ZWNiZnB5In0.eyJyYmFjIjpbeyJkb21haW4iOiJhbGwiLCJyb2xlc1IiOjAsInJvbGVzVyI6MX1dLCJpc3MiOiJBQ0kgQVBJQyIsInVzZXJuYW1lIjoiYWRtaW4iLCJ1c2VyaWQiOjE1Mzc0LCJ1c2VyZmxhZ3MiOjAsImlhdCI6MTc5ODE3.Q2lzY29MYWJUb2tlbkZvclNhbmRib3hPbmx5==";
 var A0_CHK=["APIC1：Fabric › Inventory（Fabric Membership・Topology）、System › Faults","APIC1：Tenants › TENANT01（Networking・Application Profiles・Contracts）","APIC1：Operations › EP Tracker","LEAF101・102：show vlan extended、show endpoint、show zoning-rule","SPINE201：show coop internal info ip-db"];
 var A0_TPL=[
-{id:"odai3011",_renum:1,_renum2:1,_renum3:1,name:"お題 66 ACI 入門 ① ファブリックを立ち上げる（配置のみ）",tag:"お題",
+{id:"odai3011",_renum:1,_renum2:1,_renum3:1,_renum4:1,name:"お題 66 ACI 入門 ① ファブリックを立ち上げる（配置のみ）",tag:"お題",
  desc:"ACI 入門の 1 つ目です。APIC1・スパイン 2 台・リーフ 2 台とサーバー 4 台を配線しただけの状態で、APIC は初期状態です。①Fabric › Inventory › Fabric Membership で、見つかったスイッチを登録する（LEAF101＝101 leaf101、LEAF102＝102 leaf102、SPINE201＝201 spine201、SPINE202＝202 spine202） ②System › System Settings › BGP Route Reflector（AS 65060、スパイン 201・202） ③Topology と、リーフの show lldp neighbors・show isis adjacency vrf overlay-1 で、どれとどれがつながっているかを確かめる。4 台とも Active になり、フォルトが 0 件なら完成です。サーバーはまだ使いません",
  build:function(B){ a0Base(B,0); },
  notes:odaiNote(-330,-40,["お題 66 ACI 入門 ① ファブリックを立ち上げる","","① APIC1 → Fabric → Inventory","   → Fabric Membership で 4 台を登録","② System → System Settings","   → BGP Route Reflector（AS 65060）","③ Topology・show lldp neighbors","   show isis adjacency vrf overlay-1","","APIC は通り道ではなく、設定を配る係"])},
-{id:"odai3012",_renum:1,_renum2:1,_renum3:1,name:"お題 67 ACI 入門 ② 論理の部品をつくる（Tenant・VRF・BD・AP・EPG）",tag:"お題",
+{id:"odai3012",_renum:1,_renum2:1,_renum3:1,_renum4:1,name:"お題 67 ACI 入門 ② 論理の部品をつくる（Tenant・VRF・BD・AP・EPG）",tag:"お題",
  desc:"ACI 入門の 2 つ目です。お題 66 の完成形（スイッチの登録とルートリフレクターまで）から始めます。Web・AP・DB の 3 つのネットワーク（10.60.10.0/24・10.60.20.0/24・10.60.30.0/24、ゲートウェイは .1）を入れる論理の部品を作ります。Tenant TENANT01、VRF VRF01、BD は BD-WEB・BD-AP・BD-DB（サブネットはゲートウェイの .1）、Application Profile AP-PROFILE01、EPG は EPG-WEB・EPG-AP・EPG-DB。作り終わっても、サーバーからゲートウェイには届きません。なぜ届かないのかを、リーフの show vlan extended と EP Tracker で確かめます",
  build:function(B){ a0Base(B,1); },
  notes:odaiNote(-330,-40,["お題 67 ACI 入門 ② 論理の部品をつくる","","① Tenants → Add Tenant：TENANT01","② Networking：VRF01、BD-WEB・BD-AP・BD-DB","   （サブネットはゲートウェイの .1/24）","③ Application Profiles：AP-PROFILE01","   EPG-WEB・EPG-AP・EPG-DB","④ WEB1 から ping 10.60.10.1 は届かない","   → LEAF101 の show vlan extended","   → Operations → EP Tracker"])},
-{id:"odai3013",_renum:1,_renum2:1,_renum3:1,name:"お題 68 ACI 入門 ③ サーバーをつなぐ（アクセスポリシーと EPG のポート）",tag:"お題",
+{id:"odai3013",_renum:1,_renum2:1,_renum3:1,_renum4:1,name:"お題 68 ACI 入門 ③ サーバーをつなぐ（アクセスポリシーと EPG のポート）",tag:"お題",
  desc:"ACI 入門の 3 つ目です。お題 67 の完成形（Tenant・VRF・BD・EPG まで）から始めます。サーバーのポートを EPG に結びつけます。アクセスポリシー（Fabric › Access Policies）：VLAN プール VLAN-POOL01（static、100〜199）→ Physical Domain PHYS-DOM01 → AAEP AAEP01 → インターフェース ポリシー グループ IPG-SRV（アクセス ポート）→ LEAF101・LEAF102 の eth1/1〜1/3。テナントの側：EPG にドメイン PHYS-DOM01 を足し、スタティック ポートを付ける（EPG-WEB は 101 eth1/1 と 102 eth1/1 に VLAN 110、EPG-AP は 101 eth1/2 に 120、EPG-DB は 102 eth1/2 に 130、どれも Access (Untagged)）。WEB1 からゲートウェイと WEB2 に届き、AP1 には届かない（コントラクトがない）ことを確かめます",
  build:function(B){ a0Base(B,2); },
  notes:odaiNote(-330,-40,["お題 68 ACI 入門 ③ サーバーをつなぐ","","① Fabric → Access Policies：","   VLAN プール → Physical Domain → AAEP","   → ポリシー グループ → リーフのポート","② EPG：Domains に PHYS-DOM01","   Static Ports（VLAN 110・120・130、Untagged）","③ WEB1 → 10.60.10.1・WEB2 は届く","   WEB1 → AP1 は届かない（なぜ？）","④ show vlan extended・show endpoint","   EP Tracker・show coop internal info ip-db"])},
-{id:"odai3014",_renum:1,_renum2:1,_renum3:1,name:"お題 69 ACI 入門 ④ コントラクトで EPG の間を開ける（Filter・Subject・Provider と Consumer）",tag:"お題",
+{id:"odai3014",_renum:1,_renum2:1,_renum3:1,_renum4:1,name:"お題 69 ACI 入門 ④ コントラクトで EPG の間を開ける（Filter・Subject・Provider と Consumer）",tag:"お題",
  desc:"ACI 入門の 4 つ目です。お題 68 の完成形（サーバーがつながり、EPG の間は通らない）から始めます。必要な通信だけをコントラクトで開けます。WEB → AP は HTTP（TCP 80）、AP → DB は MySQL（TCP 3306）、WEB → DB は通さない。Filter（HTTP・MYSQL）→ Contract（AP-SVC・DB-SVC、Subject に Filter）→ EPG に Provided／Consumed を付ける（サービスを出す側が Provider、使う側が Consumer）。WEB1 から curl http://10.60.20.11 が通り、AP1 から DB1 の 3306 に届き、WEB1 から DB1 の 3306 は届かないこと、ping はどこも通らないこと（icmp を開けていない）を確かめます",
  build:function(B){ a0Base(B,3); },
  notes:odaiNote(-330,-40,["お題 69 ACI 入門 ④ コントラクトで開ける","","① Contracts → Filters：HTTP（tcp 80）・MYSQL（tcp 3306）","② Contracts：AP-SVC・DB-SVC（Subject に Filter）","③ EPG-AP：Provided AP-SVC・Consumed DB-SVC","   EPG-WEB：Consumed AP-SVC","   EPG-DB：Provided DB-SVC","④ WEB1：curl http://10.60.20.11","   AP1：timeout 3 bash -c \"</dev/tcp/10.60.30.11/3306\"","⑤ LEAF101：show zoning-rule"])},
-{id:"odai3015",_renum:1,_renum2:1,_renum3:1,name:"お題 70 ACI 入門 ⑤ BD と EPG のちがいを確かめる（1 つの BD に 2 つの EPG・Intra EPG Isolation）",tag:"お題",
+{id:"odai3015",_renum:1,_renum2:1,_renum3:1,_renum4:1,name:"お題 70 ACI 入門 ⑤ BD と EPG のちがいを確かめる（1 つの BD に 2 つの EPG・Intra EPG Isolation）",tag:"お題",
  desc:"ACI 入門の 5 つ目です。お題 69 の完成形に、保守用の MNT1（10.60.10.50、LEAF101 eth1/3）を足した状態から始めます。MNT1 は WEB と同じサブネット（BD-WEB）ですが、別の EPG（EPG-MNT、VLAN 150）にします。①EPG-MNT を作ってポートを付け、同じサブネットでも WEB1 に届かないことを確かめる ②コントラクト MNT-SVC（SSH と icmp）を EPG-WEB が Provided、EPG-MNT が Consumed にして、MNT1 から WEB1・WEB2 に ping と SSH が届くようにする ③WEB1 と WEB2 は同じ EPG なので届き合うことを確かめてから、EPG-WEB の Intra EPG Isolation を Enforced にして、WEB1 と WEB2 の間だけが止まる（MNT1 からは届く）ことを確かめます",
  build:function(B){ a0Base(B,4,{mnt:true}); },
  notes:odaiNote(-330,-40,["お題 70 ACI 入門 ⑤ BD と EPG のちがい","","① EPG-MNT（BD は BD-WEB）を作り、","   101 eth1/3 に VLAN 150（Untagged）","   → MNT1 から WEB1 に届かない（同じサブネットなのに）","② MNT-SVC（SSH・icmp）：EPG-WEB が Provided、","   EPG-MNT が Consumed → 届く","③ WEB1 ↔ WEB2 は届く（同じ EPG）","④ EPG-WEB の Intra EPG Isolation を Enforced","   → WEB1 ↔ WEB2 だけ止まる"])}
+,
+{id:"odai3016",_renum:1,_renum2:1,_renum3:1,_renum4:1,name:"お題 71 ACI 入門 ⑥ APIC の REST API を Python で使う（ログイン・読む・作る・消す）",tag:"お題",
+ desc:"ACI 入門の 6 つ目です。お題 70 の完成形に、自動化サーバー AUTO1（10.60.99.10、Python 3 と requests 入り）と、APIC1 の OOB 管理ポート eth1-1（10.60.99.1）をつなぐ OOB-SW、新しいサーバー BATCH1（10.60.20.12、LEAF102 eth1/3）を足した状態から始めます。APIC の画面でしていることを、REST API で Python から行います（ユーザー admin、パスワードはラボ用の ApicLab#2026。/root/aci/README.txt にも書いてあります）。①AUTO1 から APIC1 の OOB に届くことを確かめ、POST /api/aaaLogin.json でログインしてトークン（Cookie の APIC-cookie）をもらう ②読む：GET /api/class/fvAEPg.json で EPG と BD の一覧、query-target-filter で 1 つにしぼる、faultInst でフォルト、fabricNode でノードの一覧 ③作る：BATCH1 用の EPG-BATCH（BD は BD-AP、ドメイン PHYS-DOM01、102 eth1/3 に VLAN 160 Untagged、DB-SVC を Consumed）を JSON にして POST し、APIC の画面（Tenants・History）と BATCH1 からの ping 10.60.20.1・DB1 の 3306 で確かめる ④消す：status \"deleted\" で消えることを確かめてから、もう一度作る",
+ build:function(B){ a0Base(B,5,{auto:true}); },
+ notes:odaiNote(-330,-40,["お題 71 ACI 入門 ⑥ APIC の REST API を Python で使う","","① AUTO1 → APIC1 の OOB（10.60.99.1）","   ping・curl -sk https://10.60.99.1/","② ログイン：POST /api/aaaLogin.json","   → Cookie の APIC-cookie（600 秒）","③ 読む：GET /api/class/fvAEPg.json","   query-target-filter・rsp-subtree","   faultInst・fabricNode","④ 作る：POST /api/mo/<DN>.json（EPG-BATCH）","   → APIC の画面・BATCH1 から ping","⑤ 消す：status \"deleted\"（作り直して終わり）"])}
+
 ];
 var A0_TS=[
 ["1","WEB2 だけがゲートウェイにも届かない","アプリの担当から：「LEAF102 の WEB2（10.60.10.12）が、ゲートウェイ 10.60.10.1 にも届かない。同じ EPG の WEB1 は問題ない」。作業記録：「昨日、ポートの VLAN の番号を整理して、WEB2 のポートを 210 にした」。",
@@ -66270,10 +66578,17 @@ var A0_TS=[
  function(o){ o.E("EPG-AP").prov=[]; o.E("EPG-WEB").cons=[]; o.E("EPG-WEB").prov=["AP-SVC","MNT-SVC"]; o.E("EPG-AP").cons=["DB-SVC","AP-SVC"]; },["WEB1：curl -s -m 3 http://10.60.20.11","APIC1：EPG-WEB・EPG-AP の Contracts（Provided・Consumed）","LEAF101：show zoning-rule"]],
 ["5","LEAF101 の WEB1 だけがつながらない","アプリの担当から：「WEB1（10.60.10.11）が、ゲートウェイ 10.60.10.1 に届かない。保守用の MNT1 から WEB1 に SSH もできない。同じ LEAF101 の AP1 と MNT1 は問題ない」。作業記録：「昨日、LEAF101 のサーバー用のポートの範囲を見直した」。",
  function(o){ o.P.access.sels.filter(function(s){ return s.name==="LEAF101-SRV"; })[0].ports="2-3"; },["WEB1：ping 10.60.10.1","APIC1：System › Faults","APIC1：Fabric › Access Policies › Interfaces（LEAF101 のポート）"]]];
-A0_TS.forEach(function(x){ const no="71-"+x[0];
-  A0_TPL.push({id:"ts3016_"+x[0],_renum:1,_renum2:1,_renum3:1,name:"お題 "+no+" "+x[1]+"（障害あり）",tag:"障害対応",desc:"お題集のお題 "+no+"。"+x[2]+"［お題 70（BD と EPG のちがい）の完成形に、この申告の障害を入れてあります］",
-    saved:true,tsNo:no,tsTicket:x[2],tsLive:[],tsLiveFn:null,build:function(B){ const o=a0Base(B,5); x[3](o); B.net.recompute(); B.net.recompute(); },
-    notes:odaiNote(-330,-40,["お題 "+no+" "+x[1],"障害対応：お題集の「お題 "+no+"」",""].concat(x[4]).concat(["","切り分けの順番：","① フォルト ② エンドポイント（EP Tracker・show endpoint）","③ アクセスポリシーとポート ④ BD とサブネット ⑤ コントラクト（show zoning-rule）"]))}); });
+A0_TS.push(
+["6","毎朝のスクリプトが 403 で止まる","運用の担当から：「毎朝 AUTO1 で動かしている list_epg.py が、今朝から 403 で止まる。昨日の昼までは動いていた」。作業記録：「12/25：apic.py を直して、ログインの回数を減らした（トークンをファイルに保存して使い回す）」。",
+ function(o){ autoFiles(o.B,"auto1",{"/root/aci/apic.py":A0_PY6,"/root/aci/token.txt":A0_TOK6+"\n"}); },["AUTO1：cd /root/aci; python3 list_epg.py","AUTO1：cat apic.py（login() の中）","AUTO1：python3 login_test.py"],6],
+["7","読むスクリプトだけが 403 で止まる","運用の担当から：「AUTO1 の list_epg.py と faults.py が 403 で止まる。login_test.py と add_epg.py は動く」。作業記録：「12/25：apic.py の get() を、ほかのスクリプトと同じ書き方（requests.get）にそろえた」。",
+ function(o){ autoFiles(o.B,"auto1",{"/root/aci/apic.py":A0_PY7}); },["AUTO1：cd /root/aci; python3 list_epg.py","AUTO1：python3 login_test.py","AUTO1：cat apic.py（get() の中）"],6],
+["8","スクリプトは成功と出たのに BATCH1 がつながらない","アプリの担当から：「BATCH1（10.60.20.12）が、ゲートウェイ 10.60.20.1 にも DB1 にも届かない」。作業記録：「12/25：BATCH1 のポートの VLAN を、ほかと重ならないように 260 にした（epg_batch.json を直して add_epg.py を実行。HTTP 200 で『作りました』と出た）」。",
+ function(o){ o.E("EPG-BATCH").paths[0].encap=260; autoFiles(o.B,"auto1",{"/root/aci/epg_batch.json":A0_JSON8}); },["BATCH1：ping 10.60.20.1","AUTO1：cd /root/aci; python3 faults.py","AUTO1：cat epg_batch.json・python3 list_epg.py"],6]);
+A0_TS.forEach(function(x){ const no="72-"+x[0], lv=x[5]||5;
+  A0_TPL.push({id:"ts3016_"+x[0],_renum:1,_renum2:1,_renum3:1,_renum4:1,name:"お題 "+no+" "+x[1]+"（障害あり）",tag:"障害対応",desc:"お題集のお題 "+no+"。"+x[2]+(lv>=6?"［お題 71（APIC の REST API）の完成形に、この申告の障害を入れてあります］":"［お題 70（BD と EPG のちがい）の完成形に、この申告の障害を入れてあります］"),
+    saved:true,tsNo:no,tsTicket:x[2],tsLive:[],tsLiveFn:null,build:function(B){ const o=a0Base(B,lv); o.B=B; x[3](o); B.net.recompute(); B.net.recompute(); },
+    notes:odaiNote(-330,-40,["お題 "+no+" "+x[1],"障害対応：お題集の「お題 "+no+"」",""].concat(x[4]).concat(lv>=6?["","切り分けの順番：","① HTTP のステータスと imdata の error（text）","② スクリプトがトークン（APIC-cookie）を送っているか","③ 200 でも、APIC のフォルトと実際の通信を確かめる"]:["","切り分けの順番：","① フォルト ② エンドポイント（EP Tracker・show endpoint）","③ アクセスポリシーとポート ④ BD とサブネット ⑤ コントラクト（show zoning-rule）"]))}); });
 TS_TPL.push.apply(TS_TPL,A0_TPL.filter(function(T){ return /^ts/.test(T.id); })); TEMPLATES.push.apply(TEMPLATES,A0_TPL);
 
 /* 総合演習（お題 255）の解答例のコードブロック（gen_sougou_cfg.py が docs/sougou/answers_255.md から作る。手で直さない） */
@@ -66592,9 +66907,39 @@ function renum3Apply(){ let n=0;
   od.sort(function(p,q){ const a=renumKey(p.T), b=renumKey(q.T); return a[0]-b[0]||a[1]-b[1]||p.i-q.i; });
   const all=rest.concat(od).map(function(x){ return x.T; }); TEMPLATES.length=0; Array.prototype.push.apply(TEMPLATES,all);
   if(typeof TS_TPL!=="undefined"&&Array.isArray(TS_TPL)) TS_TPL.sort(function(p,q){ const a=renumKey(p), b=renumKey(q); return a[0]-b[0]||a[1]-b[1]; }); }
-renumApply(); renum2Apply(); renum3Apply();
+/* ======================================================================
+   12/26 4 回目の振り直し：お題 71〜271 → 72〜272（ACI 入門 ⑥ APIC の REST API を 71 に入れたため）
+   3 回目のあとの名前に当てる。ACI 入門のテンプレート（_renum4:1）は当てない
+   ====================================================================== */
+const RENUM4_TK=[71,79,80,81,82,83,86,92,93,94,95,96,97,114,115,116,117,118,119,120,121,122,123,124,125,126,127,128,129,137,138,139,140,141,142,155,156,157,158,159,160,161,162,163,164,165,175,176,177,178,179,180,181,182,183,189,190,191,197,198,199,205,206,207,213,214,215,217,219,228,230,232,234,236,238,240,242,244,246,248,250,252,254,256,258,260,262,264,266,268,270];
+function renum4N(n){ return n>=71&&n<=271?n+1:n; }
+function renum4Tick(s){ const p=String(s).split("-"); if(p.length===2){ const a=+p[0], b=+p[1]; return (RENUM4_TK.indexOf(a)>=0&&b>=1&&b<=9?a+1:renum4N(a))+"-"+p[1]; } return String(renum4N(+s)); }
+function renum4List(s){ const all=s.match(/(?<![-\d])\d{1,3}/g)||[]; if(!all.every(function(x){ return +x>=1&&+x<=271; })) return null;
+  if(s.indexOf("-")>=0) return s.replace(/\d{1,3}(?:-\d{1,2})?/g,function(m){ return renum4Tick(m); });
+  const ns=[]; const parts=s.split("・");
+  for(let i=0;i<parts.length;i++){ const part=parts[i];
+    if(part.indexOf("〜")>=0){ const ab=part.split("〜"), a=+ab[0], b=+ab[1]; if(b<a) return null; for(let x=a;x<=b;x++) ns.push(renum4N(x)); }
+    else ns.push(renum4N(+part)); }
+  return renumNums(ns); }
+function renum4Text(s){ if(typeof s!=="string"||!s) return s;
+  const re=new RegExp("(お題[ （]|構築 |障害対応 |設計の比較 )("+RENUM_LIST+")|(?<![\\d.\\-/:A-Za-z_\\\\])(\\d{1,3})-(\\d{1,2})(?![\\d.\\-/:])","g");
+  return s.replace(re,function(m,pre,list,a,b){ if(pre){ const r=renum4List(list); return pre+(r!=null?r:list); }
+    a=+a; b=+b; if(RENUM4_TK.indexOf(a)>=0&&b>=1&&b<=9) return (a+1)+"-"+b; return m; }); }
+function renum4Apply(){ let n=0;
+  TEMPLATES.forEach(function(T){ if(T._renum4||!renumIsOdai(T)) return; T._renum4=1; n++;
+    if(!T._oldName) T._oldName=T.name; T._oldName4=T.name; T.name=renum4Text(T.name);
+    if(T.desc) T.desc=renum4Text(T.desc);
+    if(T.tsNo) T.tsNo=renum4Tick(T.tsNo);
+    if(T.tsTicket) T.tsTicket=renum4Text(T.tsTicket);
+    if(Array.isArray(T.notes)) T.notes=T.notes.map(function(x){ const y={}; Object.keys(x).forEach(function(k){ y[k]=x[k]; }); y.text=renum4Text(x.text); return y; }); });
+  if(!n) return;
+  const rest=[], od=[]; TEMPLATES.forEach(function(T,i){ (renumIsOdai(T)?od:rest).push({T:T,i:i}); });
+  od.sort(function(p,q){ const a=renumKey(p.T), b=renumKey(q.T); return a[0]-b[0]||a[1]-b[1]||p.i-q.i; });
+  const all=rest.concat(od).map(function(x){ return x.T; }); TEMPLATES.length=0; Array.prototype.push.apply(TEMPLATES,all);
+  if(typeof TS_TPL!=="undefined"&&Array.isArray(TS_TPL)) TS_TPL.sort(function(p,q){ const a=renumKey(p), b=renumKey(q); return a[0]-b[0]||a[1]-b[1]; }); }
+renumApply(); renum2Apply(); renum3Apply(); renum4Apply();
 /* あとから足されたテンプレート（統合サンドボックスなど）も、一覧を開くときに振り直す */
-(function(){ const r0=renderCfgDlg; renderCfgDlg=function(){ renumApply(); renum2Apply(); renum3Apply(); return r0.apply(this,arguments); }; })();
+(function(){ const r0=renderCfgDlg; renderCfgDlg=function(){ renumApply(); renum2Apply(); renum3Apply(); renum4Apply(); return r0.apply(this,arguments); }; })();
 
 /* ---------------- boot ---------------- */
 function boot(snap){

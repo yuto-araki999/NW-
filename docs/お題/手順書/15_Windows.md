@@ -1,10 +1,10 @@
-# Windows Server の手順（お題 102・103）
+# Windows Server の手順（お題 103・104）
 
 Windows Server は、実機では GUI（サーバーマネージャーなどの管理ツール）でも PowerShell でも設定できます。サンドボックスには Windows の設定画面がないので PowerShell で入れ、手順ごとに「GUI では」で実機の画面の場所をそえています。PowerShell で入れておくと、同じ構成を何度でも作り直せます。
 
-## お題 102 Windows Server の AD DS・DNS・DHCP
+## お題 103 Windows Server の AD DS・DNS・DHCP
 
-対象のパラシ：「お題102\_WindowsServerのADDS・DNS・DHCP\_WindowsServer2022」、「お題102\_WindowsServerのADDS・DNS・DHCP\_Windows11」。サンドボックスは PowerShell で入れます（各手順に GUI の場所もそえています）。GW-RT・EXT-DNS は対象外（GW-RT は設定済み）です。
+対象のパラシ：「お題103\_WindowsServerのADDS・DNS・DHCP\_WindowsServer2022」、「お題103\_WindowsServerのADDS・DNS・DHCP\_Windows11」。サンドボックスは PowerShell で入れます（各手順に GUI の場所もそえています）。GW-RT・EXT-DNS は対象外（GW-RT は設定済み）です。
 
 ### 作業の順番
 
@@ -78,7 +78,7 @@ Windows Server は、実機では GUI（サーバーマネージャーなどの�
     - 対象：DC01・DC02
     - 入れ方：`Set-DnsClientServerAddress -InterfaceAlias Ethernet -ServerAddresses ＜相手の DC＞,127.0.0.1`
     - ポイント：1 番目に相手、2 番目に自分（127.0.0.1）。自分だけだと、起動直後に自分の DNS がまだ動いていないときに AD が見つからない
-12. **PC をドメインに参加させる**（「お題102\_…\_Windows11」の可変\_ネットワーク・可変\_ドメイン参加・共通設定）
+12. **PC をドメインに参加させる**（「お題103\_…\_Windows11」の可変\_ネットワーク・可変\_ドメイン参加・共通設定）
     - 対象：PC01・PC02
     - 入れ方：`ipconfig /renew`（DHCP でアドレスと DNS を受け取る）→ `Add-Computer -DomainName ＜ドメイン＞ -OUPath "＜OU＞" -NewName ＜コンピューター名＞ -Credential ＜資格情報＞ -Restart` → 再起動後に `logon ＜ドメインのユーザー＞`（サンドボックスのサインイン）
     - 確認：`Test-ComputerSecureChannel` が True
@@ -90,16 +90,16 @@ Windows Server は、実機では GUI（サーバーマネージャーなどの�
 - DC01 で `Get-ADComputer -Filter *` に DC01・DC02・PC01・PC02
 - `repadmin /replsummary` でエラー 0
 - PC01 で `logon MINATO\tanaka` が通り、`Resolve-DnsName` で社内と社外の名前が引ける
-- お題集のお題 102 の確認項目
+- お題集のお題 103 の確認項目
 
-## お題 103 Windows Server のファイルサーバーと GPO
+## お題 104 Windows Server のファイルサーバーと GPO
 
-対象のパラシ：「お題103\_WindowsServerのファイルサーバーとGPO\_WindowsServer2022」、「お題103\_WindowsServerのファイルサーバーとGPO\_Windows11」。サンドボックスは PowerShell で入れます（各手順に GUI の場所もそえています）。DC01 はお題 102 の状態まで、PC はドメイン参加までテンプレートで済んでいます。GW-RT は対象外です。
+対象のパラシ：「お題104\_WindowsServerのファイルサーバーとGPO\_WindowsServer2022」、「お題104\_WindowsServerのファイルサーバーとGPO\_Windows11」。サンドボックスは PowerShell で入れます（各手順に GUI の場所もそえています）。DC01 はお題 103 の状態まで、PC はドメイン参加までテンプレートで済んでいます。GW-RT は対象外です。
 
 ### 作業の順番
 
 1. **DC01：OU とドメインローカルグループ（AGDLP）**（可変\_OU の Servers・可変\_グループ の DL-… の行）
-   - 対象：DC01（お題 102 までの OU・ユーザー・GG- のグループはテンプレートで済んでいる）
+   - 対象：DC01（お題 103 までの OU・ユーザー・GG- のグループはテンプレートで済んでいる）
    - OU：`New-ADOrganizationalUnit -Name Servers -Path "＜親の DN＞"`
    - グループ：`New-ADGroup -Name ＜DL-…＞ -GroupScope DomainLocal -Path "＜OU＞"` → `Add-ADGroupMember -Identity ＜DL-…＞ -Members ＜GG-…＞`
    - GUI では：Active Directory ユーザーとコンピューター
@@ -141,7 +141,7 @@ Windows Server は、実機では GUI（サーバーマネージャーなどの�
    - 確認：`Get-GPInheritance -Target "＜リンク先＞"` に GPO がリンクされている
    - GUI では：グループ ポリシーの管理 → OU を右クリック →「このドメインに GPO を作成し、このコンテナーにリンクする」→ 編集（グループ ポリシー管理エディター）
    - ポイント：Default Domain Policy は直さず、目的ごとに GPO を作って OU にリンクする。「コンピューター」の設定はコンピューターのいる OU、「ユーザー」の設定はユーザーのいる OU にリンクしないと効かない
-9. **PC：ポリシーと共有を確かめる**（「お題103\_…\_Windows11」・お題集の確認項目）
+9. **PC：ポリシーと共有を確かめる**（「お題104\_…\_Windows11」・お題集の確認項目）
    - 入れ方：PC01 で `gpupdate /force` → `gpresult /r` に GPO が出る。`logon ＜ユーザー＞` → `net use ＜ドライブ＞: ＜共有の UNC パス＞` → ファイルを作れる／作れない共有を確かめる
    - ポイント：グループを変えたら、利用者はサインインし直す（`klist purge` でもよい）まで新しいグループが効かない
 
@@ -149,4 +149,4 @@ Windows Server は、実機では GUI（サーバーマネージャーなどの�
 
 - tanaka は Sales に書けて IT は開けない、sato はその逆
 - PC01 の `gpresult /r` に PC-Security と Staff-Desktop
-- お題集のお題 103 の確認項目
+- お題集のお題 104 の確認項目

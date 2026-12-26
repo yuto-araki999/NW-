@@ -1,5 +1,5 @@
 """お題 66（ACI 入門 ①）を APIC の画面のクリックで通す：Fabric Membership の登録 → BGP Route Reflector → Topology。
-   続けて お題 67 の Add Tenant の画面も通す。スクリーンショットは out/aci0/shots"""
+   続けて お題 67〜70 の画面と、お題 71 の REST API で作った EPG が画面に出ることも確かめる。スクリーンショットは out/aci0/shots"""
 import os, sys, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ftlib import *
@@ -108,4 +108,15 @@ o = h.run('AP1', ['timeout 3 bash -c "</dev/tcp/10.60.30.11/3306"; echo rc=$?'])
 tv(view='epg', ap='AP-PROFILE01', obj='EPG-WEB', tab='policy'); F('epgx', {'iso': 'enforced'}, 'epgX'); shot('t70_iso')
 o = h.run('WEB1', ['ping -c 2 -W 1 10.60.10.12']); h.ok('100% packet loss' in o, '70 画面で Intra EPG Isolation を Enforced にすると WEB1 と WEB2 の間が止まる', o[-200:])
 o = h.run('WEB1', ['curl -s -m 3 http://10.60.20.11/']); h.ok('AP1' in o, '70 Isolation のあとも WEB1 から AP1 の Web が見える', o[-200:])
+# 71：REST API（Python）で作った EPG が APIC の画面に出る
+h.tpl('odai3016'); h.js("App.net.recompute(),1")
+for f in ['apic.py', 'list_epg.py', 'add_epg.py', 'epg_batch.json']:
+    h.js("(function(){ const d=App.net.dev('auto1'); lxWrite(App.net,d,%s,%s); return 1; })()" % (json.dumps('/root/aci/' + f), json.dumps(open('/home/claude/lab/docs_aci0/py/' + f, encoding='utf8').read())))
+o = h.run('AUTO1', ['cd /root/aci', 'python3 add_epg.py epg_batch.json']); h.ok('HTTP 200' in o, '71 AUTO1 の add_epg.py で EPG-BATCH を作る', o[-300:])
+pg.screenshot(path='%s/%02d_%s.png' % (SH, 90, 't71_canvas'))
+h.js("(function(){ apicOpen(__T.dev('APIC1').id); return 1; })()"); pg.wait_for_timeout(300)
+tv(view='epg', ap='AP-PROFILE01', obj='EPG-BATCH', tab='ports'); shot('t71_ports'); t = txt()
+h.ok('vlan-160' in t and 'deployed' in t, '71 画面の EPG-BATCH の Static Ports に 102 eth1/3 vlan-160（deployed）', t[-700:])
+go({'top': 'system', 'sub': 'history', 'view': 'history'}); shot('t71_history'); t = txt()
+h.ok('REST API' in t and 'epg-EPG-BATCH' in t, '71 System › History に REST API の記録', t[:900])
 h.done()

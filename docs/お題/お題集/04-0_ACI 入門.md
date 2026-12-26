@@ -1,8 +1,8 @@
 # ACI 入門
 
-Cisco ACI（データセンターの SDN）を、はじめての人が 1 段ずつ確かめながら組み立てるお題です。どのお題も同じ機器（APIC 1 台・スパイン 2 台・リーフ 2 台・サーバー 4〜5 台）を使い、前のお題の完成形が次のお題の出発点になります。細かい機能より「なぜ届くのか・なぜ届かないのか」を自分の目で確かめることを大事にします。構築のお題 66〜70、障害対応のお題 71（71-1〜71-5）。ここを終えてから、次の データセンター（ACI） タブ（お題 72〜83）に進んでください。
+Cisco ACI（データセンターの SDN）を、はじめての人が 1 段ずつ確かめながら組み立てるお題です。どのお題も同じ機器（APIC 1 台・スパイン 2 台・リーフ 2 台・サーバー 4〜6 台。お題 71 では自動化サーバーも）を使い、前のお題の完成形が次のお題の出発点になります。細かい機能より「なぜ届くのか・なぜ届かないのか」を自分の目で確かめることを大事にします。構築のお題 66〜71、障害対応のお題 72（72-1〜72-8）。ここを終えてから、次の データセンター（ACI） タブ（お題 73〜84）に進んでください。
 
-確かめる項目は、このタブには書かず「試験項目一覧\_ACI入門.xlsx」（Excel、お題ごとのシート）にまとめています。正常系 33・セキュリティ 7・故障試験 3・直したあとの確認 5、合わせて 48 件。答えは 解答例 タブにあります。
+確かめる項目は、このタブには書かず「試験項目一覧\_ACI入門.xlsx」（Excel、お題ごとのシート）にまとめています。正常系 44・セキュリティ 11・故障試験 3・直したあとの確認 8、合わせて 66 件。答えは 解答例 タブにあります。
 
 | お題 | 内容 | おもな機器・技術 | 難しさ | 目安 |
 | --- | --- | --- | --- | --- |
@@ -11,7 +11,8 @@ Cisco ACI（データセンターの SDN）を、はじめての人が 1 段ず�
 | 68 ACI 入門 ③ サーバーをつなぐ | VLAN プール → ドメイン → AAEP → ポリシーグループ → ポート、EPG のドメインとスタティックポート | APIC、Access Policies、サーバー 4 台 | ★★ | 1 時間 |
 | 69 ACI 入門 ④ コントラクトで EPG の間を開ける | Filter・Contract・Provider と Consumer、WEB → AP は HTTP・AP → DB は MySQL・WEB → DB は止める | APIC、Contracts、show zoning-rule | ★★ | 1 時間 |
 | 70 ACI 入門 ⑤ BD と EPG のちがいを確かめる | 1 つの BD に 2 つの EPG、同じサブネットでも EPG がちがえば止まる、Intra EPG Isolation | APIC、EPG、サーバー 5 台 | ★★ | 45 分 |
-| 71 障害対応 ACI 入門 | 申告 5 件：VLAN がプールの外、EPG のドメインの付け忘れ、BD のサブネットの消し忘れ、Provider と Consumer の逆、ポートの範囲のまちがい | お題 70 の構成（障害入り） | ★★ | 1 時間 |
+| 71 ACI 入門 ⑥ APIC の REST API を Python で使う | ログイン（トークン）、クラスと DN で読む・フィルターでしぼる、JSON で EPG を作る・消す | APIC の OOB、AUTO1（Python 3・requests）、BATCH1 | ★★ | 1 時間 |
+| 72 障害対応 ACI 入門 | 申告 8 件：VLAN がプールの外、EPG のドメインの付け忘れ、BD のサブネットの消し忘れ、Provider と Consumer の逆、ポートの範囲のまちがい、REST API のスクリプト 3 件（トークンの使い回し、Cookie を送っていない、200 なのにつながらない） | お題 70・71 の構成（障害入り） | ★★ | 1.5 時間 |
 
 ## ACI のしくみ（はじめに読む）
 
@@ -69,13 +70,37 @@ Catalyst では 1 台ずつ CLI で設定を打ちます。ACI では、スイ�
 
 サーバー（Linux）では、ping のほかに、curl -s -m 3 http://相手/（Web）と timeout 3 bash -c "</dev/tcp/相手/3306"; echo rc=$?（MySQL のポート）で確かめます。rc=0 なら届いた、rc=124 なら時間切れ（途中で止められた）です。
 
-## 共通の構成（お題 66〜71）
+### APIC の REST API（お題 71）
+
+APIC の画面で行う操作は、裏ではすべて REST API（HTTPS で JSON をやりとりするしくみ）の呼び出しです。同じことを Python などのプログラムから行えるので、たくさんの EPG を一度に作ったり、毎朝フォルトを集めたりできます。
+
+| 言葉 | 意味 |
+| --- | --- |
+| MO（管理オブジェクト） | APIC が持っている設定や状態の 1 つ 1 つ。Tenant・BD・EPG も、フォルトやスイッチも MO |
+| クラス | MO の種類。Tenant は fvTenant、VRF は fvCtx、BD は fvBD、EPG は fvAEPg、フォルトは faultInst、スイッチは fabricNode |
+| DN | MO の住所。uni/tn-TENANT01/ap-AP-PROFILE01/epg-EPG-WEB のように、親から順に「種類の印-名前」（tn-・ap-・epg- など）をつなげる |
+| トークン | ログイン（aaaLogin）するともらえる合言葉。Cookie の APIC-cookie で毎回送る。600 秒で切れる |
+
+| したいこと | URL（https://APIC のアドレス のあとに続ける） |
+| --- | --- |
+| ログイン | POST /api/aaaLogin.json（本文は {"aaaUser": {"attributes": {"name": "admin", "pwd": "…"}}}） |
+| あるクラスの MO を全部読む | GET /api/class/fvAEPg.json |
+| 1 つの MO を DN で読む | GET /api/mo/uni/tn-TENANT01.json |
+| しぼる・子もいっしょに読む | ?query-target-filter=eq(fvAEPg.name,"EPG-WEB")、?rsp-subtree=children |
+| 作る・直す | POST /api/mo/DN.json（本文は JSON の MO） |
+| 消す | POST で attributes に "status": "deleted"（または DELETE /api/mo/DN.json） |
+
+返事はいつも {"totalCount": "件数", "imdata": [MO, …]} の形です。うまくいかないときは、HTTP のステータス（401・403・400 など）と、imdata の中の error の text を見ます。（シミュレーター：REST API で書けるのはテナントの下だけです。アクセスポリシーなどは読むだけです）
+
+## 共通の構成（お題 66〜72）
 
 &#91;embedded content: ACI 入門の構成 · スパイン 2・リーフ 2・APIC とサーバーの置き場所\]
 
+サーバーはどれもリーフにつなぎ、色は入る EPG を表します。MNT1（点線）はお題 70 から使います。お題 71 から足す OOB-SW・AUTO1・BATCH1 は、お題 71 の図にあります。
+
 ### 機器と配線
 
-機器：APIC1・SPINE201・SPINE202・LEAF101・LEAF102（パレットの ACI）、WEB1・WEB2・AP1・DB1（サーバー、Linux）、お題 70 から MNT1（保守用のサーバー）。各お題のテンプレートを開くと、配線はすべてそろっています。
+機器：APIC1・SPINE201・SPINE202・LEAF101・LEAF102（パレットの ACI）、WEB1・WEB2・AP1・DB1（サーバー、Linux）、お題 70 から MNT1（保守用のサーバー）、お題 71 から OOB-SW（OOB 管理用のスイッチ）・AUTO1（自動化サーバー、Linux）・BATCH1（バッチサーバー、Linux）。各お題のテンプレートを開くと、配線はすべてそろっています。
 
 | # | 機器 A | ポート | 機器 B | ポート |
 | --- | --- | --- | --- | --- |
@@ -83,7 +108,9 @@ Catalyst では 1 台ずつ CLI で設定を打ちます。ACI では、スイ�
 | 2 | LEAF101 | Ethernet1/49 ・ 1/50 | SPINE201 ・ SPINE202 | Ethernet1/1 |
 | 3 | LEAF102 | Ethernet1/49 ・ 1/50 | SPINE201 ・ SPINE202 | Ethernet1/2 |
 | 4 | LEAF101 | Ethernet1/1 ・ 1/2 ・ 1/3 | WEB1 ・ AP1 ・ MNT1 | Ethernet0 |
-| 5 | LEAF102 | Ethernet1/1 ・ 1/2 | WEB2 ・ DB1 | Ethernet0 |
+| 5 | LEAF102 | Ethernet1/1 ・ 1/2 ・ 1/3 | WEB2 ・ DB1 ・ BATCH1 | Ethernet0 |
+| 6 | APIC1 | eth1-1（OOB 管理） | OOB-SW | FastEthernet0/1 |
+| 7 | AUTO1 | Ethernet0 | OOB-SW | FastEthernet0/2 |
 
 ### アドレス
 
@@ -93,8 +120,11 @@ Catalyst では 1 台ずつ CLI で設定を打ちます。ACI では、スイ�
 | AP1 | 10.60.20.11/24 | 10.60.20.1 | Web（TCP 80） |
 | DB1 | 10.60.30.11/24 | 10.60.30.1 | MySQL（TCP 3306） |
 | MNT1（お題 70 から） | 10.60.10.50/24 | 10.60.10.1 | ― |
+| BATCH1（お題 71 から） | 10.60.20.12/24 | 10.60.20.1 | ― |
+| APIC1 の OOB（お題 71 から） | 10.60.99.1/24 | ― | HTTPS（TCP 443、REST API） |
+| AUTO1（お題 71 から） | 10.60.99.10/24 | ― | ― |
 
-サーバーの設定（IP アドレス・ゲートウェイ・Web と MySQL）は済んでいます。ゲートウェイの 10.60.x.1 は、ACI の BD のサブネットとして作ります。
+サーバーの設定（IP アドレス・ゲートウェイ・Web と MySQL）は済んでいます。ゲートウェイの 10.60.x.1 は、ACI の BD のサブネットとして作ります。APIC1 の OOB のアドレス（10.60.99.1）は、APIC を最初にセットアップしたときに入れた値です。OOB（アウトオブバンド）は、サーバーの通信とは別の管理用のネットワークで、ファブリックが止まっていても APIC に入れます。
 
 ### パラメータシート
 
@@ -113,6 +143,8 @@ Catalyst では 1 台ずつ CLI で設定を打ちます。ACI では、スイ�
 | フィルター | HTTP（tcp 80）、MYSQL（tcp 3306）、SSH（tcp 22）。icmp は common のものを使う | 69・70 |
 | コントラクト | AP-SVC（HTTP）：EPG-AP が提供、EPG-WEB が利用。DB-SVC（MYSQL）：EPG-DB が提供、EPG-AP が利用 | 69 |
 | 保守用 | EPG-MNT（BD-WEB、101 eth1/3、VLAN 150、Access (Untagged)）。MNT-SVC（SSH・icmp）：EPG-WEB が提供、EPG-MNT が利用。EPG-WEB の Intra EPG Isolation は Enforced | 70 |
+| REST API の接続先 | https://10.60.99.1（APIC1 の OOB）、ユーザー admin、パスワード ApicLab#2026（ラボ用の値） | 71 |
+| バッチサーバー | EPG-BATCH（BD-AP、PHYS-DOM01、102 eth1/3、VLAN 160、Access (Untagged)、DB-SVC を利用）。REST API で作る | 71 |
 
 ## お題 66 ACI 入門 ① ファブリックを立ち上げる
 
@@ -265,9 +297,51 @@ AP1 から WEB1・WEB2 の死活監視（ping）をすることになりまし�
 
 確認項目・セキュリティ試験は「試験項目一覧\_ACI入門.xlsx」の「お題 70」シートにあります。
 
-## お題 71 障害対応 ACI 入門
+## お題 71 ACI 入門 ⑥ APIC の REST API を Python で使う（ログイン・読む・作る・消す）
 
-お題 70 の完成形（MNT-SVC と Intra EPG Isolation まで）を運用しているところに届いた申告です。テンプレート「お題 71-1 …（障害あり）」〜「お題 71-5 …（障害あり）」を開いて、1 件ずつ直します。
+テンプレート「お題 71 ACI 入門 ⑥ APIC の REST API を Python で使う（ログイン・読む・作る・消す）」を開きます。お題 70 の完成形に、自動化サーバー AUTO1（10.60.99.10）と、APIC1 の OOB 管理ポート（eth1-1、10.60.99.1）をつなぐ OOB-SW、新しいバッチサーバー BATCH1（10.60.20.12、LEAF102 eth1/3）を足した状態から始めます。BATCH1 を、APIC の画面ではなく Python のスクリプトから EPG に入れます。
+
+&#91;embedded content: お題 71 の構成 · AUTO1 から OOB を通って APIC1 へ、APIC1 からリーフへ\]
+
+AUTO1 と APIC1 は OOB（管理用のネットワーク）でつながり、サーバーの通信とは分かれています。スクリプトが APIC1 に送った設定を、APIC1 がリーフに配ります。
+
+### 要件
+
+1. BATCH1 は EPG-BATCH に入れる（BD は BD-AP、ドメインは PHYS-DOM01、102 eth1/3 に VLAN 160・Access (Untagged)）
+2. BATCH1 から DB1 の MySQL（3306）に届く（DB-SVC を Consumed）。AP1 の Web には届かなくてよい
+3. EPG の一覧と、ノードとフォルトの一覧を表示するスクリプトを作り、あとから何度でも使えるようにする
+4. ユーザーは admin、パスワードはラボ用の ApicLab#2026（AUTO1 の /root/aci/README.txt にもある）。AUTO1 には Python 3 と requests が入っている
+
+### やること
+
+1. AUTO1 から ping 10.60.99.1 と curl -sk https://10.60.99.1/ で、APIC1 の OOB の HTTPS に届くことを確かめる
+2. curl でログインしてみる：curl -sk -X POST https://10.60.99.1/api/aaaLogin.json -d '{"aaaUser":{"attributes":{"name":"admin","pwd":"ApicLab#2026"}}}' -c cookie.txt。返事の token と、cookie.txt の APIC-cookie を見る。続けて curl -sk -b cookie.txt https://10.60.99.1/api/class/fvTenant.json で読めることを確かめる
+3. /root/aci に、共通の部品 apic.py（ログインしてトークンを持った Session を返す login() と、GET して imdata を返す get()）を作る
+4. 読む：list_epg.py（fvAEPg を rsp-subtree=children で読み、EPG・BD・コントラクト・ポートを表にする）と faults.py（fabricNode と faultInst を表示し、フォルトがあれば終了コード 1）を作って動かす。query-target-filter で EPG-WEB だけにしぼることも試す
+5. 作る：EPG-BATCH を JSON ファイル epg_batch.json に書き、add_epg.py で POST /api/mo/uni/tn-TENANT01/ap-AP-PROFILE01/epg-EPG-BATCH.json に送る。APIC の画面（Tenants › TENANT01 の EPG-BATCH、System › History）と、BATCH1 から ping 10.60.20.1・DB1 の 3306 で確かめる
+6. 消す：add_epg.py に --delete を付けて（attributes に "status": "deleted" を入れて）送り、EPG-BATCH が消えて BATCH1 が届かなくなることを確かめる。最後にもう一度作って終わり
+
+### つまずきやすい点
+
+- APIC の証明書は自己署名なので、curl は -k、Python は verify=False が要る（ラボだけ。本番は証明書を確かめる）。Python では InsecureRequestWarning が出るので、urllib3.disable_warnings で止める
+- ログインのあとは、毎回トークン（Cookie の APIC-cookie）を送る。requests.Session を使えば、ログインの返事の Cookie を覚えて自動で送ってくれる。requests.get のように Session を使わないと送られない
+- トークンは 600 秒で切れる。使っているだけでは延びない（延ばすには GET /api/aaaRefresh.json）。スクリプトは動かすたびにログインするか、長く動かすものは途中で aaaRefresh する
+- POST の本文は {"クラス名": {"attributes": {…}, "children": […]}} の形。クラス名は大文字と小文字を区別する（fvAEPg を fvAepg と書くと通らない）
+- HTTP 200 は「設定を受け付けた」というだけで、リーフに展開できたとは限らない。作ったあとは faults.py（フォルト）と実際の通信で確かめる
+- 同じ本文をもう一度送ってもエラーにはならず、同じ値のまま。値を変えて送ると、その値に直る
+
+### 考えてみよう
+
+1. 画面で作るのと、スクリプトで作るのとでは、どんなときにスクリプトが向いていますか。画面のほうがよいのはどんなときですか。
+2. スクリプトにパスワードを書くのは、なぜ本番では避けるべきですか。代わりにどうしますか。
+
+### 確かめる項目
+
+確認項目・セキュリティ試験は「試験項目一覧\_ACI入門.xlsx」の「お題 71」シートにあります。
+
+## お題 72 障害対応 ACI 入門
+
+申告は 8 件です。72-1〜72-5 は、お題 70 の完成形（MNT-SVC と Intra EPG Isolation まで）を運用しているところに、72-6〜72-8 は、お題 71 の完成形（AUTO1 のスクリプトと EPG-BATCH まで）に届いた申告です。テンプレート「お題 72-1 …（障害あり）」〜「お題 72-8 …（障害あり）」を開いて、1 件ずつ直します。
 
 ACI の切り分けは、次の順に見ると迷いません。
 
@@ -277,36 +351,60 @@ ACI の切り分けは、次の順に見ると迷いません。
 4. BD とサブネット（BD の Subnets、リーフの show ip interface brief vrf TENANT01:VRF01）：ゲートウェイがあるか
 5. コントラクト（EPG の Contracts、リーフの show zoning-rule）：EPG の間を通しているか
 
-### 71-1 WEB2 だけがゲートウェイにも届かない
+REST API のスクリプトの切り分けは、次の順です。
+
+1. HTTP のステータスと、imdata の error の text：スクリプトが r.raise_for_status() で止まるときは、r.text を表示するか、同じ URL を curl で送って text を読む
+2. トークン：その呼び出しで Cookie の APIC-cookie を送っているか、期限（600 秒）が切れていないか
+3. 200 が返っても安心しない：APIC のフォルト（faults.py）と、実際の通信を確かめる
+
+### 72-1 WEB2 だけがゲートウェイにも届かない
 
 > 申告（アプリの担当）：LEAF102 の WEB2（10.60.10.12）が、ゲートウェイ 10.60.10.1 にも届かない。同じ EPG の WEB1 は問題ない。作業記録：昨日、ポートの VLAN の番号を整理して、WEB2 のポートを 210 にした。
 
 ヒント：フォルトを見る。210 は、ポートで使ってよい VLAN の範囲に入っているか。
 
-### 71-2 DB1 がゲートウェイにも届かない
+### 72-2 DB1 がゲートウェイにも届かない
 
 > 申告（アプリの担当）：DB1（10.60.30.11）が、ゲートウェイ 10.60.30.1 にも届かない。AP1 から DB1 の 3306 も届かない。作業記録：昨日、EPG-DB を消して作り直した（BD・スタティックポート・コントラクトは元どおりに付けた）。
 
 ヒント：作り直したときに付け忘れたものはないか。フォルトの文と、EPG-DB の Policy タブ。
 
-### 71-3 AP1 からどこにも届かない
+### 72-3 AP1 からどこにも届かない
 
 > 申告（アプリの担当）：AP1（10.60.20.11）から、ゲートウェイ 10.60.20.1 にも、DB1 にも届かない。作業記録：昨日、BD-AP の設定を見直した。フォルトは出ていない。
 
 ヒント：フォルトが出ない障害もある。LEAF101 にゲートウェイ 10.60.20.1 はあるか。
 
-### 71-4 WEB1 から AP1 の Web が見えない
+### 72-4 WEB1 から AP1 の Web が見えない
 
 > 申告（アプリの担当）：WEB1 から curl http://10.60.20.11 がタイムアウトする。AP1 から DB1 の 3306 は届く。作業記録：昨日、AP-SVC を付け直した。フォルトは出ていない。
 
 ヒント：逆向き（AP1 から WEB1 の Web）も試してみる。EPG-WEB と EPG-AP の Contracts タブ。
 
-### 71-5 LEAF101 の WEB1 だけがつながらない
+### 72-5 LEAF101 の WEB1 だけがつながらない
 
 > 申告（アプリの担当）：WEB1（10.60.10.11）が、ゲートウェイ 10.60.10.1 に届かない。保守用の MNT1 から WEB1 に SSH もできない。同じ LEAF101 の AP1 と MNT1 は問題ない。作業記録：昨日、LEAF101 のサーバー用のポートの範囲を見直した。
 
 ヒント：フォルトの文に出てくる言葉（インターフェースセレクタ・AAEP）。Fabric › Access Policies › Interfaces の LEAF101 の行。
 
+### 72-6 毎朝のスクリプトが 403 で止まる
+
+> 申告（運用の担当）：毎朝 AUTO1 で動かしている list_epg.py が、今朝から 403 で止まる。昨日の昼までは動いていた。作業記録：12/25、apic.py を直して、ログインの回数を減らした（トークンをファイルに保存して使い回す）。
+
+ヒント：止まったときの返事の text を読む（curl -sk -H "Cookie: APIC-cookie=$(cat token.txt)" で同じ URL を送る）。トークンはいつまで使えるか。
+
+### 72-7 読むスクリプトだけが 403 で止まる
+
+> 申告（運用の担当）：AUTO1 の list_epg.py と faults.py が 403 で止まる。login_test.py と add_epg.py は動く。作業記録：12/25、apic.py の get() を、ほかのスクリプトと同じ書き方（requests.get）にそろえた。
+
+ヒント：ログインはできている。get() の呼び出しで、トークンは送られているか。
+
+### 72-8 スクリプトは成功と出たのに BATCH1 がつながらない
+
+> 申告（アプリの担当）：BATCH1（10.60.20.12）が、ゲートウェイ 10.60.20.1 にも DB1 にも届かない。作業記録：12/25、BATCH1 のポートの VLAN を、ほかと重ならないように 260 にした（epg_batch.json を直して add_epg.py を実行。HTTP 200 で「作りました」と出た）。
+
+ヒント：200 は「受け付けた」というだけ。faults.py の結果と、260 がポートで使ってよい VLAN の範囲に入っているか。
+
 ### 直したあとの確認
 
-申告ごとの確認（5 件）は「試験項目一覧\_ACI入門.xlsx」の「お題 71」シートにあります。
+申告ごとの確認（8 件）は「試験項目一覧\_ACI入門.xlsx」の「お題 72」シートにあります。

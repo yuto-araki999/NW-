@@ -1,30 +1,30 @@
 # SD-WAN・SD-Access
 
-Catalyst SD-WAN と SD-Access（Catalyst Center・ISE）のお題です。構築のお題 84・85、障害対応のお題 86。
+Catalyst SD-WAN と SD-Access（Catalyst Center・ISE）のお題です。構築のお題 85・86、障害対応のお題 87。
 
 確かめる項目は、このタブには書かず「試験項目一覧\_SD-WAN・SD-Access.xlsx」（Excel、お題ごとのシート）にまとめています。正常系 23・セキュリティ 10・故障試験 10・直したあとの確認 8、合わせて 51 件。結果・実施日・実施者を書き込めます。
 
 進め方・アドレス設計・共通の値・障害対応の進め方と報告書のひな形は はじめに タブ、設定の答えは 解答例 タブにあります。
 
-構築のお題（84・85）の最後に、「考えてみよう」（なぜその設定・その順番にするのか）と「変更課題」（要件が変わったときに自分で設定を直す）があります。答えは解答例タブの各お題の最後です。
+構築のお題（85・86）の最後に、「考えてみよう」（なぜその設定・その順番にするのか）と「変更課題」（要件が変わったときに自分で設定を直す）があります。答えは解答例タブの各お題の最後です。
 
 | お題 | 内容 | おもな機器・技術 | 難しさ | 目安 |
 | --- | --- | --- | --- | --- |
-| 84 SD-WAN で拠点 WAN を刷新 | Catalyst SD-WAN（コントローラー 4 台・エッジ 4 台）、MPLS とインターネットの 2 回線、ハブ＆スポーク、アプリケーション認識ルーティング、graceful restart | SD-WAN 一式・L3 スイッチ 1・ルーター 1 | ★★★ | 3〜4 時間 |
-| 85 SD-Access で本社新館を構築 | Catalyst Center と ISE、LISP・VXLAN のファブリック、802.1X / MAB で VLAN と SGT、VN と SGACL によるセグメンテーション、ボーダー 2 台から VN ごとの BGP | Catalyst Center・ISE・L3 スイッチ 3・C9300 スタック 2 | ★★★★ | 4〜5 時間 |
-| 86 障害対応 クラウドと SDN | 問い合わせ 4 件：AWS のルートテーブル、ACI の外部へのサブネット広告、SD-WAN の WAN Edge リスト、ISE の認可プロファイル | サンドボックスの完成済みテンプレート 4 つ（障害入り） | ★★★ | 1.5〜2 時間 |
+| 85 SD-WAN で拠点 WAN を刷新 | Catalyst SD-WAN（コントローラー 4 台・エッジ 4 台）、MPLS とインターネットの 2 回線、ハブ＆スポーク、アプリケーション認識ルーティング、graceful restart | SD-WAN 一式・L3 スイッチ 1・ルーター 1 | ★★★ | 3〜4 時間 |
+| 86 SD-Access で本社新館を構築 | Catalyst Center と ISE、LISP・VXLAN のファブリック、802.1X / MAB で VLAN と SGT、VN と SGACL によるセグメンテーション、ボーダー 2 台から VN ごとの BGP | Catalyst Center・ISE・L3 スイッチ 3・C9300 スタック 2 | ★★★★ | 4〜5 時間 |
+| 87 障害対応 クラウドと SDN | 問い合わせ 4 件：AWS のルートテーブル、ACI の外部へのサブネット広告、SD-WAN の WAN Edge リスト、ISE の認可プロファイル | サンドボックスの完成済みテンプレート 4 つ（障害入り） | ★★★ | 1.5〜2 時間 |
 
-## お題 84 SD-WAN で拠点 WAN を刷新（MPLS とインターネットの 2 回線）
+## お題 85 SD-WAN で拠点 WAN を刷新（MPLS とインターネットの 2 回線）
 
 データセンター（DC）と大阪・名古屋の拠点を結ぶ WAN を、Cisco Catalyst SD-WAN に置き換えます。コントローラー（Manager・Validator・Controller 2 台）はインターネット上のクラウドに置き、拠点のエッジ（Catalyst 8300）は MPLS 閉域網とインターネットの 2 回線の上にトンネルを張ります。拠点どうしの通信は DC を経由させ（DC で検査するため）、音声は MPLS を優先します。回線・エッジ・コントローラーのどれが 1 つ止まっても業務が続き、登録していない機器はオーバーレイに入れないことがゴールです。
 
-&#91;embedded content: お題 84 の構成 · コントローラーはクラウド、エッジは 2 回線\]
+&#91;embedded content: お題 85 の構成 · コントローラーはクラウド、エッジは 2 回線\]
 
 制御の接続（DTLS）はインターネット側だけで張り、MPLS 側はデータのトンネル専用にします。DC-ED1・DC-ED2 は OSPF で DC-CORE とつながり、OMP と OSPF のあいだで経路を再配布します。エッジは IOS XE のコントローラーモードなので、設定は config-transaction で入って commit で反映します。
 
 ### 機器と配線
 
-機器：MANAGER・VALIDATOR・CONTROLLER1・CONTROLLER2（パレットの SD-WAN）、DC-ED1・DC-ED2・OSA-ED1・NGY-ED1（C8300）、INTERNET（インターネット）、MPLS-PE（ルーター。通信事業者の MPLS 網の代わり）、DC-CORE（L3 スイッチ）、DC-SRV1（サーバー）、OSA-SW・NGY-SW（L2 スイッチ）、OSA-PC1・NGY-PC1（PC）。テンプレート「お題 84 SD-WAN で拠点 WAN を刷新（配置のみ）」を開くと配線までそろいます。
+機器：MANAGER・VALIDATOR・CONTROLLER1・CONTROLLER2（パレットの SD-WAN）、DC-ED1・DC-ED2・OSA-ED1・NGY-ED1（C8300）、INTERNET（インターネット）、MPLS-PE（ルーター。通信事業者の MPLS 網の代わり）、DC-CORE（L3 スイッチ）、DC-SRV1（サーバー）、OSA-SW・NGY-SW（L2 スイッチ）、OSA-PC1・NGY-PC1（PC）。テンプレート「お題 85 SD-WAN で拠点 WAN を刷新（配置のみ）」を開くと配線までそろいます。
 
 | # | 機器 A | ポート | 機器 B | ポート |
 | --- | --- | --- | --- | --- |
@@ -143,7 +143,7 @@ Manager（GUI）：
 
 ### 考えてみよう
 
-答えは「解答例」タブのお題 84 の最後にあります。
+答えは「解答例」タブのお題 85 の最後にあります。
 
 1. エッジを WAN Edge リスト（シャーシ番号とシリアル）で登録し、Validator・Controller に送ってからでないとオーバーレイに入れないのはなぜですか。
 2. 業務の通信をサービス VPN 10 に分け、VPN 0 を回線（トランスポート）専用にするのはなぜですか。
@@ -158,19 +158,19 @@ Web 会議の通信（DSCP 34、AF41）も、音声と同じように MPLS の�
 
 ### 確かめる項目
 
-確認項目・セキュリティ試験・故障試験は「試験項目一覧\_SD-WAN・SD-Access.xlsx」の「お題 84」シートにあります。
+確認項目・セキュリティ試験・故障試験は「試験項目一覧\_SD-WAN・SD-Access.xlsx」の「お題 85」シートにあります。
 
-## お題 85 SD-Access で本社新館を構築（Catalyst Center と ISE）
+## お題 86 SD-Access で本社新館を構築（Catalyst Center と ISE）
 
 本社の新館のフロアを Cisco SD-Access で作ります。スイッチのオーバーレイは Catalyst Center の GUI から配り、端末は ISE で 802.1X か MAB の認証を受けて VLAN と SGT（グループ）をもらいます。社員・IoT カメラ・来客を VN（VRF）と SGT で分け、ボーダー 2 台とフュージョンで共有サービス（DHCP・サーバー）につなぎます。ボーダー・アップリンク・ISE のどれが 1 つ止まっても業務が続き、認証を通らない端末は何もできないことがゴールです。
 
-&#91;embedded content: お題 85 の構成 · ボーダー 2 台・エッジ 2 台・共有サービス\]
+&#91;embedded content: お題 86 の構成 · ボーダー 2 台・エッジ 2 台・共有サービス\]
 
 アンダーレイ（OSPF と Loopback0）は CLI で作り、VRF・LISP・エニーキャストゲートウェイ・802.1X・BGP のハンドオフは Catalyst Center がスイッチに入れます。社員の VN（CORP）は FUSION のグローバルの経路表へ、来客の VN（GUEST）は FUSION の vrf GUEST へつなぎ、来客は DHCP 以外どこにも届かないようにします。
 
 ### 機器と配線
 
-機器：CATC（Catalyst Center）・ISE（パレットの SD-Access）、FUSION・BORDER1・BORDER2（L3 スイッチ C9400）、EDGE1・EDGE2（C9300 スタック、2 台構成）、SRV1（サーバー）、CAM1（サーバー。IoT カメラの代わり）、PC1・PC2・GUEST1（PC）。テンプレート「お題 85 SD-Access で本社新館を構築（配置のみ）」を開くと配線までそろいます。
+機器：CATC（Catalyst Center）・ISE（パレットの SD-Access）、FUSION・BORDER1・BORDER2（L3 スイッチ C9400）、EDGE1・EDGE2（C9300 スタック、2 台構成）、SRV1（サーバー）、CAM1（サーバー。IoT カメラの代わり）、PC1・PC2・GUEST1（PC）。テンプレート「お題 86 SD-Access で本社新館を構築（配置のみ）」を開くと配線までそろいます。
 
 | # | 機器 A | ポート | 機器 B | ポート |
 | --- | --- | --- | --- | --- |
@@ -304,7 +304,7 @@ Catalyst Center が決める値（確認用）：
 
 ### 考えてみよう
 
-答えは「解答例」タブのお題 85 の最後にあります。
+答えは「解答例」タブのお題 86 の最後にあります。
 
 1. 社員と来客は VN（CORP と GUEST）で分け、社員と IoT カメラは同じ VN の中で SGT（グループ）で分けています。VN で分けることと SGT で分けることは、それぞれ何に向いていますか。
 2. エッジのアクセスポートを Closed Authentication にすると、認証が通るまで何も通りません。来客の端末や IoT カメラまで認証を受けさせるのはなぜですか。
@@ -319,31 +319,31 @@ Catalyst Center が決める値（確認用）：
 
 ### 確かめる項目
 
-確認項目・セキュリティ試験・故障試験は「試験項目一覧\_SD-WAN・SD-Access.xlsx」の「お題 85」シートにあります。
+確認項目・セキュリティ試験・故障試験は「試験項目一覧\_SD-WAN・SD-Access.xlsx」の「お題 86」シートにあります。
 
-## お題 86 障害対応 クラウドと SDN（問い合わせ 4 件）
+## お題 87 障害対応 クラウドと SDN（問い合わせ 4 件）
 
 サンドボックスの完成済みテンプレート「AWS Site-to-Site VPN と BGP」「Cisco ACI（APIC・スパイン・リーフ）」「Cisco SD-WAN」「Cisco SD-Access」に、障害を 1 件ずつ入れたものです。CLI だけでなく、クラウドやコントローラーの画面（VPC・APIC・SD-WAN Manager・ISE・Catalyst Center）も見て切り分けます。画面で変えた設定は機器のログに残らないので、申告の作業記録と画面の設定を照らし合わせます。正しい状態は、同じテンプレートを「新しく始める」から開けば見られます（いまの構成を「保存」してから開けば行き来できます）。機器のログインはどれも admin / Sandbox#1。
 
-### 86-1 AWS の DB サーバーにだけ届かない
+### 87-1 AWS の DB サーバーにだけ届かない
 
 > 申告（アプリ担当）：社内（PC1）から AWS の DB1（10.10.2.10）に届かない。同じ VPC の WEB1（10.10.1.10）には届く。作業記録：先週、DB 用サブネット（db-c）専用のルートテーブル db-rt を作って関連付けた。
 
 ヒント：VPN と BGP は張れているか（R1 の show ip bgp summary）。張れているなら、行きではなく戻り（DB1 から社内へ）の経路を決めているのはどこか。
 
-### 86-2 社外から ACI の Web が見えない
+### 87-2 社外から ACI の Web が見えない
 
 > 申告（Web 担当）：社外の EXT から Web サーバー（http://192.168.10.10）が見えなくなった。ファブリックの中（WEB1 から APP1 など）は問題ない。作業記録：昨日、APIC で web-bd のサブネットを作り直した。
 
 ヒント：外の R1 は、Web のサブネットをどうやって知るのか（L3Out の OSPF）。ブリッジドメインのサブネットには、外に広告するかどうかの設定がある。
 
-### 86-3 SD-WAN の支店 BR2 がつながらない
+### 87-3 SD-WAN の支店 BR2 がつながらない
 
 > 申告（支店 BR2）：支店 BR2（BR2-PC）から本社のサーバー（HUB-SRV）に届かない。支店 BR1 は問題ない。作業記録：昨日、Manager の WAN Edge リストを整理して（使っていない機器を消して）Send to Controllers をした。
 
 ヒント：BR2-ED の show sdwan control connection-history。LOCAL ERROR・REMOTE ERROR の略語の意味は、出力の下の凡例に出る。
 
-### 86-4 SD-Access で社員の PC だけつながらない
+### 87-4 SD-Access で社員の PC だけつながらない
 
 > 申告（総務）：今朝から、社員（user01）の PC1 がネットワークにつながらない。協力会社（PC2）と来客（GUEST1）はつながる。作業記録：昨日、ISE の認可プロファイルを見直した。
 
@@ -351,4 +351,4 @@ Catalyst Center が決める値（確認用）：
 
 ### 直したあとの確認
 
-申告ごとの確認（8 件）は「試験項目一覧\_SD-WAN・SD-Access.xlsx」の「お題 86」シートにあります。
+申告ごとの確認（8 件）は「試験項目一覧\_SD-WAN・SD-Access.xlsx」の「お題 87」シートにあります。

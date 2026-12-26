@@ -101,6 +101,36 @@ function renum3Apply(){ let n=0;
   od.sort(function(p,q){ const a=renumKey(p.T), b=renumKey(q.T); return a[0]-b[0]||a[1]-b[1]||p.i-q.i; });
   const all=rest.concat(od).map(function(x){ return x.T; }); TEMPLATES.length=0; Array.prototype.push.apply(TEMPLATES,all);
   if(typeof TS_TPL!=="undefined"&&Array.isArray(TS_TPL)) TS_TPL.sort(function(p,q){ const a=renumKey(p), b=renumKey(q); return a[0]-b[0]||a[1]-b[1]; }); }
-renumApply(); renum2Apply(); renum3Apply();
+/* ======================================================================
+   12/26 4 回目の振り直し：お題 71〜271 → 72〜272（ACI 入門 ⑥ APIC の REST API を 71 に入れたため）
+   3 回目のあとの名前に当てる。ACI 入門のテンプレート（_renum4:1）は当てない
+   ====================================================================== */
+const RENUM4_TK=[71,79,80,81,82,83,86,92,93,94,95,96,97,114,115,116,117,118,119,120,121,122,123,124,125,126,127,128,129,137,138,139,140,141,142,155,156,157,158,159,160,161,162,163,164,165,175,176,177,178,179,180,181,182,183,189,190,191,197,198,199,205,206,207,213,214,215,217,219,228,230,232,234,236,238,240,242,244,246,248,250,252,254,256,258,260,262,264,266,268,270];
+function renum4N(n){ return n>=71&&n<=271?n+1:n; }
+function renum4Tick(s){ const p=String(s).split("-"); if(p.length===2){ const a=+p[0], b=+p[1]; return (RENUM4_TK.indexOf(a)>=0&&b>=1&&b<=9?a+1:renum4N(a))+"-"+p[1]; } return String(renum4N(+s)); }
+function renum4List(s){ const all=s.match(/(?<![-\d])\d{1,3}/g)||[]; if(!all.every(function(x){ return +x>=1&&+x<=271; })) return null;
+  if(s.indexOf("-")>=0) return s.replace(/\d{1,3}(?:-\d{1,2})?/g,function(m){ return renum4Tick(m); });
+  const ns=[]; const parts=s.split("・");
+  for(let i=0;i<parts.length;i++){ const part=parts[i];
+    if(part.indexOf("〜")>=0){ const ab=part.split("〜"), a=+ab[0], b=+ab[1]; if(b<a) return null; for(let x=a;x<=b;x++) ns.push(renum4N(x)); }
+    else ns.push(renum4N(+part)); }
+  return renumNums(ns); }
+function renum4Text(s){ if(typeof s!=="string"||!s) return s;
+  const re=new RegExp("(お題[ （]|構築 |障害対応 |設計の比較 )("+RENUM_LIST+")|(?<![\\d.\\-/:A-Za-z_\\\\])(\\d{1,3})-(\\d{1,2})(?![\\d.\\-/:])","g");
+  return s.replace(re,function(m,pre,list,a,b){ if(pre){ const r=renum4List(list); return pre+(r!=null?r:list); }
+    a=+a; b=+b; if(RENUM4_TK.indexOf(a)>=0&&b>=1&&b<=9) return (a+1)+"-"+b; return m; }); }
+function renum4Apply(){ let n=0;
+  TEMPLATES.forEach(function(T){ if(T._renum4||!renumIsOdai(T)) return; T._renum4=1; n++;
+    if(!T._oldName) T._oldName=T.name; T._oldName4=T.name; T.name=renum4Text(T.name);
+    if(T.desc) T.desc=renum4Text(T.desc);
+    if(T.tsNo) T.tsNo=renum4Tick(T.tsNo);
+    if(T.tsTicket) T.tsTicket=renum4Text(T.tsTicket);
+    if(Array.isArray(T.notes)) T.notes=T.notes.map(function(x){ const y={}; Object.keys(x).forEach(function(k){ y[k]=x[k]; }); y.text=renum4Text(x.text); return y; }); });
+  if(!n) return;
+  const rest=[], od=[]; TEMPLATES.forEach(function(T,i){ (renumIsOdai(T)?od:rest).push({T:T,i:i}); });
+  od.sort(function(p,q){ const a=renumKey(p.T), b=renumKey(q.T); return a[0]-b[0]||a[1]-b[1]||p.i-q.i; });
+  const all=rest.concat(od).map(function(x){ return x.T; }); TEMPLATES.length=0; Array.prototype.push.apply(TEMPLATES,all);
+  if(typeof TS_TPL!=="undefined"&&Array.isArray(TS_TPL)) TS_TPL.sort(function(p,q){ const a=renumKey(p), b=renumKey(q); return a[0]-b[0]||a[1]-b[1]; }); }
+renumApply(); renum2Apply(); renum3Apply(); renum4Apply();
 /* あとから足されたテンプレート（統合サンドボックスなど）も、一覧を開くときに振り直す */
-(function(){ const r0=renderCfgDlg; renderCfgDlg=function(){ renumApply(); renum2Apply(); renum3Apply(); return r0.apply(this,arguments); }; })();
+(function(){ const r0=renderCfgDlg; renderCfgDlg=function(){ renumApply(); renum2Apply(); renum3Apply(); renum4Apply(); return r0.apply(this,arguments); }; })();

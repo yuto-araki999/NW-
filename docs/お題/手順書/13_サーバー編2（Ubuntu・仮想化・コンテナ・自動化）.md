@@ -1,8 +1,8 @@
-# サーバー編 2（お題 104・131〜136）
+# サーバー編 2（お題 105・132〜137）
 
 Ubuntu Server・VMware ESXi・Proxmox VE・Docker・シェルスクリプト・Kubernetes（k3s）・Ansible の手順です。Linux はコマンドと設定ファイル、ESXi と Proxmox は GUI（Host Client・Web UI）で入れます。手順の「＜　＞」はパラシの値に置き換えます。設定ファイルは「書く → 検査 → 反映」の順で、検査で通らないうちは反映しません。
 
-| 道具 | Rocky Linux 9（お題 98〜101） | Ubuntu Server 24.04（このタブ） |
+| 道具 | Rocky Linux 9（お題 99〜102） | Ubuntu Server 24.04（このタブ） |
 | --- | --- | --- |
 | アドレス | `nmcli connection modify …` → `nmcli connection up eth0` | /etc/netplan/50-cloud-init.yaml を書く → `netplan apply` |
 | パッケージ | `dnf install -y ＜名前＞` | `apt update` → `apt install -y ＜名前＞` |
@@ -10,9 +10,9 @@ Ubuntu Server・VMware ESXi・Proxmox VE・Docker・シェルスクリプト・K
 | Apache | /etc/httpd/conf.d/＜名前＞.conf → `httpd -t` | /etc/apache2/sites-available/＜名前＞.conf → `a2ensite` → `apache2ctl configtest` |
 | サービス名 | sshd・crond | ssh・cron |
 
-## お題 104 Ubuntu Server の構築
+## お題 105 Ubuntu Server の構築
 
-対象のパラシ：「お題104\_UbuntuServerの構築\_Ubuntuサーバー」（UBU01）。UBU01 のコンソールに root で入って作業します。GW-RT（ルーター）とスイッチは設定済みです。OPS01 の SSH の鍵は「お題104\_…\_Linuxサーバー」の OPS01 の列です。
+対象のパラシ：「お題105\_UbuntuServerの構築\_Ubuntuサーバー」（UBU01）。UBU01 のコンソールに root で入って作業します。GW-RT（ルーター）とスイッチは設定済みです。OPS01 の SSH の鍵は「お題105\_…\_Linuxサーバー」の OPS01 の列です。
 
 ### 作業の順番
 
@@ -53,12 +53,12 @@ Ubuntu Server・VMware ESXi・Proxmox VE・Docker・シェルスクリプト・K
 
 ### 確認
 
-- お題集のお題 104 の確認項目（OPS01・CL01 から Corp Portal、ssh root は Permission denied、ufw status numbered）
+- お題集のお題 105 の確認項目（OPS01・CL01 から Corp Portal、ssh root は Permission denied、ufw status numbered）
 - `ls -ld /var/www/corp` が drwxrwsr-x root webadmin
 
-## お題 131 VMware ESXi
+## お題 132 VMware ESXi
 
-対象のパラシ：「お題131\_VMwareESXiの構築\_VMware\_ESXi」（ESXI01）と「…\_Linuxサーバー」（web01・web02 の OS の中身と ADM01）。ESXI01 をクリックして［Host Client を開く］で作業します。管理 IP（可変\_管理ネットワーク）は DCUI で設定済みなので、入れるのはそのほかです。CORE-SW は設定済みです。
+対象のパラシ：「お題132\_VMwareESXiの構築\_VMware\_ESXi」（ESXI01）と「…\_Linuxサーバー」（web01・web02 の OS の中身と ADM01）。ESXI01 をクリックして［Host Client を開く］で作業します。管理 IP（可変\_管理ネットワーク）は DCUI で設定済みなので、入れるのはそのほかです。CORE-SW は設定済みです。
 
 ### 作業の順番
 
@@ -96,12 +96,12 @@ Ubuntu Server・VMware ESXi・Proxmox VE・Docker・シェルスクリプト・K
 
 ### 確認
 
-- お題集のお題 131 の確認項目
+- お題集のお題 132 の確認項目
 - パラシの可変\_ポートグループと `esxcli network vswitch standard portgroup list` が同じ
 
-## お題 132 Proxmox VE
+## お題 133 Proxmox VE
 
-対象のパラシ：「お題132\_ProxmoxVEの構築\_ProxmoxVE」（PVE01）と「…\_Ubuntuサーバー」（VM の中身）。PVE01 をクリックして［Web UI を開く］で作業します。vmbr0 のアドレスは設定済みです。
+対象のパラシ：「お題133\_ProxmoxVEの構築\_ProxmoxVE」（PVE01）と「…\_Ubuntuサーバー」（VM の中身）。PVE01 をクリックして［Web UI を開く］で作業します。vmbr0 のアドレスは設定済みです。
 
 ### 作業の順番
 
@@ -128,12 +128,12 @@ Ubuntu Server・VMware ESXi・Proxmox VE・Docker・シェルスクリプト・K
 
 ### 確認
 
-- お題集のお題 132 の確認項目
+- お題集のお題 133 の確認項目
 - ノードを再起動すると、「起動時に開始」の VM だけが起動する
 
-## お題 133 Docker
+## お題 134 Docker
 
-対象のパラシ：「お題133\_Docker\_Ubuntuサーバー」（DK01）。DK01 のコンソールに root で入って作業します。アドレスは設定済みです。
+対象のパラシ：「お題134\_Docker\_Ubuntuサーバー」（DK01）。DK01 のコンソールに root で入って作業します。アドレスは設定済みです。
 
 ### 作業の順番
 
@@ -155,12 +155,12 @@ Ubuntu Server・VMware ESXi・Proxmox VE・Docker・シェルスクリプト・K
 
 ### 確認
 
-- お題集のお題 133 の確認項目
+- お題集のお題 134 の確認項目
 - パラシの可変\_Docker と `docker ps -a`・`docker inspect ＜コンテナ＞` の RestartPolicy・Mounts が同じ
 
-## お題 134 シェルスクリプト
+## お題 135 シェルスクリプト
 
-対象のパラシ：「お題134\_シェルスクリプト\_Linuxサーバー」（WEB01）。WEB01（Rocky Linux 9）のコンソールに root で入って作業します。httpd は動いています。
+対象のパラシ：「お題135\_シェルスクリプト\_Linuxサーバー」（WEB01）。WEB01（Rocky Linux 9）のコンソールに root で入って作業します。httpd は動いています。
 
 ### 作業の順番
 
@@ -181,11 +181,11 @@ Ubuntu Server・VMware ESXi・Proxmox VE・Docker・シェルスクリプト・K
 
 ### 確認
 
-- お題集のお題 134 の確認項目
+- お題集のお題 135 の確認項目
 
-## お題 135 Kubernetes（k3s）
+## お題 136 Kubernetes（k3s）
 
-対象のパラシ：「お題135\_Kubernetes（k3s）\_Ubuntuサーバー」（K8S-CP・K8S-W1・K8S-W2）。3 台のコンソールで作業します。アドレスは設定済みです。
+対象のパラシ：「お題136\_Kubernetes（k3s）\_Ubuntuサーバー」（K8S-CP・K8S-W1・K8S-W2）。3 台のコンソールで作業します。アドレスは設定済みです。
 
 ### 作業の順番
 
@@ -207,12 +207,12 @@ Ubuntu Server・VMware ESXi・Proxmox VE・Docker・シェルスクリプト・K
 
 ### 確認
 
-- お題集のお題 135 の確認項目
+- お題集のお題 136 の確認項目
 - CL01 から、どのノードの NodePort でも同じページ
 
-## お題 136 Ansible でサーバーを構築する
+## お題 137 Ansible でサーバーを構築する
 
-対象のパラシ：「お題136\_Ansibleでサーバー構築\_Linuxサーバー」（OPS01・WEB01・WEB02）。作業は OPS01 だけです。WEB01・WEB02 の列は Ansible が入れた結果（ansible ユーザーと sudo は設定済み）。
+対象のパラシ：「お題137\_Ansibleでサーバー構築\_Linuxサーバー」（OPS01・WEB01・WEB02）。作業は OPS01 だけです。WEB01・WEB02 の列は Ansible が入れた結果（ansible ユーザーと sudo は設定済み）。
 
 ### 作業の順番
 
@@ -231,5 +231,5 @@ Ubuntu Server・VMware ESXi・Proxmox VE・Docker・シェルスクリプト・K
 
 ### 確認
 
-- お題集のお題 136 の確認項目
+- お題集のお題 137 の確認項目
 - WEB01・WEB02 で `grep ^Listen /etc/httpd/conf/httpd.conf`・`firewall-cmd --list-ports` がシートと同じ

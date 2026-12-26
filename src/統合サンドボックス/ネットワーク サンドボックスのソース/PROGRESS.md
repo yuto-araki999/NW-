@@ -608,3 +608,18 @@
 - PDF：お題集 40 本・機器ガイド・手順書 7 本は Docs の export、解答例 34 本（うち ACI 入門が新しい）は tools/renum3_pdfs.py。
 - 統合サンドボックス Version 37（1798267564-0a07）：index.html だけ更新。old_src/add_renum_v36.js を置いて make_integrated（相手の行 182）。integ_smoke：タイル 57・テンプレート 709・お題 686・並び OK・エラー 0。
 - 12/26 回帰 reg37：97 本すべて rc=0（reg36 の 95 本＋t_aci0・g_aci0）。
+
+## V38（12/26）ACI 入門 ⑥ APIC の REST API（お題 71）と 4 回目の振り直し（71〜271 → 72〜272）
+- きっかけ：V37 で見送った「APIC の REST API（Python）」を、ユーザーの「それで作って」で作った。番号は ACI 入門の 71、障害対応は 72（72-6〜72-8 が REST API）。
+- サンドボックス：add_apic_rest.js（新規。build.py の ENGINE で add_te.js のあと）。APIC1 の OOB（eth1-1、10.60.99.1）に HTTPS。aaaLogin・aaaRefresh・aaaLogout、GET /api/class・/api/mo（query-target・query-target-filter・rsp-subtree・order-by・page）、POST（status "deleted"）と DELETE（テナントの下だけ）、監査ログ（System → History）。トークンは 600 秒。
+  - 本物と同じ文：401「User credential is incorrect - FAILED local authentication」、403「Need a valid webtoken cookie …」、403「Token was invalid (Error: Token timeout)」。ほかの失敗は 400 で「（シミュレーター）」を頭につけた文。
+  - add_py_net.js：requests の Session の Cookie、Response.cookies、cookies= を足した（旧 old_src/add_py_net_v37.js）。curl の -b/-c（クッキー ジャー）。
+  - add_aci0_tpl.js：OOB-SW・AUTO1（10.60.99.10）・BATCH1（10.60.20.12、LEAF102 Eth1/3）、odai3016＝お題 71、ts3016_6〜8＝72-6〜8（旧 old_src/add_aci0_tpl_v37.js）。add_renum.js に renum4（旧 old_src/add_renum_v37.js）。
+  - 試験：shiken/ft/t_aci0.py（111 件 OK）・g_aci0.py。試験項目一覧_ACI入門.xlsx（gen_shiken_aci0.py、66 件：正常系 44・セキュリティ 11・故障試験 3・復旧確認 8）。
+  - 資料の下書き：docs_aci0/odai.md（タブ）・kaitou.md（解答例）・diagram71.jsx（構成図）・py/（解答のスクリプト）。
+- 文書：tools/renum4.py・renum4_ops.py（Docs の find は大文字と小文字を区別しないので、数えるときも区別しない）。お題集は全タブ（解答例は 64 件ずつ 14 回）と図の見出し、解答例に お題 71 と 72-6〜8、機器ガイドは 120 か所と「APIC の REST API（お題 71）」の節、手順書は 17 タブ（パラシ名「お題NN_」も）とタブ名 7 つ。番号の対応表に 3 回目の表。
+- Excel：tools/renum4_xlsx.py で 07_お題系 の 131 ファイル（ACI 入門は作り直したもの）。パラメータシートのフォルダ名・ファイル名も +1。recalc 53 本すべて 0 エラー。
+  - 前からのまちがいを直した：試験項目一覧のお題シート 2 行目「（N 件：正常系 a・…）」の N が、前の振り直しで「お題（N」をお題の番号とまちがえて変わっていた（130 か所）。tools/fix_shiken_counts.py で内訳の合計に直した（表の行の数とも一致を確認）。
+- 構成図：tools/renum4_drawio.py 49 本。PDF：お題集 40 本・機器ガイド・手順書 7 本は Docs の export、解答例 34 本は tools/renum4_pdfs.py。
+- 統合サンドボックス Version 38（1798285083-cbba）：index.html だけ更新（相手は 1798267564-0a07 のまま＝こちらの V37）。make_integrated（相手の行 182）。integ_smoke：タイル 57・テンプレート 713・お題 690・並び OK・エラー 0。リポジトリの index.html は公開後の形（sha256 が一致）。
+- 12/26 回帰 reg38：97 本すべて rc=0。

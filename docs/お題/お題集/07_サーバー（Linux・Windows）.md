@@ -1,59 +1,59 @@
 # サーバー（Linux・Windows）
 
-サーバーの構築と運用（Rocky Linux・Ubuntu・Windows Server。基盤サービス・Web と DB・冗長化・AD・ファイル共有・パッチ・クラスター）のお題です。構築のお題 98〜113、障害対応のお題 114〜129。
+サーバーの構築と運用（Rocky Linux・Ubuntu・Windows Server。基盤サービス・Web と DB・冗長化・AD・ファイル共有・パッチ・クラスター）のお題です。構築のお題 99〜114、障害対応のお題 115〜130。
 
 確かめる項目は、このタブには書かず「試験項目一覧\_サーバー.xlsx」（Excel、お題ごとのシート）にまとめています。正常系 125・セキュリティ 0・故障試験 58・直したあとの確認 57、合わせて 240 件。結果・実施日・実施者を書き込めます。
 
 進め方・アドレス設計・共通の値・障害対応の進め方と報告書のひな形は はじめに タブ、設定の答えは 解答例 タブにあります。
 
-構築のお題（98〜113）の最後に、「考えてみよう」（なぜその設定・その順番にするのか）と「変更課題」（要件が変わったときに自分で設定を直す）があります。答えは解答例タブの各お題の最後です。
+構築のお題（99〜114）の最後に、「考えてみよう」（なぜその設定・その順番にするのか）と「変更課題」（要件が変わったときに自分で設定を直す）があります。答えは解答例タブの各お題の最後です。
 
 | お題 | 内容 | おもな機器・技術 | 難しさ | 目安 |
 | --- | --- | --- | --- | --- |
-| 98 Linux サーバーの初期構築 | OS を入れた直後の 2 台を、運用できる状態に仕上げる | ユーザーと sudo、SSH 鍵、firewalld、SELinux、LVM、httpd、rsyslog | ★★ | 3〜4 時間 |
-| 99 基盤サービス | DNS・DHCP・NTP・syslog を 2 台のサーバーで立てる | BIND（プライマリ・セカンダリ・フォワーダー）、dhcpd とリレー、chrony、rsyslog（TCP） | ★★★ | 3〜4 時間 |
-| 100 Web・DB の 3 層 | 利用者は WEB01 にだけつなぎ、WEB → AP → DB の順に中へ取りに行く | nginx（TLS 終端・リバースプロキシ）、httpd＋PHP、MariaDB、SELinux ブール値、firewalld リッチルール、証明書 | ★★★ | 3〜4 時間 |
-| 101 冗長化 | どの層も 2 台にし、LB・AP・DB のどれが止まってもページを出し続ける | keepalived（VRRP・VIP・track\_script）、HAProxy（ヘルスチェック・統計）、ip\_nonlocal\_bind、MariaDB のレプリケーション | ★★★★ | 4〜5 時間 |
-| 102 Windows Server（AD DS・DNS・DHCP） | 入れたばかりの Windows Server 2 台をドメインコントローラーにし、PC をドメインに参加させる | PowerShell、Install-ADDSForest・Install-ADDSDomainController、AD 統合 DNS・フォワーダー・逆引き、OU・ユーザー・グループ、DHCP スコープと承認、w32tm、Add-Computer | ★★★ | 3〜4 時間 |
-| 103 Windows Server（ファイルサーバー・GPO） | メンバーサーバーに部署ごとの共有を作り、PC と利用者に GPO で設定を配る | ディスクの初期化、NTFS と icacls（継承）、SMB 共有とアクセス許可、AGDLP、net use、GPO（New-GPO・New-GPLink・Set-GPRegistryValue）、gpupdate・gpresult、klist | ★★★ | 3〜4 時間 |
-| 104 Ubuntu Server の構築 | Ubuntu を運用できる Web サーバーに仕上げる（Rocky との違いを押さえる） | netplan、apt、apache2（a2ensite）、adduser・グループ・2775、SSH の鍵、ufw、cron、grep・awk・sed、journalctl | ★★ | 2〜3 時間 |
-| 105 Linux のファイル共有 | FS01 から NFS で Web のコンテンツとバックアップ先を、Samba で部署の共有を出す | LVM、/etc/exports・exportfs、root\_squash・all\_squash、fstab の NFS、httpd\_use\_nfs、smb.conf・testparm・smbpasswd、samba\_share\_t、net use | ★★★ | 3〜4 時間 |
-| 106 Linux の AD 参加 | Linux を realm で AD に参加させ、AD のアカウントで SSH と sudo を使う | DNS を DC に、realm discover・join、SSSD、realm permit、%group@domain の sudoers、oddjob-mkhomedir、kinit・klist | ★★★ | 2〜3 時間 |
-| 107 運用の仕組み | 性能の記録、ログのローテーション、journald の永続化、容量の監視を作る | sysstat・sar、logrotate（copytruncate・su）、journald.conf.d、bash スクリプト、systemd のサービスとタイマー | ★★★ | 2〜3 時間 |
-| 108 パッチ適用 | 社内リポジトリと WSUS を作り、Linux と Windows の更新を段階的に入れる | reposync・httpd、.repo、dnf upgrade --security、カーネルと再起動、versionlock、WSUS、GPO（WindowsUpdate）、承認 | ★★★★ | 3〜4 時間 |
-| 109 IIS と AD CS | 社内 CA の証明書で社内ポータルを HTTPS にし、Windows 認証で入れる | エンタープライズ ルート CA、Web 登録、証明書テンプレートの権限、Get-Certificate、IIS のサイトとバインド、Windows 認証、CA 証明書の配布 | ★★★★ | 3〜4 時間 |
-| 110 フェイルオーバークラスタ | iSCSI の共有ディスクで WSFC を作り、ファイルサーバーを冗長にする | iSCSI ターゲット・イニシエーター、ディスクの初期化、Test-Cluster・New-Cluster、ディスク監視（クォーラム）、ファイルサーバーの役割、Move-ClusterGroup | ★★★★ | 3〜4 時間 |
-| 111 メールとプロキシ | Squid でインターネットへの Web を中継し、Postfix で社内と取引先のメールを配る | squid.conf の acl・http\_access、dnf の proxy=、main.cf（mydestination・mynetworks・relayhost）、aliases、Maildir、null client、mailq | ★★★ | 3〜4 時間 |
-| 112 Pacemaker | 2 台で HA クラスターを作り、VIP と Apache を片方で動かす | HighAvailability リポジトリ、pcsd・hacluster、pcs cluster setup、STONITH、IPaddr2・apache、リソースグループ、standby・move | ★★★★ | 2〜3 時間 |
-| 113 Java の 3 層 | Apache → Tomcat → PostgreSQL で業務アプリを動かす | postgresql-setup、pg\_hba.conf・listen\_addresses・scram-sha-256、psql、Tomcat と war、設定ファイルの権限、ProxyPass、httpd\_can\_network\_connect | ★★★★ | 3〜4 時間 |
-| 114 障害対応 Linux サーバー | お題 98 の完成形に入れた 5 つの障害を直す | ファイルの SELinux ラベル（restorecon）、sshd の鍵の権限、sudoers、firewalld、journalctl | ★★ | 1〜2 時間 |
-| 115 障害対応 基盤サービス | お題 99 の完成形に入れた 6 つの障害を直す | ゾーンのシリアル、named-checkzone とファイルの権限、DHCP の予約とリレー、chrony、rsyslog の転送先 | ★★★ | 2〜3 時間 |
-| 116 障害対応 Web・DB の 3 層 | お題 100 の完成形に入れた 6 つの障害を直す | nginx の upstream、httpd\_can\_network\_connect、PHP の DB 設定、証明書と SAN、firewalld、MariaDB | ★★★ | 2〜3 時間 |
-| 117 障害対応 冗長化 | お題 101 の完成形に入れた 6 つの障害を直す | VRRP とリッチルール、track\_script、HAProxy のヘルスチェック、レプリケーションのエラーとスキップ、ip\_nonlocal\_bind | ★★★★ | 2〜3 時間 |
-| 118 障害対応 AD DS・DNS・DHCP | お題 102 の完成形に入れた 6 つの障害を直す | クライアントの DNS、nltest、DHCP スコープの状態、フォワーダー、ロックアウト、逆引きゾーン、コンピューターアカウント | ★★★ | 2〜3 時間 |
-| 119 障害対応 ファイルサーバー・GPO | お題 103 の完成形に入れた 6 つの障害を直す | トークンとグループ（klist purge）、共有と NTFS の組み合わせ、継承、GPO のリンク先と状態、Server サービス | ★★★ | 2〜3 時間 |
-| 120 障害対応 Ubuntu Server | お題 104 の完成形に入れた 2 つの障害を直す | ufw、apache2ctl configtest | ★★ | 30 分〜1 時間 |
-| 121 障害対応 ファイル共有 | お題 105 の完成形に入れた 2 つの障害を直す | exports と exportfs -r、ディレクトリの権限 | ★★ | 1 時間 |
-| 122 障害対応 Linux の AD 参加 | お題 106 の完成形に入れた 2 つの障害を直す | sssd.conf の権限、simple\_allow\_groups | ★★ | 1 時間 |
-| 123 障害対応 性能・容量 | お題 107 の完成形で、容量と性能の 3 つの問い合わせを切り分ける | 消したのに開いたままのファイル（lsof +L1）、top・sar、logrotate の設定の権限 | ★★★ | 1〜2 時間 |
-| 124 障害対応 パッチ適用 | お題 108 の完成形に入れた 2 つの障害を直す | リポジトリのサーバーの firewalld、WSUS のターゲットグループ | ★★ | 1 時間 |
-| 125 障害対応 IIS と AD CS | お題 109 の完成形に入れた 2 つの障害を直す | https のバインドと証明書、サイトの状態 | ★★ | 1 時間 |
-| 126 障害対応 フェイルオーバークラスタ | お題 110 の完成形に入れた 2 つの障害を直す | クォーラム（監視なしの 2 ノード）、iSCSI の永続的な接続 | ★★★ | 1〜2 時間 |
-| 127 障害対応 メールとプロキシ | お題 111 の完成形に入れた 2 つの障害を直す | mynetworks と中継、プロキシの DNS | ★★ | 1 時間 |
-| 128 障害対応 Pacemaker | お題 112 の完成形に入れた 2 つの障害を直す | 残った制約（cli-ban）、片方のノードだけの設定漏れ | ★★★ | 1 時間 |
-| 129 障害対応 Java の 3 層 | お題 113 の完成形に入れた 3 つの障害を直す | 設定ファイルの権限、DB のパスワード、SELinux のブール値 | ★★★ | 1〜2 時間 |
+| 99 Linux サーバーの初期構築 | OS を入れた直後の 2 台を、運用できる状態に仕上げる | ユーザーと sudo、SSH 鍵、firewalld、SELinux、LVM、httpd、rsyslog | ★★ | 3〜4 時間 |
+| 100 基盤サービス | DNS・DHCP・NTP・syslog を 2 台のサーバーで立てる | BIND（プライマリ・セカンダリ・フォワーダー）、dhcpd とリレー、chrony、rsyslog（TCP） | ★★★ | 3〜4 時間 |
+| 101 Web・DB の 3 層 | 利用者は WEB01 にだけつなぎ、WEB → AP → DB の順に中へ取りに行く | nginx（TLS 終端・リバースプロキシ）、httpd＋PHP、MariaDB、SELinux ブール値、firewalld リッチルール、証明書 | ★★★ | 3〜4 時間 |
+| 102 冗長化 | どの層も 2 台にし、LB・AP・DB のどれが止まってもページを出し続ける | keepalived（VRRP・VIP・track\_script）、HAProxy（ヘルスチェック・統計）、ip\_nonlocal\_bind、MariaDB のレプリケーション | ★★★★ | 4〜5 時間 |
+| 103 Windows Server（AD DS・DNS・DHCP） | 入れたばかりの Windows Server 2 台をドメインコントローラーにし、PC をドメインに参加させる | PowerShell、Install-ADDSForest・Install-ADDSDomainController、AD 統合 DNS・フォワーダー・逆引き、OU・ユーザー・グループ、DHCP スコープと承認、w32tm、Add-Computer | ★★★ | 3〜4 時間 |
+| 104 Windows Server（ファイルサーバー・GPO） | メンバーサーバーに部署ごとの共有を作り、PC と利用者に GPO で設定を配る | ディスクの初期化、NTFS と icacls（継承）、SMB 共有とアクセス許可、AGDLP、net use、GPO（New-GPO・New-GPLink・Set-GPRegistryValue）、gpupdate・gpresult、klist | ★★★ | 3〜4 時間 |
+| 105 Ubuntu Server の構築 | Ubuntu を運用できる Web サーバーに仕上げる（Rocky との違いを押さえる） | netplan、apt、apache2（a2ensite）、adduser・グループ・2775、SSH の鍵、ufw、cron、grep・awk・sed、journalctl | ★★ | 2〜3 時間 |
+| 106 Linux のファイル共有 | FS01 から NFS で Web のコンテンツとバックアップ先を、Samba で部署の共有を出す | LVM、/etc/exports・exportfs、root\_squash・all\_squash、fstab の NFS、httpd\_use\_nfs、smb.conf・testparm・smbpasswd、samba\_share\_t、net use | ★★★ | 3〜4 時間 |
+| 107 Linux の AD 参加 | Linux を realm で AD に参加させ、AD のアカウントで SSH と sudo を使う | DNS を DC に、realm discover・join、SSSD、realm permit、%group@domain の sudoers、oddjob-mkhomedir、kinit・klist | ★★★ | 2〜3 時間 |
+| 108 運用の仕組み | 性能の記録、ログのローテーション、journald の永続化、容量の監視を作る | sysstat・sar、logrotate（copytruncate・su）、journald.conf.d、bash スクリプト、systemd のサービスとタイマー | ★★★ | 2〜3 時間 |
+| 109 パッチ適用 | 社内リポジトリと WSUS を作り、Linux と Windows の更新を段階的に入れる | reposync・httpd、.repo、dnf upgrade --security、カーネルと再起動、versionlock、WSUS、GPO（WindowsUpdate）、承認 | ★★★★ | 3〜4 時間 |
+| 110 IIS と AD CS | 社内 CA の証明書で社内ポータルを HTTPS にし、Windows 認証で入れる | エンタープライズ ルート CA、Web 登録、証明書テンプレートの権限、Get-Certificate、IIS のサイトとバインド、Windows 認証、CA 証明書の配布 | ★★★★ | 3〜4 時間 |
+| 111 フェイルオーバークラスタ | iSCSI の共有ディスクで WSFC を作り、ファイルサーバーを冗長にする | iSCSI ターゲット・イニシエーター、ディスクの初期化、Test-Cluster・New-Cluster、ディスク監視（クォーラム）、ファイルサーバーの役割、Move-ClusterGroup | ★★★★ | 3〜4 時間 |
+| 112 メールとプロキシ | Squid でインターネットへの Web を中継し、Postfix で社内と取引先のメールを配る | squid.conf の acl・http\_access、dnf の proxy=、main.cf（mydestination・mynetworks・relayhost）、aliases、Maildir、null client、mailq | ★★★ | 3〜4 時間 |
+| 113 Pacemaker | 2 台で HA クラスターを作り、VIP と Apache を片方で動かす | HighAvailability リポジトリ、pcsd・hacluster、pcs cluster setup、STONITH、IPaddr2・apache、リソースグループ、standby・move | ★★★★ | 2〜3 時間 |
+| 114 Java の 3 層 | Apache → Tomcat → PostgreSQL で業務アプリを動かす | postgresql-setup、pg\_hba.conf・listen\_addresses・scram-sha-256、psql、Tomcat と war、設定ファイルの権限、ProxyPass、httpd\_can\_network\_connect | ★★★★ | 3〜4 時間 |
+| 115 障害対応 Linux サーバー | お題 99 の完成形に入れた 5 つの障害を直す | ファイルの SELinux ラベル（restorecon）、sshd の鍵の権限、sudoers、firewalld、journalctl | ★★ | 1〜2 時間 |
+| 116 障害対応 基盤サービス | お題 100 の完成形に入れた 6 つの障害を直す | ゾーンのシリアル、named-checkzone とファイルの権限、DHCP の予約とリレー、chrony、rsyslog の転送先 | ★★★ | 2〜3 時間 |
+| 117 障害対応 Web・DB の 3 層 | お題 101 の完成形に入れた 6 つの障害を直す | nginx の upstream、httpd\_can\_network\_connect、PHP の DB 設定、証明書と SAN、firewalld、MariaDB | ★★★ | 2〜3 時間 |
+| 118 障害対応 冗長化 | お題 102 の完成形に入れた 6 つの障害を直す | VRRP とリッチルール、track\_script、HAProxy のヘルスチェック、レプリケーションのエラーとスキップ、ip\_nonlocal\_bind | ★★★★ | 2〜3 時間 |
+| 119 障害対応 AD DS・DNS・DHCP | お題 103 の完成形に入れた 6 つの障害を直す | クライアントの DNS、nltest、DHCP スコープの状態、フォワーダー、ロックアウト、逆引きゾーン、コンピューターアカウント | ★★★ | 2〜3 時間 |
+| 120 障害対応 ファイルサーバー・GPO | お題 104 の完成形に入れた 6 つの障害を直す | トークンとグループ（klist purge）、共有と NTFS の組み合わせ、継承、GPO のリンク先と状態、Server サービス | ★★★ | 2〜3 時間 |
+| 121 障害対応 Ubuntu Server | お題 105 の完成形に入れた 2 つの障害を直す | ufw、apache2ctl configtest | ★★ | 30 分〜1 時間 |
+| 122 障害対応 ファイル共有 | お題 106 の完成形に入れた 2 つの障害を直す | exports と exportfs -r、ディレクトリの権限 | ★★ | 1 時間 |
+| 123 障害対応 Linux の AD 参加 | お題 107 の完成形に入れた 2 つの障害を直す | sssd.conf の権限、simple\_allow\_groups | ★★ | 1 時間 |
+| 124 障害対応 性能・容量 | お題 108 の完成形で、容量と性能の 3 つの問い合わせを切り分ける | 消したのに開いたままのファイル（lsof +L1）、top・sar、logrotate の設定の権限 | ★★★ | 1〜2 時間 |
+| 125 障害対応 パッチ適用 | お題 109 の完成形に入れた 2 つの障害を直す | リポジトリのサーバーの firewalld、WSUS のターゲットグループ | ★★ | 1 時間 |
+| 126 障害対応 IIS と AD CS | お題 110 の完成形に入れた 2 つの障害を直す | https のバインドと証明書、サイトの状態 | ★★ | 1 時間 |
+| 127 障害対応 フェイルオーバークラスタ | お題 111 の完成形に入れた 2 つの障害を直す | クォーラム（監視なしの 2 ノード）、iSCSI の永続的な接続 | ★★★ | 1〜2 時間 |
+| 128 障害対応 メールとプロキシ | お題 112 の完成形に入れた 2 つの障害を直す | mynetworks と中継、プロキシの DNS | ★★ | 1 時間 |
+| 129 障害対応 Pacemaker | お題 113 の完成形に入れた 2 つの障害を直す | 残った制約（cli-ban）、片方のノードだけの設定漏れ | ★★★ | 1 時間 |
+| 130 障害対応 Java の 3 層 | お題 114 の完成形に入れた 3 つの障害を直す | 設定ファイルの権限、DB のパスワード、SELinux のブール値 | ★★★ | 1〜2 時間 |
 
-アドレスは、お題 98 が 10.87.0.0/16、お題 99 が 10.88.0.0/16、お題 100 が 10.89.0.0/16、お題 101 が 10.90.0.0/16、お題 102 が 10.91.0.0/16、お題 103 が 10.92.0.0/16 です。
+アドレスは、お題 99 が 10.87.0.0/16、お題 100 が 10.88.0.0/16、お題 101 が 10.89.0.0/16、お題 102 が 10.90.0.0/16、お題 103 が 10.91.0.0/16、お題 104 が 10.92.0.0/16 です。
 
-お題 104 は 10.107.0.0/16 です。
+お題 105 は 10.107.0.0/16 です。
 
-アドレスは、お題 105 が 10.121.0.0/16、…、お題 113 が 10.129.0.0/16 です（お題が 1 つ進むごとに第 2 オクテットが 1 つ増えます）。障害対応 121〜129 は、元のお題のアドレスのままです。ドメインは minato.local、ドメインの Administrator のパスワードは P@ssw0rd、社員のパスワードは Mk#Pass2026 です。
+アドレスは、お題 106 が 10.121.0.0/16、…、お題 114 が 10.129.0.0/16 です（お題が 1 つ進むごとに第 2 オクテットが 1 つ増えます）。障害対応 122〜130 は、元のお題のアドレスのままです。ドメインは minato.local、ドメインの Administrator のパスワードは P@ssw0rd、社員のパスワードは Mk#Pass2026 です。
 
-## お題 98 Linux サーバーの初期構築（ユーザーと sudo・SSH 鍵・firewalld・SELinux・LVM・httpd・rsyslog）
+## お題 99 Linux サーバーの初期構築（ユーザーと sudo・SSH 鍵・firewalld・SELinux・LVM・httpd・rsyslog）
 
 ここからはサーバー（SV）のお題です。ネットワーク機器は設定済みで、サーバーは OS を入れた直後の状態（ホスト名もアドレスもない）から始めます。Web サーバー WEB01 とログサーバー LOG01 の 2 台に Rocky Linux 9 の「最初にやること」をひととおり入れ、WEB01 では追加ディスクを LVM で切り出して Web ページを公開し、LOG01 には WEB01 のログを集めます。どの現場でも最初に行う作業なので、コマンドと「なぜそうするか」を対にして覚えます。
 
-&#91;embedded content: お題 98 の構成 · サーバー 2 台と運用端末\]
+&#91;embedded content: お題 99 の構成 · サーバー 2 台と運用端末\]
 
 | 仕組み | 何をするものか | おもなコマンド・ファイル |
 | --- | --- | --- |
@@ -166,7 +166,7 @@ LOG01
 
 ### 考えてみよう
 
-答えは「解答例」タブのお題 98 の最後にあります。
+答えは「解答例」タブのお題 99 の最後にあります。
 
 1. SSH の設定を sshd\_config 本体ではなく /etc/ssh/sshd\_config.d/10-hardening.conf に書いたのはなぜですか。
 2. SELinux を Enforcing のまま httpd を 8088 番で動かすのに、何が要りましたか。setenforce 0 で済ませると何が困りますか。
@@ -181,13 +181,13 @@ Web のコンテンツが増え、/srv/www（lvweb、5 GB）が足りなくな�
 
 ### 確かめる項目
 
-確認項目・セキュリティ試験・故障試験は「試験項目一覧\_サーバー.xlsx」の「お題 98」シートにあります。
+確認項目・セキュリティ試験・故障試験は「試験項目一覧\_サーバー.xlsx」の「お題 99」シートにあります。
 
-## お題 99 基盤サービスを立てる（BIND のプライマリとセカンダリ・フォワーダー、dhcpd とリレー、chrony サーバー、rsyslog の TCP 集約）
+## お題 100 基盤サービスを立てる（BIND のプライマリとセカンダリ・フォワーダー、dhcpd とリレー、chrony サーバー、rsyslog の TCP 集約）
 
 社内のどのサーバーも端末も頼りにする「基盤サービス」を、何もないところから 2 台のサーバーに立てます。INF01 は社内ドメイン minato.example のプライマリ DNS と DHCP サーバー、INF02 はセカンダリ DNS とログの集約先です。2 台とも社内の NTP サーバーを兼ねます。名前解決が止まるとほかのすべてが止まるので、DNS は必ず 2 台にし、片方を止めても引けることまで確かめます。
 
-&#91;embedded content: お題 99 の構成 · 基盤サーバー 2 台とクライアント\]
+&#91;embedded content: お題 100 の構成 · 基盤サーバー 2 台とクライアント\]
 
 | サービス | 役割 | パッケージ・サービス名 | おもなファイル | 確認コマンド |
 | --- | --- | --- | --- | --- |
@@ -223,7 +223,7 @@ Web のコンテンツが増え、/srv/www（lvweb、5 GB）が足りなくな�
 3 台に共通（INF01・INF02・APP01）
 
 1. ホスト名とアドレスを設定する。DNS サーバーは 10.88.10.5 と 10.88.10.6、検索ドメインは minato.example
-2. このお題の作業は、コンソールの root で行ってよい（ユーザーや SSH の設定はお題 98 と同じなので省く）
+2. このお題の作業は、コンソールの root で行ってよい（ユーザーや SSH の設定はお題 99 と同じなので省く）
 
 DNS
 
@@ -317,7 +317,7 @@ firewalld：それぞれのサーバーで、使うサービスだけを開け�
 
 ### 考えてみよう
 
-答えは「解答例」タブのお題 99 の最後にあります。
+答えは「解答例」タブのお題 100 の最後にあります。
 
 1. ゾーンファイルにレコードを足したのに、シリアルを増やし忘れると何が起きますか。
 2. INF02 のゾーンファイルを手で書かずに、INF01 から転送させるのはなぜですか。
@@ -332,13 +332,13 @@ firewalld：それぞれのサーバーで、使うサービスだけを開け�
 
 ### 確かめる項目
 
-確認項目・セキュリティ試験・故障試験は「試験項目一覧\_サーバー.xlsx」の「お題 99」シートにあります。
+確認項目・セキュリティ試験・故障試験は「試験項目一覧\_サーバー.xlsx」の「お題 100」シートにあります。
 
-## お題 100 Web・DB の 3 層（nginx の TLS 終端とリバースプロキシ → httpd＋PHP → MariaDB）
+## お題 101 Web・DB の 3 層（nginx の TLS 終端とリバースプロキシ → httpd＋PHP → MariaDB）
 
 社内向けの小さな通販サイトを、Web 層・AP 層・DB 層の 3 台に分けて立てます。利用者がつなぐのは WEB01 の nginx だけで、nginx が HTTPS を受けて（TLS 終端）、中身を AP01 の httpd＋PHP に取りに行き、PHP が DB01 の MariaDB から商品を読みます。層ごとにセグメントを分け、それぞれのサーバーの firewalld で「前の層からしか受けない」ようにします。SELinux は Enforcing のままで、層をまたぐ通信を 2 か所で許可する必要があります。
 
-&#91;embedded content: お題 100 の構成 · 3 層（WEB・AP・DB）と利用者\]
+&#91;embedded content: お題 101 の構成 · 3 層（WEB・AP・DB）と利用者\]
 
 | 層 | サーバー | 役割 | 待ち受け | 受け付ける相手 |
 | --- | --- | --- | --- | --- |
@@ -372,7 +372,7 @@ firewalld：それぞれのサーバーで、使うサービスだけを開け�
 3 台に共通（WEB01・AP01・DB01）
 
 1. ホスト名・固定アドレス・タイムゾーン Asia/Tokyo・時刻は各セグメントのゲートウェイ（GW-RT）に合わせる
-2. 作業はコンソールの root で行ってよい（ユーザーと SSH の設定はお題 98 と同じなので省く）
+2. 作業はコンソールの root で行ってよい（ユーザーと SSH の設定はお題 99 と同じなので省く）
 3. SELinux は Enforcing のまま。firewalld は使うものだけを開ける
 
 DB01
@@ -479,7 +479,7 @@ echo '</ul>';
 
 ### 考えてみよう
 
-答えは「解答例」タブのお題 100 の最後にあります。
+答えは「解答例」タブのお題 101 の最後にあります。
 
 1. nginx で HTTPS を終わらせ、AP01 へは HTTP で中継したのはなぜですか。X-Forwarded-For と X-Forwarded-Proto を渡すのはなぜですか。
 2. shopapp を「AP01 のアドレスからだけ」「SELECT・INSERT・UPDATE だけ」にしたのはなぜですか。
@@ -494,13 +494,13 @@ echo '</ul>';
 
 ### 確かめる項目
 
-確認項目・セキュリティ試験・故障試験は「試験項目一覧\_サーバー.xlsx」の「お題 100」シートにあります。
+確認項目・セキュリティ試験・故障試験は「試験項目一覧\_サーバー.xlsx」の「お題 101」シートにあります。
 
-## お題 101 冗長化（keepalived の VIP と HAProxy の負荷分散、MariaDB のレプリケーション）
+## お題 102 冗長化（keepalived の VIP と HAProxy の負荷分散、MariaDB のレプリケーション）
 
 1 台が止まってもサービスが止まらないように、どの層も 2 台にします。利用者がつなぐのは仮想アドレス（VIP）10.90.10.100 だけで、VIP はふだん LB01 が持ち、LB01 か その HAProxy が止まると LB02 が引き継ぎます（keepalived の VRRP）。HAProxy は受けたリクエストを AP01 と AP02 に順番に振り分け、ヘルスチェックで止まった方を外します。DB は DB01 の変更を DB02 に写し続けます（レプリケーション）。6 台のサーバーはホスト名・アドレス・時刻だけ設定済みで、ソフトウェアは何も入っていません。
 
-&#91;embedded content: お題 101 の構成 · VIP と 2 台ずつの LB・AP・DB\]
+&#91;embedded content: お題 102 の構成 · VIP と 2 台ずつの LB・AP・DB\]
 
 | 層 | サーバー | 役割 | 待ち受け | 受け付ける相手 |
 | --- | --- | --- | --- | --- |
@@ -536,7 +536,7 @@ echo '</ul>';
 
 6 台に共通
 
-1. 作業はコンソールの root で行ってよい。ホスト名・アドレス・時刻はできている（お題 98 の初期設定は済んでいるものとする）
+1. 作業はコンソールの root で行ってよい。ホスト名・アドレス・時刻はできている（お題 99 の初期設定は済んでいるものとする）
 2. SELinux は Enforcing のまま。firewalld は使うものだけを開ける
 
 AP01・AP02
@@ -663,7 +663,7 @@ vrrp_instance VI_1 {
 
 ### 考えてみよう
 
-答えは「解答例」タブのお題 101 の最後にあります。
+答えは「解答例」タブのお題 102 の最後にあります。
 
 1. LB01・LB02 で net.ipv4.ip\_nonlocal\_bind を 1 にしたのはなぜですか。
 2. vrrp\_script の weight -20 で、LB01 の haproxy が止まるとどうなりますか。haproxy が戻るとどうなりますか。
@@ -678,13 +678,13 @@ vrrp_instance VI_1 {
 
 ### 確かめる項目
 
-確認項目・セキュリティ試験・故障試験は「試験項目一覧\_サーバー.xlsx」の「お題 101」シートにあります。
+確認項目・セキュリティ試験・故障試験は「試験項目一覧\_サーバー.xlsx」の「お題 102」シートにあります。
 
-## お題 102 Windows Server の初期構築と AD DS・DNS・DHCP（ドメインコントローラー 2 台とクライアントのドメイン参加）
+## お題 103 Windows Server の初期構築と AD DS・DNS・DHCP（ドメインコントローラー 2 台とクライアントのドメイン参加）
 
 社内の利用者とパソコンを 1 か所で管理するために、Active Directory のドメイン corp.minato.example を作ります。Windows Server 2022 を入れたばかりの 2 台（名前は自動の WIN-…、アドレスは 169.254 の自動割り当て）を DC01・DC02 に仕上げ、DC01 から順に「最初のドメインコントローラー」「2 台目のドメインコントローラー」にします。ドメインの名前解決は DC の DNS、利用者のパソコンのアドレスは DC01 の DHCP です。最後に Windows 11 の 2 台をドメインに参加させ、ドメインのユーザーでサインインできるところまで確かめます。作業はすべて各機器のコンソール（PowerShell）で行います。
 
-&#91;embedded content: お題 102 の構成 · DC 2 台とドメインに参加する PC\]
+&#91;embedded content: お題 103 の構成 · DC 2 台とドメインに参加する PC\]
 
 | 機器 | 役割 | アドレス | おもな作業 |
 | --- | --- | --- | --- |
@@ -698,7 +698,7 @@ vrrp_instance VI_1 {
 - フォレスト：いちばん外側の入れ物。最初の DC はフォレストを作り（Install-ADDSForest）、2 台目以降は既存のドメインに加わる（Install-ADDSDomainController）
 - DNS と SRV レコード：クライアントは「このドメインの DC はどれか」を DNS の SRV レコード（\_ldap.\_tcp.dc.\_msdcs.ドメイン名）で探す。だからクライアントの DNS は必ず DC の DNS に向ける。プロバイダーの DNS に向けるとドメインが見つからない
 - AD 統合ゾーン：ゾーンを AD の台帳の中に置く。DC どうしのレプリケーションでゾーンも写るので、DNS のプライマリ・セカンダリを別に作らなくてよい。安全な動的更新（Secure）にすると、ドメインに参加したコンピューターだけが自分のレコードを登録できる
-- OU（組織単位）：ユーザーやコンピューターを入れるフォルダー。グループポリシーを当てる単位にもなる（お題 103）
+- OU（組織単位）：ユーザーやコンピューターを入れるフォルダー。グループポリシーを当てる単位にもなる（お題 104）
 - DHCP の承認：ドメインの中の Windows の DHCP サーバーは、AD に承認されていないと配らない（勝手に立てた DHCP サーバーを止める仕組み）
 - DSRM パスワード：ディレクトリサービス復元モードの管理者パスワード。DC を復旧するときだけ使う
 
@@ -807,7 +807,7 @@ PC01・PC02
 
 ### 考えてみよう
 
-答えは「解答例」タブのお題 102 の最後にあります。
+答えは「解答例」タブのお題 103 の最後にあります。
 
 1. DC の DNS クライアントの設定を「相手の DC を先、自分（127.0.0.1）を 2 番目」にしたのはなぜですか。
 2. DC を 2 台にすると何がよいですか。DC02 にも DNS とグローバルカタログを入れたのはなぜですか。
@@ -822,13 +822,13 @@ PC01・PC02
 
 ### 確かめる項目
 
-確認項目・セキュリティ試験・故障試験は「試験項目一覧\_サーバー.xlsx」の「お題 102」シートにあります。
+確認項目・セキュリティ試験・故障試験は「試験項目一覧\_サーバー.xlsx」の「お題 103」シートにあります。
 
-## お題 103 Windows Server のファイルサーバーとグループポリシー（ディスク・NTFS・共有・AGDLP・GPO）
+## お題 104 Windows Server のファイルサーバーとグループポリシー（ディスク・NTFS・共有・AGDLP・GPO）
 
-お題 102 で作ったのと同じドメイン corp.minato.example に、部署ごとのファイルサーバーを用意します。DC01・PC01・PC02 は設定済み（ドメイン・ユーザー・グループ・DHCP・PC のドメイン参加まで終わっている）で、入れたばかりの Windows Server 2022（名前は WIN-…、アドレスは 169.254、空の 100 GB のディスクつき）を FS01 に仕上げます。アクセス権は「グローバルグループ → ドメインローカルグループ → アクセス許可」の AGDLP で組み、あわせてグループポリシー（GPO）で PC と利用者の設定を配ります。
+お題 103 で作ったのと同じドメイン corp.minato.example に、部署ごとのファイルサーバーを用意します。DC01・PC01・PC02 は設定済み（ドメイン・ユーザー・グループ・DHCP・PC のドメイン参加まで終わっている）で、入れたばかりの Windows Server 2022（名前は WIN-…、アドレスは 169.254、空の 100 GB のディスクつき）を FS01 に仕上げます。アクセス権は「グローバルグループ → ドメインローカルグループ → アクセス許可」の AGDLP で組み、あわせてグループポリシー（GPO）で PC と利用者の設定を配ります。
 
-&#91;embedded content: お題 103 の構成：FS01 の共有と NTFS、AGDLP、OU にリンクした GPO\]
+&#91;embedded content: お題 104 の構成：FS01 の共有と NTFS、AGDLP、OU にリンクした GPO\]
 
 | 機器 | 役割 | アドレス | おもな作業 |
 | --- | --- | --- | --- |
@@ -942,7 +942,7 @@ PC01・PC02
 
 ### 考えてみよう
 
-答えは「解答例」タブのお題 103 の最後にあります。
+答えは「解答例」タブのお題 104 の最後にあります。
 
 1. AGDLP で、ユーザーをフォルダーのアクセス許可に直接入れず、グローバルグループ → ドメインローカルグループの順に入れるのはなぜですか。
 2. 共有のアクセス許可（Authenticated Users に Change）と NTFS（部署の DL に変更）の両方があるとき、実際に使える権限はどう決まりますか。
@@ -957,9 +957,9 @@ IT 部が営業部の資料を見られるようにします（読み取りだ�
 
 ### 確かめる項目
 
-確認項目・セキュリティ試験・故障試験は「試験項目一覧\_サーバー.xlsx」の「お題 103」シートにあります。
+確認項目・セキュリティ試験・故障試験は「試験項目一覧\_サーバー.xlsx」の「お題 104」シートにあります。
 
-## Ubuntu と Rocky Linux の違い（お題 104・120）
+## Ubuntu と Rocky Linux の違い（お題 105・121）
 
 | 項目 | Rocky Linux 9 | Ubuntu Server 24.04 |
 | --- | --- | --- |
@@ -972,11 +972,11 @@ IT 部が営業部の資料を見られるようにします（読み取りだ�
 | SSH・cron のサービス名 | sshd・crond | ssh・cron |
 | 強制アクセス制御 | SELinux | AppArmor |
 
-## お題 104 Ubuntu Server の構築（netplan・apt・apache2・ユーザーと権限・SSH の鍵・ufw・cron・grep/awk/sed）
+## お題 105 Ubuntu Server の構築（netplan・apt・apache2・ユーザーと権限・SSH の鍵・ufw・cron・grep/awk/sed）
 
-社内向けポータル（Corp Portal）を Ubuntu Server 24.04 の UBU01 に立てます。お題 98 で Rocky Linux にやったことを、Ubuntu の道具（netplan・apt・apache2・ufw）でやり直し、違いを体で覚えます。サイトの更新は webadmin グループの人ができ、運用者 opsuser だけが sudo を使えます。最後に、バックアップを cron で回し、アクセスログを awk で集計します。
+社内向けポータル（Corp Portal）を Ubuntu Server 24.04 の UBU01 に立てます。お題 99 で Rocky Linux にやったことを、Ubuntu の道具（netplan・apt・apache2・ufw）でやり直し、違いを体で覚えます。サイトの更新は webadmin グループの人ができ、運用者 opsuser だけが sudo を使えます。最後に、バックアップを cron で回し、アクセスログを awk で集計します。
 
-&#91;embedded content: お題 104 の構成 · UBU01 に社内ポータル、SSH は運用セグメントからだけ\]
+&#91;embedded content: お題 105 の構成 · UBU01 に社内ポータル、SSH は運用セグメントからだけ\]
 
 ### 機器と配線
 
@@ -1033,7 +1033,7 @@ IT 部が営業部の資料を見られるようにします（読み取りだ�
 
 ### 考えてみよう
 
-答えは「解答例」タブのお題 104 の最後にあります。
+答えは「解答例」タブのお題 105 の最後にあります。
 
 1. /var/www/corp を root:webadmin・2775 にしました。最初の 2（setgid）は何のためですか。
 2. ufw で、既定を受信拒否にして、SSH は運用セグメントからだけにしたのはなぜですか。
@@ -1048,11 +1048,11 @@ IT 部が営業部の資料を見られるようにします（読み取りだ�
 
 ### 確かめる項目
 
-確認項目・セキュリティ試験・故障試験は「試験項目一覧\_サーバー.xlsx」の「お題 104」シートにあります。
+確認項目・セキュリティ試験・故障試験は「試験項目一覧\_サーバー.xlsx」の「お題 105」シートにあります。
 
-## お題 105〜113・121〜129 で使う考え方
+## お題 106〜114・122〜130 で使う考え方
 
-サーバー（SV）のお題の続きです。お題 98〜104・131〜136 で覚えた Rocky Linux と Windows Server の基本に、現場のサーバー運用でよく出てくる仕組みを積み上げます。ファイル共有、Linux の AD 参加、運用の仕組み（性能の記録・ログ・容量監視）、パッチ適用、社内 CA と HTTPS、2 種類の HA クラスター、メールとプロキシ、Java の 3 層です。ネットワーク機器は設定済みで、サーバーは OS を入れた直後から始めます。サンドボックスの「開く・新規」→「お題」に、お題ごとの配置テンプレートがあります。解答例は「解答例」タブの末尾です。
+サーバー（SV）のお題の続きです。お題 99〜105・132〜137 で覚えた Rocky Linux と Windows Server の基本に、現場のサーバー運用でよく出てくる仕組みを積み上げます。ファイル共有、Linux の AD 参加、運用の仕組み（性能の記録・ログ・容量監視）、パッチ適用、社内 CA と HTTPS、2 種類の HA クラスター、メールとプロキシ、Java の 3 層です。ネットワーク機器は設定済みで、サーバーは OS を入れた直後から始めます。サンドボックスの「開く・新規」→「お題」に、お題ごとの配置テンプレートがあります。解答例は「解答例」タブの末尾です。
 
 | 言葉 | 意味 |
 | --- | --- |
@@ -1063,7 +1063,7 @@ IT 部が営業部の資料を見られるようにします（読み取りだ�
 | 仮想 IP（VIP） | クラスターの役割に付く IP。動いているノードが持ち、切り替えると相手に移る |
 | 段階的な適用 | パッチは先に試験機（Pilot）に入れ、問題がなければ本番（Production）へ |
 
-## お題 105 Linux のファイル共有（NFS・Samba）
+## お題 106 Linux のファイル共有（NFS・Samba）
 
 ファイルサーバー FS01（Rocky Linux 9）を作ります。追加ディスクを LVM で /srv にし、NFS で Web サーバー 2 台に「コンテンツ（読み取り専用）」と「バックアップ先」を出します。Web サーバーは NFS をマウントして、httpd でそのまま公開します。同じ FS01 から、Samba で営業部の共有 sales と全員向けの public を Windows に出します。
 
@@ -1120,7 +1120,7 @@ IT 部が営業部の資料を見られるようにします（読み取りだ�
 
 ### 考えてみよう
 
-答えは「解答例」タブのお題 105 の最後にあります。
+答えは「解答例」タブのお題 106 の最後にあります。
 
 1. NFS の backup で、書いたファイルをすべて nfsbackup（UID・GID 1500）の持ち物にした（all\_squash・anonuid）のはなぜですか。
 2. Samba の sales で、create mask 0660 とグループの setgid にしたのはなぜですか。
@@ -1135,9 +1135,9 @@ IT 部（sato）用の共有 it を足してください。Linux のグループ
 
 ### 確かめる項目
 
-確認項目・セキュリティ試験・故障試験は「試験項目一覧\_サーバー.xlsx」の「お題 105」シートにあります。
+確認項目・セキュリティ試験・故障試験は「試験項目一覧\_サーバー.xlsx」の「お題 106」シートにあります。
 
-## お題 106 Linux を Active Directory に参加させる（realm・SSSD）
+## お題 107 Linux を Active Directory に参加させる（realm・SSSD）
 
 業務サーバー APP01・APP02（Rocky Linux 9）を、AD のドメイン minato.local に参加させます。Linux にローカルのユーザーを作らずに、AD のユーザーで SSH に入り、AD のグループで sudo の権限を決めます。ログインできるのは Linux-Admins と Linux-Users のメンバーだけにします。
 
@@ -1191,7 +1191,7 @@ IT 部（sato）用の共有 it を足してください。Linux のグループ
 
 ### 考えてみよう
 
-答えは「解答例」タブのお題 106 の最後にあります。
+答えは「解答例」タブのお題 107 の最後にあります。
 
 1. realm permit でログインできるグループを絞らないと、どうなりますか。
 2. sudo を AD のグループ（Linux-Admins）で与えると、Linux のローカルユーザーで与えるのと比べて何がよいですか。
@@ -1206,9 +1206,9 @@ IT 部（sato）用の共有 it を足してください。Linux のグループ
 
 ### 確かめる項目
 
-確認項目・セキュリティ試験・故障試験は「試験項目一覧\_サーバー.xlsx」の「お題 106」シートにあります。
+確認項目・セキュリティ試験・故障試験は「試験項目一覧\_サーバー.xlsx」の「お題 107」シートにあります。
 
-## お題 107 運用の仕組み（性能の記録・ログのローテーション・journald・容量の監視）
+## お題 108 運用の仕組み（性能の記録・ログのローテーション・journald・容量の監視）
 
 業務サーバー APP01 では、Java の業務アプリ minato-app が 17 日間動き続け、/var/log/minato のログが 2 GB を超えています。運用に入る前の「仕組み」を作ります。性能を 10 分ごとに記録し、ログを毎日ローテートし、journald を再起動しても消えないようにし、容量が 80% を超えたら syslog に警告を出します。
 
@@ -1262,7 +1262,7 @@ IT 部（sato）用の共有 it を足してください。Linux のグループ
 
 ### 考えてみよう
 
-答えは「解答例」タブのお題 107 の最後にあります。
+答えは「解答例」タブのお題 108 の最後にあります。
 
 1. logrotate の copytruncate には、どんな欠点がありますか。
 2. journald を永続化しないと、何が困りますか。
@@ -1277,9 +1277,9 @@ IT 部（sato）用の共有 it を足してください。Linux のグループ
 
 ### 確かめる項目
 
-確認項目・セキュリティ試験・故障試験は「試験項目一覧\_サーバー.xlsx」の「お題 107」シートにあります。
+確認項目・セキュリティ試験・故障試験は「試験項目一覧\_サーバー.xlsx」の「お題 108」シートにあります。
 
-## お題 108 パッチ適用（社内リポジトリと WSUS）
+## お題 109 パッチ適用（社内リポジトリと WSUS）
 
 業務サーバーと PC はインターネットに出られません。インターネットに出られる REPO01 に社内リポジトリを、WSUS01 に WSUS を作り、Linux は dnf で、Windows は GPO で更新を受け取るようにします。いきなり全台には入れず、APP01 と OU=Pilot の PC01 で先に試します。DB01 の MariaDB は、アプリの検証が終わった版に固定します。
 
@@ -1337,7 +1337,7 @@ IT 部（sato）用の共有 it を足してください。Linux のグループ
 
 ### 考えてみよう
 
-答えは「解答例」タブのお題 108 の最後にあります。
+答えは「解答例」タブのお題 109 の最後にあります。
 
 1. 社内リポジトリを作り、サーバーには公開リポジトリを使わせないのはなぜですか。
 2. APP01 で先に更新し、ほかはそのあとにしたのはなぜですか。
@@ -1352,9 +1352,9 @@ IT 部（sato）用の共有 it を足してください。Linux のグループ
 
 ### 確かめる項目
 
-確認項目・セキュリティ試験・故障試験は「試験項目一覧\_サーバー.xlsx」の「お題 108」シートにあります。
+確認項目・セキュリティ試験・故障試験は「試験項目一覧\_サーバー.xlsx」の「お題 109」シートにあります。
 
-## お題 109 IIS と AD CS（社内 CA の証明書で HTTPS）
+## お題 110 IIS と AD CS（社内 CA の証明書で HTTPS）
 
 社内ポータル www.minato.local を IIS で作り、社内の CA が出した証明書で HTTPS にします。CA01 にエンタープライズのルート CA を立てると、ドメインのコンピューターは GPO で自動的にその CA を信頼します。社員は Windows 認証（パスワードを入れずに、サインインした社員として）で入ります。ドメインに入っていない Linux からも、CA 証明書を入れれば証明書のエラーなしで見られます。
 
@@ -1413,7 +1413,7 @@ IT 部（sato）用の共有 it を足してください。Linux のグループ
 
 ### 考えてみよう
 
-答えは「解答例」タブのお題 109 の最後にあります。
+答えは「解答例」タブのお題 110 の最後にあります。
 
 1. エンタープライズ CA にして WebServer テンプレートで証明書を出すと、自己署名の証明書と比べて何がよいですか。
 2. 証明書の SAN に www.minato.local と web01.minato.local の両方を入れたのはなぜですか。
@@ -1428,9 +1428,9 @@ intranet を https だけにしてください（http のバインドを外す�
 
 ### 確かめる項目
 
-確認項目・セキュリティ試験・故障試験は「試験項目一覧\_サーバー.xlsx」の「お題 109」シートにあります。
+確認項目・セキュリティ試験・故障試験は「試験項目一覧\_サーバー.xlsx」の「お題 110」シートにあります。
 
-## お題 110 Windows フェイルオーバークラスタ（iSCSI の共有ディスク）
+## お題 111 Windows フェイルオーバークラスタ（iSCSI の共有ディスク）
 
 ファイルサーバーを 2 台の Windows Server でクラスターにして、片方が止まっても共有が使えるようにします。共有ディスクは、STOR01 の iSCSI ターゲットが出す仮想ディスクです。NODE01・NODE02 のどちらからも同じディスクが見え、使うのは役割を持っているノードだけです。クォーラムには小さなディスク（監視ディスク）を使います。
 
@@ -1486,7 +1486,7 @@ intranet を https だけにしてください（http のバインドを外す�
 
 ### 考えてみよう
 
-答えは「解答例」タブのお題 110 の最後にあります。
+答えは「解答例」タブのお題 111 の最後にあります。
 
 1. クォーラムに監視ディスク（Witness）を使うのはなぜですか。2 ノードだけで多数決をすると何が困りますか。
 2. iSCSI ターゲットにつなげるのを NODE01・NODE02 だけにしたのはなぜですか。
@@ -1501,9 +1501,9 @@ intranet を https だけにしてください（http のバインドを外す�
 
 ### 確かめる項目
 
-確認項目・セキュリティ試験・故障試験は「試験項目一覧\_サーバー.xlsx」の「お題 110」シートにあります。
+確認項目・セキュリティ試験・故障試験は「試験項目一覧\_サーバー.xlsx」の「お題 111」シートにあります。
 
-## お題 111 メールとプロキシ（Postfix・Squid）
+## お題 112 メールとプロキシ（Postfix・Squid）
 
 社内からインターネットには直接は出られず、出られるのは PROXY01（Web）と MAIL01（メール）だけです。PROXY01 に Squid を立てて PC とサーバーの Web を中継し、ゲームサイトは止めます。MAIL01 に Postfix を立てて、社内あてのメールを配り、取引先（example.net）あてのメールは外へ送ります。業務サーバー APP01 は、アラートのメールを MAIL01 に渡すだけにします。
 
@@ -1559,7 +1559,7 @@ intranet を https だけにしてください（http のバインドを外す�
 
 ### 考えてみよう
 
-答えは「解答例」タブのお題 111 の最後にあります。
+答えは「解答例」タブのお題 112 の最後にあります。
 
 1. メールの中継（relay）を、自分とサーバーのセグメントからだけにしないと、何が起きますか。
 2. APP01 を null client（受け取らず、全部 MAIL01 に渡す）にしたのはなぜですか。
@@ -1574,11 +1574,11 @@ intranet を https だけにしてください（http のバインドを外す�
 
 ### 確かめる項目
 
-確認項目・セキュリティ試験・故障試験は「試験項目一覧\_サーバー.xlsx」の「お題 111」シートにあります。
+確認項目・セキュリティ試験・故障試験は「試験項目一覧\_サーバー.xlsx」の「お題 112」シートにあります。
 
-## お題 112 Pacemaker の HA クラスター（VIP と Apache）
+## お題 113 Pacemaker の HA クラスター（VIP と Apache）
 
-2 台の Linux（NODE1・NODE2）で HA クラスター webcluster を作り、Web（www.minato.local）を片方で動かします。仮想 IP 10.128.10.100 と Apache をまとめたグループを、Pacemaker が動かすノードを決め、止まったら相手に移します。お題 110 の Windows のクラスターと同じ考え方を、Linux の道具（pcs・corosync・pacemaker）でやります。
+2 台の Linux（NODE1・NODE2）で HA クラスター webcluster を作り、Web（www.minato.local）を片方で動かします。仮想 IP 10.128.10.100 と Apache をまとめたグループを、Pacemaker が動かすノードを決め、止まったら相手に移します。お題 111 の Windows のクラスターと同じ考え方を、Linux の道具（pcs・corosync・pacemaker）でやります。
 
 ### 機器と配線
 
@@ -1633,7 +1633,7 @@ intranet を https だけにしてください（http のバインドを外す�
 
 ### 考えてみよう
 
-答えは「解答例」タブのお題 112 の最後にあります。
+答えは「解答例」タブのお題 113 の最後にあります。
 
 1. STONITH（フェンシング）を本番で必ず使うのはなぜですか。
 2. httpd を systemctl enable しないのはなぜですか。
@@ -1648,9 +1648,9 @@ intranet を https だけにしてください（http のバインドを外す�
 
 ### 確かめる項目
 
-確認項目・セキュリティ試験・故障試験は「試験項目一覧\_サーバー.xlsx」の「お題 112」シートにあります。
+確認項目・セキュリティ試験・故障試験は「試験項目一覧\_サーバー.xlsx」の「お題 113」シートにあります。
 
-## お題 113 Java の 3 層（Apache → Tomcat → PostgreSQL）
+## お題 114 Java の 3 層（Apache → Tomcat → PostgreSQL）
 
 業務アプリ minato-order を 3 層で動かします。入口は DMZ の WEB01（Apache）で、/order/ だけを AP の APP01（Tomcat）に転送します。Tomcat の上のアプリは、DB の DB01（PostgreSQL）に JDBC でつなぎます。層ごとに「誰から受け付けるか」を絞り、DB のパスワードは Tomcat だけが読めるファイルに置きます。
 
@@ -1704,7 +1704,7 @@ intranet を https だけにしてください（http のバインドを外す�
 
 ### 考えてみよう
 
-答えは「解答例」タブのお題 113 の最後にあります。
+答えは「解答例」タブのお題 114 の最後にあります。
 
 1. pg\_hba.conf で、APP01 からだけ scram-sha-256 で接続できるようにしたのはなぜですか。
 2. app.properties を 640・root:tomcat にしたのはなぜですか。
@@ -1719,37 +1719,37 @@ intranet を https だけにしてください（http のバインドを外す�
 
 ### 確かめる項目
 
-確認項目・セキュリティ試験・故障試験は「試験項目一覧\_サーバー.xlsx」の「お題 113」シートにあります。
+確認項目・セキュリティ試験・故障試験は「試験項目一覧\_サーバー.xlsx」の「お題 114」シートにあります。
 
-## お題 114 障害対応 Linux サーバー（初期構築）
+## お題 115 障害対応 Linux サーバー（初期構築）
 
-お題 98 を解答例どおりに仕上げた WEB01・LOG01・OPS01 で起きた障害です。テンプレート「お題 114-1 …（障害あり）」などを開くと、申告の原因になった作業がその場で行われた状態になります。Linux の切り分けは「サービスは動いているか（systemctl status・journalctl -u）」「通信が届いているか（firewall-cmd --list-all）」「SELinux が止めていないか（/var/log/audit/audit.log の denied、ls -Z、getsebool、semanage port -l）」「権限はあるか（ls -l、sudo -l）」の順に確かめます。curl がすぐに Couldn't connect（7）ならポートで断られている、403 なら httpd までは届いて中で断られている、と見分けられます。
+お題 99 を解答例どおりに仕上げた WEB01・LOG01・OPS01 で起きた障害です。テンプレート「お題 115-1 …（障害あり）」などを開くと、申告の原因になった作業がその場で行われた状態になります。Linux の切り分けは「サービスは動いているか（systemctl status・journalctl -u）」「通信が届いているか（firewall-cmd --list-all）」「SELinux が止めていないか（/var/log/audit/audit.log の denied、ls -Z、getsebool、semanage port -l）」「権限はあるか（ls -l、sudo -l）」の順に確かめます。curl がすぐに Couldn't connect（7）ならポートで断られている、403 なら httpd までは届いて中で断られている、と見分けられます。
 
-### 114-1 ページを差し替えたら 403 Forbidden
+### 115-1 ページを差し替えたら 403 Forbidden
 
 > 申告（Web 担当）：WEB01 のトップページを新しくしたところ、OPS01 から http://web01:8088/ を開くと 403 Forbidden になった。作業記録：新しい index.html を WEB01 の opsadmin のホームで作り、sudo mv で /srv/www/html/ に移した。
 
 ヒント：403 は httpd が返している。ファイルのアクセス権（ls -l）とラベル（ls -Z）。mv したファイルのラベルはどうなるか。
 
-### 114-2 httpd が起動しない
+### 115-2 httpd が起動しない
 
 > 申告（Web 担当）：WEB01 の Web が開けない。WEB01 で systemctl restart httpd を実行しても失敗する。作業記録：昨日、SELinux のポートの設定を棚卸しして、標準にないものを消した。そのあと httpd を再起動した。
 
 ヒント：journalctl -u httpd の Permission denied はどのポートか。semanage port -l で http\_port\_t に入っているポート。
 
-### 114-3 opsadmin の鍵で WEB01 に入れない
+### 115-3 opsadmin の鍵で WEB01 に入れない
 
 > 申告（運用チーム）：OPS01 から ssh opsadmin@web01 を実行すると「Permission denied (publickey…)」で入れなくなった。log01 には同じ鍵で入れる。作業記録：WEB01 で、webope と作業メモを共有するために opsadmin のホームのアクセス権を変えた。
 
 ヒント：SSH で入れないときは、入られる側（WEB01）のコンソールで /var/log/secure を見る。sshd が鍵を受け付けない理由が書いてある。
 
-### 114-4 webope が httpd を再起動できない
+### 115-4 webope が httpd を再起動できない
 
 > 申告（運用チーム）：WEB01 で運用者 webope が sudo systemctl restart httpd を実行すると「webope is not in the sudoers file.」と表示されて実行できない。作業記録：先週、ほかのサーバーと名前をそろえるため、/etc/sudoers.d のファイル名を変えた。
 
 ヒント：visudo -c は、どのファイルを読んだと表示するか。/etc/sudoers の #includedir が読まないファイル名の決まり。
 
-### 114-5 LOG01 に web01 のログが届かない
+### 115-5 LOG01 に web01 のログが届かない
 
 > 申告（運用チーム）：LOG01 の /var/log/remote/web01.log に、今朝から WEB01 のログが増えていない。WEB01 の rsyslog は動いている。作業記録：昨日、LOG01 の firewalld の設定を見直して、使っていなさそうなものを閉じた。
 
@@ -1757,87 +1757,87 @@ intranet を https だけにしてください（http のバインドを外す�
 
 ### 直したあとの確認
 
-申告ごとの確認（5 件）は「試験項目一覧\_サーバー.xlsx」の「お題 114」シートにあります。
+申告ごとの確認（5 件）は「試験項目一覧\_サーバー.xlsx」の「お題 115」シートにあります。
 
-## お題 115 障害対応 基盤サービス（DNS・DHCP・NTP・syslog）
+## お題 116 障害対応 基盤サービス（DNS・DHCP・NTP・syslog）
 
-お題 99 を解答例どおりに仕上げた INF01・INF02・APP01・PC1・PC2 で起きた障害です。DNS は「どのサーバーに聞いたか」で答えが変わるので、dig @10.88.10.5 と dig @10.88.10.6 で同じ名前を聞き比べ、SOA のシリアルも比べます。DHCP はクライアントの ipconfig /all（MAC）とサーバーの dhcpd.conf・journalctl -u dhcpd、NTP は chronyc sources（^\* が同期中、^? が到達不能）を見ます。
+お題 100 を解答例どおりに仕上げた INF01・INF02・APP01・PC1・PC2 で起きた障害です。DNS は「どのサーバーに聞いたか」で答えが変わるので、dig @10.88.10.5 と dig @10.88.10.6 で同じ名前を聞き比べ、SOA のシリアルも比べます。DHCP はクライアントの ipconfig /all（MAC）とサーバーの dhcpd.conf・journalctl -u dhcpd、NTP は chronyc sources（^\* が同期中、^? が到達不能）を見ます。
 
-### 115-1 INF02 に聞くと新しいレコードが引けない
+### 116-1 INF02 に聞くと新しいレコードが引けない
 
 > 申告（基盤チーム）：INF01 に mail.minato.example（10.88.10.25）を追加した。dig @10.88.10.5 では引けるが、dig @10.88.10.6（INF02）では NXDOMAIN になる。半日たっても変わらない。作業記録：INF01 のゾーンファイルの末尾に 1 行足して rndc reload した。
 
 ヒント：両方のサーバーの SOA のシリアル。セカンダリーはどんなときにゾーンを取りに来るか。
 
-### 115-2 追加したレコードがどの DNS からも引けない
+### 116-2 追加したレコードがどの DNS からも引けない
 
 > 申告（基盤チーム）：ファイルサーバー files.minato.example（10.88.10.40）を DNS に追加したが、INF01 に聞いても INF02 に聞いても NXDOMAIN になる。既存の名前（app01 など）は引ける。作業記録：ゾーンファイルを /root にコピーして編集し、シリアルも増やしてから mv で /var/named に戻し、rndc reload した。
 
 ヒント：INF01 の journalctl -u named。読み込めなかったときの named は、古いゾーンのまま答え続ける。ls -lZ /var/named/。
 
-### 115-3 PC2 のアドレスが予約どおりにならない
+### 116-3 PC2 のアドレスが予約どおりにならない
 
 > 申告（利用者サポート）：PC2 のアドレスは 10.88.20.50 に予約しているはずだが、アドレスを取り直すと 10.88.20.10x になる。作業記録：昨日、INF01 の dhcpd.conf を見やすく整えて、dhcpd を再起動した。
 
 ヒント：PC2 の ipconfig /all の Physical Address と、dhcpd.conf の host pc2 の hardware ethernet を 1 文字ずつ比べる。
 
-### 115-4 クライアントがアドレスを取れない
+### 116-4 クライアントがアドレスを取れない
 
 > 申告（利用者サポート）：CLIENT セグメントの PC1 で ipconfig /renew をすると「DHCP request failed.」になる。サーバーのセグメントは問題ない。作業記録：INF01 の firewalld を、ほかのサーバーの手順書に合わせて設定し直した。
 
 ヒント：dhcpd は動いているか。DHCP の要求（SV-RT がリレーした UDP 67）は INF01 で受け付けられているか。
 
-### 115-5 APP01 の時刻の参照先 ntp1 が到達不能
+### 116-5 APP01 の時刻の参照先 ntp1 が到達不能
 
 > 申告（監視チーム）：監視で「APP01 の NTP の参照先のうち ntp1 が到達不能」と出ている。APP01 は ntp2 には同期している。作業記録：昨日、INF01 の chrony.conf を見直した。
 
 ヒント：chronyd はサーバーとしても動いているが、どこからの問い合わせに答えるかは何で決まるか。INF01 の chronyc clients。
 
-### 115-6 INF02 に APP01 のログが届かない
+### 116-6 INF02 に APP01 のログが届かない
 
-> 申告（監視チーム）：INF02 の /var/log/remote/ に、INF01 のログは届いているが APP01 のログが今朝から届いていない。作業記録：APP01 のログ転送の設定を、お題 98 の手順書を見ながら書き直した。
+> 申告（監視チーム）：INF02 の /var/log/remote/ に、INF01 のログは届いているが APP01 のログが今朝から届いていない。作業記録：APP01 のログ転送の設定を、お題 99 の手順書を見ながら書き直した。
 
 ヒント：APP01 の /etc/rsyslog.d/90-forward.conf。@ と @@ の違い。INF02 の rsyslog はどのプロトコルで待っているか（ss -lnp）。
 
 ### 直したあとの確認
 
-申告ごとの確認（6 件）は「試験項目一覧\_サーバー.xlsx」の「お題 115」シートにあります。
+申告ごとの確認（6 件）は「試験項目一覧\_サーバー.xlsx」の「お題 116」シートにあります。
 
-## お題 116 障害対応 Web・DB の 3 層
+## お題 117 障害対応 Web・DB の 3 層
 
-お題 100 を解答例どおりに仕上げた WEB01（nginx）・AP01（httpd＋PHP）・DB01（MariaDB）・CL01 で起きた障害です。3 層の切り分けは、利用者の見ているエラーで当たりをつけてから、手前から 1 段ずつ確かめます。502 Bad Gateway は「nginx が後ろ（AP01）とうまく話せない」、503 は「httpd が PHP（php-fpm）に渡せない」、ページに出る DB connection failed は「PHP が DB とうまく話せない」です。各サーバーのログ（/var/log/nginx/error.log、/var/log/httpd/error\_log、/var/log/php-fpm/www-error.log、journalctl -u mariadb）と audit.log を見ます。
+お題 101 を解答例どおりに仕上げた WEB01（nginx）・AP01（httpd＋PHP）・DB01（MariaDB）・CL01 で起きた障害です。3 層の切り分けは、利用者の見ているエラーで当たりをつけてから、手前から 1 段ずつ確かめます。502 Bad Gateway は「nginx が後ろ（AP01）とうまく話せない」、503 は「httpd が PHP（php-fpm）に渡せない」、ページに出る DB connection failed は「PHP が DB とうまく話せない」です。各サーバーのログ（/var/log/nginx/error.log、/var/log/httpd/error\_log、/var/log/php-fpm/www-error.log、journalctl -u mariadb）と audit.log を見ます。
 
-### 116-1 https で開くと 502 Bad Gateway
+### 117-1 https で開くと 502 Bad Gateway
 
 > 申告（EC 担当）：CL01 から https://www.minato.example/ を開くと 502 Bad Gateway になる。AP01 の 8080 に直接つなぐとページは出る。作業記録：WEB01 で、セキュリティ点検の指摘に合わせて SELinux のブール値を既定に戻した。
 
 ヒント：WEB01 の /var/log/nginx/error.log の connect() のエラー番号。audit.log の denied。getsebool -a | grep httpd\_can\_network。
 
-### 116-2 ページに DB connection failed が出る
+### 117-2 ページに DB connection failed が出る
 
 > 申告（EC 担当）：CL01 で https://www.minato.example/ を開くと「DB connection failed: Access denied…」と表示される。作業記録：パスワードの定期変更で、DB01 の shopapp のパスワードを Shop#App27 に変えた（アプリ側の担当には連絡済み）。
 
 ヒント：DB01 の journalctl -u mariadb の Access denied。PHP（index.php）はどのパスワードで接続しているか。
 
-### 116-3 https で開くと 503 Service Unavailable
+### 117-3 https で開くと 503 Service Unavailable
 
 > 申告（EC 担当）：CL01 から https://www.minato.example/ を開くと 503 Service Unavailable になる。health.html は表示される。作業記録：AP01 で、使っていないように見えたサービスを止めて自動起動も外した。
 
 ヒント：health.html は出て index.php は出ない。AP01 の /var/log/httpd/error\_log の FCGI。PHP を実行しているサービスはどれか。
 
-### 116-4 証明書を作り直したら CL01 で SSL エラー
+### 117-4 証明書を作り直したら CL01 で SSL エラー
 
 > 申告（EC 担当）：CL01 で curl https://www.minato.example/ を実行すると「SSL certificate problem: self-signed certificate」で止まる。先週までは問題なかった。作業記録：WEB01 の証明書の期限が近いので、同じ名前で作り直して nginx を reload した。
 
 ヒント：CL01 が信頼しているのは「どの証明書」か。WEB01 の新しい証明書と、CL01 の /etc/pki/ca-trust/source/anchors/ の証明書を openssl x509 -noout -dates -fingerprint で比べる。
 
-### 116-5 DB に接続できない（No route to host）
+### 117-5 DB に接続できない（No route to host）
 
 > 申告（EC 担当）：CL01 で https://www.minato.example/ を開くと「DB connection failed: No route to host」と表示される。DB01 の mariadb は動いている。作業記録：DB01 の firewalld のリッチルールを、手順書を見ながら入れ直した。
 
 ヒント：AP01 で nc -zv 10.89.30.11 3306。DB01 の firewall-cmd --list-rich-rules の source address。
 
-### 116-6 Web がまったく見えない
+### 117-6 Web がまったく見えない
 
 > 申告（EC 担当）：CL01 からも PC1 からも、http でも https でも Web が開けない（接続できない）。作業記録：WEB01 の /etc/nginx/conf.d/shop.conf の proxy\_pass の行を書き直して、nginx を再起動した。
 
@@ -1845,43 +1845,43 @@ intranet を https だけにしてください（http のバインドを外す�
 
 ### 直したあとの確認
 
-申告ごとの確認（6 件）は「試験項目一覧\_サーバー.xlsx」の「お題 116」シートにあります。
+申告ごとの確認（6 件）は「試験項目一覧\_サーバー.xlsx」の「お題 117」シートにあります。
 
-## お題 117 障害対応 冗長化（keepalived・HAProxy・レプリケーション）
+## お題 118 障害対応 冗長化（keepalived・HAProxy・レプリケーション）
 
-お題 101 を解答例どおりに仕上げた LB01・LB02（keepalived・HAProxy）、AP01・AP02、DB01・DB02（レプリケーション）、CL01 で起きた障害です。冗長化の障害は「片方が壊れていても、もう片方で動いているので気づきにくい」のが特徴です。VIP（10.90.10.100）がどちらにあるか（両方の ip -4 addr show eth0）、HAProxy の統計（http://10.90.10.11:8404/stats）の各サーバーの UP・DOWN、DB02 の SHOW SLAVE STATUS を、いつも両方そろって確かめます。
+お題 102 を解答例どおりに仕上げた LB01・LB02（keepalived・HAProxy）、AP01・AP02、DB01・DB02（レプリケーション）、CL01 で起きた障害です。冗長化の障害は「片方が壊れていても、もう片方で動いているので気づきにくい」のが特徴です。VIP（10.90.10.100）がどちらにあるか（両方の ip -4 addr show eth0）、HAProxy の統計（http://10.90.10.11:8404/stats）の各サーバーの UP・DOWN、DB02 の SHOW SLAVE STATUS を、いつも両方そろって確かめます。
 
-### 117-1 VRRP の MASTER が 2 台になった
+### 118-1 VRRP の MASTER が 2 台になった
 
 > 申告（監視チーム）：監視から「VRRP の MASTER が 2 台ある」と警告が出た。LB01 でも LB02 でも ip a に 10.90.10.100 が付いている。作業記録：LB02 の firewalld のリッチルールを見直して、ポートの指定がないルールを消した。
 
 ヒント：BACKUP は何を受け取って「MASTER がいる」と知るか。LB02 の journalctl -u keepalived と firewall-cmd --list-rich-rules。
 
-### 117-2 LB01 の haproxy が止まっても切り替わらない
+### 118-2 LB01 の haproxy が止まっても切り替わらない
 
 > 申告（EC 担当）：LB01 の haproxy が止まったとき、VIP（http://10.90.10.100/）がつながらないままで、LB02 に切り替わらなかった。LB02 は正常に動いている。作業記録：先週、LB01 の keepalived.conf を整理して keepalived を再起動した。
 
 ヒント：keepalived は、何を見て haproxy の停止を知るか。LB01 の keepalived.conf に vrrp\_script はあるか、それを使っているか。
 
-### 117-3 統計ページで ap02 が DOWN
+### 118-3 統計ページで ap02 が DOWN
 
 > 申告（監視チーム）：HAProxy の統計ページで ap02 が DOWN（赤）になっている。AP02 の httpd は動いていて、AP02 に直接 http でつなぐとトップページは出る。作業記録：AP02 の /var/www/html から、要らないように見えたファイルを消した。
 
 ヒント：HAProxy は AP02 の何を見て UP・DOWN を決めているか（haproxy.cfg の option httpchk）。LB01 から curl -I でそのページ。
 
-### 117-4 DB02 のレプリケーションが止まった
+### 118-4 DB02 のレプリケーションが止まった
 
 > 申告（DB 担当）：DB02 の SHOW SLAVE STATUS で Slave\_IO\_Running が Yes でなくなった。DB01 は正常。作業記録：パスワードの定期変更で、DB01 の repl ユーザーのパスワードを Repl#2027 に変えた。そのあと DB02 を再起動した。
 
 ヒント：Last\_IO\_Error。直したあとにもう一度 SHOW SLAVE STATUS\\G を見て、Last\_SQL\_Error も確かめる（パスワードを変えた SQL 文そのものも、バイナリログで DB02 に流れてくる）。
 
-### 117-5 LB02 の haproxy が起動しない
+### 118-5 LB02 の haproxy が起動しない
 
 > 申告（監視チーム）：LB02 を再起動したら haproxy が起動しなくなった（LB01 が MASTER なので今はサービスに影響はない）。作業記録：再起動の前に、LB02 の /etc/sysctl.d にあった古そうなファイルを消した。
 
 ヒント：journalctl -u haproxy の cannot bind socket。VIP を持っていない BACKUP の LB が、VIP のアドレスで待てるのはなぜだったか。
 
-### 117-6 VIP の Web が 503 Service Unavailable
+### 118-6 VIP の Web が 503 Service Unavailable
 
 > 申告（EC 担当）：CL01 から http://10.90.10.100/ を開くと 503 Service Unavailable になる。AP01・AP02 の httpd は動いている。作業記録：AP01・AP02 の firewalld のリッチルールを、「お客さまの入口は VIP だけ」なので VIP のアドレスだけを許可するように書き換えた。
 
@@ -1889,43 +1889,43 @@ intranet を https だけにしてください（http のバインドを外す�
 
 ### 直したあとの確認
 
-申告ごとの確認（6 件）は「試験項目一覧\_サーバー.xlsx」の「お題 117」シートにあります。
+申告ごとの確認（6 件）は「試験項目一覧\_サーバー.xlsx」の「お題 118」シートにあります。
 
-## お題 118 障害対応 Windows Server の AD DS・DNS・DHCP
+## お題 119 障害対応 Windows Server の AD DS・DNS・DHCP
 
-お題 102 を解答例どおりに仕上げた DC01・DC02・PC01・PC02 で起きた障害です。AD の障害の多くは DNS が原因です。クライアントが DC を見つけられるか（nltest /dsgetdc、Resolve-DnsName -Type SRV \_ldap.\_tcp.dc.\_msdcs.<ドメイン>）、クライアントの DNS サーバーはどこか（ipconfig /all）を最初に確かめます。アカウントの状態は DC で Get-ADUser・Get-ADComputer（Enabled・LockedOut）を見ます。
+お題 103 を解答例どおりに仕上げた DC01・DC02・PC01・PC02 で起きた障害です。AD の障害の多くは DNS が原因です。クライアントが DC を見つけられるか（nltest /dsgetdc、Resolve-DnsName -Type SRV \_ldap.\_tcp.dc.\_msdcs.<ドメイン>）、クライアントの DNS サーバーはどこか（ipconfig /all）を最初に確かめます。アカウントの状態は DC で Get-ADUser・Get-ADComputer（Enabled・LockedOut）を見ます。
 
-### 118-1 PC02 でドメインにサインインできない
+### 119-1 PC02 でドメインにサインインできない
 
 > 申告（利用者サポート）：PC02 で佐藤さん（`MINATO\sato`）がサインインしようとすると「your domain isn't available」と出て入れない。インターネットの名前は引ける。作業記録：PC02 の名前解決が遅いと言われたので、PC02 の DNS サーバーをプロバイダーの 10.91.99.53 に手で変えた。
 
 ヒント：PC02 で nltest /dsgetdc:corp.minato.example。プロバイダーの DNS は corp.minato.example の SRV レコードを知っているか。
 
-### 118-2 PC02 がアドレスを取れない
+### 119-2 PC02 がアドレスを取れない
 
 > 申告（利用者サポート）：PC02 で ipconfig /renew をするとアドレスが取れない（169.254 になる）。PC01 はいまのアドレスで使えている。作業記録：昨日、DC01 の DHCP の管理画面でスコープの設定を確認した（変えたつもりはない）。
 
 ヒント：DC01 で Get-DhcpServerv4Scope の State。PC01 が使えているのは、なぜか（リースの期間）。
 
-### 118-3 社外の名前だけ引けない
+### 119-3 社外の名前だけ引けない
 
 > 申告（利用者サポート）：PC01・PC02 とも、社内の名前（dc01.corp.minato.example など）は引けるが、www.example.net が引けない。作業記録：DC01・DC02 の DNS の設定を整理して、使っていないように見えた転送先を消した。
 
 ヒント：DC の DNS は、自分の知らない名前をどこに聞くか（Get-DnsServerForwarder）。フォワーダーは DC ごとの設定（AD で複製されない）。
 
-### 118-4 田中さんがサインインできない（ロックアウト）
+### 119-4 田中さんがサインインできない（ロックアウト）
 
 > 申告（利用者サポート）：田中さん（`MINATO\tanaka`）が PC01 にサインインし直そうとすると「The referenced account is currently locked out」と出る。作業記録：昨日、パスワードポリシーにアカウントのロックアウト（5 回失敗で 30 分）を設定した。田中さんは昨日パスワードを変えたばかりで、古いパスワードを何度か試したらしい。
 
 ヒント：DC01 で Get-ADUser tanaka -Properties LockedOut。30 分待たずに解除するコマンド。
 
-### 118-5 PC のアドレスから名前が引けない
+### 119-5 PC のアドレスから名前が引けない
 
 > 申告（監視チーム）：監視ツールで、クライアントのアドレスから名前が引けなくなった（nslookup 10.91.20.110 が Non-existent domain）。名前からアドレスは引ける。作業記録：DC01 の DNS で、レコードの少ないゾーンを整理した。
 
 ヒント：DC01 で Get-DnsServerZone。消したゾーンを作り直したあと、PTR はだれが登録するか。
 
-### 118-6 PC02 で「信頼関係」のエラー
+### 119-6 PC02 で「信頼関係」のエラー
 
 > 申告（利用者サポート）：PC02 で佐藤さんがサインインしようとすると「The trust relationship between this workstation and the primary domain failed.」と出る。PC01 は問題ない。作業記録：先週、AD の棚卸しで、しばらく使われていないコンピューターのアカウントを無効にした。
 
@@ -1933,43 +1933,43 @@ intranet を https だけにしてください（http のバインドを外す�
 
 ### 直したあとの確認
 
-申告ごとの確認（6 件）は「試験項目一覧\_サーバー.xlsx」の「お題 118」シートにあります。
+申告ごとの確認（6 件）は「試験項目一覧\_サーバー.xlsx」の「お題 119」シートにあります。
 
-## お題 119 障害対応 ファイルサーバーと GPO
+## お題 120 障害対応 ファイルサーバーと GPO
 
-お題 103 を解答例どおりに仕上げた DC01・FS01・PC01・PC02 で起きた障害です。ファイルの障害は「入口（共有のアクセス許可）」「中身（NTFS のアクセス許可と継承）」「だれとして来ているか（トークン：whoami /groups、klist）」の 3 つに分けて考えます。GPO の障害は gpresult /r で「当たった GPO」「当たらなかった GPO と理由（Filtering）」を見て、reg query で実際の値を確かめます。
+お題 104 を解答例どおりに仕上げた DC01・FS01・PC01・PC02 で起きた障害です。ファイルの障害は「入口（共有のアクセス許可）」「中身（NTFS のアクセス許可と継承）」「だれとして来ているか（トークン：whoami /groups、klist）」の 3 つに分けて考えます。GPO の障害は gpresult /r で「当たった GPO」「当たらなかった GPO と理由（Filtering）」を見て、reg query で実際の値を確かめます。
 
-### 119-1 異動した鈴木さんが IT の共有を開けない
+### 120-1 異動した鈴木さんが IT の共有を開けない
 
 > 申告（情報システム）：営業の鈴木さん（suzuki）が今日から情報システムに異動した。昨日のうちに AD のグループを変えたが、鈴木さんの PC02 から `\\FS01\IT` を開くと「Access … is denied」になる。反対に、営業の `\\FS01\Sales` はまだ開ける。鈴木さんは昨日からサインインしたまま。
 
 ヒント：AD のグループ（Get-ADPrincipalGroupMembership suzuki）と、PC02 の whoami /groups を比べる。トークンはいつ作られるか。
 
-### 119-2 Sales のファイルを保存できない
+### 120-2 Sales のファイルを保存できない
 
 > 申告（営業）：営業の人が `\\FS01\Sales` のファイルを開くことはできるが、保存しようとすると「Access … is denied」になる。新しいファイルも作れない。作業記録：FS01 の共有のアクセス許可を見直して、Authenticated Users を読み取り（Read）にした。中身は NTFS で絞ってあるので十分と考えた。
 
 ヒント：効くのは共有と NTFS のどちらの許可か。Get-SmbShareAccess -Name Sales と icacls E:\\Shares\\Sales。
 
-### 119-3 情報システムの人が営業のフォルダーを開ける
+### 120-3 情報システムの人が営業のフォルダーを開ける
 
 > 申告（監査）：監査で、情報システムの佐藤さん（sato）が `\\FS01\Sales` の中を見られることがわかった。営業以外は見られないはずである。作業記録：先週、FS01 で Sales フォルダーのアクセス許可を確認したとき、「継承を有効にする」を押したかもしれない。
 
 ヒント：icacls の (I) は何の印か。E:\\ から降りてくる BUILTIN\\Users にはだれが入っているか。
 
-### 119-4 PC02 だけポリシーが当たらない
+### 120-4 PC02 だけポリシーが当たらない
 
 > 申告（利用者サポート）：PC02 だけ、サインインの前に注意の画面が出なくなった。リムーバブル記憶域の禁止も効いていないようだ。PC01 は問題ない。作業記録：AD のコンピューターの整理で、PC02 をいったん既定の Computers コンテナーに移した。
 
 ヒント：gpresult /r /scope computer の 1 行目（コンピューターの場所）。PC-Security はどこにリンクしたか。CN=Computers に GPO はリンクできるか。
 
-### 119-5 スクリーンセーバーのロックがかからない
+### 120-5 スクリーンセーバーのロックがかからない
 
 > 申告（情報システム）：全員の PC で、スクリーンセーバー（10 分でロック）がかからなくなった。サインインの前の注意の画面は出る。作業記録：GPO の管理画面で Staff-Desktop の状態を変えた（使っていない「コンピューターの構成」を無効にしたつもり）。
 
 ヒント：gpresult /r /scope user の「filtered out」の理由。Get-GPO Staff-Desktop の GpoStatus。
 
-### 119-6 だれも FS01 につながらない
+### 120-6 だれも FS01 につながらない
 
 > 申告（利用者サポート）：PC01・PC02 とも `\\FS01` の共有につながらない（net use が「System error 53」）。FS01 自体は動いていて、名前も引ける。作業記録：FS01 のサービスを見直して、名前から使っていないように見えた「Server」サービスを止めて無効にした。
 
@@ -1977,19 +1977,19 @@ intranet を https だけにしてください（http のバインドを外す�
 
 ### 直したあとの確認
 
-申告ごとの確認（6 件）は「試験項目一覧\_サーバー.xlsx」の「お題 119」シートにあります。
+申告ごとの確認（6 件）は「試験項目一覧\_サーバー.xlsx」の「お題 120」シートにあります。
 
-## お題 120 障害対応 Ubuntu Server
+## お題 121 障害対応 Ubuntu Server
 
-お題 104 を解答例どおりに仕上げた UBU01 で起きた障害です。Ubuntu の切り分けは「apache2 は動いているか（systemctl status apache2・apache2ctl configtest）」「ufw が止めていないか（ufw status numbered・/var/log/ufw.log）」の順に見ます。curl がすぐに Couldn't connect（7）なら断られている、時間切れ（28）なら途中で捨てられている（ufw の deny）と見分けられます。
+お題 105 を解答例どおりに仕上げた UBU01 で起きた障害です。Ubuntu の切り分けは「apache2 は動いているか（systemctl status apache2・apache2ctl configtest）」「ufw が止めていないか（ufw status numbered・/var/log/ufw.log）」の順に見ます。curl がすぐに Couldn't connect（7）なら断られている、時間切れ（28）なら途中で捨てられている（ufw の deny）と見分けられます。
 
-### 120-1 社内サイトが見えなくなった（SSH は入れる）
+### 121-1 社内サイトが見えなくなった（SSH は入れる）
 
 > 申告（総務）：CL01 からも OPS01 からも http://10.107.10.21/（Corp Portal）が開けなくなった。OPS01 から UBU01 への SSH はできる。作業記録：UBU01 の ufw のルールを番号付きで確認して、古そうなものを 1 つ消した。
 
 ヒント：curl -m 3 は時間切れか、すぐに断られるか。ufw status numbered と /var/log/ufw.log の DPT=。
 
-### 120-2 設定を足したら apache2 が起動しない
+### 121-2 設定を足したら apache2 が起動しない
 
 > 申告（総務）：UBU01 の Corp Portal が開けない（接続できない）。作業記録：別名 corp.example でも開けるように、corp.conf の ServerName の下に 1 行足して systemctl restart apache2 した。
 
@@ -1997,19 +1997,19 @@ intranet を https だけにしてください（http のバインドを外す�
 
 ### 直したあとの確認
 
-申告ごとの確認（2 件）は「試験項目一覧\_サーバー.xlsx」の「お題 120」シートにあります。
+申告ごとの確認（2 件）は「試験項目一覧\_サーバー.xlsx」の「お題 121」シートにあります。
 
-## お題 121 障害対応 ファイル共有
+## お題 122 障害対応 ファイル共有
 
-お題 105 を解答例どおりに仕上げた FS01・WEB01・WEB02 で起きた障害です。NFS は「サーバーがいま何を誰に出しているか（exportfs -v）」「クライアントがマウントできているか（df -hT・mount -a）」の順に、Samba は「Samba の設定（testparm）」「Linux の権限（ls -ld）」「SELinux のラベル（ls -Z）」の順に見ます。
+お題 106 を解答例どおりに仕上げた FS01・WEB01・WEB02 で起きた障害です。NFS は「サーバーがいま何を誰に出しているか（exportfs -v）」「クライアントがマウントできているか（df -hT・mount -a）」の順に、Samba は「Samba の設定（testparm）」「Linux の権限（ls -ld）」「SELinux のラベル（ls -Z）」の順に見ます。
 
-### 121-1 WEB02 だけ社内ページが出ない
+### 122-1 WEB02 だけ社内ページが出ない
 
 > 申告（Web 担当）：WEB02（10.121.10.22）の http://localhost/ が、社内ページ（MINATO）ではなく Apache のテストページになっている。WEB01 は正常。作業記録：昨夜、FS01 の /etc/exports を棚卸しして exportfs -r した。WEB02 は今朝、パッチ適用のあと再起動した。
 
 ヒント：WEB02 の df -hT に /var/www/html の NFS はあるか。mount -a は何と言うか。FS01 の exportfs -v。
 
-### 121-2 営業部の共有に保存できない
+### 122-2 営業部の共有に保存できない
 
 > 申告（営業部 田中）：S:（\\10.121.10.10\\sales）のファイルは開けるが、保存しようとすると「アクセスが拒否されました」になる。作業記録：FS01 で、他の部署から中が見えないように /srv/samba/sales の権限を見直した。
 
@@ -2017,19 +2017,19 @@ intranet を https だけにしてください（http のバインドを外す�
 
 ### 直したあとの確認
 
-申告ごとの確認（2 件）は「試験項目一覧\_サーバー.xlsx」の「お題 121」シートにあります。
+申告ごとの確認（2 件）は「試験項目一覧\_サーバー.xlsx」の「お題 122」シートにあります。
 
-## お題 122 障害対応 Linux の AD 参加
+## お題 123 障害対応 Linux の AD 参加
 
-お題 106 を解答例どおりに仕上げた APP01・APP02 で起きた障害です。AD のユーザーで入れないときは「Linux から AD のユーザーが見えるか（id ユーザー@ドメイン）」「sssd は動いているか（systemctl status sssd・journalctl -u sssd）」「ログインの許可（realm list・/var/log/secure）」の順に見ます。
+お題 107 を解答例どおりに仕上げた APP01・APP02 で起きた障害です。AD のユーザーで入れないときは「Linux から AD のユーザーが見えるか（id ユーザー@ドメイン）」「sssd は動いているか（systemctl status sssd・journalctl -u sssd）」「ログインの許可（realm list・/var/log/secure）」の順に見ます。
 
-### 122-1 AD のユーザーで APP01 に入れない
+### 123-1 AD のユーザーで APP01 に入れない
 
 > 申告（運用）：OPS01 から tanaka@minato.local で APP01 に ssh すると、パスワードを入れても Permission denied になる。APP02 には入れる。作業記録：APP01 の /etc/sssd/sssd.conf を運用チームも読めるように権限を変え、sssd を再起動した。
 
 ヒント：id tanaka@minato.local は何と言うか。sssd が起動しないときの journalctl -u sssd。
 
-### 122-2 鈴木さんだけ APP02 に入れない
+### 123-2 鈴木さんだけ APP02 に入れない
 
 > 申告（業務部 鈴木）：Linux-Users の鈴木さん（suzuki）が APP02 に ssh できなくなった（パスワードのあと Connection closed）。Linux-Admins の田中さんは入れる。作業記録：APP02 の sssd.conf を整理して、ログインできるグループの行を書き直した。
 
@@ -2037,25 +2037,25 @@ intranet を https だけにしてください（http のバインドを外す�
 
 ### 直したあとの確認
 
-申告ごとの確認（2 件）は「試験項目一覧\_サーバー.xlsx」の「お題 122」シートにあります。
+申告ごとの確認（2 件）は「試験項目一覧\_サーバー.xlsx」の「お題 123」シートにあります。
 
-## お題 123 障害対応 性能・容量
+## お題 124 障害対応 性能・容量
 
-お題 107 を解答例どおりに仕上げた APP01 で起きた、性能と容量の問い合わせです。容量は「df（ファイルシステムの使用量）と du（ファイルの合計）が合うか」、性能は「いま重いのは CPU・メモリ・ディスクのどれか（uptime・top・vmstat）」「いつから重いか（sar）」「どのプロセスか（top・ps --sort）」の順に見ます。sysstat の記録（sar）と、お題 107 で作った容量監視（journalctl -t diskcheck）が手がかりになります。
+お題 108 を解答例どおりに仕上げた APP01 で起きた、性能と容量の問い合わせです。容量は「df（ファイルシステムの使用量）と du（ファイルの合計）が合うか」、性能は「いま重いのは CPU・メモリ・ディスクのどれか（uptime・top・vmstat）」「いつから重いか（sar）」「どのプロセスか（top・ps --sort）」の順に見ます。sysstat の記録（sar）と、お題 108 で作った容量監視（journalctl -t diskcheck）が手がかりになります。
 
-### 123-1 ログを消したのに / が空かない
+### 124-1 ログを消したのに / が空かない
 
 > 申告（運用）：APP01 の容量監視（diskcheck）が「WARNING: / is 9x% used」を出し続けている。作業記録：昨日、デバッグ出力で大きくなった /var/log/minato/app.log を rm で消した。du で見ると /var/log は小さいのに、df では空いていない。
 
 ヒント：消したファイルを、まだ開いているプロセスはないか（lsof +L1）。そのプロセスが閉じるまで、場所は空かない。
 
-### 123-2 午後から業務アプリが遅い
+### 124-2 午後から業務アプリが遅い
 
 > 申告（業務部）：今日の午後から、APP01 の業務アプリ（minato-app）の応答が遅い。サービスは動いている。作業記録：昨日の夕方、運用チームが /data のバックアップを圧縮するコマンドを手で流した（終わったかは見ていない）。
 
 ヒント：uptime と top で、いま何が CPU を使っているか。sar -u・sar -q で、いつから重くなったか。
 
-### 123-3 ログがローテートされなくなった
+### 124-3 ログがローテートされなくなった
 
 > 申告（運用）：APP01 の /var/log/minato のログが、数日前からローテートされず大きくなり続けている（app.log が 2 GB 超え）。作業記録：数日前、/etc/logrotate.d/minato を運用チームのメンバーなら誰でも編集できるように権限を変えた。
 
@@ -2063,19 +2063,19 @@ intranet を https だけにしてください（http のバインドを外す�
 
 ### 直したあとの確認
 
-申告ごとの確認（3 件）は「試験項目一覧\_サーバー.xlsx」の「お題 123」シートにあります。
+申告ごとの確認（3 件）は「試験項目一覧\_サーバー.xlsx」の「お題 124」シートにあります。
 
-## お題 124 障害対応 パッチ適用
+## お題 125 障害対応 パッチ適用
 
-お題 108 を解答例どおりに仕上げた環境で起きた障害です。Linux は「どのリポジトリを見ているか（dnf repolist）」「そこに届くか（curl -I）」「サーバー側は動いていて、許可しているか（systemctl・firewall-cmd）」の順に、WSUS は「PC に GPO が入っているか（reg query）」「WSUS のどのグループにいるか（Get-WsusComputer）」の順に見ます。
+お題 109 を解答例どおりに仕上げた環境で起きた障害です。Linux は「どのリポジトリを見ているか（dnf repolist）」「そこに届くか（curl -I）」「サーバー側は動いていて、許可しているか（systemctl・firewall-cmd）」の順に、WSUS は「PC に GPO が入っているか（reg query）」「WSUS のどのグループにいるか（Get-WsusComputer）」の順に見ます。
 
-### 124-1 社内リポジトリから dnf できない
+### 125-1 社内リポジトリから dnf できない
 
 > 申告（運用）：APP02 で dnf check-update を実行すると「Failed to download metadata for repo 'internal-baseos'」で失敗する。APP01・DB01 も同じ。作業記録：REPO01 のファイアウォールで、使っていないサービスの許可を整理した。
 
 ヒント：curl -I http://repo01.minato.local/repos/baseos/ の終了コード（7 は接続できない）。REPO01 の firewall-cmd --list-services。
 
-### 124-2 PC01 が Pilot から外れた
+### 125-2 PC01 が Pilot から外れた
 
 > 申告（情報システム）：WSUS01 で、PC01 が Pilot ではなく Unassigned Computers に入ってしまい、Pilot に承認した更新が配られない。作業記録：DC01 の GPO WSUS-Pilot で、ターゲットグループの値を打ち直した。
 
@@ -2083,19 +2083,19 @@ intranet を https だけにしてください（http のバインドを外す�
 
 ### 直したあとの確認
 
-申告ごとの確認（2 件）は「試験項目一覧\_サーバー.xlsx」の「お題 124」シートにあります。
+申告ごとの確認（2 件）は「試験項目一覧\_サーバー.xlsx」の「お題 125」シートにあります。
 
-## お題 125 障害対応 IIS と AD CS
+## お題 126 障害対応 IIS と AD CS
 
-お題 109 を解答例どおりに仕上げた WEB01 で起きた障害です。IIS は「サイトは動いているか（Get-Website）」「どのバインドで受けているか（Get-WebBinding）」「https のバインドに証明書が付いているか」の順に見ます。curl の終了コードは、35 が TLS の接続の失敗、60 が証明書を信頼できない、です。
+お題 110 を解答例どおりに仕上げた WEB01 で起きた障害です。IIS は「サイトは動いているか（Get-Website）」「どのバインドで受けているか（Get-WebBinding）」「https のバインドに証明書が付いているか」の順に見ます。curl の終了コードは、35 が TLS の接続の失敗、60 が証明書を信頼できない、です。
 
-### 125-1 https で開けなくなった
+### 126-1 https で開けなくなった
 
 > 申告（総務）：PC01 から https://www.minato.local/ が開けなくなった（接続が切断される）。LNX01 の curl も「SSL」のエラー。作業記録：WEB01 で、https のバインドのホスト名を見直すため、いったん削除して作り直した。
 
 ヒント：作り直したバインドに証明書は付いているか。証明書そのものは Cert:\\LocalMachine\\My に残っている。
 
-### 125-2 IIS の初期ページが出る
+### 126-2 IIS の初期ページが出る
 
 > 申告（総務）：http://www.minato.local/ を開くと、社内ポータルではなく「Internet Information Services」の初期ページが出る。https は開けない。作業記録：昨夜、WEB01 の C:\\Sites\\intranet のコンテンツを入れ替えるため、IIS で作業した。
 
@@ -2103,19 +2103,19 @@ intranet を https だけにしてください（http のバインドを外す�
 
 ### 直したあとの確認
 
-申告ごとの確認（2 件）は「試験項目一覧\_サーバー.xlsx」の「お題 125」シートにあります。
+申告ごとの確認（2 件）は「試験項目一覧\_サーバー.xlsx」の「お題 126」シートにあります。
 
-## お題 126 障害対応 フェイルオーバークラスタ
+## お題 127 障害対応 フェイルオーバークラスタ
 
-お題 110 を解答例どおりに仕上げたクラスター MINATO-CL で起きた障害です。WSFC は「クラスターは動いているか・クォーラムは何か（Get-ClusterNode・Get-ClusterQuorum）」「役割と所有ノード（Get-ClusterGroup）」「ノードから共有ディスクが見えるか（Get-IscsiSession・Get-Disk）」の順に見ます。イベントログの 1135（ノードが外れた）・1177（クォーラムを失った）・1069（リソースの失敗）が手がかりになります。クラスターの操作は MINATO\\Administrator で行います。
+お題 111 を解答例どおりに仕上げたクラスター MINATO-CL で起きた障害です。WSFC は「クラスターは動いているか・クォーラムは何か（Get-ClusterNode・Get-ClusterQuorum）」「役割と所有ノード（Get-ClusterGroup）」「ノードから共有ディスクが見えるか（Get-IscsiSession・Get-Disk）」の順に見ます。イベントログの 1135（ノードが外れた）・1177（クォーラムを失った）・1069（リソースの失敗）が手がかりになります。クラスターの操作は MINATO\\Administrator で行います。
 
-### 126-1 NODE01 が落ちたらクラスターごと止まった
+### 127-1 NODE01 が落ちたらクラスターごと止まった
 
 > 申告（情報システム）：NODE01 が電源の故障で落ちたら、\\FS-CL\\Data が使えなくなった。NODE02 は動いている。以前のテストでは NODE02 に切り替わった。作業記録：先週、監視ディスク（Witness）を別の用途に回すため、クラスターのクォーラムの設定を変えた。
 
 ヒント：NODE02 の Get-ClusterGroup と Get-WinEvent。監視のない 2 ノードで、票を持っているのはどちらか。
 
-### 126-2 FS-CL を NODE02 に移せない
+### 127-2 FS-CL を NODE02 に移せない
 
 > 申告（情報システム）：NODE01 の月例パッチの前に FS-CL を NODE02 に移そうとしたら失敗した（NODE01 で動いたまま）。作業記録：先月、NODE02 で iSCSI の接続をいったん切って、つなぎ直した。そのあと NODE02 は再起動している。
 
@@ -2123,19 +2123,19 @@ intranet を https だけにしてください（http のバインドを外す�
 
 ### 直したあとの確認
 
-申告ごとの確認（2 件）は「試験項目一覧\_サーバー.xlsx」の「お題 126」シートにあります。
+申告ごとの確認（2 件）は「試験項目一覧\_サーバー.xlsx」の「お題 127」シートにあります。
 
-## お題 127 障害対応 メールとプロキシ
+## お題 128 障害対応 メールとプロキシ
 
-お題 111 を解答例どおりに仕上げた環境で起きた障害です。メールは「送った側のキュー（mailq）」「受け取る側のログ（/var/log/maillog の reject・status=）」「Postfix の設定（postconf）」の順に、プロキシは「ブラウザーに出たエラーの種類」「プロキシの access.log」「プロキシ自身の名前解決」の順に見ます。
+お題 112 を解答例どおりに仕上げた環境で起きた障害です。メールは「送った側のキュー（mailq）」「受け取る側のログ（/var/log/maillog の reject・status=）」「Postfix の設定（postconf）」の順に、プロキシは「ブラウザーに出たエラーの種類」「プロキシの access.log」「プロキシ自身の名前解決」の順に見ます。
 
-### 127-1 取引先へのメールが届かない
+### 128-1 取引先へのメールが届かない
 
 > 申告（業務部）：APP01 から取引先（partner@example.net）に送った受注メールが届かない。社内あて（admin@minato.local）は届く。作業記録：MAIL01 で、PC のセグメントからもメールを送れるように mynetworks を書き換えた。
 
 ヒント：APP01 の mailq に残っている理由。MAIL01 の maillog の NOQUEUE: reject と postconf mynetworks。
 
-### 127-2 全社でインターネットの Web が見られない
+### 128-2 全社でインターネットの Web が見られない
 
 > 申告（全社）：インターネットの Web が見られない。ブラウザーに Squid のエラー（ERR\_DNS\_FAIL：Unable to determine IP address from host name）が出る。作業記録：PROXY01 の DNS サーバーを、新しい DNS サーバー（10.127.10.54、構築中）に切り替えた。
 
@@ -2143,19 +2143,19 @@ intranet を https だけにしてください（http のバインドを外す�
 
 ### 直したあとの確認
 
-申告ごとの確認（2 件）は「試験項目一覧\_サーバー.xlsx」の「お題 127」シートにあります。
+申告ごとの確認（2 件）は「試験項目一覧\_サーバー.xlsx」の「お題 128」シートにあります。
 
-## お題 128 障害対応 Pacemaker
+## お題 129 障害対応 Pacemaker
 
-お題 112 を解答例どおりに仕上げた webcluster で起きた障害です。Pacemaker は「pcs status（どこで動いているか・Failed Resource Actions）」「pcs constraint（どこで動いてはいけないか）」「失敗したノードの設定」の順に見ます。確かめるときは pcs node standby で NODE1 を外し、終わったら unstandby で戻します。
+お題 113 を解答例どおりに仕上げた webcluster で起きた障害です。Pacemaker は「pcs status（どこで動いているか・Failed Resource Actions）」「pcs constraint（どこで動いてはいけないか）」「失敗したノードの設定」の順に見ます。確かめるときは pcs node standby で NODE1 を外し、終わったら unstandby で戻します。
 
-### 128-1 NODE1 を standby にしたら Web が止まった
+### 129-1 NODE1 を standby にしたら Web が止まった
 
 > 申告（運用）：NODE1 の保守のため pcs node standby node1.minato.local をしたら、Web（www.minato.local）が止まった。unstandby で戻すと Web も戻った。作業記録：先月、NODE2 の障害対応をした（そのときは NODE2 にリソースが来ないようにしていた）。
 
 ヒント：pcs constraint に、自分で作った覚えのない制約はないか（cli- で始まる名前）。
 
-### 128-2 NODE2 に切り替わると Web が起動しない
+### 129-2 NODE2 に切り替わると Web が起動しない
 
 > 申告（運用）：NODE1 の保守で standby にしたら、Web が NODE2 に移らず止まったままになった。NODE1 を unstandby にしたら戻った。作業記録：NODE2 の /etc/httpd/conf.d の中で、要らなさそうなファイルを整理した。
 
@@ -2163,25 +2163,25 @@ intranet を https だけにしてください（http のバインドを外す�
 
 ### 直したあとの確認
 
-申告ごとの確認（2 件）は「試験項目一覧\_サーバー.xlsx」の「お題 128」シートにあります。
+申告ごとの確認（2 件）は「試験項目一覧\_サーバー.xlsx」の「お題 129」シートにあります。
 
-## お題 129 障害対応 Java の 3 層
+## お題 130 障害対応 Java の 3 層
 
-お題 113 を解答例どおりに仕上げた 3 層で起きた障害です。3 層は、利用者に近い側から 1 層ずつ「その層だけで動くか」を確かめます。WEB01 で curl http://localhost/order/、APP01 で curl http://localhost:8080/minato-order/、DB01 で sudo -u postgres psql。エラーの番号は、503 が WEB01 から先へつなげない、500 がアプリの中のエラー（メッセージに原因）です。
+お題 114 を解答例どおりに仕上げた 3 層で起きた障害です。3 層は、利用者に近い側から 1 層ずつ「その層だけで動くか」を確かめます。WEB01 で curl http://localhost/order/、APP01 で curl http://localhost:8080/minato-order/、DB01 で sudo -u postgres psql。エラーの番号は、503 が WEB01 から先へつなげない、500 がアプリの中のエラー（メッセージに原因）です。
 
-### 129-1 注文画面が 500（Permission denied）
+### 130-1 注文画面が 500（Permission denied）
 
 > 申告（業務部）：CL01 で http://www.minato.local/order/ を開くと 500 エラー（java.io.FileNotFoundException …(Permission denied)）。作業記録：APP01 で、/etc/minato の設定ファイルの権限をセキュリティ基準に合わせた（root だけが読める）。
 
 ヒント：Tomcat はどのユーザーで動いているか（ps -eo user,comm）。ls -l /etc/minato。
 
-### 129-2 注文画面が 500（password authentication failed）
+### 130-2 注文画面が 500（password authentication failed）
 
 > 申告（業務部）：注文画面が 500 エラー（PSQLException: FATAL: password authentication failed for user "app"）。作業記録：DB01 で、アプリ用のユーザー app のパスワードを定期変更した（新しいパスワードは App#Db2027）。
 
 ヒント：アプリはどこからパスワードを読んでいるか。APP01 から psql で新しいパスワードを試す。
 
-### 129-3 注文画面が 503
+### 130-3 注文画面が 503
 
 > 申告（業務部）：注文画面（http://www.minato.local/order/）が 503 Service Unavailable になる。APP01 で curl http://localhost:8080/minato-order/ は動く。作業記録：WEB01 で、監査の指摘に合わせて SELinux の設定（ブール値）を見直した。
 
@@ -2189,4 +2189,4 @@ intranet を https だけにしてください（http のバインドを外す�
 
 ### 直したあとの確認
 
-申告ごとの確認（3 件）は「試験項目一覧\_サーバー.xlsx」の「お題 129」シートにあります。
+申告ごとの確認（3 件）は「試験項目一覧\_サーバー.xlsx」の「お題 130」シートにあります。

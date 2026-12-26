@@ -1,0 +1,15 @@
+{
+  "fvAEPg": {
+    "attributes": {
+      "dn": "uni/tn-TENANT01/ap-AP-PROFILE01/epg-EPG-BATCH",
+      "name": "EPG-BATCH",
+      "descr": "バッチサーバー BATCH1"
+    },
+    "children": [
+      {"fvRsBd": {"attributes": {"tnFvBDName": "BD-AP"}}},
+      {"fvRsDomAtt": {"attributes": {"tDn": "uni/phys-PHYS-DOM01"}}},
+      {"fvRsPathAtt": {"attributes": {"tDn": "topology/pod-1/paths-102/pathep-[eth1/3]", "encap": "vlan-160", "mode": "untagged"}}},
+      {"fvRsCons": {"attributes": {"tnVzBrCPName": "DB-SVC"}}}
+    ]
+  }
+}
