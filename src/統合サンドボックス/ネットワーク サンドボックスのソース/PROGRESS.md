@@ -592,3 +592,6 @@
   最初は add_renum.js の V35 の形がなく renum2 が落ちた → old_src/add_renum_v35.js・add_nx_net_v35.js を置いて作り直し。integ_smoke：テンプレート 699・お題 676・並び OK・エラー 0、225 ACI・265 総合演習。
   out/v36/built に配信される形（外枠つき）
 - 12/26 回帰 reg36：95 本すべて rc=0（reg35 の 86 本＋t_acifw・t_swim・t_sdwfw・t_mkfw・t_nxfw・g_acifw・g_swim・g_sdwfw・g_mkfw）
+- 12/26 GitHub に push（a949516）。#257 おわり。残り：#248（PC のファイル名。デスクトップのアプリがつながっていない）
+- 12/26 総合演習 手順書の段階ごとの「確かめる」60 件を 試験項目一覧_総合演習.xlsx の「お題 265 段階ごと」シートへ（shiken/gen_shiken_sougou_stage.py、元 out/v36/sougou_stage_checks.json）。手順書タブの 13 の表を 1 行の案内に、総合演習・はじめにの件数も
+- 12/26 機器ガイドに 5 つの節（docs_fw/guide_fw.md、設定のレビューの節の前。blob で）
