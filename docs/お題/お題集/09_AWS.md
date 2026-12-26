@@ -1,6 +1,6 @@
 # AWS
 
-AWS（VPC・EC2・ALB・RDS・S3・Route 53・監視・Systems Manager・社内との接続・WAF・EFS・CloudFormation）とオンプレからの VPNのお題です。構築のお題 137〜148、障害対応のお題 149〜159。
+AWS（VPC・EC2・ALB・RDS・S3・Route 53・監視・Systems Manager・社内との接続・WAF・EFS・CloudFormation）とオンプレからの VPNのお題です。構築のお題 143〜154、障害対応のお題 155〜165。
 
 確かめる項目は、このタブには書かず「試験項目一覧\_AWS.xlsx」（Excel、お題ごとのシート）にまとめています。正常系 66・セキュリティ 3・故障試験 28・直したあとの確認 23、合わせて 120 件。結果・実施日・実施者を書き込めます。
 
@@ -8,35 +8,35 @@ AWS（VPC・EC2・ALB・RDS・S3・Route 53・監視・Systems Manager・社内�
 
 | お題 | 内容 | おもな機器・技術 | 難しさ | 目安 |
 | --- | --- | --- | --- | --- |
-| 137 ハイブリッドクラウド | AWS との VPN を 2 台のルーターで二重化、経路フィルター、セキュリティグループ | ルーター 2・L3 スイッチ・AWS | ★★★ | 3 時間 |
-| 138 VPC の設計と EC2 | 2 AZ・パブリック／プライベートの VPC を作り、踏み台と Web サーバー 2 台を置く | VPC・サブネット・IGW・NAT ゲートウェイ・ルートテーブル、S3 のゲートウェイ型エンドポイント、SG と NACL、キーペア、IAM ロール、ユーザーデータ、IMDSv2 | ★★★ | 3〜4 時間 |
-| 139 ALB と Auto Scaling | ALB の後ろで Web サーバーを自動で増減させる | ALB・ターゲットグループ・ヘルスチェック・リスナーのルール、起動テンプレート、Auto Scaling グループ、ターゲット追跡 | ★★★ | 2〜3 時間 |
-| 140 RDS | MySQL を Multi-AZ で作り、フェイルオーバーとリードレプリカを試す | DB サブネットグループ、SG の参照、Multi-AZ、エンドポイント、フェイルオーバー、リードレプリカ、スナップショット、削除保護 | ★★★ | 2〜3 時間 |
-| 141 S3 と IAM | バケットを作り、だれがどこから何をできるかを絞る | ブロックパブリックアクセス、バージョニング、ID のポリシー・バケットポリシー・エンドポイントのポリシー、明示的な Deny、IAM ユーザーとグループ、署名付き URL | ★★★★ | 3〜4 時間 |
-| 142 Route 53 | 自社ドメインの DNS と、ALB が止まったときの sorry ページへの切り替え | パブリック／プライベートホストゾーン、エイリアス、ヘルスチェック、フェイルオーバー、MX・TXT | ★★★ | 2〜3 時間 |
-| 143 監視とログ | 通知・アラーム・ログ・操作の記録を作る | SNS、CloudWatch のメトリクスとアラーム、CloudWatch エージェント、Logs・メトリクスフィルター・Logs Insights、VPC フローログ、CloudTrail | ★★★★ | 3〜4 時間 |
-| 144 Systems Manager | SSH を使わずにサーバーを管理する | マネージドノード、Session Manager、Run Command、パラメータストア、インターフェイス型エンドポイント、Patch Manager | ★★★ | 2〜3 時間 |
-| 145 VPC 間と社内の接続 | 3 つの VPC と社内をつなぎ、名前解決も相互にする | VPC ピアリング、Transit Gateway のルートテーブル、Site-to-Site VPN（R1 と BGP）、Direct Connect、Route 53 Resolver | ★★★★★ | 4〜5 時間 |
-| 146 ACM・HTTPS・WAF | ALB を HTTPS にし、Web アプリへの攻撃を止める | ACM（DNS 検証）、HTTPS リスナーとリダイレクト、AWS WAF（マネージドルール・レート制限・IP セット・ロックトークン・ログ） | ★★★★ | 3〜4 時間 |
-| 147 EFS と AWS Backup | Web サーバー 2 台で同じファイルを使い、バックアップと復元をする | EFS・マウントターゲット・amazon-efs-utils（TLS）・アクセスポイント・ファイルシステムポリシー、AWS Backup（ボールト・プラン・ジョブ・復元） | ★★★ | 2〜3 時間 |
-| 148 CloudFormation | テンプレートでネットワークとアプリを作り、更新・削除する | スタック・パラメータ・出力とエクスポート、変更セット、ドリフト検出、ロールバック、終了保護、DeletionPolicy | ★★★★ | 3〜4 時間 |
-| 149 障害対応 VPC と EC2 | お題 138 の完成形に入れた 3 つの障害を直す | ルートテーブル、SG の許可元、NACL | ★★ | 1〜2 時間 |
-| 150 障害対応 ALB と Auto Scaling | お題 139 の完成形に入れた 2 つの障害を直す | ターゲットの状態、SG の参照、ヘルスチェックのパス | ★★ | 1 時間 |
-| 151 障害対応 RDS | お題 140 の完成形に入れた 2 つの障害を直す | rds-sg、マスターパスワード | ★★ | 1 時間 |
-| 152 障害対応 S3 と IAM | お題 141 の完成形に入れた 2 つの障害を直す | バケットポリシーの条件、インスタンスプロファイル | ★★★ | 1 時間 |
-| 153 障害対応 Route 53 | お題 142 の完成形に入れた 2 つの障害を直す | フェイルオーバーのヘルスチェック、VPC の DNS | ★★★ | 1 時間 |
-| 154 障害対応 CloudWatch と SNS | お題 143 の完成形に入れた 2 つの障害を直す | アラームのアクション、エージェントの権限 | ★★ | 1 時間 |
-| 155 障害対応 Systems Manager | お題 144 の完成形に入れた 2 つの障害を直す | SSM に要る権限、エンドポイントの SG | ★★★ | 1 時間 |
-| 156 障害対応 VPC 間の接続 | お題 145 の完成形に入れた 2 つの障害を直す | ピアリングの帰りのルート、TGW の伝播 | ★★★ | 1 時間 |
-| 157 障害対応 ACM と WAF | お題 146 の完成形に入れた 2 つの障害を直す | 証明書の名前（SAN）、レート制限 | ★★★ | 1 時間 |
-| 158 障害対応 EFS と Backup | お題 147 の完成形に入れた 2 つの障害を直す | マウントターゲットと AZ、ロールの信頼ポリシー | ★★★ | 1 時間 |
-| 159 障害対応 CloudFormation | お題 148 のテンプレートで起きた 2 つの障害を直す | ROLLBACK\_COMPLETE、DELETE\_FAILED | ★★ | 1 時間 |
+| 143 ハイブリッドクラウド | AWS との VPN を 2 台のルーターで二重化、経路フィルター、セキュリティグループ | ルーター 2・L3 スイッチ・AWS | ★★★ | 3 時間 |
+| 144 VPC の設計と EC2 | 2 AZ・パブリック／プライベートの VPC を作り、踏み台と Web サーバー 2 台を置く | VPC・サブネット・IGW・NAT ゲートウェイ・ルートテーブル、S3 のゲートウェイ型エンドポイント、SG と NACL、キーペア、IAM ロール、ユーザーデータ、IMDSv2 | ★★★ | 3〜4 時間 |
+| 145 ALB と Auto Scaling | ALB の後ろで Web サーバーを自動で増減させる | ALB・ターゲットグループ・ヘルスチェック・リスナーのルール、起動テンプレート、Auto Scaling グループ、ターゲット追跡 | ★★★ | 2〜3 時間 |
+| 146 RDS | MySQL を Multi-AZ で作り、フェイルオーバーとリードレプリカを試す | DB サブネットグループ、SG の参照、Multi-AZ、エンドポイント、フェイルオーバー、リードレプリカ、スナップショット、削除保護 | ★★★ | 2〜3 時間 |
+| 147 S3 と IAM | バケットを作り、だれがどこから何をできるかを絞る | ブロックパブリックアクセス、バージョニング、ID のポリシー・バケットポリシー・エンドポイントのポリシー、明示的な Deny、IAM ユーザーとグループ、署名付き URL | ★★★★ | 3〜4 時間 |
+| 148 Route 53 | 自社ドメインの DNS と、ALB が止まったときの sorry ページへの切り替え | パブリック／プライベートホストゾーン、エイリアス、ヘルスチェック、フェイルオーバー、MX・TXT | ★★★ | 2〜3 時間 |
+| 149 監視とログ | 通知・アラーム・ログ・操作の記録を作る | SNS、CloudWatch のメトリクスとアラーム、CloudWatch エージェント、Logs・メトリクスフィルター・Logs Insights、VPC フローログ、CloudTrail | ★★★★ | 3〜4 時間 |
+| 150 Systems Manager | SSH を使わずにサーバーを管理する | マネージドノード、Session Manager、Run Command、パラメータストア、インターフェイス型エンドポイント、Patch Manager | ★★★ | 2〜3 時間 |
+| 151 VPC 間と社内の接続 | 3 つの VPC と社内をつなぎ、名前解決も相互にする | VPC ピアリング、Transit Gateway のルートテーブル、Site-to-Site VPN（R1 と BGP）、Direct Connect、Route 53 Resolver | ★★★★★ | 4〜5 時間 |
+| 152 ACM・HTTPS・WAF | ALB を HTTPS にし、Web アプリへの攻撃を止める | ACM（DNS 検証）、HTTPS リスナーとリダイレクト、AWS WAF（マネージドルール・レート制限・IP セット・ロックトークン・ログ） | ★★★★ | 3〜4 時間 |
+| 153 EFS と AWS Backup | Web サーバー 2 台で同じファイルを使い、バックアップと復元をする | EFS・マウントターゲット・amazon-efs-utils（TLS）・アクセスポイント・ファイルシステムポリシー、AWS Backup（ボールト・プラン・ジョブ・復元） | ★★★ | 2〜3 時間 |
+| 154 CloudFormation | テンプレートでネットワークとアプリを作り、更新・削除する | スタック・パラメータ・出力とエクスポート、変更セット、ドリフト検出、ロールバック、終了保護、DeletionPolicy | ★★★★ | 3〜4 時間 |
+| 155 障害対応 VPC と EC2 | お題 144 の完成形に入れた 3 つの障害を直す | ルートテーブル、SG の許可元、NACL | ★★ | 1〜2 時間 |
+| 156 障害対応 ALB と Auto Scaling | お題 145 の完成形に入れた 2 つの障害を直す | ターゲットの状態、SG の参照、ヘルスチェックのパス | ★★ | 1 時間 |
+| 157 障害対応 RDS | お題 146 の完成形に入れた 2 つの障害を直す | rds-sg、マスターパスワード | ★★ | 1 時間 |
+| 158 障害対応 S3 と IAM | お題 147 の完成形に入れた 2 つの障害を直す | バケットポリシーの条件、インスタンスプロファイル | ★★★ | 1 時間 |
+| 159 障害対応 Route 53 | お題 148 の完成形に入れた 2 つの障害を直す | フェイルオーバーのヘルスチェック、VPC の DNS | ★★★ | 1 時間 |
+| 160 障害対応 CloudWatch と SNS | お題 149 の完成形に入れた 2 つの障害を直す | アラームのアクション、エージェントの権限 | ★★ | 1 時間 |
+| 161 障害対応 Systems Manager | お題 150 の完成形に入れた 2 つの障害を直す | SSM に要る権限、エンドポイントの SG | ★★★ | 1 時間 |
+| 162 障害対応 VPC 間の接続 | お題 151 の完成形に入れた 2 つの障害を直す | ピアリングの帰りのルート、TGW の伝播 | ★★★ | 1 時間 |
+| 163 障害対応 ACM と WAF | お題 152 の完成形に入れた 2 つの障害を直す | 証明書の名前（SAN）、レート制限 | ★★★ | 1 時間 |
+| 164 障害対応 EFS と Backup | お題 153 の完成形に入れた 2 つの障害を直す | マウントターゲットと AZ、ロールの信頼ポリシー | ★★★ | 1 時間 |
+| 165 障害対応 CloudFormation | お題 154 のテンプレートで起きた 2 つの障害を直す | ROLLBACK\_COMPLETE、DELETE\_FAILED | ★★ | 1 時間 |
 
-## お題 137 ハイブリッドクラウド（AWS との VPN を 2 台で二重化）
+## お題 143 ハイブリッドクラウド（AWS との VPN を 2 台で二重化）
 
 本社と AWS の本番 VPC を Site-to-Site VPN でつなぎます。本社側のルーター（カスタマーゲートウェイ）と回線を 2 つずつにして、どれが止まっても VPC と通信できること、ふだんは往復とも HQ-CGW1 を通ること、VPC には必要な通信だけ入れることがゴールです。
 
-&#91;embedded content: お題 137 の構成 · CGW 2 台と VGW の間の VPN 4 本\]
+&#91;embedded content: お題 143 の構成 · CGW 2 台と VGW の間の VPN 4 本\]
 
 ### 機器と配線
 
@@ -117,7 +117,7 @@ AWS（VPC・EC2・ALB・RDS・S3・Route 53・監視・Systems Manager・社内�
 
 ### 考えてみよう
 
-答えは「解答例」タブのお題 137 の最後にあります。
+答えは「解答例」タブのお題 143 の最後にあります。
 
 1. VPN 接続 1 つにトンネルが 2 本あるのに、さらにカスタマーゲートウェイ（CGW）と回線を 2 つずつにするのはなぜですか。
 2. AWS から本社への向きは HQ-CGW2 の AS パスのプリペンドで、本社から AWS への向きは OSPF の metric で決めます。なぜ向きによって使う道具が違うのですか。
@@ -132,11 +132,11 @@ AWS（VPC・EC2・ALB・RDS・S3・Route 53・監視・Systems Manager・社内�
 
 ### 確かめる項目
 
-確認項目・セキュリティ試験・故障試験は「試験項目一覧\_AWS.xlsx」の「お題 137」シートにあります。
+確認項目・セキュリティ試験・故障試験は「試験項目一覧\_AWS.xlsx」の「お題 143」シートにあります。
 
-## AWS のお題（138〜159）の進め方
+## AWS のお題（144〜165）の進め方
 
-AWS（Amazon Web Services）のお題です。お題 138〜148 で、東京リージョン（ap-northeast-1）の AWS アカウントに、2 つの AZ にまたがる VPC・Web サーバー・ロードバランサー・データベース・ストレージ・DNS・監視・運用の仕組み・社内との接続・HTTPS と WAF・共有ファイル・インフラのコード化を、ひとつずつ作ります。お題 149〜159 は、その完成形に入れた障害を直す障害対応です。
+AWS（Amazon Web Services）のお題です。お題 144〜154 で、東京リージョン（ap-northeast-1）の AWS アカウントに、2 つの AZ にまたがる VPC・Web サーバー・ロードバランサー・データベース・ストレージ・DNS・監視・運用の仕組み・社内との接続・HTTPS と WAF・共有ファイル・インフラのコード化を、ひとつずつ作ります。お題 155〜165 は、その完成形に入れた障害を直す障害対応です。
 
 作業は 2 通りでできます。オンプレの管理端末 ADMIN（Amazon Linux の顔をした Linux。AWS CLI v2 と、管理者の IAM ユーザー minato-admin のアクセスキーが入っています）から aws コマンドで作る方法と、ヘッダーの「AWS」ボタン（またはパレットの「AWS コンソール」）で開くマネジメントコンソールで作る方法です。どちらで作っても同じアカウントの同じリソースになり、キャンバスに VPC・EC2・ALB などの機器として現れます。解答例は「解答例」タブの末尾（AWS CLI）、コンソールの画面の流れは手順書の「AWS 編」です。サンドボックスの「開く・新規」→「お題」に、お題ごとの配置テンプレートがあります。
 
@@ -146,9 +146,9 @@ ADMIN に入っているアクセスキーや、お題で作る IAM ユーザー
 - EC2 などで動くプログラムには、アクセスキーを置かずに IAM ロールを使う
 - 権限は、作業に必要な分だけを与える（最小権限）。どうしてもアクセスキーが要るときは、使わなくなったら消し、定期的に見直す
 
-AWS アカウントは 123456789012、リージョンは東京（ap-northeast-1、AZ は 1a・1c）です。コンソールには minato-admin（パスワード Minato#2026）でサインイン済みです。会社（R1 の外側）のグローバル IP は 198.51.100.2 で、ADMIN（192.168.1.10）からインターネットや AWS へ出るときは、この IP になります。VPC は 10.139.0.0/16（お題 145 の dev-vpc は 10.146.0.0/16、shared-vpc は 10.200.0.0/16）です。
+AWS アカウントは 123456789012、リージョンは東京（ap-northeast-1、AZ は 1a・1c）です。コンソールには minato-admin（パスワード Minato#2026）でサインイン済みです。会社（R1 の外側）のグローバル IP は 198.51.100.2 で、ADMIN（192.168.1.10）からインターネットや AWS へ出るときは、この IP になります。VPC は 10.139.0.0/16（お題 151 の dev-vpc は 10.146.0.0/16、shared-vpc は 10.200.0.0/16）です。
 
-構築のお題（137〜148）の最後に、「考えてみよう」（なぜその設定・その順番にするのか）と「変更課題」（要件が変わったときに自分で設定を直す）があります。答えは解答例タブの各お題の最後です。
+構築のお題（143〜154）の最後に、「考えてみよう」（なぜその設定・その順番にするのか）と「変更課題」（要件が変わったときに自分で設定を直す）があります。答えは解答例タブの各お題の最後です。
 
 ### AWS の考え方
 
@@ -165,7 +165,7 @@ AWS アカウントは 123456789012、リージョンは東京（ap-northeast-1�
 | CloudTrail | AWS の API の呼び出しの記録（だれが・いつ・どこから・何を）。コンソールの操作も残る。障害対応では最初に見る |
 | 「ID」を変数に | aws コマンドは --query と --output text で ID だけを取り出し、VPC=$(…) のようにシェル変数に入れて次のコマンドで使う |
 
-## お題 138 VPC の設計と EC2
+## お題 144 VPC の設計と EC2
 
 AWS アカウントに、2 つの AZ にまたがる VPC minato-vpc を作ります。AZ ごとにパブリックサブネット（踏み台と NAT ゲートウェイ）とプライベートサブネット（Web サーバー）を置き、プライベートからのインターネットは AZ ごとの NAT ゲートウェイで、S3 へはゲートウェイ型エンドポイントで出します。踏み台 bastion に Elastic IP を付け、会社（198.51.100.2）からだけ SSH できるようにし、Web サーバー web1（1a）・web2（1c）は踏み台からだけ SSH できるようにします。
 
@@ -225,7 +225,7 @@ AWS アカウントに、2 つの AZ にまたがる VPC minato-vpc を作りま
 
 ### 考えてみよう
 
-答えは「解答例」タブのお題 138 の最後にあります。
+答えは「解答例」タブのお題 144 の最後にあります。
 
 1. NAT ゲートウェイを AZ ごとに 1 つずつ（nat-a・nat-c）置き、プライベートのルートテーブルも AZ ごとに分けたのはなぜですか。
 2. web1・web2 をプライベートサブネットに置き、入るときは bastion を通すのはなぜですか。
@@ -240,15 +240,15 @@ AWS アカウントに、2 つの AZ にまたがる VPC minato-vpc を作りま
 
 ### 確かめる項目
 
-確認項目・セキュリティ試験・故障試験は「試験項目一覧\_AWS.xlsx」の「お題 138」シートにあります。
+確認項目・セキュリティ試験・故障試験は「試験項目一覧\_AWS.xlsx」の「お題 144」シートにあります。
 
-## お題 139 ALB と Auto Scaling
+## お題 145 ALB と Auto Scaling
 
-お題 138 の VPC に、インターネット向けの ALB web-alb を置き、その後ろで Web サーバーを Auto Scaling グループ web-asg で動かします。Web サーバーは起動テンプレート web-lt から作られ、ユーザーデータで httpd と、ヘルスチェック用の /health を用意します。ALB のヘルスチェックで異常になったインスタンスは自動で入れ替わり、CPU が高くなると台数が増えます。
+お題 144 の VPC に、インターネット向けの ALB web-alb を置き、その後ろで Web サーバーを Auto Scaling グループ web-asg で動かします。Web サーバーは起動テンプレート web-lt から作られ、ユーザーデータで httpd と、ヘルスチェック用の /health を用意します。ALB のヘルスチェックで異常になったインスタンスは自動で入れ替わり、CPU が高くなると台数が増えます。
 
 ### 機器と配線
 
-機器：お題 138 の完成形（minato-vpc・サブネット 4 つ・NAT ゲートウェイ 2 つ・bastion・web-sg・web-role・キーペア）。Web サーバー（web1・web2）は置いていません。R1・ADMIN はお題 138 と同じです。
+機器：お題 144 の完成形（minato-vpc・サブネット 4 つ・NAT ゲートウェイ 2 つ・bastion・web-sg・web-role・キーペア）。Web サーバー（web1・web2）は置いていません。R1・ADMIN はお題 144 と同じです。
 
 ### 要件
 
@@ -291,7 +291,7 @@ AWS アカウントに、2 つの AZ にまたがる VPC minato-vpc を作りま
 
 ### 考えてみよう
 
-答えは「解答例」タブのお題 139 の最後にあります。
+答えは「解答例」タブのお題 145 の最後にあります。
 
 1. web-sg の 80 番を「VPC 全体から」ではなく「alb-sg から」にしたのはなぜですか。
 2. ターゲットグループのヘルスチェックを / ではなく /health にしたのはなぜですか。
@@ -306,15 +306,15 @@ AWS アカウントに、2 つの AZ にまたがる VPC minato-vpc を作りま
 
 ### 確かめる項目
 
-確認項目・セキュリティ試験・故障試験は「試験項目一覧\_AWS.xlsx」の「お題 139」シートにあります。
+確認項目・セキュリティ試験・故障試験は「試験項目一覧\_AWS.xlsx」の「お題 145」シートにあります。
 
-## お題 140 RDS（Multi-AZ）
+## お題 146 RDS（Multi-AZ）
 
 注文システムのデータベースとして、RDS for MySQL を Multi-AZ で作ります。DB 用のサブネットはインターネットへのルートを持たず、DB には web-sg を付けたインスタンスからだけつなげます。web1 からエンドポイントの名前でつなぎ、フェイルオーバーで AZ が変わってもデータが残ることと、読み取り専用のリードレプリカを確かめます。
 
 ### 機器と配線
 
-機器：お題 138 の完成形（minato-vpc、bastion・web1（1a）・web2（1c）、web-sg・web-role）。DB 用のサブネットはまだありません。
+機器：お題 144 の完成形（minato-vpc、bastion・web1（1a）・web2（1c）、web-sg・web-role）。DB 用のサブネットはまだありません。
 
 ### 要件
 
@@ -355,7 +355,7 @@ AWS アカウントに、2 つの AZ にまたがる VPC minato-vpc を作りま
 
 ### 考えてみよう
 
-答えは「解答例」タブのお題 140 の最後にあります。
+答えは「解答例」タブのお題 146 の最後にあります。
 
 1. RDS を Multi-AZ にすると、何がよくなりますか。リードレプリカとはどう違いますか。
 2. rds-sg の 3306 を「web-sg から」にしたのはなぜですか。アドレス（10.139.11.0/24 など）で書くのと比べてください。
@@ -370,15 +370,15 @@ AWS アカウントに、2 つの AZ にまたがる VPC minato-vpc を作りま
 
 ### 確かめる項目
 
-確認項目・セキュリティ試験・故障試験は「試験項目一覧\_AWS.xlsx」の「お題 140」シートにあります。
+確認項目・セキュリティ試験・故障試験は「試験項目一覧\_AWS.xlsx」の「お題 146」シートにあります。
 
-## お題 141 S3 と IAM
+## お題 147 S3 と IAM
 
 静的なファイルを置くバケット minato-assets-123456789012 を作ります。web/ は Web サーバーが VPC エンドポイント経由でだけ読めるように、share/ は署名付き URL で社外に渡せるように、dev/ は開発者の IAM ユーザーだけが読み書きできるようにします。ID のポリシー（ロール・ユーザー）・バケットポリシー・エンドポイントのポリシーを組み合わせて、「だれが・どこから・何を」できるかを絞ります。
 
 ### 機器と配線
 
-機器：お題 138 の完成形（minato-vpc、bastion・web1・web2、web-role：AmazonSSMManagedInstanceCore・AmazonS3ReadOnlyAccess、S3 のゲートウェイ型エンドポイント）。ADMIN の /root/site にサイトのファイル、/root/report.txt に社外向けの資料があります。
+機器：お題 144 の完成形（minato-vpc、bastion・web1・web2、web-role：AmazonSSMManagedInstanceCore・AmazonS3ReadOnlyAccess、S3 のゲートウェイ型エンドポイント）。ADMIN の /root/site にサイトのファイル、/root/report.txt に社外向けの資料があります。
 
 ### 要件
 
@@ -419,7 +419,7 @@ AWS アカウントに、2 つの AZ にまたがる VPC minato-vpc を作りま
 
 ### 考えてみよう
 
-答えは「解答例」タブのお題 141 の最後にあります。
+答えは「解答例」タブのお題 147 の最後にあります。
 
 1. バケットの「パブリックアクセスをすべてブロック」を有効にしたまま、署名付き URL で外から report.txt を開けたのはなぜですか。
 2. web-role の権限を AmazonS3ReadOnlyAccess から web-s3-read（web/ の一覧と読み取りだけ）に絞ったのはなぜですか。
@@ -434,15 +434,15 @@ share/ は一時的な受け渡し用なので、置いてから 30 日たった
 
 ### 確かめる項目
 
-確認項目・セキュリティ試験・故障試験は「試験項目一覧\_AWS.xlsx」の「お題 141」シートにあります。
+確認項目・セキュリティ試験・故障試験は「試験項目一覧\_AWS.xlsx」の「お題 147」シートにあります。
 
-## お題 142 Route 53
+## お題 148 Route 53
 
 Route 53 で登録済みのドメイン minato-shop.jp の DNS を作ります。www は ALB のエイリアスにして、ALB が止まったら（ヘルスチェックで異常）メンテナンス用の sorry サーバーに切り替わるフェイルオーバーにします。頂点（minato-shop.jp）も www と同じにし、メールの MX と SPF の TXT も入れます。VPC の中だけで使う名前は、プライベートホストゾーン minato.internal に作ります。
 
 ### 機器と配線
 
-機器：お題 139 の完成形（web-alb・web-asg）、Route 53 のパブリックホストゾーン minato-shop.jp（ドメインの登録とネームサーバーは設定済み）、sorry サーバー（public-c、sorry-sg で 80 番、Elastic IP sorry-eip、「ただいまメンテナンス中です」）。ADMIN に bind-utils（dig）があります。
+機器：お題 145 の完成形（web-alb・web-asg）、Route 53 のパブリックホストゾーン minato-shop.jp（ドメインの登録とネームサーバーは設定済み）、sorry サーバー（public-c、sorry-sg で 80 番、Elastic IP sorry-eip、「ただいまメンテナンス中です」）。ADMIN に bind-utils（dig）があります。
 
 ### 要件
 
@@ -482,7 +482,7 @@ Route 53 で登録済みのドメイン minato-shop.jp の DNS を作ります�
 
 ### 考えてみよう
 
-答えは「解答例」タブのお題 142 の最後にあります。
+答えは「解答例」タブのお題 148 の最後にあります。
 
 1. www のプライマリを ALB への「エイリアス」にしたのはなぜですか。CNAME と比べてください。
 2. 頂点（minato-shop.jp）に CNAME を作れなかったのはなぜですか。
@@ -497,15 +497,15 @@ Route 53 で登録済みのドメイン minato-shop.jp の DNS を作ります�
 
 ### 確かめる項目
 
-確認項目・セキュリティ試験・故障試験は「試験項目一覧\_AWS.xlsx」の「お題 142」シートにあります。
+確認項目・セキュリティ試験・故障試験は「試験項目一覧\_AWS.xlsx」の「お題 148」シートにあります。
 
-## お題 143 監視とログ（CloudWatch・SNS・VPC フローログ・CloudTrail）
+## お題 149 監視とログ（CloudWatch・SNS・VPC フローログ・CloudTrail）
 
 運用のための通知・監視・ログを作ります。SNS で運用チームのメールに通知し、web1 の CPU のアラームで確かめます。CloudWatch エージェントで httpd のログとメモリを送り、404 の多さをメトリクスフィルターで数えます。VPC フローログで拒否された通信を調べ、CloudTrail の証跡で API の操作を残し、セキュリティグループの変更を検知します。
 
 ### 機器と配線
 
-機器：お題 138 の完成形（minato-vpc、bastion・web1・web2（httpd、ロール web-role））。ADMIN に jq があります。メールはコンソールの SNS ›「メールの受信トレイ」で読みます（ops@minato-shop.jp あて）。
+機器：お題 144 の完成形（minato-vpc、bastion・web1・web2（httpd、ロール web-role））。ADMIN に jq があります。メールはコンソールの SNS ›「メールの受信トレイ」で読みます（ops@minato-shop.jp あて）。
 
 ### 要件
 
@@ -549,7 +549,7 @@ Route 53 で登録済みのドメイン minato-shop.jp の DNS を作ります�
 
 ### 考えてみよう
 
-答えは「解答例」タブのお題 143 の最後にあります。
+答えは「解答例」タブのお題 149 の最後にあります。
 
 1. アラーム web1-cpu-high を「2 回中 2 回」にしたのはなぜですか。
 2. web-404 で「欠落は正常扱い」（notBreaching）にしたのはなぜですか。
@@ -564,15 +564,15 @@ Route 53 で登録済みのドメイン minato-shop.jp の DNS を作ります�
 
 ### 確かめる項目
 
-確認項目・セキュリティ試験・故障試験は「試験項目一覧\_AWS.xlsx」の「お題 143」シートにあります。
+確認項目・セキュリティ試験・故障試験は「試験項目一覧\_AWS.xlsx」の「お題 149」シートにあります。
 
-## お題 144 Systems Manager（Session Manager・Run Command・パラメータストア・Patch Manager）
+## お題 150 Systems Manager（Session Manager・Run Command・パラメータストア・Patch Manager）
 
 SSH の鍵と踏み台に頼らずに、Systems Manager でサーバーを管理します。インスタンスは SSM エージェントがロールの権限で Systems Manager に登録すると「マネージドノード」になり、Session Manager でシェルに入れ、Run Command で一斉にコマンドを流せます。設定値はパラメータストアに置き、インターネットに出られないサブネットのサーバーは、インターフェイス型エンドポイントで管理します。最後に Patch Manager でパッチの状態を調べて当てます。
 
 ### 機器と配線
 
-機器：お題 138 の完成形（minato-vpc、bastion・web1・web2（ロール web-role：AmazonSSMManagedInstanceCore を含む））と、NAT ゲートウェイへのルートがないサブネット isolated-a（10.139.21.0/24、1a、ルートテーブル isolated-rt）の batch1（web-sg・web-role）。
+機器：お題 144 の完成形（minato-vpc、bastion・web1・web2（ロール web-role：AmazonSSMManagedInstanceCore を含む））と、NAT ゲートウェイへのルートがないサブネット isolated-a（10.139.21.0/24、1a、ルートテーブル isolated-rt）の batch1（web-sg・web-role）。
 
 ### 要件
 
@@ -615,7 +615,7 @@ SSH の鍵と踏み台に頼らずに、Systems Manager でサーバーを管理
 
 ### 考えてみよう
 
-答えは「解答例」タブのお題 144 の最後にあります。
+答えは「解答例」タブのお題 150 の最後にあります。
 
 1. Session Manager で入ると、SSH（22 番）より何がよいですか。
 2. /minato/db/password を SecureString にしたのはなぜですか。String と何が違いますか。
@@ -630,15 +630,15 @@ SSH の鍵と踏み台に頼らずに、Systems Manager でサーバーを管理
 
 ### 確かめる項目
 
-確認項目・セキュリティ試験・故障試験は「試験項目一覧\_AWS.xlsx」の「お題 144」シートにあります。
+確認項目・セキュリティ試験・故障試験は「試験項目一覧\_AWS.xlsx」の「お題 150」シートにあります。
 
-## お題 145 VPC ピアリング・Transit Gateway・Site-to-Site VPN・Direct Connect・Route 53 Resolver
+## お題 151 VPC ピアリング・Transit Gateway・Site-to-Site VPN・Direct Connect・Route 53 Resolver
 
 minato-vpc に加えて、開発用の dev-vpc と共有サービスの shared-vpc があります。dev-vpc とはピアリングで、shared-vpc と社内とは Transit Gateway でつなぎます。社内（R1）からは Site-to-Site VPN と Direct Connect の両方で TGW に入り、BGP で経路を交換します（Direct Connect を優先）。名前解決は Route 53 Resolver で、社内から minato.internal を、VPC から corp.minato.local を引けるようにします。
 
 ### 機器と配線
 
-機器：お題 138 の minato-vpc（web1 10.139.11.10・web2）、dev-vpc（10.146.0.0/16、dev-a、dev1 10.146.1.10、dev-sg）、shared-vpc（10.200.0.0/16、shared-a・shared-c、svc1 10.200.1.10、shared-sg）。社内：R1・SW1・ADMIN（192.168.1.10、DNS は DNS1）・DNS1（192.168.1.53、BIND、ゾーン corp.minato.local、intranet 192.168.1.80）。R1 の Gi0/2 は Direct Connect のロケーションの DX-EqTY2 までつながっています（接続 minato-dx は使用可能）。
+機器：お題 144 の minato-vpc（web1 10.139.11.10・web2）、dev-vpc（10.146.0.0/16、dev-a、dev1 10.146.1.10、dev-sg）、shared-vpc（10.200.0.0/16、shared-a・shared-c、svc1 10.200.1.10、shared-sg）。社内：R1・SW1・ADMIN（192.168.1.10、DNS は DNS1）・DNS1（192.168.1.53、BIND、ゾーン corp.minato.local、intranet 192.168.1.80）。R1 の Gi0/2 は Direct Connect のロケーションの DX-EqTY2 までつながっています（接続 minato-dx は使用可能）。
 
 | # | 機器 A | ポート | 機器 B | ポート |
 | --- | --- | --- | --- | --- |
@@ -694,7 +694,7 @@ minato-vpc に加えて、開発用の dev-vpc と共有サービスの shared-v
 
 ### 考えてみよう
 
-答えは「解答例」タブのお題 145 の最後にあります。
+答えは「解答例」タブのお題 151 の最後にあります。
 
 1. ピアリングでは、dev1 から shared-vpc や本社へ行けないのはなぜですか（推移しない）。
 2. Transit Gateway で、既定の関連付けと伝播を無効にし、ルートテーブルを rt-prod と rt-shared に分けたのはなぜですか。
@@ -709,15 +709,15 @@ minato-vpc に加えて、開発用の dev-vpc と共有サービスの shared-v
 
 ### 確かめる項目
 
-確認項目・セキュリティ試験・故障試験は「試験項目一覧\_AWS.xlsx」の「お題 145」シートにあります。
+確認項目・セキュリティ試験・故障試験は「試験項目一覧\_AWS.xlsx」の「お題 151」シートにあります。
 
-## お題 146 ACM・HTTPS・AWS WAF
+## お題 152 ACM・HTTPS・AWS WAF
 
-お題 139 の ALB（HTTP:80 だけ）を、ACM の公開証明書で HTTPS にします。証明書は DNS 検証（Route 53 に CNAME）で発行し、www と頂点の両方の名前を入れます。HTTP は HTTPS にリダイレクトします。さらに AWS WAF の Web ACL を ALB に関連付け、マネージドルールで SQL インジェクション・XSS・既知の攻撃を止め、レート制限と IP のブロックリストを入れ、ログで何を止めたかを調べます。
+お題 145 の ALB（HTTP:80 だけ）を、ACM の公開証明書で HTTPS にします。証明書は DNS 検証（Route 53 に CNAME）で発行し、www と頂点の両方の名前を入れます。HTTP は HTTPS にリダイレクトします。さらに AWS WAF の Web ACL を ALB に関連付け、マネージドルールで SQL インジェクション・XSS・既知の攻撃を止め、レート制限と IP のブロックリストを入れ、ログで何を止めたかを調べます。
 
 ### 機器と配線
 
-機器：お題 139 の完成形（web-alb・web-tg・web-asg）、Route 53 のパブリックホストゾーン minato-shop.jp（www は ALB へのエイリアス）。インターネットに試験用の端末 ATTACKER（203.0.113.66）がいます。ADMIN に bind-utils と jq があります。
+機器：お題 145 の完成形（web-alb・web-tg・web-asg）、Route 53 のパブリックホストゾーン minato-shop.jp（www は ALB へのエイリアス）。インターネットに試験用の端末 ATTACKER（203.0.113.66）がいます。ADMIN に bind-utils と jq があります。
 
 ### 要件
 
@@ -763,7 +763,7 @@ minato-vpc に加えて、開発用の dev-vpc と共有サービスの shared-v
 
 ### 考えてみよう
 
-答えは「解答例」タブのお題 146 の最後にあります。
+答えは「解答例」タブのお題 152 の最後にあります。
 
 1. SQLi のルールを、最初は「カウント」で入れてから「ブロック」に変えたのはなぜですか。
 2. Web ACL を変えるときにロックトークンが要るのはなぜですか。
@@ -778,15 +778,15 @@ minato-vpc に加えて、開発用の dev-vpc と共有サービスの shared-v
 
 ### 確かめる項目
 
-確認項目・セキュリティ試験・故障試験は「試験項目一覧\_AWS.xlsx」の「お題 146」シートにあります。
+確認項目・セキュリティ試験・故障試験は「試験項目一覧\_AWS.xlsx」の「お題 152」シートにあります。
 
-## お題 147 Amazon EFS と AWS Backup
+## お題 153 Amazon EFS と AWS Backup
 
 Web サーバー 2 台（web1：1a、web2：1c）で同じファイルを使うために、EFS（NFS のマネージドサービス）を作ります。マウントは amazon-efs-utils の TLS で、再起動しても fstab で自動でマウントします。アプリ用にはアクセスポイントで決まったユーザーとディレクトリを使わせ、TLS なしのマウントはファイルシステムポリシーで拒否します。AWS Backup で毎日のバックアップを予定し、オンデマンドのバックアップから消したファイルを項目単位で戻します。
 
 ### 機器と配線
 
-機器：お題 138 の完成形（minato-vpc、bastion・web1（1a）・web2（1c）（httpd、ロール web-role））。ADMIN に jq があります。
+機器：お題 144 の完成形（minato-vpc、bastion・web1（1a）・web2（1c）（httpd、ロール web-role））。ADMIN に jq があります。
 
 ### 要件
 
@@ -832,7 +832,7 @@ Web サーバー 2 台（web1：1a、web2：1c）で同じファイルを使う�
 
 ### 考えてみよう
 
-答えは「解答例」タブのお題 147 の最後にあります。
+答えは「解答例」タブのお題 153 の最後にあります。
 
 1. EFS を TLS でマウントし、ファイルシステムポリシーで「aws:SecureTransport が false なら拒否」にしたのはなぜですか。
 2. アクセスポイント app-ap で POSIX ユーザー 1000:1000 とルート /app を決めると、何がよいですか。
@@ -847,9 +847,9 @@ Web サーバー 2 台（web1：1a、web2：1c）で同じファイルを使う�
 
 ### 確かめる項目
 
-確認項目・セキュリティ試験・故障試験は「試験項目一覧\_AWS.xlsx」の「お題 147」シートにあります。
+確認項目・セキュリティ試験・故障試験は「試験項目一覧\_AWS.xlsx」の「お題 153」シートにあります。
 
-## お題 148 AWS CloudFormation
+## お題 154 AWS CloudFormation
 
 インフラをテンプレート（YAML）で作り、同じ手順で何度でも作り直せるようにします。ADMIN の /root/cfn に 2 つのテンプレートがあります。network.yaml は VPC・パブリックサブネット 2 つ・IGW を作り、ID を「エクスポート」します。app.yaml はそれを読み込んで（ImportValue）、Web サーバー・SG・IAM ロール・ログ用バケットを作ります。スタックの作成・変更セットでの更新・手で変えた設定のドリフト検出・失敗したときのロールバック・正しい順番での削除を確かめます。
 
@@ -899,7 +899,7 @@ Web サーバー 2 台（web1：1a、web2：1c）で同じファイルを使う�
 
 ### 考えてみよう
 
-答えは「解答例」タブのお題 148 の最後にあります。
+答えは「解答例」タブのお題 154 の最後にあります。
 
 1. スタックを network と app に分け、エクスポートでつないだのはなぜですか。
 2. 変更セットを作ってから実行したのはなぜですか。いきなり update-stack するのと比べてください。
@@ -914,25 +914,25 @@ minato-network の VPC の CIDR を 10.151.0.0/16 に変えたら何が起きる
 
 ### 確かめる項目
 
-確認項目・セキュリティ試験・故障試験は「試験項目一覧\_AWS.xlsx」の「お題 148」シートにあります。
+確認項目・セキュリティ試験・故障試験は「試験項目一覧\_AWS.xlsx」の「お題 154」シートにあります。
 
-## お題 149 障害対応 VPC と EC2
+## お題 155 障害対応 VPC と EC2
 
-お題 138 を解答例どおりに仕上げた minato-vpc（bastion・web1・web2）で起きた障害です。AWS の障害対応は、まず「だれが・いつ・何を変えたか」を CloudTrail のイベント履歴（aws cloudtrail lookup-events）で見ると早く絞れます。通り道は、ルートテーブル → ネットワーク ACL（行きと戻りの両方）→ セキュリティグループ（入ってくる側）の順に見ます。テンプレートは「開く・新規」→「障害対応」の「お題 149-1」〜「お題 149-3」です。
+お題 144 を解答例どおりに仕上げた minato-vpc（bastion・web1・web2）で起きた障害です。AWS の障害対応は、まず「だれが・いつ・何を変えたか」を CloudTrail のイベント履歴（aws cloudtrail lookup-events）で見ると早く絞れます。通り道は、ルートテーブル → ネットワーク ACL（行きと戻りの両方）→ セキュリティグループ（入ってくる側）の順に見ます。テンプレートは「開く・新規」→「障害対応」の「お題 155-1」〜「お題 155-3」です。
 
-### 149-1 web1 だけ AWS の API がタイムアウト
+### 155-1 web1 だけ AWS の API がタイムアウト
 
 > 申告（Web 担当）：web1 で aws sts get-caller-identity を実行すると、しばらく待ってタイムアウトする（aws s3 ls は動く）。Session Manager でも web1 だけ「オフライン」。web2 は全部正常。作業記録：昨夜、佐藤さんがルートテーブルのルートを整理した。
 
 ヒント：S3 だけ動くのはなぜか（ゲートウェイ型エンドポイントはルートテーブルの pl- の行）。web1 のサブネットのルートテーブルの 0.0.0.0/0 の行き先。プライベート IP しかないインスタンスは IGW からは出られない。
 
-### 149-2 ADMIN から bastion に SSH できない
+### 155-2 ADMIN から bastion に SSH できない
 
 > 申告（インフラ担当）：ADMIN から ssh -i /root/minato-key.pem ec2-user@（bastion の Elastic IP）が Connection timed out になる。昨日まではつながっていた。作業記録：佐藤さんが bastion-sg のルールを見直した（不要なルールの削除と説明の追加）。
 
 ヒント：会社から AWS へ出ていくときの送信元は、ADMIN の IP ではなく R1 の外側（NAT）の IP。bastion-sg の 22 番の許可元と見比べる。
 
-### 149-3 bastion から web2 にだけ SSH できない
+### 155-3 bastion から web2 にだけ SSH できない
 
 > 申告（インフラ担当）：bastion から web2 に ssh すると Connection timed out（web1 にはつながる）。bastion から curl http://（web2 の IP）/ は表示される。作業記録：佐藤さんが「1c のサブネットだけ入口を絞る」作業をした。
 
@@ -940,19 +940,19 @@ minato-network の VPC の CIDR を 10.151.0.0/16 に変えたら何が起きる
 
 ### 直したあとの確認
 
-申告ごとの確認（3 件）は「試験項目一覧\_AWS.xlsx」の「お題 149」シートにあります。
+申告ごとの確認（3 件）は「試験項目一覧\_AWS.xlsx」の「お題 155」シートにあります。
 
-## お題 150 障害対応 ALB と Auto Scaling
+## お題 156 障害対応 ALB と Auto Scaling
 
-お題 139 を解答例どおりに仕上げた web-alb・web-tg・web-asg で起きた障害です。ALB の障害は、ターゲットの状態（aws elbv2 describe-target-health の State と Reason）から見ます。Auto Scaling が入れ替えを続けているときは、アクティビティの Cause（理由）に何のヘルスチェックで外したかが書いてあります。
+お題 145 を解答例どおりに仕上げた web-alb・web-tg・web-asg で起きた障害です。ALB の障害は、ターゲットの状態（aws elbv2 describe-target-health の State と Reason）から見ます。Auto Scaling が入れ替えを続けているときは、アクティビティの Cause（理由）に何のヘルスチェックで外したかが書いてあります。
 
-### 150-1 ALB が 504 Gateway Time-out
+### 156-1 ALB が 504 Gateway Time-out
 
 > 申告（Web 担当）：ADMIN から curl http://（web-alb の DNS 名）/ が 504 Gateway Time-out（今朝から）。Auto Scaling のアクティビティにはインスタンスの入れ替えが並んでいる。作業記録：佐藤さんが web-sg のルールを整理した（参照先の SG を選び直した）。
 
 ヒント：describe-target-health の Reason が Target.Timeout なら、ALB からターゲットへの 80 番が届いていない。ALB のノードが使う SG（alb-sg）と、web-sg の 80 番の許可元。
 
-### 150-2 Auto Scaling がインスタンスを入れ替え続ける
+### 156-2 Auto Scaling がインスタンスを入れ替え続ける
 
 > 申告（インフラ担当）：サイト（ALB）は表示されるが、Auto Scaling のアクティビティに「ELB のヘルスチェックで異常 → 終了 → 起動」が数分おきに並び、請求も増えている。作業記録：佐藤さんがターゲットグループのヘルスチェックのパスを社内標準に合わせた。
 
@@ -960,19 +960,19 @@ minato-network の VPC の CIDR を 10.151.0.0/16 に変えたら何が起きる
 
 ### 直したあとの確認
 
-申告ごとの確認（2 件）は「試験項目一覧\_AWS.xlsx」の「お題 150」シートにあります。
+申告ごとの確認（2 件）は「試験項目一覧\_AWS.xlsx」の「お題 156」シートにあります。
 
-## お題 151 障害対応 RDS
+## お題 157 障害対応 RDS
 
-お題 140 の RDS（minato-db、MySQL、Multi-AZ）と、web1 の注文システムの DB 確認スクリプト /usr/local/bin/order-check（接続先とパスワードは /etc/minato/db.env）で起きた障害です。MySQL のエラーは、番号で「届いていない（2002・2003、(110) はタイムアウト）」と「届いたが断られた（1045 など）」に分けて考えます。
+お題 146 の RDS（minato-db、MySQL、Multi-AZ）と、web1 の注文システムの DB 確認スクリプト /usr/local/bin/order-check（接続先とパスワードは /etc/minato/db.env）で起きた障害です。MySQL のエラーは、番号で「届いていない（2002・2003、(110) はタイムアウト）」と「届いたが断られた（1045 など）」に分けて考えます。
 
-### 151-1 web1 から DB につながらない（タイムアウト）
+### 157-1 web1 から DB につながらない（タイムアウト）
 
 > 申告（注文システム担当）：web1 の /usr/local/bin/order-check（注文システムの DB 確認）が ERROR 2002 (HY000): Can't connect to server on 'minato-db.…' (110) で止まる。RDS の minato-db は「利用可能」。作業記録：佐藤さんが DB のセキュリティグループを「踏み台からだけ」に絞った。
 
 ヒント：RDS のエンドポイントの名前は引けて、3306 番が返ってこない。rds-sg のインバウンドの許可元と、web1 に付いている SG。
 
-### 151-2 DB に Access denied
+### 157-2 DB に Access denied
 
 > 申告（注文システム担当）：web1 の order-check が ERROR 1045 (28000): Access denied for user 'admin' になる。RDS は「利用可能」、つながってはいる。作業記録：佐藤さんがセキュリティ点検で RDS のマスターパスワードを変更した（新しいパスワードは Minato#DB2027、アプリの設定はまだ）。
 
@@ -980,19 +980,19 @@ minato-network の VPC の CIDR を 10.151.0.0/16 に変えたら何が起きる
 
 ### 直したあとの確認
 
-申告ごとの確認（2 件）は「試験項目一覧\_AWS.xlsx」の「お題 151」シートにあります。
+申告ごとの確認（2 件）は「試験項目一覧\_AWS.xlsx」の「お題 157」シートにあります。
 
-## お題 152 障害対応 S3 と IAM
+## お題 158 障害対応 S3 と IAM
 
-お題 141 のバケット minato-assets-123456789012（web/index.html あり）と、web1・web2 のロール web-role で起きた障害です。S3 の 403 は、だれ（インスタンスのロール）が、どの API を、どの経路（VPC エンドポイント）で呼んだかを、ID のポリシー・バケットポリシー・エンドポイントのポリシーのそれぞれで見ます。明示的な Deny がどれか 1 つにあれば拒否です。
+お題 147 のバケット minato-assets-123456789012（web/index.html あり）と、web1・web2 のロール web-role で起きた障害です。S3 の 403 は、だれ（インスタンスのロール）が、どの API を、どの経路（VPC エンドポイント）で呼んだかを、ID のポリシー・バケットポリシー・エンドポイントのポリシーのそれぞれで見ます。明示的な Deny がどれか 1 つにあれば拒否です。
 
-### 152-1 web1 がバケットから AccessDenied
+### 158-1 web1 がバケットから AccessDenied
 
 > 申告（Web 担当）：web1 で aws s3 cp s3://minato-assets-123456789012/web/index.html /tmp/ が fatal error: An error occurred (403) when calling the HeadObject operation: Forbidden になる（昨日まで OK）。web1 のロールは web-role（AmazonS3ReadOnlyAccess）のまま。作業記録：佐藤さんがバケットポリシーを別環境のひな形から更新した。
 
 ヒント：aws s3api get-bucket-policy の Condition にある VPC エンドポイントの ID と、この VPC のゲートウェイ型エンドポイント（describe-vpc-endpoints）の ID。
 
-### 152-2 web2 で Unable to locate credentials
+### 158-2 web2 で Unable to locate credentials
 
 > 申告（Web 担当）：web2 で aws s3 ls を実行すると Unable to locate credentials. You can configure credentials by running "aws configure". になる（web1 は OK）。作業記録：佐藤さんが IAM ロールの棚卸しで web2 の設定を変更した。
 
@@ -1000,19 +1000,19 @@ minato-network の VPC の CIDR を 10.151.0.0/16 に変えたら何が起きる
 
 ### 直したあとの確認
 
-申告ごとの確認（2 件）は「試験項目一覧\_AWS.xlsx」の「お題 152」シートにあります。
+申告ごとの確認（2 件）は「試験項目一覧\_AWS.xlsx」の「お題 158」シートにあります。
 
-## お題 153 障害対応 Route 53
+## お題 159 障害対応 Route 53
 
-お題 142 を解答例どおりに仕上げたドメイン minato-shop.jp（www は ALB へのフェイルオーバーのプライマリと sorry のセカンダリ、頂点は www へのエイリアス）と、プライベートホストゾーン minato.internal（bastion・web）で起きた障害です。DNS は「どこに聞いているか（/etc/resolv.conf、VPC の DNS）」と「答えが何か（dig）」を分けて見ます。
+お題 148 を解答例どおりに仕上げたドメイン minato-shop.jp（www は ALB へのフェイルオーバーのプライマリと sorry のセカンダリ、頂点は www へのエイリアス）と、プライベートホストゾーン minato.internal（bastion・web）で起きた障害です。DNS は「どこに聞いているか（/etc/resolv.conf、VPC の DNS）」と「答えが何か（dig）」を分けて見ます。
 
-### 153-1 メンテナンス中なのに sorry ページが出ない
+### 159-1 メンテナンス中なのに sorry ページが出ない
 
 > 申告（Web 担当）：予定どおりメンテナンスのため web-asg を 0 台にしたが、お客様の画面は sorry ページ（ただいまメンテナンス中です）ではなく 503 Service Temporarily Unavailable のまま。ヘルスチェック web-alb-hc-1 は「異常」になっている。作業記録：先週、佐藤さんが www のレコードを「見やすく整理」した。
 
 ヒント：フェイルオーバーのプライマリは、何を見て「異常」と判断するか。list-resource-record-sets で primary の HealthCheckId と AliasTarget.EvaluateTargetHealth。
 
-### 153-2 VPC の中で名前が引けない
+### 159-2 VPC の中で名前が引けない
 
 > 申告（インフラ担当）：bastion で curl http://web.minato.internal/ が Could not resolve host になる。dig bastion.minato.internal も応答がない（タイムアウト）。ADMIN から www.minato-shop.jp は見える。作業記録：佐藤さんが VPC の設定で「使っていない DNS の設定」をオフにした。
 
@@ -1020,19 +1020,19 @@ minato-network の VPC の CIDR を 10.151.0.0/16 に変えたら何が起きる
 
 ### 直したあとの確認
 
-申告ごとの確認（2 件）は「試験項目一覧\_AWS.xlsx」の「お題 153」シートにあります。
+申告ごとの確認（2 件）は「試験項目一覧\_AWS.xlsx」の「お題 159」シートにあります。
 
-## お題 154 障害対応 CloudWatch と SNS
+## お題 160 障害対応 CloudWatch と SNS
 
-お題 143 の一部（SNS トピック ops-alerts と ops@minato-shop.jp のメール購読（確認済み）、アラーム web1-cpu-high、web1 の CloudWatch エージェント）で起きた障害です。通知が来ないときは、アラームの状態 → アラームの履歴（アクションを実行したか）→ SNS の購読の状態の順に、ログが来ないときは、エージェントの状態 → エージェントのログ → ロールの権限の順に見ます。メールはコンソールの SNS ›「メールの受信トレイ」で見ます。
+お題 149 の一部（SNS トピック ops-alerts と ops@minato-shop.jp のメール購読（確認済み）、アラーム web1-cpu-high、web1 の CloudWatch エージェント）で起きた障害です。通知が来ないときは、アラームの状態 → アラームの履歴（アクションを実行したか）→ SNS の購読の状態の順に、ログが来ないときは、エージェントの状態 → エージェントのログ → ロールの権限の順に見ます。メールはコンソールの SNS ›「メールの受信トレイ」で見ます。
 
-### 154-1 アラームは ALARM なのにメールが来ない
+### 160-1 アラームは ALARM なのにメールが来ない
 
 > 申告（運用担当）：web1 の CPU が 100% 近くに張り付いている（夜間の集計が終わらない）。アラーム web1-cpu-high は「アラーム状態」なのに、ops@minato-shop.jp に通知メールが 1 通も来ていない。SNS のサブスクリプションは「確認済み」。作業記録：先週のメンテナンスのとき、佐藤さんがアラームの通知を一時的に止めた。
 
 ヒント：describe-alarm-history --history-item-type Action に何も無い。describe-alarms の ActionsEnabled。直したあと、いまの ALARM のままでは通知は出ない（状態が変わったときだけ）。
 
-### 154-2 web1 のログが CloudWatch Logs に届かない
+### 160-2 web1 のログが CloudWatch Logs に届かない
 
 > 申告（運用担当）：CloudWatch Logs の /minato/web/httpd/access に、今朝から web1 のアクセスログが届いていない（それまでは届いていた）。web1 の httpd は動いていて、アクセスもある。エージェントの状態は running。作業記録：佐藤さんが IAM ロールの棚卸しで「使っていなさそうなポリシー」を外した。
 
@@ -1040,19 +1040,19 @@ minato-network の VPC の CIDR を 10.151.0.0/16 に変えたら何が起きる
 
 ### 直したあとの確認
 
-申告ごとの確認（2 件）は「試験項目一覧\_AWS.xlsx」の「お題 154」シートにあります。
+申告ごとの確認（2 件）は「試験項目一覧\_AWS.xlsx」の「お題 160」シートにあります。
 
-## お題 155 障害対応 Systems Manager
+## お題 161 障害対応 Systems Manager
 
-お題 144 の完成形の一部（web1・web2・isolated-a の batch1、インターフェイス型エンドポイント ssm・ssmmessages・ec2messages と vpce-sg）で起きた障害です。マネージドノードがオフライン（ConnectionLost）になる理由は 3 つ：エージェントが動いていない、ロール（AmazonSSMManagedInstanceCore）がない、443 で ssm・ec2messages・ssmmessages に届かない。エージェントのログ /var/log/amazon/ssm/amazon-ssm-agent.log に、どれかが出ています（web2・batch1 には bastion から SSH で入れます）。
+お題 150 の完成形の一部（web1・web2・isolated-a の batch1、インターフェイス型エンドポイント ssm・ssmmessages・ec2messages と vpce-sg）で起きた障害です。マネージドノードがオフライン（ConnectionLost）になる理由は 3 つ：エージェントが動いていない、ロール（AmazonSSMManagedInstanceCore）がない、443 で ssm・ec2messages・ssmmessages に届かない。エージェントのログ /var/log/amazon/ssm/amazon-ssm-agent.log に、どれかが出ています（web2・batch1 には bastion から SSH で入れます）。
 
-### 155-1 web2 だけ Session Manager でつながらない
+### 161-1 web2 だけ Session Manager でつながらない
 
 > 申告（インフラ担当）：Session Manager で web2 に接続できない（フリートマネージャーでは web2 だけ「接続が失われました」）。Run Command も web2 だけ届かない。web1・batch1 は正常。web2 の aws s3 ls は動く。作業記録：佐藤さんが「最小権限にする」ため、web2 の IAM ロールを app-role（S3 の読み取りだけ）に付け替えた。
 
 ヒント：エージェントのログの AccessDeniedException に出ている API（ssm:UpdateInstanceInformation）。最小権限でも、Systems Manager に必要な権限は要る。直し方は 2 通り（ロールを戻す／app-role にポリシーを足す）。
 
-### 155-2 batch1 がマネージドノードとしてオフライン
+### 161-2 batch1 がマネージドノードとしてオフライン
 
 > 申告（インフラ担当）：NAT のないサブネット isolated-a の batch1 が、フリートマネージャーで「接続が失われました」になった。Run Command の夜間ジョブも batch1 だけ失敗。web1・web2 は正常。インターフェイス型エンドポイント（ssm・ssmmessages・ec2messages）は「使用可能」。作業記録：佐藤さんが vpce-sg のルールを「Web のサブネットだけ」に絞った。
 
@@ -1060,19 +1060,19 @@ minato-network の VPC の CIDR を 10.151.0.0/16 に変えたら何が起きる
 
 ### 直したあとの確認
 
-申告ごとの確認（2 件）は「試験項目一覧\_AWS.xlsx」の「お題 155」シートにあります。
+申告ごとの確認（2 件）は「試験項目一覧\_AWS.xlsx」の「お題 161」シートにあります。
 
-## お題 156 障害対応 VPC ピアリングと Transit Gateway
+## お題 162 障害対応 VPC ピアリングと Transit Gateway
 
-お題 145 の完成形の一部で起きた障害です。156-1 は minato-vpc ↔ dev-vpc のピアリング（両側のルート・web-sg・private-acl のルール 120）、156-2 は Transit Gateway minato-tgw（rt-prod に minato を関連付けて shared を伝播、rt-shared に shared を関連付けて minato と shared を伝播）です。VPC の間の通信は「行き」と「帰り」の経路を別々に確かめます。TGW では、送信元のアタッチメントが関連付いているルートテーブルで宛先を探します。
+お題 151 の完成形の一部で起きた障害です。162-1 は minato-vpc ↔ dev-vpc のピアリング（両側のルート・web-sg・private-acl のルール 120）、162-2 は Transit Gateway minato-tgw（rt-prod に minato を関連付けて shared を伝播、rt-shared に shared を関連付けて minato と shared を伝播）です。VPC の間の通信は「行き」と「帰り」の経路を別々に確かめます。TGW では、送信元のアタッチメントが関連付いているルートテーブルで宛先を探します。
 
-### 156-1 dev1 から web1 に届かない（ピアリング）
+### 162-1 dev1 から web1 に届かない（ピアリング）
 
 > 申告（開発担当）：開発環境の dev1（dev-vpc）から web1（10.139.11.10）に curl すると タイムアウトする（昨日までは OK）。ピアリング接続 minato-dev は「アクティブ」。minato-vpc 側のルート・web-sg・private-acl は変えていない。作業記録：佐藤さんが dev-vpc のルートテーブルの「古いルート」を整理した。
 
 ヒント：dev1 のサブネットのルートテーブル（dev-rt）に、10.139.0.0/16 の行き先はあるか。ピアリングはルートがなければ使われない。
 
-### 156-2 web1 から共有サービス（svc1）に届かない（Transit Gateway）
+### 162-2 web1 から共有サービス（svc1）に届かない（Transit Gateway）
 
 > 申告（Web 担当）：web1 から shared-vpc の svc1（10.200.1.10）に curl すると タイムアウトする（昨日までは OK）。minato-vpc のルートテーブルには 10.200.0.0/16 → minato-tgw がある。アタッチメントは両方「使用可能」。作業記録：佐藤さんが Transit Gateway のルートテーブルの伝播を整理した（VPN と DX の準備のため）。
 
@@ -1080,19 +1080,19 @@ minato-network の VPC の CIDR を 10.151.0.0/16 に変えたら何が起きる
 
 ### 直したあとの確認
 
-申告ごとの確認（2 件）は「試験項目一覧\_AWS.xlsx」の「お題 156」シートにあります。
+申告ごとの確認（2 件）は「試験項目一覧\_AWS.xlsx」の「お題 162」シートにあります。
 
-## お題 157 障害対応 ACM と AWS WAF
+## お題 163 障害対応 ACM と AWS WAF
 
-お題 146 の完成形の一部（ACM の証明書 minato-shop.jp＋www.minato-shop.jp で HTTPS:443、頂点も ALB へのエイリアス）で起きた障害です。証明書のエラーは「信頼できない（発行者）」「期限切れ」「名前が合わない（SAN）」のどれかを curl -v で見ます。WAF の 403 は、どのルールで止まったかをサンプルリクエスト（get-sampled-requests）かログで見ます。
+お題 152 の完成形の一部（ACM の証明書 minato-shop.jp＋www.minato-shop.jp で HTTPS:443、頂点も ALB へのエイリアス）で起きた障害です。証明書のエラーは「信頼できない（発行者）」「期限切れ」「名前が合わない（SAN）」のどれかを curl -v で見ます。WAF の 403 は、どのルールで止まったかをサンプルリクエスト（get-sampled-requests）かログで見ます。
 
-### 157-1 https://minato-shop.jp だけ証明書エラー
+### 163-1 https://minato-shop.jp だけ証明書エラー
 
 > 申告（お客様窓口）：お客様から「https://minato-shop.jp/（www なし）を開くと、この接続ではプライバシーが保護されませんと出る」。https://www.minato-shop.jp/ は正常。curl では SSL: no alternative certificate subject name matches target host name 'minato-shop.jp'。作業記録：佐藤さんが ACM で証明書を取り直して、ALB の HTTPS リスナーに付け替えた。
 
 ヒント：いまリスナーに付いている証明書（describe-listeners の Certificates）の名前（SAN）。ACM の一覧（list-certificates）に、両方の名前を持つ証明書は残っているか（InUse）。
 
-### 157-2 社内からサイトを開くと 403（AWS WAF）
+### 163-2 社内からサイトを開くと 403（AWS WAF）
 
 > 申告（Web 担当）：本社（ADMIN）から https://www.minato-shop.jp/ の確認作業をしていると、途中から 403 Forbidden になる（1 分ほど待つと戻るが、また出る）。お客様からの申告はまだない。作業記録：佐藤さんが攻撃対策で Web ACL minato-web-acl のルールを「強化」した。
 
@@ -1100,19 +1100,19 @@ minato-network の VPC の CIDR を 10.151.0.0/16 に変えたら何が起きる
 
 ### 直したあとの確認
 
-申告ごとの確認（2 件）は「試験項目一覧\_AWS.xlsx」の「お題 157」シートにあります。
+申告ごとの確認（2 件）は「試験項目一覧\_AWS.xlsx」の「お題 163」シートにあります。
 
-## お題 158 障害対応 EFS と AWS Backup
+## お題 164 障害対応 EFS と AWS Backup
 
-お題 147 の完成形の一部（efs-sg、EFS minato-efs とマウントターゲット 2 つ、web1・web2 が fstab で /var/www/html/shared にマウント、AWS Backup のボールト minato-vault・ロール minato-backup-role・プラン minato-daily）で起きた障害です。EFS の名前（fs-….efs.ap-northeast-1.amazonaws.com）は、同じ AZ のマウントターゲットの IP を返します。
+お題 153 の完成形の一部（efs-sg、EFS minato-efs とマウントターゲット 2 つ、web1・web2 が fstab で /var/www/html/shared にマウント、AWS Backup のボールト minato-vault・ロール minato-backup-role・プラン minato-daily）で起きた障害です。EFS の名前（fs-….efs.ap-northeast-1.amazonaws.com）は、同じ AZ のマウントターゲットの IP を返します。
 
-### 158-1 web2 で共有フォルダーが空（EFS）
+### 164-1 web2 で共有フォルダーが空（EFS）
 
 > 申告（Web 担当）：web2 の /var/www/html/shared が空で、http://（web2）/shared/hello.html が 404 になる。web1 では見える。web2 は今朝パッチ適用で再起動した。mount -a すると Failed to resolve … になる。作業記録：先週、佐藤さんが EFS の「使っていないマウントターゲット」を削除した。
 
 ヒント：再起動するまでは、マウント済みの接続が使われていた。describe-mount-targets の AZ と、web2 の AZ（1c）。
 
-### 158-2 AWS Backup のジョブが失敗する
+### 164-2 AWS Backup のジョブが失敗する
 
 > 申告（運用担当）：AWS Backup のプラン minato-daily の昨夜のジョブ（minato-efs）が「失敗」。オンデマンドで取り直しても失敗する。作業記録：佐藤さんが IAM ロールの信頼ポリシーを「ひな形に合わせて」更新した。
 
@@ -1120,19 +1120,19 @@ minato-network の VPC の CIDR を 10.151.0.0/16 に変えたら何が起きる
 
 ### 直したあとの確認
 
-申告ごとの確認（2 件）は「試験項目一覧\_AWS.xlsx」の「お題 158」シートにあります。
+申告ごとの確認（2 件）は「試験項目一覧\_AWS.xlsx」の「お題 164」シートにあります。
 
-## お題 159 障害対応 CloudFormation
+## お題 165 障害対応 CloudFormation
 
-お題 148 のテンプレート（ADMIN の /root/cfn/network.yaml・app.yaml）で作ったスタックで起きた障害です。スタックの失敗は、イベント（describe-stack-events）の \*\_FAILED の行の ResourceStatusReason に理由があります。ROLLBACK\_COMPLETE と DELETE\_FAILED は、それぞれ「次にできること」が決まっています。
+お題 154 のテンプレート（ADMIN の /root/cfn/network.yaml・app.yaml）で作ったスタックで起きた障害です。スタックの失敗は、イベント（describe-stack-events）の \*\_FAILED の行の ResourceStatusReason に理由があります。ROLLBACK\_COMPLETE と DELETE\_FAILED は、それぞれ「次にできること」が決まっています。
 
-### 159-1 スタックが ROLLBACK\_COMPLETE で作り直せない
+### 165-1 スタックが ROLLBACK\_COMPLETE で作り直せない
 
 > 申告（インフラ担当）：検証環境用に cfn/network.yaml でスタック minato-stg を作ったら ROLLBACK\_COMPLETE になった。VpcCidr を直して同じ名前で create-stack すると Stack \[minato-stg\] already exists、update-stack も「ROLLBACK\_COMPLETE state and can not be updated」で進めない。作業記録：佐藤さんが VpcCidr=10.150.0.0/12 で作成した（/16 のつもり）。
 
 ヒント：VPC の CIDR は /16〜/28。作成で失敗してロールバックしたスタックは、更新できず、削除してから作り直すしかない（中のリソースはもう消えている）。
 
-### 159-2 スタックの削除が DELETE\_FAILED
+### 165-2 スタックの削除が DELETE\_FAILED
 
 > 申告（インフラ担当）：検証が終わったのでスタック minato-app を削除したら DELETE\_FAILED で止まった。もう一度削除しても同じ。minato-network も消したいが、エクスポートが使用中で消せない。作業記録：佐藤さんが調査用のインスタンスを手で 1 台立てた（SG は既存のものを流用）。
 
@@ -1140,4 +1140,4 @@ minato-network の VPC の CIDR を 10.151.0.0/16 に変えたら何が起きる
 
 ### 直したあとの確認
 
-申告ごとの確認（2 件）は「試験項目一覧\_AWS.xlsx」の「お題 159」シートにあります。
+申告ごとの確認（2 件）は「試験項目一覧\_AWS.xlsx」の「お題 165」シートにあります。

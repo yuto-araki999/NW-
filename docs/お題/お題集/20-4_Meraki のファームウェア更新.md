@@ -1,13 +1,13 @@
 # Meraki のファームウェア更新
 
-Cisco Meraki の機器のファームウェアを、ダッシュボードの Firmware upgrades から予約してあげる練習です。Meraki では機器に入って作業をしません。ネットワークごとに版と日時を決めると、その時刻にクラウドから機器が更新されます。自動で更新してよい時間帯（Upgrade window）と、14 日以内なら前の版に戻せる Rollback も使います。構築のお題 231、障害対応のお題 232（232-1〜232-5）。
+Cisco Meraki の機器のファームウェアを、ダッシュボードの Firmware upgrades から予約してあげる練習です。Meraki では機器に入って作業をしません。ネットワークごとに版と日時を決めると、その時刻にクラウドから機器が更新されます。自動で更新してよい時間帯（Upgrade window）と、14 日以内なら前の版に戻せる Rollback も使います。構築のお題 237、障害対応のお題 238（238-1〜238-5）。
 
 確かめる項目は、このタブには書かず「試験項目一覧\_バージョンアップ.xlsx」（Excel、お題ごとのシート）にまとめています。手順・判定基準・切り戻しは「バージョンアップ作業シート.xlsx」（書きこみ用）に書いていきます。答えは 解答例 タブにあります。
 
 | お題 | 内容 | おもな機器・技術 | 難しさ | 目安 |
 | --- | --- | --- | --- | --- |
-| 231 Cisco Meraki のファームウェアを更新する（Firmware upgrades・Upgrade window・Rollback） | 本社と大阪の支店の MX・MS を、止めてよい時間に予約してあげる。Upgrade window を決め、Rollback も試す | Meraki ダッシュボード、MX・MS、Firmware upgrades、Upgrade window、Rollback | ★★ | 1.5 時間 |
-| 232 障害対応 Meraki のファームウェア更新のトラブル | お題 231 の途中で起きた 5 つの障害を直す | 途中の版（step）、Meraki が決めた予定、オフラインの機器、Beta の版、戻せる期限 | ★★ | 1.5 時間 |
+| 237 Cisco Meraki のファームウェアを更新する（Firmware upgrades・Upgrade window・Rollback） | 本社と大阪の支店の MX・MS を、止めてよい時間に予約してあげる。Upgrade window を決め、Rollback も試す | Meraki ダッシュボード、MX・MS、Firmware upgrades、Upgrade window、Rollback | ★★ | 1.5 時間 |
+| 238 障害対応 Meraki のファームウェア更新のトラブル | お題 237 の途中で起きた 5 つの障害を直す | 途中の版（step）、Meraki が決めた予定、オフラインの機器、Beta の版、戻せる期限 | ★★ | 1.5 時間 |
 
 ## Cisco Meraki のファームウェア更新の基本
 
@@ -42,9 +42,9 @@ Meraki の機器のファームウェアは、ダッシュボードからネッ�
 - Rollback は 14 日以内。過ぎたら、Schedule Upgrades で目当ての版を選ぶ（このサンドボックスでの扱い）
 - MS には、何台かずつ順にあげる Staged upgrades もある（このサンドボックスにはありません）
 
-## お題 231 Cisco Meraki のファームウェアを更新する（Firmware upgrades・Upgrade window・Rollback）
+## お題 237 Cisco Meraki のファームウェアを更新する（Firmware upgrades・Upgrade window・Rollback）
 
-お題 259 でつくった Meraki の本社（Tokyo-HQ：HQ-MX）と大阪の支店（Osaka-Branch：BR-MX・BR-MS）のファームウェアをあげます。テンプレートは「お題 231 Cisco Meraki のファームウェアを更新する（Firmware upgrades・Upgrade window・Rollback）」です。
+お題 265 でつくった Meraki の本社（Tokyo-HQ：HQ-MX）と大阪の支店（Osaka-Branch：BR-MX・BR-MS）のファームウェアをあげます。テンプレートは「お題 237 Cisco Meraki のファームウェアを更新する（Firmware upgrades・Upgrade window・Rollback）」です。
 
 ### いまの版と目当ての版
 
@@ -71,14 +71,14 @@ Meraki の機器のファームウェアは、ダッシュボードからネッ�
 
 - Perform the upgrade now は、すぐ再起動する。業務時間に押さない
 - 本社（Hub）と支店を同じ時刻にあげると、支店はしばらく本社に届かない。本社は支店のあと（または別の日）に
-- 目当ての版が薄くて選べないときは、下の説明を読む（メジャーをまたぐときは、決まった版を経由する。お題 232-1）
-- Beta を選ばない（お題 232-4）
+- 目当ての版が薄くて選べないときは、下の説明を読む（メジャーをまたぐときは、決まった版を経由する。お題 238-1）
+- Beta を選ばない（お題 238-4）
 
 ### 考えてみよう
 
-答えは「解答例」タブのお題 231 の最後にあります。
+答えは「解答例」タブのお題 237 の最後にあります。
 
-1. CLI でファイルを入れる機器（お題 223 の Catalyst）と比べて、Meraki のファームウェアの更新は何が楽で、何に気をつけますか。
+1. CLI でファイルを入れる機器（お題 229 の Catalyst）と比べて、Meraki のファームウェアの更新は何が楽で、何に気をつけますか。
 2. Upgrade window を設定しておかないと、どんなことが起きますか。
 3. 支店が 50 あるとき、どんな順番で、何回に分けてあげますか。
 4. Rollback が 14 日以内に限られているのは、なぜだと思いますか。
@@ -92,39 +92,39 @@ Meraki の機器のファームウェアは、ダッシュボードからネッ�
 
 ### 確かめる項目
 
-確かめる項目は「試験項目一覧\_バージョンアップ.xlsx」の「お題 231」シートにあります。
+確かめる項目は「試験項目一覧\_バージョンアップ.xlsx」の「お題 237」シートにあります。
 
-## お題 232 障害対応 Meraki のファームウェア更新のトラブル
+## お題 238 障害対応 Meraki のファームウェア更新のトラブル
 
-お題 231 の途中で起きた障害です。テンプレートは「お題 232-N …（障害あり）」です。
+お題 237 の途中で起きた障害です。テンプレートは「お題 238-N …（障害あり）」です。
 
 Meraki のファームウェアの障害では、Firmware upgrades の Overview（Current version・Release type）、Scheduled changes（予定と機器ごとの状態）、Upgrade window、Event log が手がかりになります。
 
-### 232-1 支店の MX だけ MX 18.107.8 が選べない
+### 238-1 支店の MX だけ MX 18.107.8 が選べない
 
 > 申告（情報システム）：本社の MX は MX 18.107.8 にした。倉庫にあった MX を入れかえた大阪の支店も同じ版にしたいが、Schedule Upgrades で Osaka-Branch を選ぶと MX 18.107.8 が選べない（薄くなっている）。
 
 ヒント：Overview の Osaka-Branch の Current version。MX 18.107.8 の下の説明。
 
-### 232-2 Meraki から「水曜 10:00 に支店の MX をあげる」とメールが来た
+### 238-2 Meraki から「水曜 10:00 に支店の MX をあげる」とメールが来た
 
 > 申告（総務）：Meraki から、大阪の支店の MX を次の水曜の 10:00 にアップグレードするとメールが来た。営業時間のど真ん中。止まるのは困る。誰かがそう設定したのか？
 
 ヒント：Scheduled changes。Osaka-Branch の Upgrade window。
 
-### 232-3 支店のスイッチの更新が終わらない
+### 238-3 支店のスイッチの更新が終わらない
 
 > 申告（情報システム）：Osaka-Branch の MS を MS 16.9 にする予定を、けさ 3 時に入れておいた。もう昼なのに Scheduled changes が終わっていない。支店から：「先週から、PC01・PC02 がつながらないことがある」。
 
 ヒント：Scheduled changes の MS の行の中身。BR-MS はオンラインか。構成図のケーブル。
 
-### 232-4 支店のスイッチが Beta の版になっていた
+### 238-4 支店のスイッチが Beta の版になっていた
 
 > 申告（情報システム）：おととい、支店のスイッチを「いちばん新しい版」にした。あとで見たら MS 17.1.3 は Beta だった。本番で Beta は使わない決まり。元の版に戻したい。
 
 ヒント：Overview の Release type。Rollbacks。
 
-### 232-5 支店のスイッチを前の版に戻せない
+### 238-5 支店のスイッチを前の版に戻せない
 
 > 申告（情報システム）：支店のスイッチを MS 17.1.3（Beta）にしてしまったのに気づいた。Rollbacks に Rollback のボタンがない。どうすれば戻せる？
 
@@ -132,4 +132,4 @@ Meraki のファームウェアの障害では、Firmware upgrades の Overview�
 
 ### 直したあとの確認
 
-申告ごとの確認（5 件）は「試験項目一覧\_バージョンアップ.xlsx」の「お題 232」シートにあります。
+申告ごとの確認（5 件）は「試験項目一覧\_バージョンアップ.xlsx」の「お題 238」シートにあります。

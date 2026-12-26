@@ -1,4 +1,4 @@
-# ACI の手順（お題 66〜72）
+# ACI の手順（お題 72〜78）
 
 ACI の設定は、APIC の GUI だけで入れます。どのお題も「ファブリック → アクセスポリシー → テナント（VRF・BD・コントラクト・EPG）→ 外との接続（L3Out・L2Out）」の順です。手順の中の「1 行＝…」は、そのシートの表の 1 行で画面に 1 回作るという意味です。
 
@@ -31,9 +31,9 @@ ACI は部品を組み合わせて設定します。部品の名前が多くて�
 - 同じ EPG の中の端末どうしは、既定で通信できます（止めたいときは EPG の Intra EPG Isolation）。
 - EPG と EPG のあいだは、VRF が enforced なら、コントラクトで許可した通信だけが通ります。コントラクトは、サーバー側の EPG が提供（Provided）し、クライアント側の EPG が利用（Consumed）します。
 
-## お題 66 データセンターの ACI
+## お題 72 データセンターの ACI
 
-対象のパラシ：「お題66\_データセンターのACI\_CiscoACI」。APIC1 をダブルクリックして開く画面（APIC の GUI）で、上から順に入れます。DC-EDGE と EXT（IOS）は対象外です。DC-EDGE は L3Out の相手なので、先に入れておくと L3Out をすぐ確かめられます。
+対象のパラシ：「お題72\_データセンターのACI\_CiscoACI」。APIC1 をダブルクリックして開く画面（APIC の GUI）で、上から順に入れます。DC-EDGE と EXT（IOS）は対象外です。DC-EDGE は L3Out の相手なので、先に入れておくと L3Out をすぐ確かめられます。
 
 ### 作業の順番
 
@@ -103,11 +103,11 @@ ACI は部品を組み合わせて設定します。部品の名前が多くて�
 - System → Dashboard（または Faults）のフォルトが 0 件
 - Fabric → Inventory → Pod 1 で全ノードが Active
 - DC-EDGE の show ip ospf neighbor で 2 本 FULL
-- お題集のお題 66 の確認項目
+- お題集のお題 72 の確認項目
 
-## お題 67 ACI と既存網の L2 接続
+## お題 73 ACI と既存網の L2 接続
 
-対象のパラシ：「お題67\_ACIと既存網のL2接続\_CiscoACI」。APIC1 をダブルクリックして開く画面（APIC の GUI）で、上から順に入れます。LEGACY-CORE（IOS）は対象外です。このお題は 2 段階で進めます。パラシは第 2 段階まで終えた形なので、BD-VLAN120 は最初は BD-VLAN110 と同じ L2 だけの設定で作ります。
+対象のパラシ：「お題73\_ACIと既存網のL2接続\_CiscoACI」。APIC1 をダブルクリックして開く画面（APIC の GUI）で、上から順に入れます。LEGACY-CORE（IOS）は対象外です。このお題は 2 段階で進めます。パラシは第 2 段階まで終えた形なので、BD-VLAN120 は最初は BD-VLAN110 と同じ L2 だけの設定で作ります。
 
 ### 作業の順番
 
@@ -173,9 +173,9 @@ ACI は部品を組み合わせて設定します。部品の名前が多くて�
 - 第 1 段階のあと LEGACY-CORE の show etherchannel summary が Po10(SU)
 - 最後に LEGACY-CORE の show ip route ospf に 10.11.120.0/24
 
-## お題 68 ACI の L3Out と共有サービス
+## お題 74 ACI の L3Out と共有サービス
 
-対象のパラシ：「お題68\_ACIのL3Outと共有サービス\_CiscoACI」。APIC1 をダブルクリックして開く画面（APIC の GUI）で、上から順に入れます。CAMPUS-CORE・WAN-RTR・ISP（IOS）は対象外です。テナントは common（共有サービス）→ PROD → DEV の順に作ります。各シートも common の行から入れます。
+対象のパラシ：「お題74\_ACIのL3Outと共有サービス\_CiscoACI」。APIC1 をダブルクリックして開く画面（APIC の GUI）で、上から順に入れます。CAMPUS-CORE・WAN-RTR・ISP（IOS）は対象外です。テナントは common（共有サービス）→ PROD → DEV の順に作ります。各シートも common の行から入れます。
 
 ### 作業の順番
 
@@ -239,7 +239,7 @@ ACI は部品を組み合わせて設定します。部品の名前が多くて�
     - 画面：BD の画面の Associated L3 Outs
     - 入れ方：列にある L3Out を追加（・区切りなら全部）
     - ポイント：Advertised Externally のサブネットは、関連付けた L3Out からだけ外に広告される
-12. **INET-HOST（Linux）のアドレス**（「お題68\_…\_Linuxサーバー」の「可変\_ネットワーク」）
+12. **INET-HOST（Linux）のアドレス**（「お題74\_…\_Linuxサーバー」の「可変\_ネットワーク」）
     - 入れ方：INET-HOST のコンソール（root）で `nmcli connection modify eth0 ipv4.addresses ＜IP＞/＜プレフィックス長＞ ipv4.gateway ＜GW＞ ipv4.method manual` → `nmcli connection up eth0`。マスク 255.255.255.0 はプレフィックス長 24
     - ポイント：nmcli で入れた値は接続の設定ファイルに保存され、再起動しても残る
 
@@ -250,9 +250,9 @@ ACI は部品を組み合わせて設定します。部品の名前が多くて�
 - WAN-RTR の show ip bgp に 10.12.40.0/24
 - CAMPUS-CORE の show ip route ospf に 0.0.0.0/0 と 10.12.40.0/24
 
-## お題 69 ACI のコントラクトの整理（vzAny・Taboo・ESG）
+## お題 75 ACI のコントラクトの整理（vzAny・Taboo・ESG）
 
-対象のパラシ：「お題69\_ACIのコントラクトの整理（vzAny・Taboo・ESG）\_CiscoACI」。APIC1 をダブルクリックして開く画面（APIC の GUI）で、上から順に入れます。このお題は APIC だけで設定します（サーバーのアドレスはテンプレートで設定済み）。
+対象のパラシ：「お題75\_ACIのコントラクトの整理（vzAny・Taboo・ESG）\_CiscoACI」。APIC1 をダブルクリックして開く画面（APIC の GUI）で、上から順に入れます。このお題は APIC だけで設定します（サーバーのアドレスはテンプレートで設定済み）。
 
 ### 作業の順番
 
@@ -327,9 +327,9 @@ ACI は部品を組み合わせて設定します。部品の名前が多くて�
 - PAY1 の curl http://10.79.50.20/ が応答し、TEMP からは届かない
 - LEAF101 の show zoning-rule で vzAny（SrcEPG・DstEPG が 0）の行がある
 
-## お題 70 ACI のサービスグラフと PBR
+## お題 76 ACI のサービスグラフと PBR
 
-対象のパラシ：「お題70\_ACIのサービスグラフとPBR\_CiscoACI」。APIC1 をダブルクリックして開く画面（APIC の GUI）で、上から順に入れます。FW1（ASA）の設定は対象外です（お題集の FW1 の設定を入れます）。FW1 は EPG を作ったあと、サービスグラフを付ける前に入れます。
+対象のパラシ：「お題76\_ACIのサービスグラフとPBR\_CiscoACI」。APIC1 をダブルクリックして開く画面（APIC の GUI）で、上から順に入れます。FW1（ASA）の設定は対象外です（お題集の FW1 の設定を入れます）。FW1 は EPG を作ったあと、サービスグラフを付ける前に入れます。
 
 ### 作業の順番
 
@@ -400,9 +400,9 @@ ACI は部品を組み合わせて設定します。部品の名前が多くて�
 - WEB1 の curl http://10.80.20.11/ が応答し、FW1 の show conn に出る
 - LEAF101 の show zoning-rule で WEB-TO-APP の Action が redir
 
-## お題 71 ACI の BD とエンドポイント学習
+## お題 77 ACI の BD とエンドポイント学習
 
-対象のパラシ：「お題71\_ACIのBDとエンドポイント学習\_CiscoACI」。APIC1 をダブルクリックして開く画面（APIC の GUI）で、上から順に入れます。OLD-GW（IOS）は対象外です（お題の投入設定のとおり）。サーバーのアドレスはテンプレートで設定済みです。
+対象のパラシ：「お題77\_ACIのBDとエンドポイント学習\_CiscoACI」。APIC1 をダブルクリックして開く画面（APIC の GUI）で、上から順に入れます。OLD-GW（IOS）は対象外です（お題の投入設定のとおり）。サーバーのアドレスはテンプレートで設定済みです。
 
 ### 作業の順番
 
@@ -459,9 +459,9 @@ ACI は部品を組み合わせて設定します。部品の名前が多くて�
 - LEAF102 の show endpoint で BAD1 の IP（サブネットの外）の行がない
 - LEG1 の tracert 192.168.81.10 の 1 ホップ目が 10.81.50.1（OLD-GW）
 
-## お題 72 ACI の L3Out の経路制御と L2Out
+## お題 78 ACI の L3Out の経路制御と L2Out
 
-対象のパラシ：「お題72\_ACIのL3Outの経路制御とL2Out\_CiscoACI」。APIC1 をダブルクリックして開く画面（APIC の GUI）で、上から順に入れます。EXT-RTR と OLD-SW（IOS）は対象外です（お題の投入設定のとおり）。
+対象のパラシ：「お題78\_ACIのL3Outの経路制御とL2Out\_CiscoACI」。APIC1 をダブルクリックして開く画面（APIC の GUI）で、上から順に入れます。EXT-RTR と OLD-SW（IOS）は対象外です（お題の投入設定のとおり）。
 
 ### 作業の順番
 

@@ -71,6 +71,36 @@ function renum2Apply(){ let n=0;
   od.sort(function(p,q){ const a=renumKey(p.T), b=renumKey(q.T); return a[0]-b[0]||a[1]-b[1]||p.i-q.i; });
   const all=rest.concat(od).map(function(x){ return x.T; }); TEMPLATES.length=0; Array.prototype.push.apply(TEMPLATES,all);
   if(typeof TS_TPL!=="undefined"&&Array.isArray(TS_TPL)) TS_TPL.sort(function(p,q){ const a=renumKey(p), b=renumKey(q); return a[0]-b[0]||a[1]-b[1]; }); }
-renumApply(); renum2Apply();
+/* ======================================================================
+   12/26 3 回目の振り直し：お題 66〜265 → 72〜271（ACI 入門の 6 題を 66〜71 に入れたため）
+   2 回目のあとの名前に当てる。新しく作った ACI 入門のテンプレート（_renum3:1）は当てない
+   ====================================================================== */
+const RENUM3_TK=[73,74,75,76,77,80,86,87,88,89,90,91,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,123,131,132,133,134,135,136,149,150,151,152,153,154,155,156,157,158,159,169,170,171,172,173,174,175,176,177,183,184,185,191,192,193,199,200,201,207,208,209,211,213,222,224,226,228,230,232,234,236,238,240,242,244,246,248,250,252,254,256,258,260,262,264];
+function renum3N(n){ return n>=66&&n<=265?n+6:n; }
+function renum3Tick(s){ const p=String(s).split("-"); if(p.length===2){ const a=+p[0], b=+p[1]; return (RENUM3_TK.indexOf(a)>=0&&b>=1&&b<=9?a+6:renum3N(a))+"-"+p[1]; } return String(renum3N(+s)); }
+function renum3List(s){ const all=s.match(/(?<![-\d])\d{1,3}/g)||[]; if(!all.every(function(x){ return +x>=1&&+x<=265; })) return null;
+  if(s.indexOf("-")>=0) return s.replace(/\d{1,3}(?:-\d{1,2})?/g,function(m){ return renum3Tick(m); });
+  const ns=[]; const parts=s.split("・");
+  for(let i=0;i<parts.length;i++){ const part=parts[i];
+    if(part.indexOf("〜")>=0){ const ab=part.split("〜"), a=+ab[0], b=+ab[1]; if(b<a) return null; for(let x=a;x<=b;x++) ns.push(renum3N(x)); }
+    else ns.push(renum3N(+part)); }
+  return renumNums(ns); }
+function renum3Text(s){ if(typeof s!=="string"||!s) return s;
+  const re=new RegExp("(お題[ （]|構築 |障害対応 |設計の比較 )("+RENUM_LIST+")|(?<![\\d.\\-/:A-Za-z_\\\\])(\\d{1,3})-(\\d{1,2})(?![\\d.\\-/:])","g");
+  return s.replace(re,function(m,pre,list,a,b){ if(pre){ const r=renum3List(list); return pre+(r!=null?r:list); }
+    a=+a; b=+b; if(RENUM3_TK.indexOf(a)>=0&&b>=1&&b<=9) return (a+6)+"-"+b; return m; }); }
+function renum3Apply(){ let n=0;
+  TEMPLATES.forEach(function(T){ if(T._renum3||!renumIsOdai(T)) return; T._renum3=1; n++;
+    if(!T._oldName) T._oldName=T.name; T._oldName3=T.name; T.name=renum3Text(T.name);
+    if(T.desc) T.desc=renum3Text(T.desc);
+    if(T.tsNo) T.tsNo=renum3Tick(T.tsNo);
+    if(T.tsTicket) T.tsTicket=renum3Text(T.tsTicket);
+    if(Array.isArray(T.notes)) T.notes=T.notes.map(function(x){ const y={}; Object.keys(x).forEach(function(k){ y[k]=x[k]; }); y.text=renum3Text(x.text); return y; }); });
+  if(!n) return;
+  const rest=[], od=[]; TEMPLATES.forEach(function(T,i){ (renumIsOdai(T)?od:rest).push({T:T,i:i}); });
+  od.sort(function(p,q){ const a=renumKey(p.T), b=renumKey(q.T); return a[0]-b[0]||a[1]-b[1]||p.i-q.i; });
+  const all=rest.concat(od).map(function(x){ return x.T; }); TEMPLATES.length=0; Array.prototype.push.apply(TEMPLATES,all);
+  if(typeof TS_TPL!=="undefined"&&Array.isArray(TS_TPL)) TS_TPL.sort(function(p,q){ const a=renumKey(p), b=renumKey(q); return a[0]-b[0]||a[1]-b[1]; }); }
+renumApply(); renum2Apply(); renum3Apply();
 /* あとから足されたテンプレート（統合サンドボックスなど）も、一覧を開くときに振り直す */
-(function(){ const r0=renderCfgDlg; renderCfgDlg=function(){ renumApply(); renum2Apply(); return r0.apply(this,arguments); }; })();
+(function(){ const r0=renderCfgDlg; renderCfgDlg=function(){ renumApply(); renum2Apply(); renum3Apply(); return r0.apply(this,arguments); }; })();

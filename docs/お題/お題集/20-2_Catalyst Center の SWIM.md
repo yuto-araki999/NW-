@@ -1,17 +1,17 @@
 # Catalyst Center の SWIM
 
-Catalyst Center（旧 DNA Center）の SWIM（Software Image Management）で、何台もの Catalyst スイッチの IOS XE をまとめてあげる練習です。イメージを Image Repository に入れて golden（会社の標準の版）に決め、準備の確認（Readiness check）を通してから、Image Update でイメージを配って有効にします。CLI で 1 台ずつ install コマンドを打つやり方（お題 223）とのちがいも見えてきます。構築のお題 227、障害対応のお題 228（228-1〜228-5）。
+Catalyst Center（旧 DNA Center）の SWIM（Software Image Management）で、何台もの Catalyst スイッチの IOS XE をまとめてあげる練習です。イメージを Image Repository に入れて golden（会社の標準の版）に決め、準備の確認（Readiness check）を通してから、Image Update でイメージを配って有効にします。CLI で 1 台ずつ install コマンドを打つやり方（お題 229）とのちがいも見えてきます。構築のお題 233、障害対応のお題 234（234-1〜234-5）。
 
 確かめる項目は、このタブには書かず「試験項目一覧\_バージョンアップ.xlsx」（Excel、お題ごとのシート）にまとめています。手順・判定基準・切り戻しは「バージョンアップ作業シート.xlsx」（書きこみ用）に書いていきます。答えは 解答例 タブにあります。
 
 | お題 | 内容 | おもな機器・技術 | 難しさ | 目安 |
 | --- | --- | --- | --- | --- |
-| 227 Catalyst Center の SWIM で IOS XE を更新する（Image Repository・golden・Image Update） | 本社 4 階のアクセススイッチ 3 台（9300 の 2 台のスタック・9300・9200L）を、SWIM で 17.06.04 から 17.12.01 にあげる | Catalyst Center、Image Repository、golden、Readiness check、Image Update、INSTALL モード | ★★★ | 2 時間 |
-| 228 障害対応 SWIM のトラブル | お題 227 の途中で起きた 5 つの障害を直す | golden の付け忘れ、startup-config、フラッシュの空き、配っただけの更新、残った install | ★★★ | 2 時間 |
+| 233 Catalyst Center の SWIM で IOS XE を更新する（Image Repository・golden・Image Update） | 本社 4 階のアクセススイッチ 3 台（9300 の 2 台のスタック・9300・9200L）を、SWIM で 17.06.04 から 17.12.01 にあげる | Catalyst Center、Image Repository、golden、Readiness check、Image Update、INSTALL モード | ★★★ | 2 時間 |
+| 234 障害対応 SWIM のトラブル | お題 233 の途中で起きた 5 つの障害を直す | golden の付け忘れ、startup-config、フラッシュの空き、配っただけの更新、残った install | ★★★ | 2 時間 |
 
 ## Catalyst Center の SWIM の基本
 
-SWIM（Software Image Management）は、Catalyst Center の「ソフトウェアの版をそろえる」しくみです。お題 223 では 1 台ずつ CLI で copy・verify・install add … activate commit をしましたが、SWIM では、画面で「この会社の標準の版」（golden）を決めると、違う版の機器が一覧で分かり、何台でもまとめて同じ手順であげられます。
+SWIM（Software Image Management）は、Catalyst Center の「ソフトウェアの版をそろえる」しくみです。お題 229 では 1 台ずつ CLI で copy・verify・install add … activate commit をしましたが、SWIM では、画面で「この会社の標準の版」（golden）を決めると、違う版の機器が一覧で分かり、何台でもまとめて同じ手順であげられます。
 
 ### 流れ
 
@@ -23,7 +23,7 @@ SWIM（Software Image Management）は、Catalyst Center の「ソフトウェ�
 | 4 | 機器を選んで Image Update | Actions › Software Images › Image Update | Distribution：.bin を flash: に置く（再起動しない）。Activation：install add file … activate commit を実行して再起動 |
 | 5 | 結果を見る | Actions › Software Images › Image Update Status | — |
 
-golden は「シリーズごと」です。Catalyst 9300 と 9200 はイメージが違う（cat9k\_iosxe と cat9k\_lite\_iosxe）ので、それぞれに golden が要ります（お題 228-1）。
+golden は「シリーズごと」です。Catalyst 9300 と 9200 はイメージが違う（cat9k\_iosxe と cat9k\_lite\_iosxe）ので、それぞれに golden が要ります（お題 234-1）。
 
 ### 準備の確認（Device Upgrade Readiness Prechecks）
 
@@ -33,12 +33,12 @@ Image Update の前に、Catalyst Center が機器を確かめます。✖（赤
 | --- | --- | --- |
 | File transfer check | Catalyst Center から機器にイメージを送れるか（HTTPS、だめなら SCP） | 途中の ACL・機器の SSH・HTTPS を見る |
 | NTP clock check | 機器と Catalyst Center の時刻の差 | NTP を設定する |
-| Flash check | flash: に空きがあるか（.bin と、広げたあとの .pkg の分）。足りなければ、使っていない .bin・.pkg・.conf を自動で消す（Auto Flash Cleanup） | それ以外のファイルを手で消す（お題 228-3） |
+| Flash check | flash: に空きがあるか（.bin と、広げたあとの .pkg の分）。足りなければ、使っていない .bin・.pkg・.conf を自動で消す（Auto Flash Cleanup） | それ以外のファイルを手で消す（お題 234-3） |
 | Config register check | config-register の値 | — |
 | Crypto RSA check | RSA の鍵があるか | crypto key generate rsa |
 | Crypto TLS check | TLS 1.2 を使えるか | — |
 | IP Domain name check | ip domain name があるか | ip domain name … |
-| Startup config check | startup-config があるか（再起動で設定が消えないか） | write memory（お題 228-2） |
+| Startup config check | startup-config があるか（再起動で設定が消えないか） | write memory（お題 234-2） |
 | Service Entitlement check | ライセンス | — |
 | Image Compatibility Check | golden のイメージがその機器に使えるか | 正しいシリーズのイメージを golden にする |
 
@@ -57,7 +57,7 @@ Image Update の前に、Catalyst Center が機器を確かめます。✖（赤
 
 ### SWIM と CLI の対応
 
-| SWIM | お題 223 の CLI |
+| SWIM | お題 229 の CLI |
 | --- | --- |
 | Import Image・MD5 の確認 | copy tftp: flash:・verify /md5 |
 | Flash check | dir flash:（スタックは flash-2: も） |
@@ -65,11 +65,11 @@ Image Update の前に、Catalyst Center が機器を確かめます。✖（赤
 | Activation | install add file flash:… activate commit（prompt-level none） |
 | Initiate Flash Cleanup After Activation | install remove inactive |
 
-BUNDLE モードの機器は、SWIM の対象外です（Cisco の資料）。先に CLI で INSTALL モードにしておきます（お題 223 の ACC-SW2）。
+BUNDLE モードの機器は、SWIM の対象外です（Cisco の資料）。先に CLI で INSTALL モードにしておきます（お題 229 の ACC-SW2）。
 
-## お題 227 Catalyst Center の SWIM で IOS XE を更新する（Image Repository・golden・Image Update）
+## お題 233 Catalyst Center の SWIM で IOS XE を更新する（Image Repository・golden・Image Update）
 
-本社 4 階のアクセススイッチ 3 台を、Catalyst Center（CATC1）の SWIM で 17.06.04 から 17.12.01 にあげます。テンプレートは「お題 227 Catalyst Center の SWIM で IOS XE を更新する（Image Repository・golden・Image Update）」です。
+本社 4 階のアクセススイッチ 3 台を、Catalyst Center（CATC1）の SWIM で 17.06.04 から 17.12.01 にあげます。テンプレートは「お題 233 Catalyst Center の SWIM で IOS XE を更新する（Image Repository・golden・Image Update）」です。
 
 ### 構成
 
@@ -103,18 +103,18 @@ BUNDLE モードの機器は、SWIM の対象外です（Cisco の資料）。�
 
 ### つまずきやすい点
 
-- golden はシリーズごと。9300 用だけ golden にすると、9200L は Outdated にならない（お題 228-1）
+- golden はシリーズごと。9300 用だけ golden にすると、9200L は Outdated にならない（お題 234-1）
 - Assign する前のイメージ（Imported Images）は golden にできない
-- Skip Activation のまま Submit すると、Success でも版は変わらない（配っただけ。お題 228-4）
-- Flash check は、スタックの全部の台を見る。dir flash: だけでなく dir flash-2: も（お題 228-3）
-- 前に CLI で install add だけして止めたイメージ（show install summary で I）が残っていると、Activation が Super package already added で止まる（お題 228-5）
+- Skip Activation のまま Submit すると、Success でも版は変わらない（配っただけ。お題 234-4）
+- Flash check は、スタックの全部の台を見る。dir flash: だけでなく dir flash-2: も（お題 234-3）
+- 前に CLI で install add だけして止めたイメージ（show install summary で I）が残っていると、Activation が Super package already added で止まる（お題 234-5）
 - Parallel で選ぶと 3 台が同時に再起動する。どの PC が止まるかを利用者に知らせてから
 
 ### 考えてみよう
 
-答えは「解答例」タブのお題 227 の最後にあります。
+答えは「解答例」タブのお題 233 の最後にあります。
 
-1. CLI で 1 台ずつあげる（お題 223）のと SWIM とでは、何がよくて、何に気をつけますか。100 台あるときはどうですか。
+1. CLI で 1 台ずつあげる（お題 229）のと SWIM とでは、何がよくて、何に気をつけますか。100 台あるときはどうですか。
 2. 17.12.01 で困ったことが分かり、17.06.04 に戻したくなりました。SWIM ではどうしますか。そのために何を残しておきますか。
 3. 昼に Distribution だけ（Skip Activation）、夜に Activation、と分けるのはなぜですか。
 4. CORE-SW も 17.12.01 にあげます。ACC-SW1〜3 と同じタスクに入れて Parallel にすると、何が起きますか。
@@ -129,39 +129,39 @@ CORE-SW も 17.12.01 にあげます。CORE-SW が止まると、4 階の全部�
 
 ### 確かめる項目
 
-確かめる項目は「試験項目一覧\_バージョンアップ.xlsx」の「お題 227」シートにあります。
+確かめる項目は「試験項目一覧\_バージョンアップ.xlsx」の「お題 233」シートにあります。
 
-## お題 228 障害対応 SWIM のトラブル
+## お題 234 障害対応 SWIM のトラブル
 
-お題 227 の途中で起きた障害です。テンプレートは「お題 228-N …（障害あり）」です。CATC1 のサインインは admin / Minato#Cc2026。
+お題 233 の途中で起きた障害です。テンプレートは「お題 234-N …（障害あり）」です。CATC1 のサインインは admin / Minato#Cc2026。
 
 SWIM の障害では、Inventory の Software Images（Outdated・準備の確認の ✔・✖）、Image Update Status の See Details（機器で実行したコマンドの出力）、機器の show version・show install summary・dir flash: が手がかりになります。
 
-### 228-1 ACC-SW3 だけ Outdated にならない
+### 234-1 ACC-SW3 だけ Outdated にならない
 
 > 申告（作業の担当）：Image Repository で 2 つのイメージ（9300 用と 9200 用）を取り込んで、17.12.01 を golden にした（☆）。Inventory の Software Images で、ACC-SW1・ACC-SW2 は Outdated になったが、ACC-SW3（9200L）だけ Outdated にならず、Image Update で選べない。
 
 ヒント：Image Repository のシリーズごとの表（Images Marked Golden）と、Imported Images。
 
-### 228-2 ACC-SW2 の準備の確認に ✖ が出る
+### 234-2 ACC-SW2 の準備の確認に ✖ が出る
 
 > 申告（作業の担当）：イメージは golden にした。ACC-SW2 の Outdated を押すと、準備の確認（Readiness）に ✖ が 1 つあって、Image Update に進めない。メモ：「ACC-SW2 は先月入れかえた機器。設定は前の機器の設定を流しこんだ（保存したかは覚えていない）」。
 
 ヒント：✖ の項目の名前。ACC-SW2 の `show startup-config`。この ✖ を無視して再起動すると、何が起きますか。
 
-### 228-3 ACC-SW1 の Flash check に ✖ が出る
+### 234-3 ACC-SW1 の Flash check に ✖ が出る
 
 > 申告（作業の担当）：ACC-SW1 の準備の確認で Flash check が ✖。でも ACC-SW1 で dir flash: を見ると 9 GB くらい空いている。なぜ足りないのか分からない。メモ：「先週、TAC に頼まれてパケットキャプチャーを取った（2 号機のポートで）」。
 
 ヒント：Flash check の中身（どの台？）。ACC-SW1 はスタック。`dir flash-2:`。自動の片づけ（Auto Flash Cleanup）で消せるのは、使っていない .bin・.pkg・.conf だけです。
 
-### 228-4 Image Update は Success なのに版が変わっていない
+### 234-4 Image Update は Success なのに版が変わっていない
 
 > 申告（作業の担当）：昨夜、3 台を選んで Image Update を実行し、Image Update Status は Success になった。けさ show version を見たら 3 台とも 17.06.04 のまま。PC からの苦情もなく、夜中に再起動した様子もない。
 
 ヒント：Image Update Status の Distribution と Activation の列。`dir flash:*.bin`。
 
-### 228-5 ACC-SW1 の Activation が Failed になる
+### 234-5 ACC-SW1 の Activation が Failed になる
 
 > 申告（作業の担当）：3 台で Image Update を実行した。ACC-SW2・ACC-SW3 は Activation Success になったが、ACC-SW1 だけ Activation Failed。もう一度やっても同じ。メモ：「先月、別の担当者が ACC-SW1 で 17.12.01 を試そうとして、途中でやめた」。
 
@@ -169,4 +169,4 @@ SWIM の障害では、Inventory の Software Images（Outdated・準備の確�
 
 ### 直したあとの確認
 
-申告ごとの確認（5 件）は「試験項目一覧\_バージョンアップ.xlsx」の「お題 228」シートにあります。
+申告ごとの確認（5 件）は「試験項目一覧\_バージョンアップ.xlsx」の「お題 234」シートにあります。

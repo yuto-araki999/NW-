@@ -595,3 +595,16 @@
 - 12/26 GitHub に push（a949516）。#257 おわり。残り：#248（PC のファイル名。デスクトップのアプリがつながっていない）
 - 12/26 総合演習 手順書の段階ごとの「確かめる」60 件を 試験項目一覧_総合演習.xlsx の「お題 265 段階ごと」シートへ（shiken/gen_shiken_sougou_stage.py、元 out/v36/sougou_stage_checks.json）。手順書タブの 13 の表を 1 行の案内に、総合演習・はじめにの件数も
 - 12/26 機器ガイドに 5 つの節（docs_fw/guide_fw.md、設定のレビューの節の前。blob で）
+- 12/26 GitHub に push（機器ガイド 5 節・手順書の確認を Excel へ）
+
+## V37（12/26）ACI 入門（お題 66〜71）と 3 回目の振り直し（66〜265 → 72〜271）
+- きっかけ：ユーザーが ChatGPT に出してもらった ACI のお題の案 10 個。足りない 6 つにしぼった（L3Out・マルチテナント・vPC は 72〜78 にある。APIC の REST API はシミュレーターにないので見送り）。
+- サンドボックス：add_aci0_tpl.js（odai3011〜3015＝お題 66〜70、ts3016_1〜5＝71-1〜5。アドレスは 10.60.x）。add_renum.js に renum3（66〜265 → +6）。build.py の GUI に add_aci0_tpl.js（add_sougou_cfg.js の前）。
+  - 試験：shiken/ft/t_aci0.py（71 件 OK）・g_aci0.py（画面 OK）。試験項目一覧_ACI入門.xlsx（shiken/gen_shiken_aci0.py、48 件）。
+  - 資料の下書き：docs_aci0/odai.md（タブ）・kaitou.md（解答例）・diagram.jsx（構成図）。
+- 文書：tools/renum3.py（md の変換）・renum3_ops.py（Docs の find の置き換え）。お題集 Docs は全タブ（ACI 入門タブ file 50bb133a-3694 を足し、04〜09 の図の見出しも）、はじめに（タブの表・アドレス・道のり・71 の段落）、解答例（「## お題 72」の前に kaitou.md）。機器ガイド 118 か所と ACI 入門の案内 1 段落。手順書 17 タブ（パラメータシートの名前「お題NN\_」も）とタブ名 7 つ。
+- Excel：tools/renum3_xlsx.py で 07_お題系 の 131 ファイル（試験項目一覧 35・作業シート 17・パラメータシート 79）。パラメータシートのフォルダ名・ファイル名も +6。00_一覧 の「フォルダ」「ファイル」列は昔の名前のまま（これまでも変えていない）、総合演習の行は 271 に直した（253 のまま古かった）。recalc 52 本すべて 0 エラー。
+- 構成図：tools/renum3_drawio.py（ファイル名と中の「お題 N」）49 本。
+- PDF：お題集 40 本・機器ガイド・手順書 7 本は Docs の export、解答例 34 本（うち ACI 入門が新しい）は tools/renum3_pdfs.py。
+- 統合サンドボックス Version 37（1798267564-0a07）：index.html だけ更新。old_src/add_renum_v36.js を置いて make_integrated（相手の行 182）。integ_smoke：タイル 57・テンプレート 709・お題 686・並び OK・エラー 0。
+- 12/26 回帰 reg37：97 本すべて rc=0（reg36 の 95 本＋t_aci0・g_aci0）。

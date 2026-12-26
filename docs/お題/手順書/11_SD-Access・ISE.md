@@ -1,4 +1,4 @@
-# SD-Access・ISE の手順（お題 5・6・79）
+# SD-Access・ISE の手順（お題 5・6・85）
 
 Catalyst Center と ISE は GUI で入れます。どちらも「初期設定（機器のパネル）→ GUI」の順です。お題 5 だけ、ログのサーバー（MON1）を CLI で入れます。
 
@@ -110,9 +110,9 @@ Catalyst Center と ISE は GUI で入れます。どちらも「初期設定（
 - ISE の RADIUS Live Logs に emp36・con36・KOB-MFP の MAC が出る
 - お題集のお題 6 の確認項目
 
-## お題 79 SD-Access で本社新館を構築
+## お題 85 SD-Access で本社新館を構築
 
-対象のパラシ：「お題79\_SD-Accessで本社新館を構築\_ISE」、「お題79\_SD-Accessで本社新館を構築\_CatalystCenter」。ISE と Catalyst Center は GUI で入れます。アンダーレイ（BORDER・EDGE・FUSION の IOS）は対象外で、先に入れておきます。ISE を先に用意してから Catalyst Center を進め、最後に ISE の認可を入れます。
+対象のパラシ：「お題85\_SD-Accessで本社新館を構築\_ISE」、「お題85\_SD-Accessで本社新館を構築\_CatalystCenter」。ISE と Catalyst Center は GUI で入れます。アンダーレイ（BORDER・EDGE・FUSION の IOS）は対象外で、先に入れておきます。ISE を先に用意してから Catalyst Center を進め、最後に ISE の認可を入れます。
 
 ### 作業の順番
 
@@ -193,4 +193,4 @@ Catalyst Center と ISE は GUI で入れます。どちらも「初期設定（
 - Catalyst Center の Provision → Inventory で 4 台が Managed・Provisioned
 - ISE の RADIUS Live Logs に、端末の認証と当たったルールが出る
 - EDGE1 で `show access-session interface Gi1/0/1 details`（VLAN と SGT）
-- お題集のお題 79 の確認項目
+- お題集のお題 85 の確認項目

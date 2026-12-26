@@ -1,13 +1,13 @@
 # Juniper SRX300 と EX2300 で営業所をつくる
 
-Juniper Networks の機器は Junos OS で動きます。ファイアウォールの SRX シリーズも、スイッチの EX シリーズも、同じ Junos の CLI です。Cisco とは考え方が大きくちがい、入れた設定は「候補（candidate）」にたまるだけで、`commit` するまで動きません。設定は階層（木）になっていて、`set` で足し、`delete` で消し、`show | compare` でコミット済みの設定とのちがいを見ます。このお題では、Junos の操作の決まりをつかんでから、福岡営業所の SRX300 と EX2300 を設定して、ゾーン・ポリシー・NAT・VLAN でつなぎます。構築のお題 245、障害対応のお題 246（246-1〜246-5）。
+Juniper Networks の機器は Junos OS で動きます。ファイアウォールの SRX シリーズも、スイッチの EX シリーズも、同じ Junos の CLI です。Cisco とは考え方が大きくちがい、入れた設定は「候補（candidate）」にたまるだけで、`commit` するまで動きません。設定は階層（木）になっていて、`set` で足し、`delete` で消し、`show | compare` でコミット済みの設定とのちがいを見ます。このお題では、Junos の操作の決まりをつかんでから、福岡営業所の SRX300 と EX2300 を設定して、ゾーン・ポリシー・NAT・VLAN でつなぎます。構築のお題 251、障害対応のお題 252（252-1〜252-5）。
 
 確かめる項目は、このタブには書かず「試験項目一覧\_Juniper.xlsx」（Excel、お題ごとのシート）にまとめています。設定を決めるときは「SRX・EX 設定シート.xlsx」（書きこみ用。シートは 使い方・VLAN とポート・ゾーンとポリシー・NAT と DHCP・作業の手順）を使います。答えは 解答例 タブにあります。
 
 | お題 | 内容 | おもな機器・技術 | 難しさ | 目安 |
 | --- | --- | --- | --- | --- |
-| 245 Juniper SRX300 と EX2300 で営業所をつくる | キッティングだけの SRX と EX に、VLAN とポート・VLAN ごとのインタフェース・ゾーンとポリシー・送信元 NAT・DHCP サーバー・管理ユーザーを入れて commit する | Juniper SRX300・EX2300（Junos OS）、configure・set・edit・show \| compare・commit・rollback、security zones・policies・nat source、vlans・interface-range・irb | ★★★ | 2 時間 |
-| 246 障害対応 Juniper | お題 245 を終えた営業所に起きた 5 つの障害 | host-inbound-traffic、NAT の rule-set、ポリシーの順番（insert）、commit していない変更、irb と VLAN のつながり | ★★★ | 2 時間 |
+| 251 Juniper SRX300 と EX2300 で営業所をつくる | キッティングだけの SRX と EX に、VLAN とポート・VLAN ごとのインタフェース・ゾーンとポリシー・送信元 NAT・DHCP サーバー・管理ユーザーを入れて commit する | Juniper SRX300・EX2300（Junos OS）、configure・set・edit・show \| compare・commit・rollback、security zones・policies・nat source、vlans・interface-range・irb | ★★★ | 2 時間 |
+| 252 障害対応 Juniper | お題 251 を終えた営業所に起きた 5 つの障害 | host-inbound-traffic、NAT の rule-set、ポリシーの順番（insert）、commit していない変更、irb と VLAN のつながり | ★★★ | 2 時間 |
 
 ## Junos の基本（Cisco とのちがい）
 
@@ -59,27 +59,27 @@ Juniper Networks の機器は Junos OS で動きます。ファイアウォー�
 - SRX は、インタフェース（unit）をセキュリティゾーンに入れます。どのゾーンにも入っていないインタフェースは、通信をすべて捨てます
 - ゾーンからゾーンへの通信は、`security policies from-zone A to-zone B` のポリシーで許可します。ポリシーは上から順に見て、最初に一致したもので決まります。どれにも一致しなければ、既定の deny-all で捨てます
 - 同じゾーンの中（trust → trust）の通信にも、ポリシーが要ります（このお題では、営業部の PC から EX の管理（VLAN 99）に入るため）
-- 新しいポリシーは、その from-zone・to-zone の一番下に足されます。上に入れるときは `insert … before policy …` を使います（お題 246-3）
+- 新しいポリシーは、その from-zone・to-zone の一番下に足されます。上に入れるときは `insert … before policy …` を使います（お題 252-3）
 - ポリシーはセッション（行きと戻りの組）を作るので、戻りの通信のポリシーは要りません（`show security flow session`）
-- SRX 自身あての通信（ping・SSH・DHCP の要求）は、ポリシーではなく、ゾーン（またはインタフェース）の `host-inbound-traffic system-services` で許可します。DHCP サーバーにするなら `dhcp` も要ります（お題 246-1）
+- SRX 自身あての通信（ping・SSH・DHCP の要求）は、ポリシーではなく、ゾーン（またはインタフェース）の `host-inbound-traffic system-services` で許可します。DHCP サーバーにするなら `dhcp` も要ります（お題 252-1）
 
 ### SRX：送信元 NAT と DHCP サーバー
 
 - 送信元 NAT は `security nat source rule-set` で、どのゾーンから（from）どのゾーンへ（to）を決め、rule の `then source-nat interface` で出ていくインタフェースのアドレスに変えます（Cisco の ip nat inside source … overload にあたる）
-- from のゾーンに入っていない通信は NAT されず、プライベートアドレスのままインターネットに出て、戻ってきません（お題 246-2）
+- from のゾーンに入っていない通信は NAT されず、プライベートアドレスのままインターネットに出て、戻ってきません（お題 252-2）
 - DHCP サーバーは、`system services dhcp-local-server group` に配るインタフェースを書き、`access address-assignment pool` に範囲・ゲートウェイ（router）・DNS（name-server）を書きます
 
 ### EX：VLAN と irb
 
 - VLAN は名前で作り（`set vlans SALES vlan-id 10`）、ポートには名前で入れます（`vlan members SALES`）
-- irb（Cisco の SVI）は、`interfaces irb unit 99` にアドレスを書くだけでは VLAN につながりません。`vlans MGMT l3-interface irb.99` で VLAN と結びつけます（お題 246-5）
+- irb（Cisco の SVI）は、`interfaces irb unit 99` にアドレスを書くだけでは VLAN につながりません。`vlans MGMT l3-interface irb.99` で VLAN と結びつけます（お題 252-5）
 - interface-range は、名前を付けた「ポートの束」です。メンバー（member・member-range）を変えると、そのポートの設定も変わります
 
 > このラボの値：アドレス・ユーザー名・パスワードはラボ用の値です。Junos の表示は、Juniper のドキュメントの例（show interfaces terse・show route・show security flow session・show security policies・show security zones・show dhcp server binding・show system commit・show | compare・commit・rollback の表示）に合わせてあります。確かめられなかったところ（commit のエラーの一部・show version・show security nat など）は（シミュレータ）の注記にしています。スクリーン・IDP・UTM・LLDP・スパニングツリーは作っていません。
 
-## お題 245 Juniper SRX300 と EX2300 で営業所をつくる
+## お題 251 Juniper SRX300 と EX2300 で営業所をつくる
 
-みなと商事は、福岡営業所を開きます。インターネットの出口に Juniper SRX300（FUK-SRX）、フロアに EX2300（FUK-SW）を置き、配線も済ませました。2 台とも、キッティングでホスト名と root のパスワードだけ入れてあります（ほかの設定は空）。プロバイダーとは固定のアドレスで、ISP の機器・DNS サーバー・インターネットの Web サイトは用意してあります。テンプレートは「お題 245 Juniper SRX300 と EX2300 で営業所をつくる（ゾーン・ポリシー・NAT・VLAN）」です。
+みなと商事は、福岡営業所を開きます。インターネットの出口に Juniper SRX300（FUK-SRX）、フロアに EX2300（FUK-SW）を置き、配線も済ませました。2 台とも、キッティングでホスト名と root のパスワードだけ入れてあります（ほかの設定は空）。プロバイダーとは固定のアドレスで、ISP の機器・DNS サーバー・インターネットの Web サイトは用意してあります。テンプレートは「お題 251 Juniper SRX300 と EX2300 で営業所をつくる（ゾーン・ポリシー・NAT・VLAN）」です。
 
 ### 機器と配線
 
@@ -127,7 +127,7 @@ VLAN とゾーン：VLAN 10 SALES（営業、ゾーン trust）・20 GUEST（来
 
 ### 考えてみよう
 
-答えは「解答例」タブのお題 245 の最後にあります。
+答えは「解答例」タブのお題 251 の最後にあります。
 
 1. Cisco のルーターでは、入れたコマンドがすぐ動きます。Junos の「候補 → commit」のよいところは何ですか。困るのはどんなときですか。
 2. FUK-GUEST から営業部の FUK-PC1（10.40.10.x）に ping すると届きません。どの設定（または、ない設定）で止まっていますか。
@@ -144,39 +144,39 @@ VLAN とゾーン：VLAN 10 SALES（営業、ゾーン trust）・20 GUEST（来
 
 ### 確かめる項目
 
-確かめる項目は「試験項目一覧\_Juniper.xlsx」の「お題 245」シートにあります。
+確かめる項目は「試験項目一覧\_Juniper.xlsx」の「お題 251」シートにあります。
 
-## お題 246 障害対応 Juniper
+## お題 252 障害対応 Juniper
 
-お題 245 を終えた福岡営業所に起きた障害です。テンプレートは「お題 246-N …（障害あり）」です。申告だけを手がかりに、原因を見つけて直し、直したあとに commit してください。障害対応の進め方と報告書のひな形は はじめに タブにあります。
+お題 251 を終えた福岡営業所に起きた障害です。テンプレートは「お題 252-N …（障害あり）」です。申告だけを手がかりに、原因を見つけて直し、直したあとに commit してください。障害対応の進め方と報告書のひな形は はじめに タブにあります。
 
 SRX では `show security flow session`（セッション。どのポリシーで通ったか、NAT されたか）・`show security policies`・`show dhcp server binding`・`show configuration security …` が、EX では `show vlans`・`show interfaces terse`・`show configuration …` が大きな手がかりになります。設定モードに入ったら、まず `show | compare` で、commit していない変更がないかも見ます。
 
-### 246-1 来客用の PC が、アドレスをもらえない
+### 252-1 来客用の PC が、アドレスをもらえない
 
 > 申告（福岡営業所）：来客用の席（FUK-SW の ge-0/0/8）の FUK-GUEST が、アドレスをもらえない。営業部の PC は使える。前任者のメモ：「セキュリティの点検で『来客用のゾーンは、SRX に入れる通信を最低限にする』ことになったので、guest ゾーンの host-inbound-traffic を ping だけにした」。
 
 ヒント：SRX の show dhcp server binding に、10.40.20.x はあるか。DHCP の要求は SRX 自身あての通信。
 
-### 246-2 来客用の PC が、インターネットに出られない（アドレスはもらえる）
+### 252-2 来客用の PC が、インターネットに出られない（アドレスはもらえる）
 
 > 申告（福岡営業所）：来客用の FUK-GUEST は 10.40.20.x のアドレスをもらえるのに、インターネットのサイト（www.example.jp）が開けない。営業部の PC は開ける。前任者のメモ：「NAT の rule-set を作り直した」。
 
 ヒント：show security flow session で、来客のセッションの Out の行のあて先は何か（203.0.113.42 になっているか）。
 
-### 246-3 禁止したはずのファイル共有サイトが、営業部から開ける
+### 252-3 禁止したはずのファイル共有サイトが、営業部から開ける
 
 > 申告（情報システム部）：社外のファイル共有サイト（share.example.net、198.51.100.70）を営業部から使えないように、FUK-SRX にポリシー deny-share を足してもらった。commit もした。なのに FUK-PC1 から開ける。
 
 ヒント：show security policies from-zone trust to-zone untrust の Sequence number。共有サイトへのセッションは、どのポリシーで通っているか。
 
-### 246-4 来客用にしたはずの席で、営業部のアドレスが出る
+### 252-4 来客用にしたはずの席で、営業部のアドレスが出る
 
 > 申告（福岡営業所）：来客が増えたので、FUK-SW の ge-0/0/7 を来客用（GUEST）に変えてもらった。でも、ge-0/0/7 につないだ FUK-GUEST2 が 10.40.10.x（営業部のアドレス）をもらう。前任者のメモ：「ge-0/0/7 を SALES-PORTS から外して GUEST にした。設定は show で確かめた」。
 
 ヒント：show vlans で、ge-0/0/7 はどの VLAN にいるか。configure したときに出るメッセージ。設定モードの show は、どの設定を見せているか。
 
-### 246-5 スイッチの管理（SSH）に入れない
+### 252-5 スイッチの管理（SSH）に入れない
 
 > 申告（情報システム部）：FUK-PC1 から FUK-SW（10.40.99.2）に SSH で入れない。ping も返らない。FUK-SRX（10.40.10.1）には入れる。PC はみんなふつうに使えている。前任者のメモ：「管理 VLAN の設定を見直して、vlans を整理した」。
 
@@ -184,4 +184,4 @@ SRX では `show security flow session`（セッション。どのポリシー�
 
 ### 直したあとの確認
 
-申告ごとの確認（5 件）は「試験項目一覧\_Juniper.xlsx」の「お題 246」シートにあります。
+申告ごとの確認（5 件）は「試験項目一覧\_Juniper.xlsx」の「お題 252」シートにあります。

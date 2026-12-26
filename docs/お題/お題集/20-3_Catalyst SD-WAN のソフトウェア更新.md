@@ -1,13 +1,13 @@
 # Catalyst SD-WAN のソフトウェア更新
 
-Cisco Catalyst SD-WAN の機器を、SD-WAN Manager の画面（Maintenance › Software Upgrade）からあげる練習です。Manager → Validator → Controller → WAN Edge の順にあげます。どの機器も、Upgrade（入れる）・Activate（新しい版で起動する）・Set Default Version（再起動のあとも新しい版で起動する）の 3 つの段階があります。構築のお題 229、障害対応のお題 230（230-1〜230-5）。
+Cisco Catalyst SD-WAN の機器を、SD-WAN Manager の画面（Maintenance › Software Upgrade）からあげる練習です。Manager → Validator → Controller → WAN Edge の順にあげます。どの機器も、Upgrade（入れる）・Activate（新しい版で起動する）・Set Default Version（再起動のあとも新しい版で起動する）の 3 つの段階があります。構築のお題 235、障害対応のお題 236（236-1〜236-5）。
 
 確かめる項目は、このタブには書かず「試験項目一覧\_バージョンアップ.xlsx」（Excel、お題ごとのシート）にまとめています。手順・判定基準・切り戻しは「バージョンアップ作業シート.xlsx」（書きこみ用）に書いていきます。答えは 解答例 タブにあります。
 
 | お題 | 内容 | おもな機器・技術 | 難しさ | 目安 |
 | --- | --- | --- | --- | --- |
-| 229 Catalyst SD-WAN をあげる（Manager → Validator → Controller → WAN Edge） | Manager・Validator・Controller を 20.12.3 から 20.15.1 に、エッジ 3 台を 17.12.03a から 17.15.01a にあげる | SD-WAN Manager、Software Repository、Upgrade・Activate・Set Default Version、あげる順番 | ★★★ | 2.5 時間 |
-| 230 障害対応 SD-WAN のソフトウェア更新のトラブル | お題 229 の途中で起きた 5 つの障害を直す | 選べない版、Default の版、/boot の空き、あげる順番、確認（upgrade-confirm）の時間切れ | ★★★ | 2 時間 |
+| 235 Catalyst SD-WAN をあげる（Manager → Validator → Controller → WAN Edge） | Manager・Validator・Controller を 20.12.3 から 20.15.1 に、エッジ 3 台を 17.12.03a から 17.15.01a にあげる | SD-WAN Manager、Software Repository、Upgrade・Activate・Set Default Version、あげる順番 | ★★★ | 2.5 時間 |
+| 236 障害対応 SD-WAN のソフトウェア更新のトラブル | お題 235 の途中で起きた 5 つの障害を直す | 選べない版、Default の版、/boot の空き、あげる順番、確認（upgrade-confirm）の時間切れ | ★★★ | 2 時間 |
 
 ## Catalyst SD-WAN のソフトウェア更新の基本
 
@@ -30,7 +30,7 @@ Catalyst SD-WAN では、Manager（vManage）の画面から、Manager 自身・
 | Activate | 新しい版で再起動する。起動したあと、決まった時間（Cisco の資料では既定 12 分）のうちに Manager とつながると「確定」（CONFIRMED auto）。つながらないと前の版に戻る（upgrade-confirm） | する |
 | Set Default Version | 次に再起動したときに使う版を、新しい版にする | しない |
 
-Set Default Version を忘れると、停電などで再起動したとき、前の版で起動してしまいます（お題 230-2）。
+Set Default Version を忘れると、停電などで再起動したとき、前の版で起動してしまいます（お題 236-2）。
 
 ### よく使う画面とコマンド
 
@@ -54,11 +54,11 @@ Set Default Version を忘れると、停電などで再起動したとき、前
 | WAN Edge（C8300・C8200） | c8000be-universalk9.17.15.01a.SPA.bin |
 | WAN Edge（Catalyst 8000V） | c8000v-universalk9.17.15.01a.SPA.bin |
 
-WAN Edge のファイルは機種ごとです。違う機種のファイルを入れても、Upgrade の Version の一覧に出てきません（お題 230-1）。
+WAN Edge のファイルは機種ごとです。違う機種のファイルを入れても、Upgrade の Version の一覧に出てきません（お題 236-1）。
 
-## お題 229 Catalyst SD-WAN をあげる（Manager → Validator → Controller → WAN Edge）
+## お題 235 Catalyst SD-WAN をあげる（Manager → Validator → Controller → WAN Edge）
 
-テンプレート「Cisco SD-WAN（Manager・Validator・Controller・エッジ 3 台）」と同じ構成の SD-WAN を、20.12.3・17.12.03a から 20.15.1・17.15.01a にあげます。テンプレートは「お題 229 Catalyst SD-WAN をあげる（Manager → Validator → Controller → WAN Edge）」です。Manager の GUI とコントローラーのコンソールは admin / Sandbox#1。
+テンプレート「Cisco SD-WAN（Manager・Validator・Controller・エッジ 3 台）」と同じ構成の SD-WAN を、20.12.3・17.12.03a から 20.15.1・17.15.01a にあげます。テンプレートは「お題 235 Catalyst SD-WAN をあげる（Manager → Validator → Controller → WAN Edge）」です。Manager の GUI とコントローラーのコンソールは admin / Sandbox#1。
 
 ### 構成
 
@@ -86,15 +86,15 @@ WAN Edge のファイルは機種ごとです。違う機種のファイルを�
 
 ### つまずきやすい点
 
-- 順番を守る。Manager より新しい Validator・Controller、コントローラーより新しい WAN Edge にはできない（このサンドボックスでは Upgrade の前に止めます。お題 230-3）
+- 順番を守る。Manager より新しい Validator・Controller、コントローラーより新しい WAN Edge にはできない（このサンドボックスでは Upgrade の前に止めます。お題 236-3）
 - Upgrade だけでは再起動しない。Activate して初めて新しい版で動く
-- Set Default Version を忘れない（お題 230-2）
-- Activate のあと、機器は Manager とつながって初めて確定する。Manager を止めている時間に WAN Edge を Activate しない（お題 230-5）
-- コントローラーの /boot の空きは小さい。古い版がたまっていると Upgrade が Failure になる（お題 230-4）
+- Set Default Version を忘れない（お題 236-2）
+- Activate のあと、機器は Manager とつながって初めて確定する。Manager を止めている時間に WAN Edge を Activate しない（お題 236-5）
+- コントローラーの /boot の空きは小さい。古い版がたまっていると Upgrade が Failure になる（お題 236-4）
 
 ### 考えてみよう
 
-答えは「解答例」タブのお題 229 の最後にあります。
+答えは「解答例」タブのお題 235 の最後にあります。
 
 1. Controller の再起動のあいだも BR1-PC から HUB-SRV に届きました。なぜですか。そのあいだにできないことは何ですか。
 2. WAN Edge を BR2-ED から始めたのはなぜですか。拠点が 100 あるときはどうしますか。
@@ -110,39 +110,39 @@ WAN Edge のファイルは機種ごとです。違う機種のファイルを�
 
 ### 確かめる項目
 
-確かめる項目は「試験項目一覧\_バージョンアップ.xlsx」の「お題 229」シートにあります。
+確かめる項目は「試験項目一覧\_バージョンアップ.xlsx」の「お題 235」シートにあります。
 
-## お題 230 障害対応 SD-WAN のソフトウェア更新のトラブル
+## お題 236 障害対応 SD-WAN のソフトウェア更新のトラブル
 
-お題 229 の途中で起きた障害です。テンプレートは「お題 230-N …（障害あり）」です。Manager の GUI は admin / Sandbox#1。
+お題 235 の途中で起きた障害です。テンプレートは「お題 236-N …（障害あり）」です。Manager の GUI は admin / Sandbox#1。
 
 SD-WAN の更新の障害では、Software Upgrade の表（Current Version と Default Version）、Tasks の Message と Log、機器の show software（show sdwan software）が大きな手がかりになります。
 
-### 230-1 BR1-ED の Upgrade で 17.15.01a が選べない
+### 236-1 BR1-ED の Upgrade で 17.15.01a が選べない
 
 > 申告（作業の担当）：コントローラー 3 台は 20.15.1 にした。WAN Edge のファイルも Software Repository に入れたのに、BR1-ED を選んで Upgrade を押すと、Version に 17.15.01a が出てこない。
 
 ヒント：Software Repository の Platform の列。BR1-ED の機種（Device Model）。
 
-### 230-2 VALIDATOR が停電のあと 20.12.3 に戻った
+### 236-2 VALIDATOR が停電のあと 20.12.3 に戻った
 
 > 申告（監視の担当）：先週、3 台のコントローラーを 20.15.1 にした。昨夜、データセンターで短い停電があった。けさ見ると VALIDATOR だけ 20.12.3 で動いている。MANAGER と CONTROLLER は 20.15.1 のまま。
 
 ヒント：Software Upgrade › Controller の Default Version。VALIDATOR の `show software`（DEFAULT の列）。
 
-### 230-3 WAN Edge の Upgrade が ✖ で止まる
+### 236-3 WAN Edge の Upgrade が ✖ で止まる
 
 > 申告（作業の担当）：MANAGER は 20.15.1 にした（Default も）。時間がないので、支店の WAN Edge から先にあげようとしたら、BR2-ED の Upgrade でエラーが出て進めない。
 
 ヒント：エラーの中身。Controller タブの Current Version。
 
-### 230-4 VALIDATOR の Upgrade が Failure になる
+### 236-4 VALIDATOR の Upgrade が Failure になる
 
 > 申告（作業の担当）：MANAGER は 20.15.1 にした。VALIDATOR を Upgrade したら、Tasks に Failure と出る。何度やっても同じ。CONTROLLER はまだ。メモ：「VALIDATOR は 2 年前に 20.9.4 から 20.12.3 にあげたきり」。
 
 ヒント：Tasks の Message。VALIDATOR の `show software`。
 
-### 230-5 BR2-ED が新しい版から元に戻った
+### 236-5 BR2-ED が新しい版から元に戻った
 
 > 申告（作業の担当）：コントローラー 3 台は 20.15.1 にした。昨夜 BR2-ED を Upgrade（Activate and Reboot）した。そのすぐあと、MANAGER の VM のメンテナンス（再起動）が予定どおり始まった。けさ見ると BR2-ED は 17.12.03a で動いていて、Tasks は Failure。
 
@@ -150,4 +150,4 @@ SD-WAN の更新の障害では、Software Upgrade の表（Current Version と 
 
 ### 直したあとの確認
 
-申告ごとの確認（5 件）は「試験項目一覧\_バージョンアップ.xlsx」の「お題 230」シートにあります。
+申告ごとの確認（5 件）は「試験項目一覧\_バージョンアップ.xlsx」の「お題 236」シートにあります。
