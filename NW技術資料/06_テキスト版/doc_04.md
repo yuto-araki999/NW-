@@ -47,7 +47,7 @@
 | --- | --- | --- |
 | SSH / SFTP | TCP 22 | 送信元を管理網に限定 |
 | Telnet | TCP 23 | 平文。SSHへ移行 |
-| SMTP | TCP 25 / 587 / 465 | 25=サーバ間、587・465=投稿 |
+| SMTP | TCP 25 / 587 / 465 | 25=サーバ間、587=投稿、465=投稿(最初からTLS) |
 | DNS | UDP・TCP 53 | TCPも必要。DoTはTCP 853 |
 | DHCP | UDP 67(サーバ) / 68 | v6は 547 / 546 |
 | HTTP / HTTPS | TCP 80 / 443 | HTTP/3はUDP 443 |
@@ -113,7 +113,7 @@
 
 ## スライド7: 平文プロトコルの置き換え: 新しいOSでは既定で使えなくなる
 
-**要旨**: Cisco IOS XEは17.18.2から警告、26.1系から主要な非安全機能を既定で無効化する方針
+**要旨**: Cisco IOS XEは17.18.2から警告、26.1系から一部の非安全機能に明示の許可が必要
 
 | 廃止対象 | 危険な理由 | 置き換え先 | 移行時の注意 |
 | --- | --- | --- | --- |
@@ -125,7 +125,7 @@
 | LDAP (389) | 平文バインド | LDAPS / StartTLS | CA証明書の配布 |
 | TLS 1.0 / 1.1 | 既知の弱点 | TLS 1.2以上(1.3推奨) | 古い端末・複合機の洗い出し |
 
-> **要確認**: Cisco公表(Resilient Infrastructure)では、26.1.1以降で非安全な設定を新規に入れるには「system mode insecure」の明示が必要。対象コマンドは機種・版数で異なるため、更新前に show logging の %SYS-4-INSECURE_CONFIG を確認する
+> **要確認**: Cisco公表(Resilient Infrastructure)では、26.1.1以降で非安全な設定を新規に入れるには「system mode insecure」の明示が必要。対象は機種・版数で異なる。更新前は show logging の %SYS-4-INSECURE、26.1.1以降は show system insecure configuration で確認する
 
 ## スライド8: 通信要件表: この形で集めればFWルールに直結する
 
@@ -139,7 +139,7 @@
 | 4 | 保守接続 | 保守GW 10.9.0.5 | 基幹SV群 | TCP 22, 3389 | 管理→内 | 月2回 | 契約終了日まで |
 | 5 | 時刻同期 | 全機器 | NTP 10.1.1.123 | UDP 123 | 内→内 | 常時 | 恒久 |
 
-- **戻り通信**: ステートフルFWでは行きだけ書けばよい。ステートレスなACLでは戻りも必要(established や確立済みの条件)
+- **戻り通信**: ステートフルFWでは行きだけ書けばよい (行きと戻りが同じFWを通る場合)。ステートレスなACLでは戻りも必要(established や確立済みの条件)
 - **粒度**: 送信元はサーバなら/32、端末ならサブネット。「any」は理由と期限を付ける
 - **名前付き定義**: IPやポートはオブジェクト名で管理し、変更時の修正箇所を1つにする
 
@@ -154,7 +154,7 @@ ip access-list extended AP-TO-DB
  remark --- DNS (UDP/TCP) ---
  20 permit udp 10.2.10.0 0.0.0.31 object-group DNS-SV eq 53
  30 permit tcp 10.2.10.0 0.0.0.31 object-group DNS-SV eq 53
- remark --- Path MTU ---
+ remark --- Path MTU (ICMP type 3 code 4) ---
  40 permit icmp any any packet-too-big
  remark --- OSPF (protocol 89, no port) ---
  50 permit ospf any any
@@ -170,6 +170,7 @@ interface Vlan210
 
 - **順序**: 具体的な許可 → 具体的な拒否 → 広い許可 → 全拒否。番号は10刻みにして後から挿入できるようにする
 - **ワイルドカード**: /27 のマスク 255.255.255.224 → 反転して 0.0.0.31
+- **packet-too-big**: IPv4のACLでは Type 3 Code 4 のこと。「3 4」と書いても、表示はこの名前になる
 - **logの負荷**: log付きのACEはCPU処理になる場合がある。常時大量にヒットする行には付けない
 - **オブジェクトグループ**: 対応機種・展開後のTCAM消費を確認する
 - **適用方向**: SVIのinは「そのVLANの端末から出る通信」

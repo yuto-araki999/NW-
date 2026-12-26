@@ -60,7 +60,7 @@
 | 資料29 CEF　Cisco Express Forwarding | 11 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/doc_29.md |
 | 資料30 BFD　双方向フォワーディング検出 | 11 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/doc_30.md |
 | 資料31 IP SLA | 12 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/doc_31.md |
-| 資料32 IPv6 | 12 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/doc_32.md |
+| 資料32 IPv6 | 13 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/doc_32.md |
 | 資料33 通信の行きと戻り | 17 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/doc_33.md |
 | 確認問題04 ルーティング | 13 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/quiz_04.md |
 

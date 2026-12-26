@@ -161,7 +161,7 @@ interface Loopback0
 
 - **経路**: OSPFv2とOSPFv3を別々に動かす、またはOSPFv3のアドレスファミリでまとめる
 - **フィルタ**: IPv4のACLはIPv6に効かない。両方に同じ方針のルールを入れる
-- **優先順位**: OSはIPv6を先に試す(RFC 6724、Happy Eyeballs)。IPv6が中途半端だと初回接続だけ遅くなる
+- **優先順位**: 多くのOSはIPv6を優先する(RFC 6724)。両方を短い時間差で試すアプリもある(Happy Eyeballs)。IPv6が中途半端だと初回接続だけ遅くなる
 - **DNS**: AAAAレコードを登録した時点で利用が始まる。到達性の試験を先に終える
 - **監視**: SNMP、syslog、NetFlowがIPv6で動くか確認する
 

@@ -352,6 +352,8 @@ line con 0
 | ゲストWeb認証が出ない | HTTPサーバの停止 | 必要な機器だけ戻し、ACLで絞る |
 | 機器交換後に設定が入らない | 安全モードで拒否 | show system security mode |
 
+(上の表の中の「\|」は、縦棒「|」1文字のこと。表の書式の都合で\が付いている)
+
 ```text
 # show ip ssh ; show line vty 0 31 ; show login ; show login failures
 # show control-plane host open-ports

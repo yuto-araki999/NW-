@@ -45,7 +45,7 @@
 | Ethernet | EtherType | 0x0800=IPv4、0x86DD=IPv6、0x0806=ARP、0x8100=802.1Q |
 | IPv4 | Protocol | 1=ICMP、6=TCP、17=UDP、47=GRE、50=ESP、89=OSPF |
 | TCP/UDP | 宛先ポート | 53=DNS、443=HTTPS など |
-| TLS | ALPN / SNI | h2=HTTP/2、接続先ホスト名 |
+| TLS | ALPN | h2=HTTP/2、http/1.1。(SNIは「次」ではなく、接続先のホスト名) |
 
 > **補足**: パケットキャプチャはこの番号の連鎖を順にたどって解析している。想定外のポートを使うアプリは自動判別されず、手動で解析方法を指定する
 
