@@ -553,3 +553,42 @@
     - build.py の GUI に add_sougou_cfg.js・add_sougou_tpl.js（add_renum.js の前）。build_sg.py と sandbox_sg* は消した。gen_sougou_cfg.py が docs/sougou/answers_255.md から SG_CFG を作る（PC2 のポートの FL-STK のブロックは社内 DNS の節に移した。キーは同じ）。
     - 文書：総合演習タブ（件数・機器・配線 26〜34・要件 3 つ・パラメータシート 4 表・進める順番 13・つまずき 17・考えてみよう 7・構成図 pub 3）、新しいタブ「総合演習 手順書」（file 0e305766-c9d5 / node cad2bb94-b4de、order b11、元は docs/sougou/tejunsho_255.md）、解答例（255 の新しい節と考えてみよう 4〜7）、はじめに（表の行と 41 件）。試験項目一覧_総合演習.xlsx は 41 件（26〜41 を足した）。解答例（総合演習：お題 255）.pdf を新しく作った。
     - 統合：old_src に V34 の版の add_*.js・base_v38（50 本、_v34）を入れた（コメントの番号の振り直しで行が変わったため。入れないと相手の行が 307 行になる）。make_integrated は 182 行、V27 からでも同じ。integ_smoke：タイル 57・テンプレート 669・お題 646・エラー 0。
+    - 回帰 reg35：86 本。t_sougou だけ rc=1（試験の書き方のまちがい：Secure Endpoint のイベントは cfg.se.ev。直して流し直し 41 件 0 errors）。ほかはすべて rc=0（t_smoke・t_mk・t_sna・t_te・t_sougou_replay を含む）。
+    - 統合サンドボックス Version 35（1798106324-6995）：index.html・lab.html・wlan.html を更新。lab.html は先頭の doctype の外枠も中身の一部（一度外して上げたら外枠なしで返ってきたので、元の形で上げ直した）。7 本とも返ってくる sha が out/v35/built と同じ。
+    - GitHub：3296614 を push。
+    - 残り：利用者の PC の古いパラシ・構成図のファイル名（デスクトップ アプリがつながっていないので触れない）。ほかのチャットの net_orig.html・net_df3d.html・wlan.html の写しは、相手のビルドのスクリプトが行の位置に頼っているので変えていない。
+
+## V36（12/24 夜〜）ファームウェア更新のお題（ファブリック系）
+- ① ACI：add_acifw.js（エンジン）・add_acifw_gui.js（APIC Admin › Firmware・Import/Export・ノードの GIR）・add_acifw_tpl.js（odai3001＝お題 225、ts3002_1〜5＝226-1〜5。_renum:1・_renum2:1）。build.py の GUI に追加済み
+  - 試験：shiken/ft/t_acifw.py（57 件 OK）・g_acifw.py（画面のクリック 10 件 OK、out/acifw/shots）
+  - 資料の下書き：docs_fw/aci_odai.md（お題タブ）・docs_fw/aci_kaitou.md（解答例）。お題集・xlsx・PDF への反映は最後にまとめて
+- このあと ② SWIM 227・228 ③ SD-WAN 229・230 ④ Meraki 231・232 ⑤ Nexus 233・234、最後に今の 225〜255 を +10（235〜265）
+- ② SWIM：add_swim.js（エンジン：Image Repository・準備の確認 10 項目・Distribution・Activation は機器で install add … activate commit prompt-level none）・add_swim_gui.js（Design › Image Repository、Inventory の Focus：Software Images、Image Update のウィザード 6 段、Image Update Status）・add_swim_tpl.js（odai3003＝227、ts3004_1〜5＝228）
+  - 試験：t_swim.py（44 件 OK）・g_swim.py（12 件 OK、out/swim/shots）
+  - 資料の下書き：docs_fw/swim_odai.md・swim_kaitou.md
+  - BUNDLE モードは SWIM の対象外（Cisco の資料）なので、227 の 3 台は INSTALL モード。BUNDLE の機器には準備の確認に「Install mode（シミュレーター）」の ✖
+- ③ SD-WAN：add_sdwfw.js（エンジン：機器ごとの版・show software／show sdwan software・Upgrade→Activate→Set Default・upgrade-confirm で戻る・再起動は Default の版・/boot の空き・順番の確認（シミュレーター））・add_sdwfw_gui.js（Manager の Maintenance タブ：Software Repository・Software Upgrade の 3 タブ・Tasks）・add_sdwfw_tpl.js（odai3005＝229、ts3006_1〜5＝230）
+  - 試験：t_sdwfw.py（55 件 OK）・g_sdwfw.py（9 件 OK、out/sdwfw/shots）
+  - 資料の下書き：docs_fw/sdwfw_odai.md・sdwfw_kaitou.md
+  - 全部の CMDS の fn を、SD-WAN の機器のときだけ版を入れかえて動かす包み（add_sdwfw.js）
+- ④ Meraki：add_mkfw.js（1 ファイル：Firmware upgrades の Overview・Schedule Upgrades・Scheduled changes・Rollbacks・Upgrade window、予定の時刻に機器が受け取って再起動、メジャーをまたぐときの決まった版、14 日の Rollback。odai3007＝231、ts3008_1〜5＝232）。ネットワークの版は N.fwup（N.fw はファイアウォールなので使わない）
+  - 試験：t_mkfw.py（25 件 OK）・g_mkfw.py（5 件 OK）
+  - 資料の下書き：docs_fw/mkfw_odai.md・mkfw_kaitou.md
+- ⑤ Nexus：add_nxfw.js（1 ファイル：bootflash・usb1 のファイル、dir・copy・delete・show file md5sum・show install all impact・install all nxos（disruptive）・show boot・boot nxos、reload は boot の変数、odai3009＝233、ts3010_1〜5＝234）。ISSU（non-disruptive）はまねしていない（注記を出す）
+  - add_nx_net.js を直した：vPC のピアの電源が切れているとき、残ったほうが primary になって vPC を動かし続ける表示（show vpc）
+  - 試験：t_nxfw.py（35 件 OK）、t_nx.py（今までの試験）も OK
+  - 資料の下書き：docs_fw/nxfw_odai.md・nxfw_kaitou.md
+- 12/26 2 回目の振り直し（225〜255 → 235〜265）：tools/renum2.py（md）、add_renum.js に renum2Apply（サンドボックス）。お題集 Docs は find の置き換え（out/renum2/ops/<md>.json）で、全タブ済み（00・10・10-2・21〜35・99、10 の図の見出しも）
+- 12/26 お題集に新しい 5 タブ（docs_fw/tab/*.md、tools/mk_fw_tabs.py。blob で入れた）：
+  ACI のファームウェア更新 file ebf77bc0-e4d4 / node 72bd3a8d-740f（order b099901）、Catalyst Center の SWIM 1a7a5f26-277d / 732e2a0c-60f1（b099902）、
+  Catalyst SD-WAN のソフトウェア更新 3a7e00a3-2965 / 646343a5-be85（b099903）、Meraki のファームウェア更新 de495b56-497f / 364889d2-ea36（b099904）、
+  Nexus の NX-OS の更新 2793a1cf-3cf1 / f04935e7-8017（b099905）。1 つの batch で blob は 1 つしか引けない
+- 12/26 解答例タブ：お題 235 の見出しの前に docs_fw/tab/kaitou_all.md（225〜234）を blob で。はじめに：IOS XE の行（.24362）のあとに 5 行（.30838 ほか）、道のりに 225〜233。
+  機器ガイド Docs（876cece2 / bf6bc681-0f14）に 57 の find（out/renum2/ops_guide.json）。手順書 Docs（project d6d0fb53-4be7-401b-917f-1c2968f22f3f、総合演習タブ 188a204b-4a13 / node 7fe71e7f-52ee）を 265 に、タブ名も「総合演習（お題 265）」
+  試験項目一覧_バージョンアップ.xlsx：shiken/gen_shiken_fw.py（いまの正本に 225〜234 を足す。104 件）→ out/v36/
+- 12/26 xlsx の振り直し：tools/renum_xlsx.py（式の中の "…" の文字も直すようにした）を renum2 の MAP で 32 ファイル → out/v36/xlsx/（recalc すべて 0 エラー）
+  PDF：解答例 21 本（tools/renum2_pdfs.py → out/renum2/pdf/解答/、うち新しい 5 本）、お題集 23 本と機器ガイド（export → out/v36/pdf/）
+- 12/26 統合サンドボックス Version 36（1798244845-0275）：index.html だけ更新（ほかの 6 本は V35 と同じ）。make_integrated で相手の行 182。
+  最初は add_renum.js の V35 の形がなく renum2 が落ちた → old_src/add_renum_v35.js・add_nx_net_v35.js を置いて作り直し。integ_smoke：テンプレート 699・お題 676・並び OK・エラー 0、225 ACI・265 総合演習。
+  out/v36/built に配信される形（外枠つき）
+- 12/26 回帰 reg36：95 本すべて rc=0（reg35 の 86 本＋t_acifw・t_swim・t_sdwfw・t_mkfw・t_nxfw・g_acifw・g_swim・g_sdwfw・g_mkfw）

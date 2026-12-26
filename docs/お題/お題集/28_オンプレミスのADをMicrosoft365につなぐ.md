@@ -1,13 +1,13 @@
 # オンプレミスの AD を Microsoft 365 につなぐ（Entra Connect と条件付きアクセス）
 
-Microsoft 365 は、メール（Exchange Online）・Teams・ファイル（SharePoint・OneDrive）などをクラウドで使うサービスです。だれがサインインできるかは Microsoft Entra ID（前の名前は Azure AD）が決めます。会社にすでに Active Directory（AD）があるときは、Microsoft Entra Connect で AD のユーザーを Entra ID に同期して、同じユーザー名とパスワードで使えるようにします。ネットワークの担当から見ると、「社内の PC からクラウドのサインイン先（login.microsoftonline.com）に届くか」「インターネットに出るときの公開アドレスがどれか」「DNS のレコードが正しいか」が仕事になります。このお題では、オンプレミスの AD を Microsoft 365 につなぎ、条件付きアクセスで社外からのサインインを止めます。構築のお題 239、障害対応のお題 240（240-1〜240-5）。
+Microsoft 365 は、メール（Exchange Online）・Teams・ファイル（SharePoint・OneDrive）などをクラウドで使うサービスです。だれがサインインできるかは Microsoft Entra ID（前の名前は Azure AD）が決めます。会社にすでに Active Directory（AD）があるときは、Microsoft Entra Connect で AD のユーザーを Entra ID に同期して、同じユーザー名とパスワードで使えるようにします。ネットワークの担当から見ると、「社内の PC からクラウドのサインイン先（login.microsoftonline.com）に届くか」「インターネットに出るときの公開アドレスがどれか」「DNS のレコードが正しいか」が仕事になります。このお題では、オンプレミスの AD を Microsoft 365 につなぎ、条件付きアクセスで社外からのサインインを止めます。構築のお題 249、障害対応のお題 250（250-1〜250-5）。
 
 確かめる項目は、このタブには書かず「試験項目一覧\_Microsoft365.xlsx」（Excel、お題ごとのシート）にまとめています。設定を決めるときは「Microsoft 365 設定シート.xlsx」（書きこみ用。シートは 使い方・ドメインと DNS・ユーザーと同期・条件付きアクセス・作業の手順）を使います。答えは 解答例 タブにあります。
 
 | お題 | 内容 | おもな機器・技術 | 難しさ | 目安 |
 | --- | --- | --- | --- | --- |
-| 239 オンプレミスの AD を Microsoft 365 につなぐ | カスタム ドメインの確認（TXT）、Exchange Online の DNS レコード、UPN サフィックス、Entra Connect の同期、ライセンス、PC からの通信（ACL・NAT）、ネームド ロケーションと条件付きアクセス | Microsoft 365・Microsoft Entra ID、Microsoft Entra Connect（ADSync）、Windows Server（AD・DNS）、Catalyst（ACL・NAT） | ★★★ | 2 時間 |
-| 240 障害対応 Microsoft 365 | お題 239 を終えた会社に起きた 5 つの障害 | ネームド ロケーションと NAT のアドレス、同期の範囲（OU）、UPN サフィックス、MX レコード、ACL | ★★★ | 1.5 時間 |
+| 249 オンプレミスの AD を Microsoft 365 につなぐ | カスタム ドメインの確認（TXT）、Exchange Online の DNS レコード、UPN サフィックス、Entra Connect の同期、ライセンス、PC からの通信（ACL・NAT）、ネームド ロケーションと条件付きアクセス | Microsoft 365・Microsoft Entra ID、Microsoft Entra Connect（ADSync）、Windows Server（AD・DNS）、Catalyst（ACL・NAT） | ★★★ | 2 時間 |
+| 250 障害対応 Microsoft 365 | お題 249 を終えた会社に起きた 5 つの障害 | ネームド ロケーションと NAT のアドレス、同期の範囲（OU）、UPN サフィックス、MX レコード、ACL | ★★★ | 1.5 時間 |
 
 ## Microsoft 365 と Entra ID のしくみ
 
@@ -62,7 +62,7 @@ MX が複数あるときは、優先度の数字が小さいほうにメール�
 - サンドボックスでは、同期は自動では動きません（Start-ADSyncSyncCycle で同期します）。DNS のキャッシュも持たないので、レコードを直すとすぐに新しい値になります（実機は TTL のあいだ、前の値が残ることがあります）
 - login.microsoftonline.com は ping に答えません（実機と同じ）。届くかどうかは `Test-NetConnection login.microsoftonline.com -Port 443` で確かめます
 
-## お題 239 オンプレミスの AD を Microsoft 365 につなぐ
+## お題 249 オンプレミスの AD を Microsoft 365 につなぐ
 
 湊ネットワークスは、メールとファイルを Microsoft 365 に移します。テナント（M365）は契約済みです（Microsoft 365 Business Standard 25 個。最初のドメインは minato.onmicrosoft.com、緊急用の管理者 admin@minato.onmicrosoft.com）。本社には DC01（Windows Server 2022、AD のドメイン minato.local）と PC01、支店には PC02 があります。DC01 には Microsoft Entra Connect を入れてあり、同期の範囲は OU=Staff,OU=Tokyo です（インストールの最後で「同期を開始する」を外したので、スケジューラーは止まっています）。会社のドメイン minato.example の DNS は PUB-DNS（DNS ホスティングの代わりの Windows Server）です。
 
@@ -143,39 +143,39 @@ PUB-DNS の minato.example には、前のメール サーバーのレコード�
 
 ### 確かめる項目
 
-確かめる項目は「試験項目一覧\_Microsoft365.xlsx」のお題 239 のシートにあります。
+確かめる項目は「試験項目一覧\_Microsoft365.xlsx」のお題 249 のシートにあります。
 
-## お題 240 障害対応 Microsoft 365
+## お題 250 障害対応 Microsoft 365
 
-お題 239 を終えた会社で、5 つの障害の申告がありました。どれも、お題 239 の完成形に障害を 1 つ入れてあります。申告を読み、原因を見つけて直し、報告します。
+お題 249 を終えた会社で、5 つの障害の申告がありました。どれも、お題 249 の完成形に障害を 1 つ入れてあります。申告を読み、原因を見つけて直し、報告します。
 
 Microsoft 365 の障害では、まずサインインの画面のエラー（コードと言葉）を見ます。そのうえで、M365 の サインイン ログ（失敗の理由・条件付きアクセスの結果・IP アドレス）、ユーザーとライセンス（ユーザー名・同期元）、ドメインの［DNS レコードを確認］、条件付きアクセスの What If を見ます。社内の側は、DC01 の `Get-ADUser`・`Get-ADSyncScheduler`、PC の `Resolve-DnsName`・`Test-NetConnection`、ルーターの `show access-lists`・`show ip nat translations` が手がかりです。
 
-### 240-1 支店の PC から Microsoft 365 にサインインできない（本社はできる）
+### 250-1 支店の PC から Microsoft 365 にサインインできない（本社はできる）
 
 > 支店から：「PC02 で Microsoft 365 にサインインすると、パスワードのあとに You cannot access this right now と出て使えない。本社の人は使えている」。総務のメモ：「先月、支店のインターネット回線を新しい回線に切り替えた（BR-RT の設定も入れ替えた）」
 
 ヒント：画面の More details の IP address と、M365 のネームド ロケーションの IP 範囲を比べます。
 
-### 240-2 新しく入った高橋さんが Microsoft 365 にサインインできない
+### 250-2 新しく入った高橋さんが Microsoft 365 にサインインできない
 
 > 営業から：「今月入った高橋さん（takahashi）が、PC01 で takahashi@minato.example を入れると This username may be incorrect と出てサインインできない。AD のアカウントは情報システムが作ってくれて、PC へのログオンはできている」
 
 ヒント：M365 のユーザーの一覧に高橋さんがいるか、DC01 で高橋さんがどの OU にいるかを見ます。
 
-### 240-3 鈴木さんだけ、会社のメール アドレスでサインインできない
+### 250-3 鈴木さんだけ、会社のメール アドレスでサインインできない
 
 > 鈴木さんから：「suzuki@minato.example でサインインしようとすると This username may be incorrect と出る。田中さん・佐藤さんは同じやり方で使えている」
 
 ヒント：M365 のユーザーの一覧で、鈴木さんのユーザー名を見ます。
 
-### 240-4 社外からのメールが、前のメール サーバーに届く
+### 250-4 社外からのメールが、前のメール サーバーに届く
 
 > 取引先から：「minato.example に送ったメールが、前のメール サーバー（mail.minato.example）に届いているようだ」。情報システムのメモ：「Exchange Online への切り替えで、DNS は autodiscover と SPF だけ直した」
 
 ヒント：M365 の［DNS レコードを確認］と、PC02 の `Resolve-DnsName minato.example -Type MX` を見ます。
 
-### 240-5 本社の PC だけ Microsoft 365 につながらない
+### 250-5 本社の PC だけ Microsoft 365 につながらない
 
 > 本社から：「PC01 で Microsoft 365 を開くと Hmmm… can't reach this page（ERR_CONNECTION_TIMED_OUT）になる。支店の PC02 は使えている」。ネットワークの担当のメモ：「先週、HQ-RT の ACL-PC-OUT を整理した」
 
@@ -183,4 +183,4 @@ Microsoft 365 の障害では、まずサインインの画面のエラー（コ
 
 ### 直したあとの確認
 
-申告ごとの確認（5 つの申告の確認の手順と期待する結果）は「試験項目一覧\_Microsoft365.xlsx」のお題 240 のシートにあります。どの障害でも、最後に申告した人の PC からサインインし、M365 のサインイン ログで「成功」になったことを確かめます。
+申告ごとの確認（5 つの申告の確認の手順と期待する結果）は「試験項目一覧\_Microsoft365.xlsx」のお題 250 のシートにあります。どの障害でも、最後に申告した人の PC からサインインし、M365 のサインイン ログで「成功」になったことを確かめます。

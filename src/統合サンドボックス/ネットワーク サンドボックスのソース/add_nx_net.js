@@ -73,6 +73,12 @@ Net.prototype.nxEval=function(V){ const self=this, D=this.data.devs.filter(funct
     const kaOk=function(d,MM){ const K=MM.vpc&&MM.vpc.ka; if(!K) return false; const own=self.nxOwner(V,K.dst,K.vrf||"management"); if(!own||own===d) return false;
       const PK=Mof[own]&&Mof[own].vpc&&Mof[own].vpc.ka; if(!PK) return false; return self.nxReach(d,K.src,K.dst,K.vrf||"management"); };
     st.ka=kaOk(dv.id,M);
+    /* V36：ピアの電源が切れている（再起動中など）とき。ピアリンクもキープアライブも届かないので、ピアは死んだとみなし、自分が primary になって vPC を動かし続ける（実機の動き） */
+    if(!peer){ const dead=mem.map(function(n){ const l=self.data.links.find(function(x){ return (x.a.d===dv.id&&x.a.i===n)||(x.b.d===dv.id&&x.b.i===n); }); if(!l) return null; const o=l.a.d===dv.id?l.b.d:l.a.d, od=self.dev(o); return od&&nxDev(od)&&od.off?o:null; }).filter(Boolean)[0];
+      if(dead&&!st.ka){ st.role="primary"; st.why="dual"; st.deadPeer=dead;
+        Object.keys(M.ifs).forEach(function(n){ const B=M.ifs[n]; if(nxIfKind(n)!=="po"||B.vpc==null||B.vpc==="peer-link") return; const memUp=Object.keys(M.ifs).some(function(e){ const E=M.ifs[e]; return nxIfKind(e)==="eth"&&E.chg&&"port-channel"+E.chg.g===n&&up(dv.id,e); });
+          const act=!B.l2?[]:B.mode==="access"?(M.vlans[B.acc]?[B.acc]:[]):Object.keys(M.vlans).map(Number).filter(function(v){ return B.allow==null||B.allow.indexOf(v)>=0; });
+          st.vpcs[B.vpc]={po:n,st:memUp?"up":"down",cons:"success",why:"success",act:memUp?act:[]}; }); } }
     if(peer){ const ps={dom:Mof[peer].vpc.dom,pl:Object.keys(Mof[peer].ifs).find(function(n){ return nxIfKind(n)==="po"&&Mof[peer].ifs[n].vpc==="peer-link"; })||null,peer:dv.id,plUp:st.plUp,ka:kaOk(peer,Mof[peer]),role:"none established",ok:false,vpcs:{},why:st.why};
       S.vpc[peer]=ps;
       /* 役割：role priority の小さいほう（既定 32667）、同じならシステムの MAC の小さいほう */

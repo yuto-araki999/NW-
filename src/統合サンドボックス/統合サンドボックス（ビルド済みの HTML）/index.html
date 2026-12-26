@@ -47552,6 +47552,12 @@ Net.prototype.nxEval=function(V){ const self=this, D=this.data.devs.filter(funct
     const kaOk=function(d,MM){ const K=MM.vpc&&MM.vpc.ka; if(!K) return false; const own=self.nxOwner(V,K.dst,K.vrf||"management"); if(!own||own===d) return false;
       const PK=Mof[own]&&Mof[own].vpc&&Mof[own].vpc.ka; if(!PK) return false; return self.nxReach(d,K.src,K.dst,K.vrf||"management"); };
     st.ka=kaOk(dv.id,M);
+    /* V36：ピアの電源が切れている（再起動中など）とき。ピアリンクもキープアライブも届かないので、ピアは死んだとみなし、自分が primary になって vPC を動かし続ける（実機の動き） */
+    if(!peer){ const dead=mem.map(function(n){ const l=self.data.links.find(function(x){ return (x.a.d===dv.id&&x.a.i===n)||(x.b.d===dv.id&&x.b.i===n); }); if(!l) return null; const o=l.a.d===dv.id?l.b.d:l.a.d, od=self.dev(o); return od&&nxDev(od)&&od.off?o:null; }).filter(Boolean)[0];
+      if(dead&&!st.ka){ st.role="primary"; st.why="dual"; st.deadPeer=dead;
+        Object.keys(M.ifs).forEach(function(n){ const B=M.ifs[n]; if(nxIfKind(n)!=="po"||B.vpc==null||B.vpc==="peer-link") return; const memUp=Object.keys(M.ifs).some(function(e){ const E=M.ifs[e]; return nxIfKind(e)==="eth"&&E.chg&&"port-channel"+E.chg.g===n&&up(dv.id,e); });
+          const act=!B.l2?[]:B.mode==="access"?(M.vlans[B.acc]?[B.acc]:[]):Object.keys(M.vlans).map(Number).filter(function(v){ return B.allow==null||B.allow.indexOf(v)>=0; });
+          st.vpcs[B.vpc]={po:n,st:memUp?"up":"down",cons:"success",why:"success",act:memUp?act:[]}; }); } }
     if(peer){ const ps={dom:Mof[peer].vpc.dom,pl:Object.keys(Mof[peer].ifs).find(function(n){ return nxIfKind(n)==="po"&&Mof[peer].ifs[n].vpc==="peer-link"; })||null,peer:dv.id,plUp:st.plUp,ka:kaOk(peer,Mof[peer]),role:"none established",ok:false,vpcs:{},why:st.why};
       S.vpc[peer]=ps;
       /* 役割：role priority の小さいほう（既定 32667）、同じならシステムの MAC の小さいほう */
@@ -64883,6 +64889,1300 @@ TE_TS.forEach(function(x){ const no="254-"+x[0];
     saved:true,tsNo:no,tsTicket:x[2],tsLive:[],tsLiveFn:null,build:function(B){ x[3](B); B.net.recompute(); },notes:odaiNote(-330,-40,["お題 "+no+" "+x[1],"障害対応：お題集の「お題 "+no+"」",""].concat(x[4]).concat(["","確かめ方："].concat(TE_STEPS)))}); });
 TS_TPL.push.apply(TS_TPL,TE_TPL.filter(function(T){ return /^ts/.test(T.id); })); TEMPLATES.push.apply(TEMPLATES,TE_TPL);
 
+/* =====================================================================
+   Sandbox V36 — ACI のファームウェア更新（APIC の Admin › Firmware）
+   Images（Add Firmware to APIC）・Controllers（Setup Update → Version Selection → Validation →
+   Confirmation → Begin Install）・Switches（更新グループ：Upgrade Group → Version Selection →
+   Validation → Confirmation → Begin Download → Ready to Install → Begin Install）・
+   Admin › Import/Export（設定のバックアップ）・Fabric Membership の Maintenance (GIR) と Commission。
+   画面の名前と流れは Cisco APIC Installation and ACI Upgrade and Downgrade Guide（5.1 以降の GUI）、
+   Guidelines for ACI switch upgrades（Rule 1〜5）、BRKDCN-2910、コミュニティの手順に合わせた。
+   かかる時間は縮めている（実機は APIC 1 台で 30〜60 分、スイッチ 1 台で 15〜30 分くらい）。
+   版の番号は実在するもの（6.0(3e)・6.0(9e)）。ファイルの大きさ・MD5 はラボ用の値。
+   事前の検証の項目と文言は実機をもとにした一部で、（シミュレーター）と書いている。
+   ===================================================================== */
+var AFW_SKEW=0;
+function afwNow(){ return Date.now()+AFW_SKEW; }
+var AFW_T={up:4000,ctlInst:12000,ctlBoot:14000,swDl:6000,swInst:6000,swBoot:10000};
+function afwOf(P){ const F=P.fw||(P.fw={}); ["imgs","groups","hist","exports","pc"].forEach(function(k){ if(!Array.isArray(F[k])) F[k]=[]; }); if(!F.ctrl) F.ctrl={st:"",tgt:null,t0:0}; return F; }
+function afwVer(dv){ return (dv&&dv.aci&&dv.aci.fwv)||(aciOf(dv)==="apic"?ACI.ver:ACI.swVer); }
+/* "6.0(3e)"（APIC）と "16.0(3e)"（スイッチ）を同じ物差しにする */
+function afwKey(v,sw){ const m=/^(\d+)\.(\d+)\((\d+)([a-z]*)\)$/.exec(String(v||"")); if(!m) return null; return [(+m[1])-(sw?10:0),+m[2],+m[3],m[4]||""]; }
+function afwCmp(a,b){ for(let i=0;i<4;i++){ if(a[i]<b[i]) return -1; if(a[i]>b[i]) return 1; } return 0; }
+/* ファイル名から種類と版：aci-apic-dk9.6.0.9e.iso・aci-n9000-dk9.16.0.9e.bin */
+function afwParse(name){ let m=/^aci-apic-dk9\.(\d+)\.(\d+)\.(\d+)([a-z])\.iso$/i.exec(name); if(m) return {type:"controller",ver:m[1]+"."+m[2]+"("+m[3]+m[4]+")",nm:name.replace(/\.iso$/i,"")};
+  m=/^aci-n9000-dk9\.(\d+)\.(\d+)\.(\d+)([a-z])\.bin$/i.exec(name); if(m) return {type:"switch",ver:m[1]+"."+m[2]+"("+m[3]+m[4]+")",nm:name.replace(/\.bin$/i,"")}; return null; }
+function afwSize(b){ return b>=1073741824?(b/1073741824).toFixed(2)+" GB":b>=1048576?(b/1048576).toFixed(1)+" MB":b+" B"; }
+function afwTime(t){ const d=new Date(t), p=function(n){ return String(n).padStart(2,"0"); }; return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+" "+p(d.getHours())+":"+p(d.getMinutes())+":"+p(d.getSeconds()); }
+function afwHist(P,msg){ const F=afwOf(P); F.hist.unshift({t:afwNow(),msg:msg}); if(F.hist.length>60) F.hist.length=60; }
+function afwSwOf(net,apicId){ return net.data.devs.filter(function(d){ if(!aciSw(d)) return false; const P=net.dev(apicId).aci.pol; return (P.nodes||[]).some(function(n){ return n.sn===d.aci.sn; }); }); }
+function afwNodeOf(P,dv){ return (P.nodes||[]).filter(function(n){ return n.sn===dv.aci.sn; })[0]||null; }
+function afwDevById(net,apicId,id){ const P=net.dev(apicId).aci.pol, n=(P.nodes||[]).filter(function(x){ return +x.id===+id; })[0]; if(!n) return null; return net.data.devs.filter(function(d){ return d.aci&&d.aci.sn===n.sn; })[0]||null; }
+function afwVpcPeer(P,id){ const pr=((P.vpc&&P.vpc.pairs)||[]).filter(function(p){ return (p.nodes||[]).map(Number).indexOf(+id)>=0; })[0]; if(!pr) return null; return (pr.nodes||[]).map(Number).filter(function(x){ return x!==+id; })[0]||null; }
+
+/* ---------- メンテナンス モード（GIR）：スイッチをファブリックから外す（前面のポートとファブリックのリンクを落とす） ---------- */
+Net.prototype.afwGir=function(id,on){ const dv=this.dev(id); if(!dv||!aciSw(dv)) return false; dv.aci.gir=!!on;
+  this.data.links.forEach(function(l){ if(l.a.d!==id&&l.b.d!==id) return; if(on){ if(!l.down){ l.down=true; l.gir=1; } } else if(l.gir){ l.down=false; delete l.gir; } });
+  this.recompute(); return true; };
+(function(){ const c0=Net.prototype.aciCompute; Net.prototype.aciCompute=function(){ const R=c0.apply(this,arguments), self=this;
+  R.faults.forEach(function(f){ if(f.kind!=="node"||f.code!=="F0103") return; const d=Object.keys(R.sw).map(function(k){ return self.dev(k); }).filter(function(x){ const st=R.sw[x.id]; return st&&st.reg&&+st.reg.id===+f.node; })[0];
+    if(d&&d.aci.gir) f.descr="ノード "+(R.sw[d.id].reg.name)+"（"+f.node+"）はメンテナンス モード（GIR）です。ファブリックから外れています";
+    else if(d&&d.aci.fwOff) f.descr="ノード "+(R.sw[d.id].reg.name)+"（"+f.node+"）はファームウェアの更新で再起動しています"; });
+  return R; }; })();
+
+/* ---------- 進み具合（1 秒ごと。テストは AFW_SKEW を進めて afwTick を呼ぶ） ---------- */
+function afwBusy(net){ return net.data.devs.some(function(a){ if(aciOf(a)!=="apic"||!a.aci.pol) return false; const F=a.aci.pol.fw; if(!F) return false;
+  return (F.imgs||[]).some(function(i){ return i.st==="Downloading"; })||(F.ctrl&&/Installing|Rebooting/.test(F.ctrl.st||""))||(F.groups||[]).some(function(g){ return Object.keys(g.ns||{}).some(function(k){ return /Downloading|Queued|Upgrading|Rebooting|Waiting/.test(g.ns[k].st); }); }); }); }
+Net.prototype.afwTick=function(){ const self=this, now=afwNow(); let ch=false;
+  this.data.devs.forEach(function(a){ if(aciOf(a)!=="apic"||!a.aci.pol||!a.aci.pol.fw) return; const P=a.aci.pol, F=afwOf(P);
+    /* イメージの取り込み */
+    F.imgs.forEach(function(im){ if(im.st!=="Downloading") return; im.pct=Math.min(99,Math.floor((now-im.t0)/AFW_T.up*100)); if(now-im.t0<AFW_T.up) return; ch=true;
+      if(im.bad){ im.st="Failed"; im.why="（シミュレーター）イメージの検証に失敗しました。ファイルが壊れているか、最後までダウンロードされていません（受け取った大きさ "+afwSize(im.size)+"）"; afwHist(P,"イメージ "+im.file+" の取り込みに失敗しました"); }
+      else { im.st="Downloaded"; im.pct=100; afwHist(P,"イメージ "+im.file+" を取り込みました（"+im.type+" "+im.ver+"）"); } });
+    /* APIC */
+    const C=F.ctrl;
+    if(C.st==="Installing"||C.st==="Rebooting"){ const e=now-C.t0;
+      if(e<AFW_T.ctlInst){ C.pct=Math.floor(e/AFW_T.ctlInst*60); }
+      else if(e<AFW_T.ctlInst+AFW_T.ctlBoot){ if(C.st!=="Rebooting"){ C.st="Rebooting"; a.aci.fwBusy=true; ch=true; afwHist(P,"APIC1 を再起動しています（"+C.tgt+"）"); } C.pct=60+Math.floor((e-AFW_T.ctlInst)/AFW_T.ctlBoot*39); }
+      else { C.st="Completed"; C.pct=100; a.aci.fwv=C.tgt; delete a.aci.fwBusy; C.done=now; ch=true; afwHist(P,"APIC の更新が終わりました（"+C.tgt+"）"); } }
+    /* スイッチの更新グループ */
+    const inst=[]; F.groups.forEach(function(g){ Object.keys(g.ns||{}).forEach(function(id){ const s=g.ns[id]; if(/Upgrading|Rebooting/.test(s.st)) inst.push(+id); }); });
+    F.groups.forEach(function(g){ const ns=g.ns||(g.ns={}); let failed=false;
+      Object.keys(ns).forEach(function(id){ const s=ns[id], dv=afwDevById(self,a.id,id);
+        if(s.st==="Downloading"){ s.pct=Math.min(99,Math.floor((now-s.t0)/AFW_T.swDl*100)); if(now-s.t0>=AFW_T.swDl){ s.st="Ready to Install"; s.pct=100; ch=true; } }
+        if(s.st==="Failed") failed=true; });
+      if(failed&&g.run==="pause-on-failure") Object.keys(ns).forEach(function(id){ if(ns[id].st==="Queued"){ ns[id].st="Paused"; ch=true; } });
+      Object.keys(ns).forEach(function(id){ const s=ns[id], dv=afwDevById(self,a.id,id); if(!dv) return;
+        if(s.st==="Queued"){ const peer=afwVpcPeer(P,id);
+          if(peer!=null&&inst.indexOf(peer)>=0){ if(s.why!=="vpc"){ s.why="vpc"; ch=true; } return; }
+          if(dv.aci.gir){ s.st="Failed"; s.why="メンテナンス モード（GIR）のスイッチは更新できません"; ch=true; return; }
+          s.st="Upgrading"; s.t0=now; s.pct=0; s.why=""; inst.push(+id); ch=true; return; }
+        if(s.st==="Upgrading"){ s.pct=Math.floor((now-s.t0)/AFW_T.swInst*80); if(now-s.t0>=AFW_T.swInst){ s.st="Rebooting"; s.t0=now; s.pct=80; dv.off=true; dv.aci.fwOff=1; ch=true; } return; }
+        if(s.st==="Rebooting"){ s.pct=80+Math.floor((now-s.t0)/AFW_T.swBoot*19); if(now-s.t0>=AFW_T.swBoot){ dv.off=false; delete dv.aci.fwOff; dv.aci.fwv=g.ver; try{ self.reloadDev(dv.id); }catch(e){} s.st="Completed"; s.pct=100; ch=true;
+            const n=afwNodeOf(P,dv); afwHist(P,"スイッチ "+(n?n.name+"（"+n.id+"）":dv.label)+" の更新が終わりました（n9000-"+g.ver+"）"); } } });
+      const L=Object.keys(ns).map(function(k){ return ns[k].st; });
+      const ov=!L.length?"":L.every(function(x){ return x==="Completed"; })?"Completed":L.some(function(x){ return /Upgrading|Rebooting|Queued|Paused/.test(x); })?(L.some(function(x){ return x==="Paused"; })?"Paused":"Upgrading"):L.every(function(x){ return x==="Ready to Install"; })?"Ready to Install":L.some(function(x){ return x==="Downloading"; })?"Downloading":L.some(function(x){ return x==="Failed"; })?"Failed":"Ready to Install";
+      if(g.st!==ov){ if(ov==="Completed") afwHist(P,"更新グループ "+g.name+" が終わりました"); g.st=ov; ch=true; } }); });
+  if(ch) this.recompute(); return ch; };
+setInterval(function(){ try{ if(typeof App==="undefined"||!App.net||!afwBusy(App.net)) return; if(App.net.afwTick()){ if(typeof scheduleSave==="function") scheduleSave(); if(typeof renderCanvas==="function") renderCanvas(); if(typeof apicRender==="function") apicRender(); } }catch(e){ if(typeof console!=="undefined") console.error(e); } },1000);
+
+/* ---------- 事前の検証（シミュレーター：実機の検証項目をもとにした一部） ---------- */
+function afwValCtrl(net,a,tgt){ const P=a.aci.pol, F=afwOf(P), R=net.aciV||net.aciCompute(), FB=R.fab[a.id]||{faults:[]}, out=[], cur=afwVer(a);
+  const im=F.imgs.filter(function(i){ return i.type==="controller"&&i.ver===tgt; })[0];
+  out.push(im&&im.st==="Downloaded"?{s:"ok",t:"イメージ",d:im.file+" はリポジトリにあり、検証済みです"}:{s:"ng",t:"イメージ",d:"aci-apic-dk9 の "+tgt+" がリポジトリにありません（取り込みに失敗しているか、取り込み中です）"});
+  const c=afwCmp(afwKey(tgt),afwKey(cur)); out.push(c===0?{s:"ng",t:"版",d:"いまの版と同じです（"+cur+"）"}:c<0?{s:"wn",t:"版",d:"ダウングレードです（"+cur+" → "+tgt+"）。手順と制限をドキュメントで確かめてください"}:{s:"ok",t:"アップグレードの経路",d:cur+" → "+tgt+" はそのまま上げられます（シミュレーター：実機は APIC Upgrade/Downgrade Support Matrix で確かめる）"});
+  out.push({s:"ok",t:"APIC クラスターの状態",d:"Fully Fit（このラボの APIC は 1 台。実機は 3 台が 1 台ずつ順に更新される）"});
+  const flt=FB.faults.filter(function(f){ return f.sev==="critical"||f.sev==="major"; });
+  out.push(flt.length?{s:"wn",t:"障害（Fault）",d:"critical・major のフォルトが "+flt.length+" 件あります。先に直すことを勧めます（例："+flt[0].descr+"）"}:{s:"ok",t:"障害（Fault）",d:"critical・major のフォルトはありません"});
+  const ex=F.exports.filter(function(e){ return e.st==="Success"&&afwNow()-e.ts<24*3600*1000; });
+  out.push(ex.length?{s:"ok",t:"設定のバックアップ",d:"24 時間以内のバックアップがあります（"+ex[0].file+"）"}:{s:"wn",t:"設定のバックアップ",d:"24 時間以内の設定のバックアップ（Configuration Export）がありません。先に取ることを勧めます"});
+  return out; }
+function afwValSw(net,a,g,edit){ const P=a.aci.pol, F=afwOf(P), R=net.aciV||net.aciCompute(), out=[], av=afwVer(a);
+  const im=F.imgs.filter(function(i){ return i.type==="switch"&&i.ver===g.ver; })[0];
+  out.push(im&&im.st==="Downloaded"?{s:"ok",t:"イメージ",d:im.file+" はリポジトリにあり、検証済みです"}:{s:"ng",t:"イメージ",d:"aci-n9000-dk9 の "+g.ver+" がリポジトリにありません"});
+  if(afwCmp(afwKey(g.ver,true),afwKey(av))>0) out.push({s:"ng",t:"APIC との組み合わせ",d:"スイッチの版（"+g.ver+"）が APIC の版（"+av+"）より新しくなります。先に APIC を更新してください"});
+  else out.push({s:"ok",t:"APIC との組み合わせ",d:"APIC "+av+" でスイッチ "+g.ver+" を使えます"});
+  if(!g.nodes.length) out.push({s:"ng",t:"ノード",d:"ノードを選んでいません"});
+  const other=[]; F.groups.forEach(function(x){ if(x.name===edit) return; (x.nodes||[]).forEach(function(id){ if(g.nodes.indexOf(+id)>=0) other.push(id+"（"+x.name+"）"); }); });
+  if(other.length) out.push({s:"ng",t:"ほかのグループ",d:"ほかの更新グループに入っているノードがあります："+other.join("、")+"。1 台は 1 つのグループにしか入れられません"});
+  const gir=[], down=[]; g.nodes.forEach(function(id){ const dv=afwDevById(net,a.id,id); if(!dv) return; const st=R.sw[dv.id]; if(dv.aci.gir) gir.push(id); else if(!st||!st.active) down.push(id); });
+  if(gir.length) out.push({s:"ng",t:"メンテナンス モード",d:"メンテナンス モード（GIR）のノードがあります："+gir.join("・")+"。GIR のままでは更新できません（先に Commission で戻す）"});
+  if(down.length) out.push({s:"ng",t:"ノードの状態",d:"ファブリックにいないノードがあります："+down.join("・")});
+  const vp=[]; g.nodes.forEach(function(id){ const p=afwVpcPeer(P,id); if(p!=null&&g.nodes.indexOf(p)>=0&&id<p) vp.push(id+"・"+p); });
+  if(vp.length) out.push({s:"in",t:"vPC のペア",d:"vPC のペア（"+vp.join("、")+"）が同じグループにあります。APIC は 1 台ずつ更新します（片方が終わるまでもう片方は待つ）"});
+  if(g.graceful){ const sp=afwSwOf(net,a.id).filter(function(d){ return d.aci.k==="spine"; }).map(function(d){ const n=afwNodeOf(P,d); return n?+n.id:null; });
+    if(sp.length&&sp.every(function(id){ return g.nodes.indexOf(id)>=0; })) out.push({s:"ng",t:"Graceful",d:"Graceful を使うときは、ポッドのスパインを全部同じグループにできません"}); }
+  return out; }
+function afwValHtml(L){ const ic={ok:"✔",wn:"⚠",ng:"✖",in:"ℹ"}; return '<div class="afw-val">'+L.map(function(x){ return '<div class="afw-v '+x.s+'"><b>'+ic[x.s]+'</b><span><em>'+esc(x.t)+'</em>'+esc(x.d)+'</span></div>'; }).join("")+'</div>'+apHint("（シミュレーター）事前の検証の項目は、実機の検証をもとにした一部です。✖ があると先に進めません。⚠ は確かめたうえで進められます"); }
+
+/* ---------- 操作（GUI と組み立てとテストが同じものを使う） ---------- */
+function afwDo(net,a,k,o){ const P=a.aci.pol, F=afwOf(P), now=afwNow(); o=o||{};
+  if(k==="imgAdd"){ const f=F.pc.filter(function(x){ return x.path===o.path; })[0]; if(!f) return "ファイルが見つかりません"; const t=afwParse(f.name); if(!t) return "ACI のイメージではありません（aci-apic-dk9…iso か aci-n9000-dk9…bin）";
+    if(F.imgs.some(function(i){ return i.nm===t.nm&&i.st!=="Failed"; })) return "同じイメージがもうあります";
+    F.imgs=F.imgs.filter(function(i){ return i.nm!==t.nm; }); F.imgs.push({nm:t.nm,file:f.name,type:t.type,ver:t.ver,size:f.size,md5:f.bad?null:f.md5,bad:!!f.bad,st:"Downloading",pct:0,t0:now,src:f.path});
+    afwHist(P,"イメージ "+f.name+" の取り込みを始めました（Local："+f.path+"）"); return null; }
+  if(k==="imgDel"){ const n0=F.imgs.length; F.imgs=F.imgs.filter(function(i){ return i.nm!==o.nm; }); if(F.imgs.length===n0) return "イメージがありません"; afwHist(P,"イメージ "+o.nm+" を削除しました"); return null; }
+  if(k==="export"){ if(!apName(o.name)) return "名前は英数字で"; const d=new Date(now), p=function(n){ return String(n).padStart(2,"0"); };
+    const file="ce2_"+o.name+"-"+d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+"T"+p(d.getHours())+"-"+p(d.getMinutes())+"-"+p(d.getSeconds())+".tar.gz";
+    F.exports=F.exports.filter(function(e){ return e.name!==o.name; }); F.exports.push({name:o.name,fmt:o.fmt||"json",snap:o.snap!==false,ts:now,file:file,st:"Success"}); afwHist(P,"設定のバックアップを取りました（"+file+"）"); return null; }
+  if(k==="ctlInstall"){ if(/Installing|Rebooting/.test(F.ctrl.st)) return "APIC はもう更新中です"; const L=afwValCtrl(net,a,o.ver); if(L.some(function(x){ return x.s==="ng"; })) return "事前の検証で ✖ があります";
+    F.ctrl={st:"Installing",tgt:o.ver,from:afwVer(a),t0:now,pct:0}; afwHist(P,"APIC の更新を始めました（"+afwVer(a)+" → "+o.ver+"）"); return null; }
+  if(k==="grpSave"){ const g={name:o.name,nodes:(o.nodes||[]).map(Number).sort(function(x,y){ return x-y; }),ver:o.ver,graceful:!!o.graceful,run:o.run||"pause-never",ns:{},st:""};
+    if(!apName(g.name)) return "グループの名前は英数字で"; if(F.groups.some(function(x){ return x.name===g.name&&x.name!==o.edit; })) return "同じ名前のグループがあります";
+    const L=afwValSw(net,a,g,o.edit); if(L.some(function(x){ return x.s==="ng"; })) return "事前の検証で ✖ があります";
+    F.groups=F.groups.filter(function(x){ return x.name!==o.edit&&x.name!==g.name; });
+    g.nodes.forEach(function(id){ g.ns[id]={st:"Downloading",pct:0,t0:now,why:""}; }); g.st="Downloading"; F.groups.push(g); F.groups.sort(function(x,y){ return x.name<y.name?-1:1; });
+    afwHist(P,"更新グループ "+g.name+"（"+g.nodes.join("・")+"）でイメージのダウンロードを始めました（Begin Download）"); return null; }
+  if(k==="grpInstall"){ const g=F.groups.filter(function(x){ return x.name===o.name; })[0]; if(!g) return "グループがありません";
+    const ready=Object.keys(g.ns).filter(function(id){ return g.ns[id].st==="Ready to Install"; }); if(!ready.length) return "Ready to Install のノードがありません";
+    ready.forEach(function(id){ g.ns[id].st="Queued"; g.ns[id].why=""; }); g.st="Upgrading"; afwHist(P,"更新グループ "+g.name+" のインストールを始めました（Begin Install）"); return null; }
+  if(k==="grpDel"){ const g=F.groups.filter(function(x){ return x.name===o.name; })[0]; if(!g) return "グループがありません"; if(Object.keys(g.ns).some(function(id){ return /Upgrading|Rebooting/.test(g.ns[id].st); })) return "更新中のノードがあるので消せません";
+    F.groups=F.groups.filter(function(x){ return x.name!==o.name; }); afwHist(P,"更新グループ "+o.name+" を削除しました"); return null; }
+  if(k==="gir"||k==="commission"){ const dv=afwDevById(net,a.id,o.id); if(!dv) return "ノードがありません"; if(k==="gir"&&dv.aci.gir) return "もうメンテナンス モードです"; if(k==="commission"&&!dv.aci.gir) return "メンテナンス モードではありません";
+    net.afwGir(dv.id,k==="gir"); afwHist(P,"ノード "+o.id+" を"+(k==="gir"?"メンテナンス モード（GIR）にしました":"メンテナンス モードから戻しました（Commission）")); return null; }
+  return "unknown"; }
+
+/* ---------- 版の表示：スイッチの show version と、機器の型番の行 ---------- */
+(function(){ CMDS.forEach(function(c){ if(!c.acik) return; const f0=c.fn; c.fn=function(s){ const v0=ACI.swVer; try{ ACI.swVer=afwVer(s.dv); return f0.apply(this,arguments); } finally{ ACI.swVer=v0; } }; }); })();
+(function(){ if(typeof devModel!=="function") return; const m0=devModel; devModel=function(d){ if(aciOf(d)==="apic"){ const v0=ACI.ver; try{ ACI.ver=afwVer(d); return m0.apply(this,arguments); } finally{ ACI.ver=v0; } }
+  if(aciSw(d)){ const v0=ACI.swVer; try{ ACI.swVer=afwVer(d); const r=m0.apply(this,arguments); return d.aci.gir?r+" · GIR":d.aci.fwOff?r+" · 更新中":r; } finally{ ACI.swVer=v0; } } return m0.apply(this,arguments); }; })();
+
+/* =====================================================================
+   Sandbox V36 — ACI のファームウェア更新の画面（APIC の Admin タブ）
+   Admin › Firmware：Dashboard・Controllers・Switches・Images
+   Admin › Import/Export：Export Policies › Configuration（設定のバックアップ）
+   Fabric › Inventory のノード：Maintenance (GIR)・Commission
+   ===================================================================== */
+(function(){ const st=document.createElement("style"); st.textContent=
+  ".afw-val{display:grid;gap:6px;margin:8px 0}.afw-v{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--surface);font-size:12.5px}"+
+  ".afw-v b{width:18px;flex:0 0 18px;text-align:center}.afw-v em{display:block;font-style:normal;font-weight:700;margin-bottom:2px}.afw-v.ok b{color:var(--ok)}.afw-v.ng{border-color:var(--ng)}.afw-v.ng b{color:var(--ng)}.afw-v.wn b{color:var(--warn)}.afw-v.in b{color:#3C88C8}"+
+  ".afw-steps{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}.afw-steps span{font-size:11.5px;border:1px solid var(--line);border-radius:999px;padding:2px 10px;color:var(--muted)}.afw-steps span.on{background:var(--acc-soft,#e6f0fb);color:var(--ink,#123);font-weight:700;border-color:#3C88C8}"+
+  ".afw-bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden;min-width:70px}.afw-bar i{display:block;height:100%;background:#3C88C8}"+
+  ".afw-busy{padding:28px 18px;text-align:center}.afw-busy h2{font-size:18px;margin:0 0 8px}.afw-busy p{color:var(--muted);font-size:13px;margin:4px 0}"+
+  ".afw-opt{display:grid;gap:6px;margin:6px 0}.afw-opt label{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--surface);font-size:12.5px}.afw-opt small{color:var(--muted)}"+
+  ".afw-btns{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}"+
+  "#apicWin .ap-form input[type=radio]{height:auto;width:auto;flex:0 0 auto;padding:0;border:0;margin:0;accent-color:#3C88C8}#apicWin .afw-opt input[type=radio]{flex:0 0 auto;accent-color:#3C88C8}"+
+  "#apicWin .ap-form[data-form=afwimg]{display:block}#apicWin .ap-form[data-form=afwimg]>*{margin:8px 0}#apicWin .ap-form .afw-opt label{display:flex;color:var(--ink);font-size:12.5px}"+
+  "#apicWin .afw-opt b.mono{word-break:break-all}#apicWin .ap-form[data-form=afwz2]{grid-template-columns:1fr;max-width:560px}";
+  document.head.appendChild(st); })();
+
+AP_SUBS.admin=[["fw","Firmware"],["impexp","Import/Export"]];
+AP_DEFVIEW.fw="fwdash"; AP_DEFVIEW.impexp="exppol";
+
+function afwA(){ return App.apic; }
+function afwP(){ return apicDev().aci.pol; }
+function afwBar(p){ return '<div class="afw-bar"><i style="width:'+Math.max(0,Math.min(100,p||0))+'%"></i></div>'; }
+function afwSt(s){ const cls=/Completed|Downloaded|Ready to Install|Success/.test(s)?"ok":/Failed/.test(s)?"ng":""; return s?'<span class="ap-st '+cls+'">'+esc(s)+'</span>':"—"; }
+
+/* ---------- 画面の枠：Admin タブを使えるようにし、APIC の版を表示に使う ---------- */
+(function(){ const r0=apicRender; apicRender=function(){ const dv=apicDev(); if(!dv) return r0.apply(this,arguments); const v0=ACI.ver;
+    try{ ACI.ver=afwVer(dv); r0.apply(this,arguments); } finally{ ACI.ver=v0; }
+    const b=document.querySelector('#apTop [data-top="admin"]'); if(b){ b.disabled=false; b.removeAttribute("title"); }
+    document.querySelectorAll('#apicWin .ap-foot .opt').forEach(function(x){ if(/^Version:/.test(x.textContent)) x.innerHTML='Version: <b>'+esc(afwVer(dv))+'</b>'; });
+    if(dv.aci.fwBusy){ const C=afwOf(dv.aci.pol).ctrl, w=$("apWork");
+      if(w) w.innerHTML='<div class="afw-busy"><h2>APIC を更新しています（再起動中）</h2><p>'+esc((C.from||"")+" → "+(C.tgt||""))+'</p>'+afwBar(C.pct)+'<p>実機ではこの間 GUI の接続が切れます。終わったらログインし直します。</p><p>（シミュレーター）時間を縮めています。実機は APIC 1 台で 30〜60 分くらいです。</p></div>'; } }; })();
+
+(function(){ const n0=apicNav; apicNav=function(){ const A=App.apic;
+  if(A.top==="admin"&&A.sub==="fw") return [{l:"Dashboard",ic:"f",n:{view:"fwdash"}},{l:"Controllers",ic:"f",n:{view:"fwctl"}},{l:"Switches",ic:"f",n:{view:"fwsw"},k:afwOf(afwP()).groups.map(function(g){ return {l:g.name,ic:"p",n:{view:"fwgrp",obj:g.name}}; })},{l:"Images",ic:"f",n:{view:"fwimg"}}];
+  if(A.top==="admin"&&A.sub==="impexp") return [{l:"Export Policies",ic:"f",n:{view:"exppol"},k:[{l:"Configuration",ic:"p",n:{view:"exppol"}}]}];
+  return n0.apply(this,arguments); }; })();
+
+(function(){ const v0=apicView; apicView=function(){ const A=App.apic, dv=apicDev(); if(!dv) return v0.apply(this,arguments);
+  try{ switch(A.view){
+    case "fwdash": return afwvDash(dv); case "fwctl": return afwvCtl(dv); case "fwsw": return afwvSw(dv); case "fwgrp": return afwvGrp(dv,A.obj); case "fwimg": return afwvImg(dv);
+    case "fwzc": return afwvZc(dv); case "fwzs": return afwvZs(dv); case "exppol": return afwvExp(dv);
+    case "node": return v0.apply(this,arguments)+afwvNodeGir(dv,A.obj); } }catch(e){ if(typeof console!=="undefined") console.error(e); return '<p class="ap-empty">表示できませんでした：'+esc(String(e&&e.message||e))+'</p>'; }
+  return v0.apply(this,arguments); }; })();
+
+/* ---------- Dashboard ---------- */
+function afwvDash(dv){ const P=dv.aci.pol, F=afwOf(P), sws=afwSwOf(App.net,dv.id), vers={};
+  sws.forEach(function(d){ const v=afwVer(d); vers[v]=(vers[v]||0)+1; });
+  let h=apHead("Firmware","ADMIN",["Admin","Firmware","Dashboard"])+'<div class="ap-cards"><div class="ap-card"><span>Controllers</span><b class="mono" style="font-size:17px">'+esc(afwVer(dv))+'</b><small>'+esc(F.ctrl.st?"Upgrade Status: "+F.ctrl.st:"APIC1")+'</small></div>'+
+    '<div class="ap-card"><span>Switches</span><b>'+sws.length+'</b><small>'+Object.keys(vers).map(function(v){ return "n9000-"+v+"："+vers[v]+" 台"; }).join("／")+'</small></div>'+
+    '<div class="ap-card"><span>Images</span><b>'+F.imgs.filter(function(i){ return i.st==="Downloaded"; }).length+'</b><small>リポジトリのイメージ</small></div>'+
+    '<div class="ap-card"><span>Upgrade Groups</span><b>'+F.groups.length+'</b><small>'+(F.groups.map(function(g){ return g.name+"："+(g.st||"—"); }).join("／")||"なし")+'</small></div></div>';
+  h+=apSec("Nodes")+apTbl(["Name","Node ID","Role","Current Firmware","Status"],[['APIC1',"1","controller",'<span class="mono">apic-'+esc(afwVer(dv))+'</span>',afwSt(F.ctrl.st||"")]].concat(sws.map(function(d){ const n=afwNodeOf(P,d); return [esc(n?n.name:d.label),n?n.id:"",d.aci.k,'<span class="mono">n9000-'+esc(afwVer(d))+'</span>',d.aci.gir?'<span class="ap-st ng">Maintenance (GIR)</span>':d.aci.fwOff?'<span class="ap-st">Rebooting</span>':'<span class="ap-st ok">Active</span>']; }).sort(function(a,b){ return a[1]-b[1]; })));
+  h+=apSec("Upgrade History")+apTbl(["Time","Description"],F.hist.map(function(x){ return ['<span class="mono">'+esc(afwTime(x.t))+'</span>',esc(x.msg)]; }),"まだ記録はありません");
+  return h+apHint("順番は、①イメージを Images に取り込む ② Controllers で APIC を先に更新する ③ Switches で更新グループごとにスイッチを更新する、です。スイッチを APIC より新しい版にはできません。"); }
+
+/* ---------- Controllers ---------- */
+function afwvCtl(dv){ const F=afwOf(dv.aci.pol), C=F.ctrl, busy=/Installing|Rebooting/.test(C.st);
+  let h=apHead("Controllers","ADMIN",["Admin","Firmware","Controllers"],busy?"":'<button class="btn sm pri" data-a="afwz-ctl">Setup Update</button>');
+  h+=apTbl(["Name","ID","Current Version","Target Version","Upgrade Status","Progress"],[["APIC1","1",'<span class="mono">'+esc(afwVer(dv))+'</span>','<span class="mono">'+esc(C.tgt||afwVer(dv))+'</span>',afwSt(C.st||""),busy?afwBar(C.pct):(C.st==="Completed"?"100%":"—")]]);
+  return h+apHint("Setup Update で、Version Selection（Update Type は Regular Upgrade、イメージを選ぶ）→ Validation → Confirmation → Begin Install と進みます。実機の 3 台の APIC は 1 台ずつ順に更新され、GUI はそのあいだ切れます。"); }
+
+/* ---------- コントローラーの更新のウィザード ---------- */
+function afwSteps(L,cur){ return '<div class="afw-steps">'+L.map(function(s,i){ return '<span class="'+(i===cur?"on":"")+'">'+(i+1)+". "+esc(s)+'</span>'; }).join("")+'</div>'; }
+function afwvZc(dv){ const Z=App.apic.fwz||{}, F=afwOf(dv.aci.pol), imgs=F.imgs.filter(function(i){ return i.type==="controller"&&i.st==="Downloaded"; });
+  let h=apHead("Setup Controller Firmware Update","ADMIN",["Admin","Firmware","Controllers","Setup Update"])+afwSteps(["Version Selection","Validation","Confirmation"],Z.step||0);
+  if(!Z.step){ h+='<div class="ap-form" data-form="afwz"><fieldset class="ap-multi"><legend>Update Type</legend><label><input type="radio" name="afwut" checked> Regular Upgrade</label><label style="opacity:.55"><input type="radio" name="afwut" disabled> Software Maintenance Upgrade (SMU)（このサンドボックスでは使えません）</label></fieldset></div>';
+    h+=apSec("Select Firmware")+(imgs.length?'<div class="afw-opt" data-form="afwz">'+imgs.map(function(i){ return '<label><input type="radio" name="afwimg" data-k="ver" value="'+esc(i.ver)+'"'+(Z.ver===i.ver?" checked":"")+'><span><b class="mono">'+esc(i.nm)+'</b><br><small>Version '+esc(i.ver)+' · '+esc(afwSize(i.size))+'</small></span></label>'; }).join("")+'</div>':'<p class="ap-empty">リポジトリに APIC のイメージがありません。先に Images で取り込みます</p>');
+    return h+'<div class="afw-btns"><button class="btn sm" data-a="afwz-cancel">Cancel</button><button class="btn sm pri" data-a="afwz-next"'+(imgs.length?"":" disabled")+'>Next</button></div>'; }
+  const L=afwValCtrl(App.net,dv,Z.ver);
+  if(Z.step===1) return h+afwValHtml(L)+'<div class="afw-btns"><button class="btn sm" data-a="afwz-back">Back</button><button class="btn sm" data-a="afwz-cancel">Cancel</button><button class="btn sm pri" data-a="afwz-next"'+(L.some(function(x){ return x.s==="ng"; })?" disabled":"")+'>Next</button></div>';
+  return h+apTbl(["Controller","Current Version","Target Version"],[["APIC1",'<span class="mono">'+esc(afwVer(dv))+'</span>','<span class="mono">'+esc(Z.ver)+'</span>']])+(L.some(function(x){ return x.s==="wn"; })?apHint("⚠ の項目があります："+L.filter(function(x){ return x.s==="wn"; }).map(function(x){ return x.t; }).join("・")+"。確かめたうえで進めます。"):"")+
+    '<div class="afw-btns"><button class="btn sm" data-a="afwz-back">Back</button><button class="btn sm" data-a="afwz-cancel">Cancel</button><button class="btn sm pri" data-a="afw-ctlinst">Begin Install</button></div>'; }
+
+/* ---------- Switches（更新グループの一覧と中身） ---------- */
+function afwvSw(dv){ const F=afwOf(dv.aci.pol);
+  let h=apHead("Switches","ADMIN",["Admin","Firmware","Switches"],'<button class="btn sm pri" data-a="afwz-sw">Setup Update</button>');
+  h+=apTbl(["Upgrade Group","Nodes","Target Version","Overall Status"],F.groups.map(function(g){ return [apLink(g.name,{view:"fwgrp",obj:g.name}),esc(g.nodes.join(", ")),'<span class="mono">n9000-'+esc(g.ver)+'</span>',afwSt(g.st||"")]; }),"更新グループはまだありません");
+  return h+apHint("更新グループ（Upgrade Group）は少なくとも 2 つに分けます（例：ODD と EVEN）。同時に再起動してよいスイッチだけを同じグループに入れます：vPC のペア、スパイン同士、APIC がつながるリーフ同士、同じ L3Out のボーダー リーフ同士は別のグループに。"); }
+function afwvGrp(dv,name){ const F=afwOf(dv.aci.pol), g=F.groups.filter(function(x){ return x.name===name; })[0]; if(!g) return '<p class="ap-empty">グループが見つかりません</p>';
+  const ready=Object.keys(g.ns).some(function(id){ return g.ns[id].st==="Ready to Install"; }), running=Object.keys(g.ns).some(function(id){ return /Upgrading|Rebooting/.test(g.ns[id].st); });
+  let h=apHead("Switch Firmware Update - "+g.name,"UPGRADE GROUP",["Admin","Firmware","Switches",g.name],'<span style="display:flex;gap:6px">'+(ready?'<button class="btn sm pri" data-a="afw-grpinst" data-o="'+esc(g.name)+'">Begin Install</button>':'')+(!running?'<button class="btn sm" data-a="afwz-sw" data-o="'+esc(g.name)+'">Edit</button><button class="btn sm" data-a="afw-grpdel" data-o="'+esc(g.name)+'">Delete</button>':'')+'</span>');
+  h+='<div class="ap-cards"><div class="ap-card"><span>Overall Status</span><b style="font-size:15px">'+afwSt(g.st||"")+'</b></div><div class="ap-card"><span>Target Version</span><b class="mono" style="font-size:15px">n9000-'+esc(g.ver)+'</b></div><div class="ap-card"><span>Graceful</span><b style="font-size:15px">'+(g.graceful?"Enabled":"Disabled")+'</b></div><div class="ap-card"><span>Run Mode</span><b style="font-size:13px">'+(g.run==="pause-on-failure"?"Pause upon Upgrade Failure":"Do not pause on failure")+'</b></div></div>';
+  const P=dv.aci.pol;
+  h+=apTbl(["Node","Name","Role","Current Firmware","Status","Progress","備考"],g.nodes.map(function(id){ const d=afwDevById(App.net,dv.id,id), n=d?afwNodeOf(P,d):null, s=g.ns[id]||{};
+    return [String(id),esc(n?n.name:"?"),esc(d?d.aci.k:""),'<span class="mono">n9000-'+esc(d?afwVer(d):"")+'</span>',afwSt(s.st||""),/Downloading|Upgrading|Rebooting/.test(s.st||"")?afwBar(s.pct):(s.pct!=null?s.pct+"%":""),esc(s.why==="vpc"?"vPC のペアの更新が終わるのを待っています":s.why||"")]; }));
+  return h+apHint("Begin Download でスイッチがイメージを APIC から受け取り、全部が Ready to Install になったら Begin Install で更新が始まります（Upgrading → Rebooting → Completed）。再起動のあいだ、そのスイッチは通信を通しません。"); }
+
+/* ---------- スイッチの更新のウィザード ---------- */
+function afwvZs(dv){ const Z=App.apic.fwz||{}, P=dv.aci.pol, F=afwOf(P), sws=afwSwOf(App.net,dv.id).map(function(d){ const n=afwNodeOf(P,d); return {id:n?+n.id:0,name:n?n.name:d.label,k:d.aci.k,d:d}; }).sort(function(a,b){ return a.id-b.id; });
+  const imgs=F.imgs.filter(function(i){ return i.type==="switch"; });
+  let h=apHead("Setup Switch Firmware Update","ADMIN",["Admin","Firmware","Switches","Setup Update"])+afwSteps(["Upgrade Group","Version Selection","Validation","Confirmation"],Z.step||0);
+  const nav=function(next,dis,last){ return '<div class="afw-btns">'+(Z.step?'<button class="btn sm" data-a="afwz-back">Back</button>':'')+'<button class="btn sm" data-a="afwz-cancel">Cancel</button>'+(last?'<button class="btn sm pri" data-a="afw-grpsave"'+(dis?" disabled":"")+'>Begin Download</button>':'<button class="btn sm pri" data-a="afwz-next"'+(dis?" disabled":"")+'>Next</button>')+'</div>'; };
+  if(!Z.step){ return h+'<div class="ap-form" data-form="afwz"><label><span>Upgrade Group Name</span><input data-k="name" value="'+esc(Z.name||"")+'" placeholder="ODD" autocomplete="off" spellcheck="false"></label>'+
+      '<fieldset class="ap-multi"><legend>Nodes（このグループで同時に更新するスイッチ）</legend>'+sws.map(function(s){ return '<label><input type="checkbox" data-k="nodes" value="'+s.id+'"'+((Z.nodes||[]).indexOf(s.id)>=0?" checked":"")+'>'+s.id+" "+esc(s.name)+"（"+esc(s.k)+"）"+(s.d.aci.gir?" · GIR":"")+'</label>'; }).join("")+'</fieldset></div>'+nav(); }
+  if(Z.step===1){ return h+apSec("Select Firmware")+(imgs.length?'<div class="afw-opt" data-form="afwz">'+imgs.map(function(i){ return '<label><input type="radio" name="afwsimg" data-k="ver" value="'+esc(i.ver)+'"'+(Z.ver===i.ver?" checked":"")+(i.st!=="Downloaded"?" disabled":"")+'><span><b class="mono">'+esc(i.nm)+'</b><br><small>Version '+esc(i.ver)+' · '+esc(i.st)+'</small></span></label>'; }).join("")+'</div>':'<p class="ap-empty">リポジトリにスイッチのイメージがありません</p>')+
+      apSec("Advanced Settings")+'<div class="ap-form" data-form="afwz2"><label class="ap-chk"><input type="checkbox" data-k="graceful"'+(Z.graceful?" checked":"")+'>Graceful Upgrade（先にスイッチをファブリックから外してから更新する）</label><label><span>Run Mode</span><select data-k="run"><option value="pause-never"'+(Z.run!=="pause-on-failure"?" selected":"")+'>Do not pause on failure and continue with the upgrade（失敗しても次へ）</option><option value="pause-on-failure"'+(Z.run==="pause-on-failure"?" selected":"")+'>Pause upon Upgrade Failure（失敗したら止める）</option></select></label></div>'+nav(); }
+  const g={name:Z.name,nodes:Z.nodes||[],ver:Z.ver,graceful:!!Z.graceful,run:Z.run};
+  const L=afwValSw(App.net,dv,g,Z.edit);
+  if(Z.step===2) return h+afwValHtml(L)+nav(null,L.some(function(x){ return x.s==="ng"; }));
+  return h+apTbl(["Upgrade Group","Nodes","Target Version","Graceful","Run Mode"],[[esc(g.name),esc(g.nodes.join(", ")),'<span class="mono">n9000-'+esc(g.ver)+'</span>',g.graceful?"Enabled":"Disabled",g.run==="pause-on-failure"?"Pause upon Upgrade Failure":"Do not pause"]])+apHint("Begin Download を押すと、グループのスイッチがイメージを受け取ります（再起動はしません）。更新は、グループの画面で Begin Install を押したときに始まります。")+nav(null,L.some(function(x){ return x.s==="ng"; }),true); }
+
+/* ---------- Images ---------- */
+function afwvImg(dv){ const A=App.apic, F=afwOf(dv.aci.pol);
+  let h=apHead("Images","ADMIN",["Admin","Firmware","Images"],'<button class="btn sm pri" data-a="afw-imgform">Add Firmware to APIC</button>');
+  if(A.fwImgForm){ h+='<div class="ap-pend"><div class="ap-pendh"><b>Add Firmware to APIC</b></div><div class="ap-form" data-form="afwimg"><fieldset class="ap-multi"><legend>Firmware Image Location</legend><label><input type="radio" name="afwloc" checked> Local</label><label style="opacity:.55"><input type="radio" name="afwloc" disabled> Remote（このサンドボックスでは使えません）</label></fieldset>'+
+      apHint("（シミュレーター）Local は、ブラウザーを開いているパソコンのファイルを APIC に送ります。下はそのパソコンにあるファイルです。")+
+      '<div class="afw-opt">'+(F.pc.length?F.pc.map(function(f){ return '<label><input type="radio" name="afwpc" data-k="path" value="'+esc(f.path)+'"><span><b class="mono">'+esc(f.path)+'</b><br><small>'+esc(afwSize(f.size))+(f.mt?" · 更新日時 "+esc(f.mt):"")+'</small></span></label>'; }).join(""):'<p class="ap-empty">ファイルがありません</p>')+'</div>'+
+      '<div class="ap-fb"><button class="btn sm" data-a="afw-imgform">Cancel</button><button class="btn sm pri" data-a="afw-imgadd">Submit</button></div></div></div>'; }
+  h+=apTbl(["Name","Type","Version","Size","MD5 Checksum","Download Status",""],F.imgs.map(function(i){ return ['<span class="mono">'+esc(i.nm)+'</span>',esc(i.type),'<span class="mono">'+esc(i.ver)+'</span>',esc(afwSize(i.size)),'<span class="mono">'+esc(i.md5||"—")+'</span>',(i.st==="Downloading"?afwBar(i.pct):afwSt(i.st))+(i.why?'<br><small>'+esc(i.why)+'</small>':''),apX("afw-imgdel",'data-o="'+esc(i.nm)+'"',"イメージを削除")]; }),"リポジトリにイメージがありません");
+  return h+apHint("取り込んだら、MD5 Checksum が Cisco のダウンロードのページの値と同じかを確かめます。APIC のイメージ（aci-apic-dk9…iso）とスイッチのイメージ（aci-n9000-dk9…bin）の両方を入れます。"); }
+
+/* ---------- Import/Export ---------- */
+function afwvExp(dv){ const F=afwOf(dv.aci.pol);
+  let h=apHead("Configuration Export Policies","ADMIN",["Admin","Import/Export","Export Policies","Configuration"]);
+  h+=apF("afwexp",[{l:"Name",k:"name",ph:"BEFORE-UPGRADE"},{l:"Format",k:"fmt",t:"sel",o:[["json","JSON"],["xml","XML"]],v:"json"},{l:"Snapshot（APIC の中に保存する）",k:"snap",t:"chk",v:true},{l:"Start Now",k:"now",t:"sel",o:[["yes","Yes"]],v:"yes"}],"Submit","afw-export");
+  h+=apTbl(["Name","Format","Status","Time","File"],F.exports.map(function(e){ return [esc(e.name),esc(e.fmt.toUpperCase()),afwSt(e.st),'<span class="mono">'+esc(afwTime(e.ts))+'</span>','<span class="mono">'+esc(e.file)+'</span>']; }),"まだバックアップはありません");
+  return h+apHint("更新の前に、設定のバックアップ（Configuration Export）を取ります。うまくいかなかったときに Config Rollbacks で戻せます。実機では、リモートの場所（SCP など）にも置くのが勧められています。"); }
+
+/* ---------- ノードの画面：Maintenance (GIR)・Commission ---------- */
+function afwvNodeGir(dv,id){ const d=afwDevById(App.net,dv.id,id); if(!d||!aciSw(d)) return "";
+  return apSec("Maintenance")+'<div class="ap-cards"><div class="ap-card"><span>Firmware</span><b class="mono" style="font-size:15px">n9000-'+esc(afwVer(d))+'</b></div><div class="ap-card"><span>Maintenance Mode</span><b style="font-size:15px">'+(d.aci.gir?'<span class="ap-st ng">Maintenance (GIR)</span>':'<span class="ap-st ok">Normal</span>')+'</b></div></div>'+
+    '<div class="afw-btns">'+(d.aci.gir?'<button class="btn sm pri" data-a="afw-commission" data-o="'+esc(id)+'">Commission</button>':'<button class="btn sm" data-a="afw-gir" data-o="'+esc(id)+'">Maintenance (GIR)</button>')+'</div>'+
+    apHint("Maintenance (GIR) にすると、スイッチをファブリックから外します（前面のポートとファブリックのリンクを落とす）。調べものが終わったら Commission で戻します。GIR のままのスイッチはファームウェアを更新できません。"); }
+
+/* ---------- 操作 ---------- */
+(function(){ const a0=apicAct; apicAct=function(a,b){ if(!/^afw/.test(a)) return a0.apply(this,arguments); const A=App.apic, dv=apicDev(), D=b.dataset, o=D.o;
+  const go=function(r,ok){ if(r){ toast(r); return false; } if(ok) toast(ok); App.net.recompute(); scheduleUpdate(); scheduleSave(); renderCanvas(); renderDevPane(); apicRender(); return true; };
+  switch(a){
+  case "afwz-ctl": A.fwz={k:"ctrl",step:0}; A.view="fwzc"; apicRender(); return;
+  case "afwz-sw": { const F=afwOf(dv.aci.pol), g=o?F.groups.filter(function(x){ return x.name===o; })[0]:null;
+    A.fwz=g?{k:"sw",step:0,edit:g.name,name:g.name,nodes:g.nodes.slice(),ver:g.ver,graceful:g.graceful,run:g.run}:{k:"sw",step:0,nodes:[],run:"pause-never"}; A.view="fwzs"; apicRender(); return; }
+  case "afwz-cancel": { const k=A.fwz&&A.fwz.k; A.fwz=null; A.view=k==="ctrl"?"fwctl":"fwsw"; apicRender(); return; }
+  case "afwz-back": if(A.fwz&&A.fwz.step) A.fwz.step--; apicRender(); return;
+  case "afwz-next": { const Z=A.fwz; if(!Z) return;
+    if(Z.k==="ctrl"){ if(!Z.step){ const r=document.querySelector('#apicWin [name="afwimg"]:checked'); if(!r) return apErr("イメージを選びます"); Z.ver=r.value; } Z.step++; apicRender(); return; }
+    if(!Z.step){ const nm=apVal("afwz","name"); if(!apName(nm)) return apErr("グループの名前は英数字で（例：ODD）"); Z.name=nm; Z.nodes=apVals("afwz","nodes").map(Number); if(!Z.nodes.length) return apErr("ノードを選びます"); }
+    else if(Z.step===1){ const r=document.querySelector('#apicWin [name="afwsimg"]:checked'); if(!r) return apErr("イメージを選びます"); Z.ver=r.value; Z.graceful=apVal("afwz2","graceful"); Z.run=apVal("afwz2","run"); }
+    Z.step++; apicRender(); return; }
+  case "afw-ctlinst": { const Z=A.fwz; if(!Z) return; const r=afwDo(App.net,dv,"ctlInstall",{ver:Z.ver}); if(go(r,"APIC の更新を始めました（Begin Install）")){ A.fwz=null; A.view="fwctl"; apicRender(); } return; }
+  case "afw-grpsave": { const Z=A.fwz; if(!Z) return; const r=afwDo(App.net,dv,"grpSave",{name:Z.name,nodes:Z.nodes,ver:Z.ver,graceful:Z.graceful,run:Z.run,edit:Z.edit}); if(go(r,"更新グループ "+Z.name+" でダウンロードを始めました（Begin Download）")){ A.fwz=null; A.view="fwgrp"; A.obj=Z.name; apicRender(); } return; }
+  case "afw-grpinst": go(afwDo(App.net,dv,"grpInstall",{name:o}),"更新グループ "+o+" のインストールを始めました（Begin Install）"); return;
+  case "afw-grpdel": if(go(afwDo(App.net,dv,"grpDel",{name:o}),"更新グループ "+o+" を削除しました")){ A.view="fwsw"; A.obj=null; apicRender(); } return;
+  case "afw-imgform": A.fwImgForm=!A.fwImgForm; apicRender(); return;
+  case "afw-imgadd": { const r=document.querySelector('#apicWin [name="afwpc"]:checked'); if(!r) return apErr("ファイルを選びます"); if(go(afwDo(App.net,dv,"imgAdd",{path:r.value}),"取り込みを始めました")){ A.fwImgForm=false; apicRender(); } return; }
+  case "afw-imgdel": go(afwDo(App.net,dv,"imgDel",{nm:o}),"イメージを削除しました"); return;
+  case "afw-export": go(afwDo(App.net,dv,"export",{name:apVal("afwexp","name"),fmt:apVal("afwexp","fmt"),snap:apVal("afwexp","snap")}),"設定のバックアップを取りました"); return;
+  case "afw-gir": go(afwDo(App.net,dv,"gir",{id:o}),"ノード "+o+" をメンテナンス モード（GIR）にしました"); return;
+  case "afw-commission": go(afwDo(App.net,dv,"commission",{id:o}),"ノード "+o+" を戻しました（Commission）"); return;
+  } }; })();
+
+/* ---------- ノードの画面のポートの使い道：PC・vPC のメンバーのポートは、ポート チャネルの EPG を表示する（V36 で直した） ---------- */
+(function(){ const u0=aciPortUse; aciPortUse=function(R,leaf,p){ const r=u0.apply(this,arguments); if(!/^未使用/.test(r)) return r;
+  const L=(R.pcs&&R.pcs[leaf])||{}, out=[]; Object.keys(L).forEach(function(g){ const x=L[g]; if((x.members||[]).indexOf(p)<0) return;
+    const u=u0(R,leaf,x.po); out.push((x.vpc?"vPC ":"PC ")+x.ipg+"（"+x.po+"）"+(/^未使用/.test(u)?"":"："+u)); });
+  return out.length?out.join("、"):r; }; })();
+
+/* =====================================================================
+   V36 テンプレート — お題 225（ACI のファームウェアを更新する：APIC とスイッチ・更新グループ）と障害対応 226-1〜5
+     ACI ファブリック：APIC1・SPINE201・SPINE202・LEAF101〜104（101・102 は vPC のペア、103・104 はボーダー リーフ）
+     サーバー側：SRV-SW（vPC で LEAF101・102 へ）・WEB1・WEB2（10.20.110.0/24）
+     利用者側：CORE-RT（L3Out の OSPF で LEAF103・104 へ）・USER-PC（10.30.10.0/24）
+     最初は APIC 6.0(3e)・スイッチ 16.0(3e)。6.0(9e)・16.0(9e) に上げる。
+     新しい番号で作ったテンプレートなので、_renum:1（12/24 の振り直しの対象外）・_renum2:1（225 以降を後ろにずらす対象外）
+   ===================================================================== */
+var AFW_OLD={apic:"6.0(3e)",sw:"16.0(3e)"}, AFW_NEW={apic:"6.0(9e)",sw:"16.0(9e)"};
+var AFW_FILE={apic:"aci-apic-dk9.6.0.9e.iso",sw:"aci-n9000-dk9.16.0.9e.bin"};
+/* Cisco のダウンロードのページに出ている値（ラボ用） */
+var AFW_SUM={apic:{size:7812407296,md5:"4f1c9a2e7b3d5a60c8e1f2a9b7d4c613"},sw:{size:2418733056,md5:"9a7e2c41d0b6f35e8c1a4d27b9e0f5c8"}};
+var AFW_DL="C:\\Users\\admin\\Downloads\\";
+function afwPcFiles(o){ o=o||{}; const L=[{path:AFW_DL+AFW_FILE.apic,name:AFW_FILE.apic,size:AFW_SUM.apic.size,md5:AFW_SUM.apic.md5,mt:"2026-12-20 10:12"}];
+  if(o.badFile){ L.push({path:AFW_DL+AFW_FILE.sw,name:AFW_FILE.sw,size:1309671424,md5:"c03e81b5a26f4d97e1b8a5c2f6d03e94",bad:true,mt:"2026-12-20 10:31"});
+    L.push({path:"D:\\ACI\\images\\"+AFW_FILE.sw,name:AFW_FILE.sw,size:AFW_SUM.sw.size,md5:AFW_SUM.sw.md5,mt:"2026-12-21 09:05"}); }
+  else L.push({path:AFW_DL+AFW_FILE.sw,name:AFW_FILE.sw,size:AFW_SUM.sw.size,md5:AFW_SUM.sw.md5,mt:"2026-12-20 10:44"});
+  return L; }
+function afwSrvSw(){ return "hostname SRV-SW\nno ip domain-lookup\nvlan 110\n name WEB\nspanning-tree mode rapid-pvst\n"+
+  "interface range GigabitEthernet1/0/1 , GigabitEthernet2/0/1\n description to ACI LEAF101-102 (vPC)\n switchport mode trunk\n switchport trunk allowed vlan 110\n switchport nonegotiate\n channel-group 1 mode active\n"+
+  "interface Port-channel1\n description to ACI LEAF101-102 (vPC)\n switchport mode trunk\n switchport trunk allowed vlan 110\n switchport nonegotiate\n"+
+  "interface GigabitEthernet1/0/5\n description WEB1\n switchport mode access\n switchport access vlan 110\n spanning-tree portfast\n"+
+  "interface GigabitEthernet1/0/6\n description WEB2\n switchport mode access\n switchport access vlan 110\n spanning-tree portfast\n"; }
+function afwCoreRt(){ return "hostname CORE-RT\nno ip domain-lookup\n"+
+  "interface GigabitEthernet0/0\n description to ACI LEAF103 (L3Out)\n ip address 10.20.255.2 255.255.255.252\n no shutdown\n"+
+  "interface GigabitEthernet0/1\n description to ACI LEAF104 (L3Out)\n ip address 10.20.255.6 255.255.255.252\n no shutdown\n"+
+  "interface GigabitEthernet0/2\n description USER-LAN\n ip address 10.30.10.1 255.255.255.0\n no shutdown\n"+
+  "router ospf 1\n router-id 10.30.255.1\n passive-interface GigabitEthernet0/2\n network 10.20.255.0 0.0.0.7 area 0\n network 10.30.10.0 0.0.0.255 area 0\n"; }
+function afwBase(B,o){ o=o||{}; const N=B.net;
+  B.aci("apic","apic1","APIC1",60,110); B.aci("spine","s201","SPINE201",330,50); B.aci("spine","s202","SPINE202",610,50);
+  B.aci("leaf","l101","LEAF101",150,230); B.aci("leaf","l102","LEAF102",370,230); B.aci("leaf","l103","LEAF103",590,230); B.aci("leaf","l104","LEAF104",810,230);
+  B.link("apic1","eth2-1","l101","Ethernet1/24"); B.link("apic1","eth2-2","l102","Ethernet1/24");
+  [["l101",1],["l102",2],["l103",3],["l104",4]].forEach(function(x){ B.link(x[0],"Ethernet1/49","s201","Ethernet1/"+x[1]); B.link(x[0],"Ethernet1/50","s202","Ethernet1/"+x[1]); });
+  B.dev("l3switch","srvsw","SRV-SW",260,390); B.dev("server","web1","WEB1",170,530); B.dev("server","web2","WEB2",350,530);
+  B.link("srvsw","GigabitEthernet1/0/1","l101","Ethernet1/1"); B.link("srvsw","GigabitEthernet2/0/1","l102","Ethernet1/1");
+  B.link("srvsw","GigabitEthernet1/0/5","web1","Ethernet0"); B.link("srvsw","GigabitEthernet1/0/6","web2","Ethernet0");
+  B.dev("router","core","CORE-RT",700,390); B.dev("pc","upc","USER-PC",700,530);
+  B.link("core","GigabitEthernet0/0","l103","Ethernet1/10"); B.link("core","GigabitEthernet0/1","l104","Ethernet1/10"); B.link("core","GigabitEthernet0/2","upc","Ethernet0");
+  B.pc("web1","10.20.110.11","255.255.255.0","10.20.110.1"); B.pc("web2","10.20.110.12","255.255.255.0","10.20.110.1"); B.pc("upc","10.30.10.21","255.255.255.0","10.30.10.1");
+  N.recompute(); B.conf("srvsw",afwSrvSw()); B.conf("core",afwCoreRt()); N.recompute();
+  const P=N.dev("apic1").aci.pol, sn=function(id){ return N.dev(id).aci.sn; };
+  P.fabric.name="MINATO-DC3";
+  P.nodes=[{sn:sn("l101"),id:101,name:"leaf101",role:"leaf"},{sn:sn("l102"),id:102,name:"leaf102",role:"leaf"},{sn:sn("l103"),id:103,name:"leaf103",role:"leaf"},{sn:sn("l104"),id:104,name:"leaf104",role:"leaf"},
+    {sn:sn("s201"),id:201,name:"spine201",role:"spine"},{sn:sn("s202"),id:202,name:"spine202",role:"spine"}];
+  P.bgp={asn:65040,rr:[201,202]}; P.vpc={pairs:[{name:"LEAF101-102",id:1,nodes:[101,102]}]};
+  P.access={pools:[{name:"DC3-VLANS",alloc:"static",from:100,to:199}],doms:[{name:"DC3-PHYS",type:"phys",pool:"DC3-VLANS"},{name:"DC3-L3",type:"l3",pool:"DC3-VLANS"}],
+    aaeps:[{name:"DC3-AAEP",doms:["DC3-PHYS","DC3-L3"]}],ipgs:[{name:"VPC-SRV-SW",aaep:"DC3-AAEP",type:"vpc",lacp:"active"},{name:"L3OUT-PORTS",aaep:"DC3-AAEP",type:"access"}],
+    sels:[{name:"SRV-VPC",nodes:"101-102",ports:"1",ipg:"VPC-SRV-SW"},{name:"L3OUT-PORTS",nodes:"103-104",ports:"10",ipg:"L3OUT-PORTS"}]};
+  P.tenants=P.tenants.filter(function(t){ return t.name!=="MINATO-WEB"; });
+  P.tenants.push({name:"MINATO-WEB",vrfs:[{name:"PROD",enforce:true}],
+    bds:[{name:"WEB-BD",vrf:"PROD",routing:true,subnets:[{gw:"10.20.110.1/24",pub:true}],l3outs:["L3OUT-CORE"]}],
+    aps:[{name:"SHOP",epgs:[{name:"WEB",bd:"WEB-BD",doms:["DC3-PHYS"],paths:[{type:"vpc",nodes:"101-102",ipg:"VPC-SRV-SW",encap:110,mode:"regular"}],prov:["WEB-SVC"],cons:[]}]}],
+    contracts:[{name:"WEB-SVC",subjects:[{name:"web",filters:["HTTP","HTTPS","icmp"]}]}],
+    filters:[{name:"HTTP",entries:[{name:"http",proto:"tcp",dport:"80"}]},{name:"HTTPS",entries:[{name:"https",proto:"tcp",dport:"443"}]}],
+    l3outs:[{name:"L3OUT-CORE",vrf:"PROD",dom:"DC3-L3",proto:"ospf",area:"0",nodes:[{node:103,rid:"10.20.254.103"},{node:104,rid:"10.20.254.104"}],
+      ifs:[{node:103,port:"eth1/10",mode:"routed",encap:null,ip:"10.20.255.1/30"},{node:104,port:"eth1/10",mode:"routed",encap:null,ip:"10.20.255.5/30"}],
+      eepgs:[{name:"USERS",subnets:["0.0.0.0/0"],prov:[],cons:["WEB-SVC"]}]}]});
+  N.dev("apic1").aci.fwv=AFW_OLD.apic; ["l101","l102","l103","l104","s201","s202"].forEach(function(id){ N.dev(id).aci.fwv=AFW_OLD.sw; });
+  const F=afwOf(P); F.pc=afwPcFiles(o); N.recompute(); N.recompute(); }
+/* お題 225 の途中・終わりの形。o で 1 か所だけ崩す
+   o.apic：APIC を上げた（既定 true）、o.imgs：取り込んだイメージ、o.backup：バックアップ、o.sw：スイッチを上げた、
+   o.badFile：Downloads のスイッチのイメージが壊れている（取り込みは Failed）、o.gir：LEAF102 が GIR のまま、
+   o.badGroups：ODD（101・201）は済み、EVEN（102・103・104・202）が Ready to Install、o.leaf104down：LEAF104 の上りケーブルが 2 本とも抜けている */
+function afwState(B,o){ o=o||{}; afwBase(B,o); const N=B.net, a=N.dev("apic1"), P=a.aci.pol, F=afwOf(P), now=afwNow();
+  const img=function(k,bad){ const f=F.pc.filter(function(x){ return x.name===AFW_FILE[k]&&!!x.bad===!!bad; })[0], t=afwParse(f.name);
+    return {nm:t.nm,file:f.name,type:t.type,ver:t.ver,size:f.size,md5:bad?null:f.md5,bad:!!bad,st:bad?"Failed":"Downloaded",pct:bad?0:100,t0:now-3600000,src:f.path,
+      why:bad?"（シミュレーター）イメージの検証に失敗しました。ファイルが壊れているか、最後までダウンロードされていません（受け取った大きさ "+afwSize(f.size)+"）":""}; };
+  if(o.backup) F.exports.push({name:"BEFORE-UPGRADE",fmt:"json",snap:true,ts:now-1800000,file:"ce2_BEFORE-UPGRADE-2026-12-24T21-30-05.tar.gz",st:"Success"});
+  if(o.imgs){ F.imgs.push(img("apic")); F.imgs.push(o.badFile?img("sw",true):img("sw")); }
+  if(o.apic){ a.aci.fwv=AFW_NEW.apic; F.ctrl={st:"Completed",tgt:AFW_NEW.apic,from:AFW_OLD.apic,t0:now-3000000,pct:100,done:now-2400000}; afwHist(P,"APIC の更新が終わりました（"+AFW_NEW.apic+"）"); }
+  const grp=function(name,nodes,st){ const g={name:name,nodes:nodes,ver:AFW_NEW.sw,graceful:false,run:"pause-never",ns:{},st:st}; nodes.forEach(function(id){ g.ns[id]={st:st,pct:100,t0:now-600000,why:""}; }); F.groups.push(g); return g; };
+  if(o.sw){ grp("EVEN",[102,104,202],"Completed"); grp("ODD",[101,103,201],"Completed"); ["l101","l102","l103","l104","s201","s202"].forEach(function(id){ N.dev(id).aci.fwv=AFW_NEW.sw; }); }
+  if(o.badGroups){ grp("EVEN",[102,103,104,202],"Ready to Install"); grp("ODD",[101,201],"Completed"); ["l101","s201"].forEach(function(id){ N.dev(id).aci.fwv=AFW_NEW.sw; }); }
+  if(o.gir) N.afwGir("l102",true);
+  if(o.leaf104down) N.data.links.forEach(function(l){ if((l.a.d==="l104"&&/Ethernet1\/(49|50)/.test(l.a.i))||(l.b.d==="l104"&&/Ethernet1\/(49|50)/.test(l.b.i))) l.down=true; });
+  N.recompute(); N.recompute(); }
+var AFW_STEPS=["APIC1：Admin › Firmware（Dashboard・Controllers・Switches・Images）","APIC1：System › Faults／Fabric › Inventory（ノードの状態）","USER-PC：curl http://10.20.110.11（WEB1）","LEAF101〜104・SPINE201・202：show version"];
+var AFW_TPL=[
+{id:"odai3001",_renum:1,_renum2:1,name:"お題 225 ACI のファームウェアを更新する（APIC とスイッチ・更新グループ）",tag:"お題",
+ desc:"動いている ACI ファブリック（APIC "+AFW_OLD.apic+"・スイッチ "+AFW_OLD.sw+"）を、APIC "+AFW_NEW.apic+"・スイッチ "+AFW_NEW.sw+" に上げます。業務（USER-PC から WEB1・WEB2 の Web）を止めないことが条件です。"+
+  "①Admin › Import/Export で設定のバックアップ（Configuration Export）を取る ②Admin › Firmware › Images の Add Firmware to APIC で、作業用のパソコンの "+AFW_FILE.apic+" と "+AFW_FILE.sw+" を取り込み、MD5 を Cisco のページの値と比べる"+
+  "（APIC："+AFW_SUM.apic.md5+"、スイッチ："+AFW_SUM.sw.md5+"） ③Controllers の Setup Update で APIC を先に上げる ④Switches の Setup Update で、同時に再起動してよいスイッチだけの更新グループを 2 つ作る（vPC のペア・スパイン同士・APIC がつながるリーフ同士・L3Out のボーダー リーフ同士は別のグループ）"+
+  " ⑤1 つ目のグループを Begin Download → Ready to Install → Begin Install し、終わってから 2 つ目を入れる。更新のあいだも USER-PC から curl http://10.20.110.11 が通り、最後に全部のスイッチの show version が n9000-"+AFW_NEW.sw+" なら完成です。",
+ build:function(B){ afwBase(B,{}); },
+ notes:odaiNote(-330,-40,["お題 225 ACI のファームウェア更新","","① Admin › Import/Export：設定のバックアップ","② Admin › Firmware › Images：Add Firmware to APIC（Local）","   MD5 を Cisco のページの値と比べる","③ Controllers：Setup Update（APIC を先に）","④ Switches：Setup Update で更新グループを 2 つ","   （同時に再起動してよいものだけを同じグループに）","⑤ 1 つ目：Begin Download → Begin Install","   終わってから 2 つ目","","確かめ方："].concat(AFW_STEPS))}
+];
+var AFW_TS=[
+["1","スイッチのイメージの取り込みが Failed になる","作業の担当から：「APIC の更新は終わった。スイッチのイメージ（"+AFW_FILE.sw+"）を作業用のパソコンのダウンロードから取り込んだら、Download Status が Failed になる。何度やっても同じ」。メモ：「ダウンロードは途中で一度切れたが、ファイルはできていた」。",
+ function(B){ afwState(B,{apic:true,imgs:true,backup:true,badFile:true}); },["APIC1：Admin › Firmware › Images（Download Status と理由）","APIC1：Images の Add Firmware to APIC（パソコンのファイルの大きさ）","Cisco のページの値：大きさ "+afwSize(AFW_SUM.sw.size)+"・MD5 "+AFW_SUM.sw.md5]],
+["2","EVEN の更新グループが Validation で止まる","作業の担当から：「ODD（101・103・201）は作れた。EVEN（102・104・202）を作ろうとすると Validation に ✖ が出て進めない」。前の週のメモ：「LEAF102 の調べもののため、ファブリックから外した」。",
+ function(B){ afwState(B,{apic:true,imgs:true,backup:true,gir:true}); },["APIC1：Switches › Setup Update の Validation（✖ の中身）","APIC1：Fabric › Inventory › Pod 1 › leaf102 (Node-102)（Maintenance）","LEAF101：show vpc"]],
+["3","どの更新グループも Validation で止まる","作業の担当から：「イメージは 2 つとも取り込めた（Downloaded）。スイッチから先に上げようと、ODD を作ろうとしたら Validation に ✖ が出る。EVEN でも同じ」。",
+ function(B){ afwState(B,{apic:false,imgs:true,backup:true}); },["APIC1：Switches › Setup Update の Validation（APIC との組み合わせ）","APIC1：Controllers（Current Version）","APIC1：Images"]],
+["4","EVEN を入れる前に、グループの分け方を確かめる","作業の担当から：「前任者が ODD（101・201）を先に済ませた。残りの 102・103・104・202 を EVEN にまとめて、Begin Download まで終わっている（Ready to Install）。今夜 Begin Install してよいか見てほしい。業務は止められない」。",
+ function(B){ afwState(B,{apic:true,imgs:true,backup:true,badGroups:true}); },["APIC1：Switches › EVEN（ノード）","APIC1：Tenants › MINATO-WEB › L3Outs › L3OUT-CORE（ボーダー リーフ）","CORE-RT：show ip ospf neighbor"]],
+["5","APIC の更新の Validation に ⚠ が 2 つ出る","作業の担当から：「イメージは取り込めた。Controllers の Setup Update で Validation に ⚠ が 2 つ出る。⚠ なので、そのまま Begin Install してよいか？」。前の日のメモ：「ラックの作業で LEAF104 のあたりのケーブルを触った」。",
+ function(B){ afwState(B,{apic:false,imgs:true,backup:false,leaf104down:true}); },["APIC1：Controllers › Setup Update の Validation（⚠ の中身）","APIC1：System › Faults","CORE-RT：show ip ospf neighbor","LEAF104：show lldp neighbors"]]];
+AFW_TS.forEach(function(x){ const no="226-"+x[0];
+  AFW_TPL.push({id:"ts3002_"+x[0],_renum:1,_renum2:1,name:"お題 "+no+" "+x[1]+"（障害あり）",tag:"障害対応",desc:"お題集のお題 "+no+"。"+x[2]+"［お題 225（ACI のファームウェアを更新する）の途中の形に、この申告の障害を入れてあります］",
+    saved:true,tsNo:no,tsTicket:x[2],tsLive:[],tsLiveFn:null,build:function(B){ x[3](B); B.net.recompute(); },notes:odaiNote(-330,-40,["お題 "+no+" "+x[1],"障害対応：お題集の「お題 "+no+"」",""].concat(x[4]).concat(["","確かめ方："].concat(AFW_STEPS)))}); });
+TS_TPL.push.apply(TS_TPL,AFW_TPL.filter(function(T){ return /^ts/.test(T.id); })); TEMPLATES.push.apply(TEMPLATES,AFW_TPL);
+
+/* =====================================================================
+   Sandbox V36 — Catalyst Center の SWIM（Software Image Management）
+   Design › Image Repository：Import Image（作業用のパソコンのファイル）→ Imported Images → Assign（機器のシリーズ）→ Golden（☆）
+   Provision › Inventory（Focus：Software Images）：Software Image の列（Outdated と準備の ✔・✖）、Check Image Update Readiness、
+     Actions › Software Images › Image Update（ウィザード）・Image Update Status
+   準備の確認（Device Upgrade Readiness Prechecks）は Catalyst Center 2.3.7 のユーザーガイドの項目の名前を使い、サンドボックスで確かめられるものを本当に確かめる
+   配布（Distribution）：機器のフラッシュ（スタックの台ごと）に .bin を置く。空きが足りないときは Auto Flash Cleanup（使っていない .bin・.pkg・.conf）
+   有効化（Activation）：機器で install add file flash:… activate commit prompt-level none を実行（add_xe.js の動き）。再起動のあいだ機器は止まる
+   ===================================================================== */
+var SW_SKEW=0;
+function swNow(){ return Date.now()+SW_SKEW; }
+var SW_T={imp:3000,dist:6000,boot:9000};
+var SW_FAM={"9300":{name:"Cisco Catalyst 9300 Series Switches",fk:"std"},"9200":{name:"Cisco Catalyst 9200 Series Switches",fk:"lite"}};
+function swFamOf(dv){ return xeDev(dv)?(xeFk(dv)==="lite"?"9200":"9300"):null; }
+function swImgFam(name){ const I=xeImgOf(name); return I?(I.fk==="lite"?"9200":"9300"):null; }
+function swOf(P){ const S=P.swim||(P.swim={imgs:[],pc:[],tasks:[],ready:{},seq:0}); ["imgs","pc","tasks"].forEach(function(k){ if(!S[k]) S[k]=[]; }); if(!S.ready) S.ready={}; return S; }
+function swGolden(P,fam){ return swOf(P).imgs.filter(function(i){ return i.fam===fam&&i.golden&&i.st==="Imported"; })[0]||null; }
+function swModel(dv){ return xeFk(dv)==="lite"?"C9200L-24T-4G":"C9300-24T"; }
+function swRunVer(dv){ const X=xeOf(dv); return X?X.run.ver:null; }
+function swSize(b){ return b>=1073741824?(b/1073741824).toFixed(2)+" GB":(b/1048576).toFixed(0)+" MB"; }
+function swTime(t){ const d=new Date(t), p=function(n){ return String(n).padStart(2,"0"); }; return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+" "+p(d.getHours())+":"+p(d.getMinutes())+":"+p(d.getSeconds()); }
+function swCc(net,cid){ const C=net.dev(cid); return C&&C.sda&&C.sda.cc; }
+function swInvE(P,d){ return (P.inv||[]).filter(function(e){ return e.d===d; })[0]||null; }
+/* 機器のソフトウェアの状態：none（golden なし）・ok（golden と同じ）・old（Outdated） */
+function swStatus(P,dv){ const fam=swFamOf(dv), g=fam&&swGolden(P,fam); if(!g) return {k:"none"}; const v=swRunVer(dv); return v===g.ver?{k:"ok",g:g}:{k:"old",g:g}; }
+/* フラッシュ：必要な空き（.bin と、広げたあとの .pkg）、自動の片づけで消せるもの（いま使っていない版の .bin・.pkg・.conf） */
+function swNeed(X,g,n){ const F=X.fl[n]||{}; return (F[g.file]?0:g.size)+xePkgsSize(X.fk,g.ver); }
+function swKeep(X){ const k=[X.run.ver]; Object.keys(X.st||{}).forEach(function(v){ if(X.st[v]==="C"||X.st[v]==="U") k.push(v); }); return k; }
+function swReclaim(X,n,g){ const F=X.fl[n]||{}, keep=swKeep(X).concat(g?[g.ver]:[]), L=[]; let sz=0;
+  Object.keys(F).forEach(function(k){ const f=F[k]; if(!/^(bin|pkg|conf)$/.test(f.k)) return; const v=f.ver||(xeImgOf(k)||{}).ver; if(!v||keep.indexOf(v)>=0) return; if(X.run.img===k) return; sz+=f.sz; L.push(k); });
+  return {sz:sz,files:L}; }
+function swHist(S,msg){ const H=S.hist||(S.hist=[]); H.unshift({t:swNow(),msg:msg}); if(H.length>80) H.length=80; }
+
+/* ---------- 準備の確認（Device Upgrade Readiness Prechecks） ---------- */
+Net.prototype.swReady=function(cid,d){ const net=this, P=swCc(net,cid), S=swOf(P), dv=net.dev(d), e=swInvE(P,d), L=[];
+  const add=function(n,s,t){ L.push({n:n,s:s,t:t}); };
+  if(!dv||!e||!xeDev(dv)){ return null; }
+  const fam=swFamOf(dv), g=swGolden(P,fam), X=xeOf(dv), c=dv.cfg;
+  if(dv.off){ add("Device reachability","ng","機器に届きません（電源が切れているか、再起動中）"); S.ready[d]={t:swNow(),checks:L,ok:false}; return S.ready[d]; }
+  const f=net.flow(cid,ip2n(e.ip),22,true);
+  add("File transfer check",f.ok?"ok":"ng",f.ok?"Catalyst Center から機器にイメージを送れます（HTTPS か SCP。このサンドボックスでは SCP の TCP 22 で確かめます）":"Catalyst Center から機器の TCP 22（SCP）に届きません");
+  add("NTP clock check","ok","機器の時刻と Catalyst Center の時刻の差は小さい（このサンドボックスでは時刻はずれません）");
+  if(!g) add("Flash check","in","golden のイメージがないので計算しません");
+  else { const up=xeUp(net,dv), bad=[], warn=[];
+    up.forEach(function(n){ const need=swNeed(X,g,n), fr=xeFree(X,n,dv,net), rc=swReclaim(X,n,g);
+      if(fr>=need) return; if(fr+rc.sz>=need) warn.push(n); else bad.push({n:n,need:need,fr:fr,rc:rc.sz}); });
+    if(bad.length) add("Flash check","ng",bad.map(function(b){ return "Switch "+b.n+" の flash の空きが足りません（必要 "+swSize(b.need)+"・空き "+swSize(b.fr)+"。自動の片づけで消せる、使っていない .bin・.pkg・.conf は "+swSize(b.rc)+"）"; }).join("。"));
+    else if(warn.length) add("Flash check","wn","Switch "+warn.join("・")+" は空きが足りないので、配る前に Auto Flash Cleanup で使っていない .bin・.pkg・.conf を消します");
+    else add("Flash check","ok","どの台にも空きが十分あります（"+up.map(function(n){ return "Switch "+n+"："+swSize(xeFree(X,n,dv,net)); }).join("、")+"）"); }
+  if(X.run.mode==="BUNDLE") add("Install mode（シミュレーター）","ng","BUNDLE モードで動いています。Catalyst Center の SWIM は BUNDLE モードの機器に対応していません（Cisco の資料）。先に CLI で INSTALL モードにします（no boot system・boot system flash:packages.conf・write memory・install add file … activate commit）");
+  add("Config register check","ok","Configuration register is 0x102");
+  add("Crypto RSA check",c.rsa?"ok":"ng",c.rsa?"RSA の鍵があります（"+(c.rsa.name||"")+"）":"RSA の鍵がありません（crypto key generate rsa）");
+  add("Crypto TLS check","ok","TLS 1.2 を使えます");
+  add("IP Domain name check",c.domain?"ok":"ng",c.domain?"ip domain name "+c.domain:"ip domain name がありません");
+  add("Startup config check",dv.start?"ok":"ng",dv.start?"startup-config があります":"startup-config がありません（設定を保存していない：write memory）");
+  add("Service Entitlement check","ok","ライセンスは有効です");
+  if(g) add("Image Compatibility Check",swImgFam(g.file)===fam?"ok":"ng",swImgFam(g.file)===fam?g.file+" は "+SW_FAM[fam].name+" に使えます":g.file+" はこの機器のシリーズのイメージではありません");
+  S.ready[d]={t:swNow(),checks:L,ok:!L.some(function(x){ return x.s==="ng"; }),g:g?g.ver:null}; return S.ready[d]; };
+
+/* ---------- 機器のコマンド（Catalyst Center が SSH で実行する） ---------- */
+function swCli(net,d,lines,ans){ const dv=net.dev(d), s=new Session(net,d,{vty:true,parent:null,addr:"0.0.0.0"}), out=[]; s.silent=true; s.mode="P"; ans=(ans||[]).slice();
+  s.print=function(x){ (Array.isArray(x)?x:String(x).split("\n")).forEach(function(l){ out.push(String(l)); }); };
+  lines.forEach(function(l){ const n0=out.length; s.submit(l); if(!out.slice(n0).some(function(x){ return x.indexOf(l)>=0; })) out.splice(n0,0,dv.cfg.host+"#"+l); let g=0; while(s.pend&&g++<4) s.submit(ans.length?ans.shift():""); });
+  return out; }
+
+/* ---------- 操作 ---------- */
+Net.prototype.swDo=function(cid,k,o){ const net=this, C=net.dev(cid), P=swCc(net,cid), S=swOf(P), now=swNow(); o=o||{};
+  const img=function(nm){ return S.imgs.filter(function(i){ return i.file===nm; })[0]||null; };
+  if(k==="import"){ const f=S.pc.filter(function(x){ return x.path===o.path; })[0]; if(!f) return sdaNot("ファイルが見つかりません");
+    const I=xeImgOf(f.name); if(!I) return sdaNot("（シミュレーター）Cisco のイメージ（cat9k_iosxe….SPA.bin など）ではありません");
+    if(img(f.name)&&img(f.name).st!=="Failed") return sdaNot("同じイメージがもうあります");
+    S.imgs=S.imgs.filter(function(i){ return i.file!==f.name; });
+    S.imgs.push({file:f.name,ver:I.ver,size:f.size,md5:f.bad?f.md5:XE_MD5[f.name]||f.md5,bad:!!f.bad,fam:null,golden:false,st:"Importing",t0:now,src:f.path});
+    swHist(S,"イメージ "+f.name+" の取り込みを始めました（"+f.path+"）"); sdaAudit(P,"Import Image："+f.name); net.swArm(); return {ok:true}; }
+  if(k==="assign"){ const i=img(o.file); if(!i||i.st!=="Imported") return sdaNot("取り込みが終わったイメージを選びます"); if(!SW_FAM[o.fam]) return sdaNot("シリーズを選びます");
+    if(swImgFam(i.file)!==o.fam) return sdaNot("（シミュレーター）"+i.file+" は "+SW_FAM[o.fam].name+" のイメージではありません");
+    i.fam=o.fam; swHist(S,i.file+" を "+SW_FAM[o.fam].name+" に割り当てました（Assign）"); sdaAudit(P,"Assign Image："+i.file+" → "+SW_FAM[o.fam].name); return {ok:true}; }
+  if(k==="golden"){ const i=img(o.file); if(!i||!i.fam) return sdaNot("シリーズに割り当てたイメージだけを golden にできます");
+    if(o.on){ S.imgs.forEach(function(x){ if(x.fam===i.fam) x.golden=false; }); i.golden=true; } else i.golden=false;
+    swHist(S,i.file+" を "+(o.on?"golden にしました":"golden から外しました")+"（"+SW_FAM[i.fam].name+"）"); sdaAudit(P,"Golden Image："+i.file+(o.on?" をマーク":" のマークを外す"));
+    (P.inv||[]).forEach(function(e){ const dv=net.dev(e.d); if(dv&&swFamOf(dv)===i.fam) net.swReady(cid,e.d); }); return {ok:true}; }
+  if(k==="imgDel"){ const i=img(o.file); if(!i) return sdaNot("イメージがありません"); if(i.golden) return sdaNot("golden のイメージは消せません（先に golden を外す）");
+    S.imgs=S.imgs.filter(function(x){ return x!==i; }); swHist(S,i.file+" を削除しました"); return {ok:true}; }
+  if(k==="ready"){ const L=(o.devs&&o.devs.length?o.devs:(P.inv||[]).map(function(e){ return e.d; })); let n=0; L.forEach(function(d){ if(net.swReady(cid,d)) n++; }); if(!n) return sdaNot("確かめる機器がありません"); return {ok:true,n:n}; }
+  if(k==="update"){ const devs=(o.devs||[]).filter(function(d){ return swInvE(P,d); }); if(!devs.length) return sdaNot("機器を選びます（Inventory のチェック）");
+    for(const d of devs){ const dv=net.dev(d), st=swStatus(P,dv); if(st.k==="none") return sdaNot(dv.cfg.host+"：このシリーズには golden のイメージがありません");
+      if(st.k==="ok") return sdaNot(dv.cfg.host+"：もう golden の版（"+st.g.ver+"）で動いています"); const R=net.swReady(cid,d); if(!R.ok) return sdaNot(dv.cfg.host+"：準備の確認（Readiness）に ✖ があります");
+      if(S.tasks.some(function(t){ return t.devs.some(function(x){ return x.d===d&&!x.done; }); })) return sdaNot(dv.cfg.host+"：ほかのタスクで更新中です"); }
+    const T={id:++S.seq,name:String(o.name||"").trim()||"Image Update "+swTime(now),t0:now,skip:!!o.skip,order:o.order==="sequential"?"sequential":"parallel",abort:!!o.abort,clean:!!o.clean,st:"In Progress",
+      devs:devs.map(function(d){ const dv=net.dev(d), g=swStatus(P,dv).g; return {d:d,host:dv.cfg.host,from:swRunVer(dv),to:g.ver,file:g.file,dist:{st:"Distribution in Progress",t0:now,pct:0},act:{st:o.skip?"Skipped":"Pending"},log:[],done:false}; })};
+    S.tasks.unshift(T); swHist(S,"タスク "+T.name+" を始めました（"+T.devs.map(function(x){ return x.host; }).join("・")+"）"); sdaAudit(P,"Image Update："+T.name); net.swArm(); return {ok:true,task:T}; }
+  return sdaNot("unknown"); };
+
+/* ---------- 進み具合 ---------- */
+Net.prototype.swTick=function(){ const net=this, now=swNow(); let busy=false, ch=false;
+  (net.data.devs||[]).forEach(function(C){ if(!C.sda||!C.sda.cc||!C.sda.cc.swim) return; const P=C.sda.cc, S=swOf(P);
+    S.imgs.forEach(function(i){ if(i.st!=="Importing") return; busy=true; if(now-i.t0<SW_T.imp) return; ch=true;
+      if(i.bad){ i.st="Failed"; i.why="（シミュレーター）イメージの検証に失敗しました。ファイルが壊れているか、最後までダウンロードされていません（受け取った大きさ "+swSize(i.size)+"）"; swHist(S,i.file+" の取り込みに失敗しました"); }
+      else { i.st="Imported"; swHist(S,i.file+" の取り込みが終わりました（MD5 "+i.md5+"）"); } });
+    S.tasks.forEach(function(T){ if(T.st!=="In Progress") return; busy=true;
+      T.devs.forEach(function(x){ const dv=net.dev(x.d); if(!dv) return; const X=xeOf(dv), g={file:x.file,ver:x.to,size:XE_SZ[X.fk][x.to].bin};
+        if(x.dist.st==="Distribution in Progress"){ x.dist.pct=Math.min(99,Math.round((now-x.dist.t0)/SW_T.dist*100)); if(now-x.dist.t0<SW_T.dist) return; ch=true;
+          if(dv.off||!net.flow(C.id,ip2n(swInvE(P,x.d).ip),22,true).ok){ x.dist.st="Distribution Failed"; x.dist.why="機器に届きません"; x.done=true; return; }
+          const up=xeUp(net,dv); let fail=null;
+          up.forEach(function(n){ if(fail) return; const need=swNeed(X,g,n); let fr=xeFree(X,n,dv,net); if(fr>=need) return; const rc=swReclaim(X,n,g);
+            if(fr+rc.sz<need){ fail="Switch "+n+" の flash の空きが足りません（必要 "+swSize(need)+"・空き "+swSize(fr)+"）"; return; }
+            rc.files.forEach(function(nm){ if(fr>=need) return; fr+=X.fl[n][nm].sz; delete X.fl[n][nm]; x.log.push(swTime(now)+" Auto Flash Cleanup：Switch "+n+" の "+nm+" を消しました"); }); });
+          if(fail){ x.dist.st="Distribution Failed"; x.dist.why=fail; x.log.push(swTime(now)+" Distribution Failed："+fail); x.done=true; return; }
+          up.forEach(function(n){ if(!X.fl[n][g.file]) X.fl[n][g.file]={sz:g.size,t:now,k:"bin"}; });
+          x.dist.st="Distribution Success"; x.dist.pct=100; x.dist.t1=now; x.log.push(swTime(now)+" Distribution Success："+g.file+" を "+up.map(function(n){ return xeFsLabel(net,dv,n); }).join("・")+" に置きました（MD5 "+(XE_MD5[g.file]||"")+" を確かめました）");
+          if(T.skip){ x.act.st="Skipped"; x.done=true; } } });
+      /* 有効化：Parallel はそろって、Sequential は 1 台ずつ */
+      const ready=T.devs.filter(function(x){ return x.dist.st==="Distribution Success"&&x.act.st==="Pending"; });
+      const running=T.devs.some(function(x){ return x.act.st==="Activation in Progress"; });
+      const failed=T.devs.some(function(x){ return /Failed/.test(x.act.st+x.dist.st); });
+      let start=[]; if(T.order==="parallel"){ if(T.devs.every(function(x){ return x.dist.st!=="Distribution in Progress"; })) start=ready; }
+      else if(!running){ const nx=T.devs.filter(function(x){ return x.act.st==="Pending"; })[0]; if(nx&&nx.dist.st==="Distribution Success"){ if(T.abort&&failed){ T.devs.forEach(function(y){ if(y.act.st==="Pending"){ y.act.st="Aborted"; y.done=true; } }); } else start=[nx]; } }
+      start.forEach(function(x){ const dv=net.dev(x.d); ch=true; x.act.t0=now; x.act.st="Activation in Progress";
+        const out=swCli(net,x.d,["install add file flash:"+x.file+" activate commit prompt-level none"]); x.log=x.log.concat(out.filter(function(l){ return l.trim(); }).slice(0,60));
+        const bad=out.filter(function(l){ return /FAILED|Error:|ERROR:|% /.test(l); })[0];
+        if(bad){ x.act.st="Activation Failed"; x.act.why=bad.trim(); x.done=true; return; }
+        dv.off=true; dv.swBoot=true; net.recompute(); });
+      T.devs.forEach(function(x){ if(x.act.st!=="Activation in Progress"||now-x.act.t0<SW_T.boot) return; const dv=net.dev(x.d); ch=true;
+        delete dv.off; delete dv.swBoot; net.recompute();
+        const v=swRunVer(dv); if(v===x.to){ x.act.st="Activation Success"; x.log.push(swTime(now)+" Activation Success：show version で "+v+"（INSTALL モード）");
+          if(T.clean){ const o2=swCli(net,x.d,["install remove inactive"],["y"]); x.log=x.log.concat(o2.filter(function(l){ return l.trim(); }).slice(0,30)); } }
+        else { x.act.st="Activation Failed"; x.act.why="再起動したあとの版が "+v+"（"+x.to+" ではない）"; }
+        const e=swInvE(P,x.d); if(e) e.ver=v; x.done=true; });
+      if(T.devs.every(function(x){ return x.done; })){ T.st=T.devs.some(function(x){ return /Failed/.test(x.act.st+x.dist.st); })?"Failed":"Success"; T.t1=now; ch=true;
+        swHist(S,"タスク "+T.name+" が終わりました（"+T.st+"）"); (P.inv||[]).forEach(function(e){ const dv=net.dev(e.d); if(dv&&xeDev(dv)) e.ver=swRunVer(dv); }); } }); });
+  if(ch){ try{ net.recompute(); if(typeof scheduleUpdate==="function") scheduleUpdate(); if(typeof sdaRender==="function") sdaRender(); }catch(e){} }
+  return busy; };
+Net.prototype.swArm=function(){ const net=this; if(net._swTm) return; net._swTm=setInterval(function(){ let b=false; try{ b=net.swTick(); }catch(e){ if(typeof console!=="undefined") console.error(e); } if(!b){ clearInterval(net._swTm); net._swTm=null; } },1000); };
+
+/* ---------- Discovery の版・型番：IOS XE の機器は、いま動いている版 ---------- */
+(function(){ const p0=Net.prototype.sdaProbe; Net.prototype.sdaProbe=function(cid,ip){ const r=p0.apply(this,arguments); const dv=r&&r.d?this.dev(r.d):null;
+  if(dv&&xeDev(dv)){ r.ver=swRunVer(dv); r.model=swModel(dv); } return r; }; })();
+
+/* =====================================================================
+   Sandbox V36 — Catalyst Center の SWIM の画面
+   Design › Image Repository、Provision › Inventory の Focus（Default・Software Images）、
+   Image Update のウィザード（Task Name → Software Distribution Checks → Software Activation Checks → Device Activation Order → Schedule Task and Clean Up → Summary）、
+   Image Update Status
+   ===================================================================== */
+(function(){ const st=document.createElement("style"); st.textContent=
+  "#ccWin .ap-form input[type=radio]{height:auto;width:auto;flex:0 0 auto;padding:0;border:0;margin:0;accent-color:#3C88C8}#ccWin .afw-opt input[type=radio],#ccWin .afw-opt input[type=checkbox]{flex:0 0 auto;accent-color:#3C88C8}"+
+  "#ccWin .afw-opt b.mono{word-break:break-all}.sw-focus{display:flex;gap:6px;align-items:center;margin:4px 0 10px;font-size:12.5px;color:var(--muted)}.sw-focus button{border:1px solid var(--line);border-radius:999px;background:var(--surface);padding:3px 12px;font-size:12px;cursor:pointer;color:var(--ink)}"+
+  ".sw-focus button[aria-pressed=true]{background:#e6f0fb;border-color:#3C88C8;font-weight:700}.sw-star{border:0;background:none;font-size:18px;cursor:pointer;line-height:1;color:#b9c2cc}.sw-star.on{color:#E8A317}"+
+  ".sw-log{background:#0f1720;color:#d6e2ee;font:11.5px/1.45 var(--font-mono);padding:10px;border-radius:8px;white-space:pre-wrap;max-height:300px;overflow:auto;margin:6px 0}"+
+  ".sw-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:8px 0}.sw-card{border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:8px 10px}.sw-card span{display:block;font-size:11.5px;color:var(--muted)}.sw-card b{font-size:20px}"+
+  ".sw-chk{width:auto!important;height:auto!important;accent-color:#3C88C8}";
+  document.head.appendChild(st); })();
+CC_SUBS.design.push(["images","Image Repository"]);
+function swA(){ return App.cc; }
+function swRdIcon(R){ if(!R) return '<span class="ap-st">未確認</span>'; const ng=R.checks.some(function(x){ return x.s==="ng"; }), wn=R.checks.some(function(x){ return x.s==="wn"; });
+  return '<span class="ap-st '+(ng?"ng":"ok")+'">'+(ng?"✖":wn?"✔（⚠ あり）":"✔")+'</span>'; }
+function swStBadge(s){ const cls=/Success|Imported/.test(s)?"ok":/Failed|Aborted/.test(s)?"ng":""; return s?'<span class="ap-st '+cls+'">'+esc(s)+'</span>':"—"; }
+function swChecksHtml(R){ return afwValHtml(R.checks.map(function(x){ return {s:x.s,t:x.n,d:x.t}; })).replace("事前の検証の項目は、実機の検証をもとにした一部です","準備の確認（Device Upgrade Readiness Prechecks）の名前は Catalyst Center 2.3.7 のもの。中身はこのサンドボックスで確かめられる範囲です"); }
+
+/* ---------- Design › Image Repository ---------- */
+function swvRepo(dv,P){ const A=swA(), S=swOf(P), N=App.net;
+  let h=apHead("Image Repository","DESIGN",["Design","Image Repository"],'<button class="btn sm pri" data-a="swImpForm">Import Image</button>');
+  if(A.swImp){ h+='<div class="ap-pend"><div class="ap-pendh"><b>Import Image/Add-on</b></div><div class="ap-form" data-form="swimp" style="display:block"><fieldset class="ap-multi"><legend>Source</legend><label><input type="radio" name="swsrc" checked> Select from computer</label><label style="opacity:.55"><input type="radio" name="swsrc" disabled> Enter URL（このサンドボックスでは使えません）</label></fieldset>'+
+      '<p class="ap-hint" style="margin:8px 0">（シミュレーター）Select from computer は、ブラウザーを開いているパソコンのファイルを Catalyst Center に送ります。下はそのパソコンにあるファイルです。</p><div class="afw-opt">'+
+      (S.pc.length?S.pc.map(function(f){ return '<label><input type="radio" name="swpc" value="'+esc(f.path)+'"><span><b class="mono">'+esc(f.path)+'</b><br><small>'+esc(swSize(f.size))+' ('+f.size+' bytes)'+(f.mt?" · 更新日時 "+esc(f.mt):"")+'</small></span></label>'; }).join(""):'<p class="ap-empty">ファイルがありません</p>')+
+      '</div><div class="ap-fb"><button class="btn sm" data-a="swImpForm">Cancel</button><button class="btn sm pri" data-a="swImport">Import</button></div></div></div>'; }
+  const inv=(P.inv||[]).map(function(e){ return N.dev(e.d); }).filter(Boolean);
+  h+=apTbl(["Family Name","Devices","Images","Images Marked Golden"],Object.keys(SW_FAM).map(function(f){ const ims=S.imgs.filter(function(i){ return i.fam===f; }), g=swGolden(P,f);
+    return [esc(SW_FAM[f].name),String(inv.filter(function(d){ return swFamOf(d)===f; }).length),String(ims.length),g?'<span class="mono">'+esc(g.ver)+'</span>':"—"]; }));
+  Object.keys(SW_FAM).forEach(function(f){ const ims=S.imgs.filter(function(i){ return i.fam===f; }); if(!ims.length) return;
+    h+=apSec(esc(SW_FAM[f].name))+apTbl(["Image Name","Version","Size","MD5 Checksum","Devices","Golden Image","Device Roles & Tags",""],ims.map(function(i){
+      const n=inv.filter(function(d){ return swFamOf(d)===f&&swRunVer(d)===i.ver; }).length;
+      return ['<span class="mono">'+esc(i.file)+'</span>','<span class="mono">'+esc(i.ver)+'</span>',esc(swSize(i.size)),'<span class="mono">'+esc(i.md5||"—")+'</span>',String(n),
+        '<button class="sw-star'+(i.golden?" on":"")+'" data-a="swGolden" data-o="'+esc(i.file)+'" title="'+(i.golden?"golden を外す":"golden にする")+'" aria-label="'+(i.golden?"golden を外す":"golden にする")+'">'+(i.golden?"★":"☆")+'</button>',"All",sdaDel("swImgDel",i.file)]; })); });
+  const un=S.imgs.filter(function(i){ return !i.fam; });
+  h+=apSec("Imported Images")+apTbl(["Image Name","Version","Size","MD5 Checksum","Status",""],un.map(function(i){
+    const sel=Object.keys(SW_FAM).map(function(f){ return '<option value="'+f+'"'+(swImgFam(i.file)===f?" selected":"")+'>'+esc(SW_FAM[f].name)+'</option>'; }).join("");
+    return ['<span class="mono">'+esc(i.file)+'</span>','<span class="mono">'+esc(i.ver)+'</span>',esc(swSize(i.size)),'<span class="mono">'+esc(i.md5||"—")+'</span>',
+      (i.st==="Importing"?afwBar(Math.min(99,Math.round((swNow()-i.t0)/SW_T.imp*100))):swStBadge(i.st))+(i.why?'<br><small>'+esc(i.why)+'</small>':''),
+      i.st==="Imported"?'<span class="ap-form" data-form="swas_'+esc(i.file)+'" style="display:inline-flex;gap:6px;align-items:center;margin:0"><select data-k="fam">'+sel+'</select><button class="btn sm" data-a="swAssign" data-o="'+esc(i.file)+'">Assign</button></span>':sdaDel("swImgDel",i.file)]; }),"取り込んで、まだシリーズに割り当てていないイメージはありません");
+  return h+apHint("取り込んだイメージは、Assign で機器のシリーズ（Catalyst 9300・9200 など）に割り当て、☆ で golden（この会社の標準の版）にします。golden と違う版で動いている機器は、Provision › Inventory の Software Images で Outdated になります。取り込んだら MD5 Checksum が Cisco のページの値と同じかを確かめます。"); }
+
+/* ---------- Provision › Inventory（Focus） ---------- */
+function swFocusBar(A){ return '<div class="sw-focus">Focus：<button data-tab="" aria-pressed="'+(A.tab!=="sw"&&A.tab!=="swst")+'">Default</button><button data-tab="sw" aria-pressed="'+(A.tab==="sw"||A.tab==="swst")+'">Software Images</button></div>'; }
+(function(){ const i0=ccInv; ccInv=function(dv,P){ const A=swA();
+  if(A.swz) return swvWizard(dv,P);
+  if(A.tab==="swst") return swFocusBar(A)+swvStatus(dv,P);
+  if(A.tab==="sw") return swFocusBar(A)+swvInv(dv,P);
+  const h=i0.apply(this,arguments); const i=h.indexOf('</div>',h.indexOf('class="ap-h"'))+6; return h.slice(0,i)+swFocusBar(A)+h.slice(i); }; })();
+function swvInv(dv,P){ const A=swA(), S=swOf(P), N=App.net, sel=A.swSel||[];
+  const rows=(P.inv||[]).map(function(e){ const d=N.dev(e.d); return d&&xeDev(d)?{e:e,d:d,st:swStatus(P,d),R:S.ready[e.d]}:null; }).filter(Boolean);
+  const nOld=rows.filter(function(r){ return r.st.k==="old"; }).length, nNg=rows.filter(function(r){ return r.st.k==="old"&&r.R&&!r.R.ok; }).length;
+  let h=apHead("Inventory","PROVISION",["Provision","Inventory","Software Images"]);
+  h+='<div class="sw-cards"><div class="sw-card"><span>Golden Images</span><b>'+S.imgs.filter(function(i){ return i.golden; }).length+'</b></div><div class="sw-card"><span>Outdated</span><b>'+nOld+'</b></div><div class="sw-card"><span>Ready for Update</span><b>'+(nOld-nNg-rows.filter(function(r){ return r.st.k==="old"&&!r.R; }).length)+'</b></div><div class="sw-card"><span>Failed Update Readiness</span><b>'+nNg+'</b></div></div>';
+  h+='<div class="afw-btns"><button class="btn sm" data-a="swReady">Check Image Update Readiness</button><button class="btn sm pri" data-a="swWz">Actions › Software Images › Image Update</button><button class="btn sm" data-tab="swst">Actions › Software Images › Image Update Status</button></div>';
+  h+='<div data-form="swinv">'+apTbl(["","Device Name","IP Address","Device Series","Software Version","Software Image","Readiness","Latest Update Status"],rows.map(function(r){ const id=r.e.d, run=swRunVer(r.d);
+    const T=S.tasks.filter(function(t){ return t.devs.some(function(x){ return x.d===id; }); })[0], x=T&&T.devs.filter(function(y){ return y.d===id; })[0];
+    const img=r.st.k==="none"?'<span class="ap-st">golden なし</span>':r.st.k==="ok"?'<span class="ap-st ok">'+esc(r.st.g.ver)+'（golden）</span>':'<button class="btn sm" data-a="swRdShow" data-o="'+esc(id)+'">Outdated</button>';
+    const lat=x?(x.act.st==="Pending"||x.act.st==="Skipped"&&x.dist.st!=="Distribution Success"?x.dist.st:x.act.st==="Skipped"?"Distribution Success（Activation Skipped）":x.act.st):"—";
+    return ['<input type="checkbox" class="sw-chk" data-k="dev" value="'+esc(id)+'"'+(sel.indexOf(id)>=0?" checked":"")+' aria-label="'+esc(r.d.cfg.host)+' を選ぶ">',esc(r.d.cfg.host),'<span class="mono">'+esc(r.e.ip)+'</span>',esc(SW_FAM[swFamOf(r.d)].name),
+      '<span class="mono">'+esc(run)+'</span>'+(r.d.off?' <small>（再起動中）</small>':''),img,r.st.k==="old"?swRdIcon(r.R):"—",x?swStBadge(lat):"—"]; }),"IOS XE の機器がありません（Discovery）")+'</div>';
+  if(A.obj&&S.ready[A.obj]){ const d=N.dev(A.obj); h+=apSec("Image Update Readiness："+esc(d?d.cfg.host:A.obj),'<button class="btn sm" data-a="swRdOne" data-o="'+esc(A.obj)+'">Recheck</button>')+'<p class="ap-hint">確かめた時刻：'+esc(swTime(S.ready[A.obj].t))+'</p>'+swChecksHtml(S.ready[A.obj]); }
+  return h+apHint("Software Image が Outdated の機器は、golden の版と違う版で動いています。Outdated を押すと準備の確認（Readiness）の結果が出ます。✖ がある機器は更新できません。更新する機器にチェックを入れて Image Update を押します。"); }
+
+/* ---------- Image Update のウィザード ---------- */
+const SW_STEPS=["Task Name","Software Distribution Checks","Software Activation Checks","Device Activation Order","Schedule Task and Clean Up","Summary"];
+function swvWizard(dv,P){ const A=swA(), Z=A.swz, N=App.net, S=swOf(P), devs=Z.devs.map(function(d){ return N.dev(d); }).filter(Boolean);
+  let h=apHead("Image Update","PROVISION",["Provision","Inventory","Image Update"])+afwSteps(SW_STEPS,Z.step);
+  const nav=function(dis,last){ return '<div class="afw-btns">'+(Z.step?'<button class="btn sm" data-a="swzBack">Back</button>':'')+'<button class="btn sm" data-a="swzCancel">Cancel</button>'+(last?'<button class="btn sm pri" data-a="swzSubmit"'+(dis?" disabled":"")+'>Submit</button>':'<button class="btn sm pri" data-a="swzNext"'+(dis?" disabled":"")+'>Next</button>')+'</div>'; };
+  if(Z.step===0) return h+sdaF("swz0",[{k:"name",l:"Task Name",v:Z.name}])+apTbl(["Device Name","Software Version","Golden Image"],devs.map(function(d){ const st=swStatus(P,d); return [esc(d.cfg.host),'<span class="mono">'+esc(swRunVer(d))+'</span>',st.g?'<span class="mono">'+esc(st.g.file)+'</span>':"—"]; }))+nav();
+  if(Z.step===1){ const R=devs.map(function(d){ return {d:d,R:N.swReady(dv.id,d.id)}; }), bad=R.some(function(x){ return !x.R||!x.R.ok; });
+    h+=apHint("配る前の確認です（Distribution の前に Catalyst Center が確かめます）。✖ がある機器があると先に進めません。");
+    R.forEach(function(x){ h+=apSec(esc(x.d.cfg.host)+" "+swRdIcon(x.R))+swChecksHtml(x.R); }); return h+nav(bad); }
+  if(Z.step===2) return h+'<div class="ap-form" data-form="swz2" style="grid-template-columns:1fr;max-width:620px"><label class="ap-chk"><input type="checkbox" data-k="skip"'+(Z.skip?" checked":"")+'> Skip Activation（配るだけで、有効にしない。再起動しない）</label></div>'+
+      apHint("Activation（有効化）は、機器で install add file flash:… activate commit を実行して再起動します。昼に配って（Distribution）、夜に有効にする、のように分けるときに Skip Activation を使います。")+nav();
+  if(Z.step===3) return h+'<div class="ap-form" data-form="swz3" style="grid-template-columns:1fr;max-width:620px"><fieldset class="ap-multi"><legend>Device Activation Order</legend><label><input type="radio" name="sword" value="parallel"'+(Z.order!=="sequential"?" checked":"")+'> Parallel（全部そろって）</label><label><input type="radio" name="sword" value="sequential"'+(Z.order==="sequential"?" checked":"")+'> Sequential（上から 1 台ずつ）</label></fieldset>'+
+      '<label class="ap-chk"><input type="checkbox" data-k="abort"'+(Z.abort?" checked":"")+'> Abort on Update Failure（Sequential で、失敗したら残りをやめる）</label></div>'+apTbl(["順番","Device Name"],devs.map(function(d,i){ return [String(i+1),esc(d.cfg.host)]; }))+nav();
+  if(Z.step===4) return h+'<div class="ap-form" data-form="swz4" style="grid-template-columns:1fr;max-width:620px"><fieldset class="ap-multi"><legend>Distribution</legend><label><input type="radio" checked> Now</label><label style="opacity:.55"><input type="radio" disabled> Later（このサンドボックスでは使えません）</label></fieldset>'+
+      '<fieldset class="ap-multi"><legend>Activation</legend><label><input type="radio" checked'+(Z.skip?" disabled":"")+'> After Distribution</label><label style="opacity:.55"><input type="radio" disabled> Later（このサンドボックスでは使えません）</label></fieldset>'+
+      '<label class="ap-chk"><input type="checkbox" data-k="clean"'+(Z.clean?" checked":"")+'> Initiate Flash Cleanup After Activation（有効にしたあと、使っていない古い版のファイルを消す）</label></div>'+nav();
+  return h+apTbl(["Task Name","Devices","Skip Activation","Device Activation Order","Flash Cleanup After Activation"],[[esc(Z.name),esc(devs.map(function(d){ return d.cfg.host; }).join(", ")),Z.skip?"Yes":"No",Z.order==="sequential"?"Sequential"+(Z.abort?"（Abort on Update Failure）":""):"Parallel",Z.clean?"Yes":"No"]])+
+    apHint(Z.skip?"Submit を押すと、機器にイメージを配ります（再起動はしません）。":"Submit を押すと、機器にイメージを配り、終わったら有効にします。有効にした機器は再起動します（そのあいだ、その機器につながる PC は使えません）。")+nav(false,true); }
+
+/* ---------- Image Update Status ---------- */
+function swvStatus(dv,P){ const A=swA(), S=swOf(P);
+  let h=apHead("Image Update Status","PROVISION",["Provision","Inventory","Image Update Status"],'<button class="btn sm" data-tab="sw">Back to Inventory</button>');
+  if(!S.tasks.length) return h+'<p class="ap-empty">まだタスクはありません</p>';
+  S.tasks.forEach(function(T){ h+=apSec(esc(T.name)+" "+swStBadge(T.st),'<small>'+esc(swTime(T.t0))+(T.t1?" 〜 "+esc(swTime(T.t1)):"")+' · '+(T.skip?"Skip Activation":"Distribution → Activation")+' · '+(T.order==="sequential"?"Sequential":"Parallel")+'</small>');
+    h+=apTbl(["Device Name","From","To","Distribution","Activation",""],T.devs.map(function(x){ const key=T.id+":"+x.d;
+      return [esc(x.host),'<span class="mono">'+esc(x.from)+'</span>','<span class="mono">'+esc(x.to)+'</span>',
+        (x.dist.st==="Distribution in Progress"?afwBar(x.dist.pct)+'<small>Distribution in Progress</small>':swStBadge(x.dist.st))+(x.dist.why?'<br><small>'+esc(x.dist.why)+'</small>':''),
+        swStBadge(x.act.st)+(x.act.why?'<br><small>'+esc(x.act.why)+'</small>':''),'<button class="btn sm" data-a="swLog" data-o="'+esc(key)+'">See Details</button>']; }));
+    T.devs.forEach(function(x){ if(A.swLog===T.id+":"+x.d) h+='<div class="sw-log">'+esc((x.log.length?x.log:["（まだ記録はありません）"]).join("\n"))+'</div>'; }); });
+  return h+apHint("See Details で、配った記録と、機器で実行したコマンドの出力が見えます。Activation Success のあとは、機器の show version・show install summary でも確かめます。"); }
+
+/* ---------- 操作 ---------- */
+(function(){ const a0=ccAct; ccAct=function(a,b){ if(!/^sw/.test(a)) return a0.apply(this,arguments); const A=App.cc, dv=ccDev(), P=dv.sda.cc, N=App.net, o=b.dataset.o, id=dv.id;
+  const selDevs=function(){ return Array.prototype.slice.call(document.querySelectorAll('#ccWin [data-form="swinv"] [data-k="dev"]:checked')).map(function(e){ return e.value; }); };
+  switch(a){
+  case "swImpForm": A.swImp=!A.swImp; ccRender(); return;
+  case "swImport": { const r=document.querySelector('#ccWin [name="swpc"]:checked'); if(!r) return void toast("ファイルを選びます"); if(sdaDo(function(){ const x=N.swDo(id,"import",{path:r.value}); if(x.ok) toast("取り込みを始めました"); return x; })){ A.swImp=false; ccRender(); } return; }
+  case "swAssign": { const f=sdaVal("ccWin","swas_"+o,"fam"); return void sdaDo(function(){ const x=N.swDo(id,"assign",{file:o,fam:f}); if(x.ok) toast("割り当てました（Assign）"); return x; }); }
+  case "swGolden": { const i=swOf(P).imgs.filter(function(x){ return x.file===o; })[0], on=!(i&&i.golden); return void sdaDo(function(){ const x=N.swDo(id,"golden",{file:o,on:on}); if(x.ok) toast(on?"golden にしました":"golden から外しました"); return x; }); }
+  case "swImgDel": return void sdaDo(function(){ return N.swDo(id,"imgDel",{file:o}); });
+  case "swReady": { A.swSel=selDevs(); return void sdaDo(function(){ const x=N.swDo(id,"ready",{devs:A.swSel}); if(x.ok) toast("準備の確認をしました（"+x.n+" 台）"); return x; }); }
+  case "swRdOne": return void sdaDo(function(){ N.swReady(id,o); return {ok:true}; });
+  case "swRdShow": A.obj=A.obj===o?null:o; if(A.obj&&!swOf(P).ready[o]) N.swReady(id,o); ccRender(); return;
+  case "swWz": { const L=selDevs(); A.swSel=L; if(!L.length) return void toast("更新する機器にチェックを入れます");
+    const bad=L.filter(function(d){ return swStatus(P,N.dev(d)).k!=="old"; }); if(bad.length) return void toast(N.dev(bad[0]).cfg.host+" は Outdated ではありません（golden がないか、もう golden の版）");
+    A.swz={step:0,devs:L,name:"Image Update "+swTime(swNow()).slice(0,16),skip:false,order:"parallel",abort:false,clean:false}; ccRender(); return; }
+  case "swzCancel": A.swz=null; ccRender(); return;
+  case "swzBack": if(A.swz&&A.swz.step) A.swz.step--; ccRender(); return;
+  case "swzNext": { const Z=A.swz; if(!Z) return;
+    if(Z.step===0) Z.name=sdaVal("ccWin","swz0","name")||Z.name;
+    if(Z.step===2) Z.skip=!!sdaVal("ccWin","swz2","skip");
+    if(Z.step===3){ const r=document.querySelector('#ccWin [name="sword"]:checked'); Z.order=r?r.value:"parallel"; Z.abort=!!sdaVal("ccWin","swz3","abort"); }
+    if(Z.step===4) Z.clean=!!sdaVal("ccWin","swz4","clean");
+    Z.step=Math.min(SW_STEPS.length-1,Z.step+1); ccRender(); return; }
+  case "swzSubmit": { const Z=A.swz; if(!Z) return; if(sdaDo(function(){ const x=N.swDo(id,"update",{name:Z.name,devs:Z.devs,skip:Z.skip,order:Z.order,abort:Z.abort,clean:Z.clean}); if(x.ok) toast("タスク "+Z.name+" を始めました"); return x; })){ A.swz=null; A.tab="swst"; ccRender(); } return; }
+  case "swLog": A.swLog=A.swLog===o?null:o; ccRender(); return;
+  } }; })();
+/* ccView：Design › Image Repository */
+(function(){ const v0=ccView; ccView=function(dv,P){ const A=App.cc; if(A.top==="design"&&A.sub==="images"){ try{ return swvRepo(dv,P); }catch(e){ if(typeof console!=="undefined") console.error(e); return '<p class="ap-empty">表示できません：'+esc(e.message)+'</p>'; } } return v0.apply(this,arguments); }; })();
+/* 画面を開いたら、進んでいるものがあれば時計を動かす */
+(function(){ const o0=ccOpen; ccOpen=function(){ const r=o0.apply(this,arguments); try{ App.net.swArm(); }catch(e){} return r; }; })();
+
+/* =====================================================================
+   V36 テンプレート — お題 227（Catalyst Center の SWIM で IOS XE を更新する）と障害対応 228-1〜5
+     本社 4 階（10.227.0.0/16）：CORE-SW（9300）・ACC-SW1（9300 の 2 台のスタック）・ACC-SW2（9300）・ACC-SW3（9200L）。どれも INSTALL モード
+     CATC1（Catalyst Center 10.227.100.20）が 4 台を Discovery 済み（Managed）。17.06.04 → 17.12.01
+     新しい番号で作ったテンプレートなので、_renum:1・_renum2:1
+   ===================================================================== */
+var SWT_PW="Minato#Cc2026", SWT_SNMP=["dnac","Minato#Snmp1","Minato#Snmp2"];
+var SWT_DL="C:\\Users\\admin\\Downloads\\";
+function swtSnmp(){ return "snmp-server group DNAC v3 priv\nsnmp-server user "+SWT_SNMP[0]+" DNAC v3 auth sha "+SWT_SNMP[1]+" priv aes 128 "+SWT_SNMP[2]+"\n"; }
+function swtAcc(host,ip,up,ports){ return xeMgmt(host)+XE_VL+ports.map(function(p){ return "interface "+p[0]+"\n description "+p[1]+"\n switchport mode access\n switchport access vlan 10\n spanning-tree portfast\n"; }).join("")+
+  "interface "+up+"\n description CORE-SW\n switchport mode trunk\n switchport trunk allowed vlan 10,99\n"+
+  "interface Vlan99\n ip address "+ip+" 255.255.255.0\n no shutdown\nip default-gateway 10.227.99.1\n"+swtSnmp()+xeVty(); }
+function swtCore(){ return xeMgmt("CORE-SW")+"ip routing\n"+XE_VL+
+  [["TenGigabitEthernet1/1/1","ACC-SW1"],["TenGigabitEthernet1/1/2","ACC-SW2"],["GigabitEthernet1/0/3","ACC-SW3"]].map(function(p){ return "interface "+p[0]+"\n description "+p[1]+"\n switchport mode trunk\n switchport trunk allowed vlan 10,99\n"; }).join("")+
+  "interface GigabitEthernet1/0/8\n description CATC1\n switchport mode access\n switchport access vlan 100\n spanning-tree portfast\n"+
+  "interface Vlan10\n ip address 10.227.10.1 255.255.255.0\n no shutdown\ninterface Vlan99\n ip address 10.227.99.1 255.255.255.0\n no shutdown\ninterface Vlan100\n ip address 10.227.100.1 255.255.255.0\n no shutdown\n"+swtSnmp()+xeVty(); }
+function swtPc(){ return [{path:SWT_DL+"cat9k_iosxe.17.12.01.SPA.bin",name:"cat9k_iosxe.17.12.01.SPA.bin",size:XE_SZ.std["17.12.01"].bin,md5:XE_MD5["cat9k_iosxe.17.12.01.SPA.bin"],mt:"2026-12-18 13:20"},
+  {path:SWT_DL+"cat9k_lite_iosxe.17.12.01.SPA.bin",name:"cat9k_lite_iosxe.17.12.01.SPA.bin",size:XE_SZ.lite["17.12.01"].bin,md5:XE_MD5["cat9k_lite_iosxe.17.12.01.SPA.bin"],mt:"2026-12-18 13:26"}]; }
+/* 土台：機器・Catalyst Center（Discovery 済み）・作業用のパソコンのイメージ */
+function swtBase(B,o){ o=o||{}; const N=B.net;
+  B.c9300("core","CORE-SW",560,60,1); B.c9300("acc1","ACC-SW1",240,300,2); B.c9300("acc2","ACC-SW2",580,320,1); B.c9200("acc3","ACC-SW3",900,320);
+  B.sda("catc","cc","CATC1",930,60,"10.227.100.20","255.255.255.0","10.227.100.1");
+  B.dev("pc","pc1","PC1",120,520); B.dev("pc","pc2","PC2",360,520); B.dev("pc","pc3","PC3",580,540); B.dev("pc","pc4","PC4",900,540);
+  B.link("core","TenGigabitEthernet1/1/1","acc1","TenGigabitEthernet1/1/1"); B.link("core","TenGigabitEthernet1/1/2","acc2","TenGigabitEthernet1/1/1"); B.link("core","GigabitEthernet1/0/3","acc3","GigabitEthernet1/1/1");
+  B.link("core","GigabitEthernet1/0/8","cc","Ethernet0");
+  B.link("acc1","GigabitEthernet1/0/1","pc1","Ethernet0"); B.link("acc1","GigabitEthernet2/0/1","pc2","Ethernet0"); B.link("acc2","GigabitEthernet1/0/1","pc3","Ethernet0"); B.link("acc3","GigabitEthernet1/0/1","pc4","Ethernet0");
+  [["pc1",11],["pc2",12],["pc3",13],["pc4",14]].forEach(function(p){ B.pc(p[0],"10.227.10."+p[1],"255.255.255.0","10.227.10.1"); });
+  B.conf("core",swtCore());
+  B.conf("acc1",swtAcc("ACC-SW1","10.227.99.11","TenGigabitEthernet1/1/1",[["GigabitEthernet1/0/1","PC1"],["GigabitEthernet2/0/1","PC2"]]));
+  B.conf("acc2",swtAcc("ACC-SW2","10.227.99.12","TenGigabitEthernet1/1/1",[["GigabitEthernet1/0/1","PC3"]]));
+  B.conf("acc3",swtAcc("ACC-SW3","10.227.99.13","GigabitEthernet1/1/1",[["GigabitEthernet1/0/1","PC4"]]));
+  N.recompute(); N.recompute();
+  ["core","acc1","acc2","acc3"].forEach(function(d){ N.dev(d).start=clone(N.dev(d).cfg); });
+  const P=N.dev("cc").sda.cc; P.pw=SWT_PW;
+  N.sdaSite("cc","Minato","HQ-4F"); N.sdaCreds("cc",{user:"netadmin",pw:XE_ADM,en:XE_EN,snmpUser:SWT_SNMP[0],snmpAuth:SWT_SNMP[1],snmpPriv:SWT_SNMP[2]});
+  N.sdaDiscover("cc","10.227.99.1","10.227.99.13");
+  const S=swOf(P); S.pc=swtPc(); N.recompute(); }
+/* イメージ：o.std（9300 用を取り込み・Assign・golden）、o.lite（9200 用も）、o.liteRaw（9200 用は取り込んだだけ） */
+function swtImgs(N,o){ const P=N.dev("cc").sda.cc, S=swOf(P), t=Date.now()-3600000;
+  const put=function(file,fam,golden){ const I=xeImgOf(file); S.imgs.push({file:file,ver:I.ver,size:XE_SZ[I.fk][I.ver].bin,md5:XE_MD5[file],bad:false,fam:fam,golden:!!golden,st:"Imported",t0:t,src:SWT_DL+file}); };
+  if(o.std) put("cat9k_iosxe.17.12.01.SPA.bin","9300",true);
+  if(o.lite) put("cat9k_lite_iosxe.17.12.01.SPA.bin","9200",true);
+  if(o.liteRaw) put("cat9k_lite_iosxe.17.12.01.SPA.bin",null,false);
+  (P.inv||[]).forEach(function(e){ N.swReady("cc",e.d); }); }
+var SWT_STEPS=["CATC1：Design › Image Repository","CATC1：Provision › Inventory（Focus：Software Images）","CATC1：Image Update Status（See Details）","ACC-SW1〜3：show version・show install summary・dir flash:"];
+var SWT_TPL=[
+{id:"odai3003",_renum:1,_renum2:1,name:"お題 227 Catalyst Center の SWIM で IOS XE を更新する（Image Repository・golden・Image Update）",tag:"お題",
+ desc:"本社 4 階のアクセススイッチ 3 台（ACC-SW1：9300 の 2 台のスタック、ACC-SW2：9300、ACC-SW3：9200L。3 台とも INSTALL モード）を、Catalyst Center（CATC1）の SWIM で 17.06.04 から 17.12.01 にあげます。1 台ずつ CLI でやったお題 223 と同じことを、画面から 3 台まとめて行います。"+
+  "CATC1 のサインインは admin / "+SWT_PW+"。4 台は Discovery 済み（Managed）です。①Design › Image Repository の Import Image で、作業用のパソコンの cat9k_iosxe.17.12.01.SPA.bin と cat9k_lite_iosxe.17.12.01.SPA.bin を取り込み、MD5 を Cisco のページの値と比べる"+
+  "（9300 用：8f7a1c0d5e2b9a64c3f18e7d0b5a2c91、9200 用：3c9e0a7b41d2f58e6a0b7c3d9e1f2a48） ②Imported Images の Assign で、それぞれ Catalyst 9300・9200 のシリーズに割り当て、☆ で golden にする ③Provision › Inventory を Focus：Software Images にして、3 台が Outdated で、準備の確認（Readiness）が ✔ かを見る"+
+  " ④3 台にチェックを入れて Actions › Software Images › Image Update（Skip Activation はしない、Device Activation Order は Sequential）で Submit ⑤Image Update Status で 3 台とも Activation Success になり、3 台の show version が 17.12.01・INSTALL モードなら完成です（CORE-SW はこのお題ではあげません）。",
+ build:function(B){ swtBase(B,{}); },
+ notes:odaiNote(-330,-40,["お題 227 Catalyst Center の SWIM","","サインイン：admin / "+SWT_PW,"① Design › Image Repository：Import Image（2 つ）","   MD5 を Cisco のページの値と比べる","② Imported Images：Assign（9300・9200）→ ☆（golden）","③ Provision › Inventory：Focus を Software Images に","   Outdated・Readiness の ✔ を見る","④ 3 台にチェック → Image Update（Sequential）","⑤ Image Update Status：Activation Success","","確かめ方："].concat(SWT_STEPS))}
+];
+/* 228 の形：std・lite を入れたあとの形に、1 か所だけ崩す */
+var SWT_TS=[
+["1","ACC-SW3 だけ Outdated にならない","作業の担当から：「Image Repository で 2 つのイメージ（9300 用と 9200 用）を取り込んで、17.12.01 を golden にした（☆）。Inventory の Software Images で、ACC-SW1・ACC-SW2 は Outdated になったが、ACC-SW3（9200L）だけ Outdated にならず、Image Update で選べない」。",
+ function(B){ swtBase(B,{}); swtImgs(B.net,{std:true,liteRaw:true}); },null,["CATC1：Design › Image Repository（シリーズごとの表・Imported Images）","CATC1：Provision › Inventory（Software Images）の ACC-SW3"]],
+["2","ACC-SW2 の準備の確認に ✖ が出る","作業の担当から：「イメージは golden にした。ACC-SW2 の Outdated を押すと、準備の確認（Readiness）に ✖ が 1 つあって、Image Update に進めない」。メモ：「ACC-SW2 は先月入れかえた機器。設定は前の機器の設定を流しこんだ（保存したかは覚えていない）」。",
+ function(B){ swtBase(B,{}); swtImgs(B.net,{std:true,lite:true}); },function(N){ N.dev("acc2").start=null; N.swReady("cc","acc2"); },["CATC1：Inventory（Software Images）→ ACC-SW2 の Outdated（✖ の中身）","ACC-SW2：show startup-config","ACC-SW2：dir nvram:"]],
+["3","ACC-SW1 の Flash check に ✖ が出る","作業の担当から：「ACC-SW1 の準備の確認で Flash check が ✖。でも ACC-SW1 で dir flash: を見ると 9 GB くらい空いている。なぜ足りないのか分からない」。メモ：「先週、TAC に頼まれてパケットキャプチャーを取った（2 号機のポートで）」。",
+ function(B){ swtBase(B,{}); const X=xeOf(B.net.dev("acc1")); X.fl[2]["cap_gi2-0-1_1217.pcap"]={sz:9126805504,t:Date.now()-6*86400000,k:"file"}; swtImgs(B.net,{std:true,lite:true}); },null,["CATC1：Inventory（Software Images）→ ACC-SW1 の Outdated（Flash check の中身）","ACC-SW1：dir flash:・dir flash-2:","ACC-SW1：show switch"]],
+["4","Image Update は Success なのに版が変わっていない","作業の担当から：「昨夜、3 台を選んで Image Update を実行し、Image Update Status は Success になった。けさ show version を見たら 3 台とも 17.06.04 のまま。PC からの苦情もなく、夜中に再起動した様子もない」。",
+ function(B){ swtBase(B,{}); swtImgs(B.net,{std:true,lite:true}); },function(N){ swtSkipDone(N); },["CATC1：Image Update Status（Distribution・Activation の列、See Details）","ACC-SW1〜3：show version・dir flash:*.bin"]],
+["5","ACC-SW1 の Activation が Failed になる","作業の担当から：「3 台で Image Update を実行した。ACC-SW2・ACC-SW3 は Activation Success になったが、ACC-SW1 だけ Activation Failed。もう一度やっても同じ」。メモ：「先月、別の担当者が ACC-SW1 で 17.12.01 を試そうとして、途中でやめた」。",
+ function(B){ swtBase(B,{}); const N=B.net; N.xeSetup("acc1",{extra:[{ver:"17.12.01",k:"pkgs",t:Date.now()-30*86400000},{ver:"17.12.01",k:"bin",t:Date.now()-30*86400000-1800000}],st:{"17.06.04":"C","17.12.01":"I"}}); swtImgs(N,{std:true,lite:true}); },
+ function(N){ swtAct5(N); },["CATC1：Image Update Status → ACC-SW1 の See Details（機器で実行したコマンドの出力）","ACC-SW1：show install summary・show install inactive"]]];
+/* 228-4：Skip Activation のタスクが終わった形（.bin は 3 台に配ってある） */
+function swtSkipDone(N){ const P=N.dev("cc").sda.cc, S=swOf(P), t=Date.now()-9*3600000, file9="cat9k_iosxe.17.12.01.SPA.bin", fileL="cat9k_lite_iosxe.17.12.01.SPA.bin";
+  const T={id:++S.seq,name:"Image Update 4F アクセス 3 台",t0:t,t1:t+420000,skip:true,order:"sequential",abort:false,clean:false,st:"Success",devs:[]};
+  ["acc1","acc2","acc3"].forEach(function(d,i){ const dv=N.dev(d), X=xeOf(dv), f=X.fk==="lite"?fileL:file9; xeUp(N,dv).forEach(function(n){ X.fl[n][f]={sz:XE_SZ[X.fk]["17.12.01"].bin,t:t+120000+i*60000,k:"bin"}; });
+    T.devs.push({d:d,host:dv.cfg.host,from:"17.06.04",to:"17.12.01",file:f,dist:{st:"Distribution Success",t0:t,pct:100,t1:t+120000+i*60000},act:{st:"Skipped"},done:true,
+      log:[swTime(t+120000+i*60000)+" Distribution Success："+f+" を "+xeUp(N,dv).map(function(n){ return xeFsLabel(N,dv,n); }).join("・")+" に置きました（MD5 "+XE_MD5[f]+" を確かめました）",swTime(t+120000+i*60000)+" Activation：Skipped（Skip Activation）"]}); });
+  S.tasks.unshift(T); swHist(S,"タスク "+T.name+" が終わりました（Success）"); }
+/* 228-5：ACC-SW2・ACC-SW3 は 17.12.01 になり、ACC-SW1 は install add で止まった形（出力は機器で実際に実行したもの） */
+function swtAct5(N){ const P=N.dev("cc").sda.cc, S=swOf(P), t=Date.now()-3600000, file9="cat9k_iosxe.17.12.01.SPA.bin";
+  const T={id:++S.seq,name:"Image Update 4F アクセス 3 台",t0:t,t1:t+900000,skip:false,order:"parallel",abort:false,clean:false,st:"Failed",devs:[]};
+  const X1=xeOf(N.dev("acc1")); xeUp(N,N.dev("acc1")).forEach(function(n){ if(!X1.fl[n][file9]) X1.fl[n][file9]={sz:XE_SZ.std["17.12.01"].bin,t:t+120000,k:"bin"}; });
+  const out=swCli(N,"acc1",["install add file flash:"+file9+" activate commit prompt-level none"]).filter(function(l){ return l.trim(); }), why=(out.filter(function(l){ return /FAILED/.test(l); })[0]||"").trim();
+  T.devs.push({d:"acc1",host:"ACC-SW1",from:"17.06.04",to:"17.12.01",file:file9,dist:{st:"Distribution Success",t0:t,pct:100},act:{st:"Activation Failed",why:why},done:true,log:[swTime(t+120000)+" Distribution Success："+file9+" を flash:・flash-2: に置きました"].concat(out)});
+  [["acc2",file9],["acc3","cat9k_lite_iosxe.17.12.01.SPA.bin"]].forEach(function(x){ N.xeSetup(x[0],{ver:"17.12.01"}); const dv=N.dev(x[0]); if(x[0]==="acc2"){ }
+    T.devs.push({d:x[0],host:dv.cfg.host,from:"17.06.04",to:"17.12.01",file:x[1],dist:{st:"Distribution Success",t0:t,pct:100},act:{st:"Activation Success"},done:true,log:[swTime(t+600000)+" Activation Success：show version で 17.12.01（INSTALL モード）"]}); });
+  (P.inv||[]).forEach(function(e){ const dv=N.dev(e.d); if(dv&&xeDev(dv)) e.ver=swRunVer(dv); });
+  S.tasks.unshift(T); swHist(S,"タスク "+T.name+" が終わりました（Failed）"); N.recompute(); }
+SWT_TS.forEach(function(x){ const no="228-"+x[0];
+  SWT_TPL.push({id:"ts3004_"+x[0],_renum:1,_renum2:1,name:"お題 "+no+" "+x[1]+"（障害あり）",tag:"障害対応",desc:"お題集のお題 "+no+"。"+x[2]+"［お題 227（Catalyst Center の SWIM で IOS XE を更新する）の途中の形に、この申告の障害を入れてあります。CATC1 のサインインは admin / "+SWT_PW+"］",
+    saved:true,tsNo:no,tsTicket:x[2],tsLive:[],tsLiveFn:x[4]||null,build:function(B){ x[3](B); B.net.recompute(); },notes:odaiNote(-330,-40,["お題 "+no+" "+x[1],"障害対応：お題集の「お題 "+no+"」","サインイン：admin / "+SWT_PW,""].concat(x[5]).concat(["","確かめ方："].concat(SWT_STEPS)))}); });
+TS_TPL.push.apply(TS_TPL,SWT_TPL.filter(function(T){ return /^ts/.test(T.id); })); TEMPLATES.push.apply(TEMPLATES,SWT_TPL);
+
+/* =====================================================================
+   Sandbox V36 — Catalyst SD-WAN のソフトウェア更新（Manager から）
+   Maintenance › Software Repository（Add New Software › Manager）・Maintenance › Software Upgrade（WAN Edge・Controller・Manager）
+   Upgrade（install。Activate and Reboot も選べる）→ Activate（再起動）→ Set Default Version、Delete Available Software
+   機器の側：版の一覧（show software・show sdwan software の VERSION ACTIVE DEFAULT PREVIOUS CONFIRMED TIMESTAMP）、
+   upgrade-confirm（新しい版で起動したあと、決まった時間のうちに Manager とつながらなければ前の版に戻る。Cisco の資料では既定 12 分）、
+   再起動すると Default の版で起動する（Set Default Version を忘れると、停電などで前の版に戻る）
+   手順と CLI は Cisco の資料（Upgrade SD-WAN Controllers with the Use of vManage GUI or CLI）に合わせた。大きさ・時間はラボ用の値
+   ===================================================================== */
+var SFW_SKEW=0;
+function sfwNow(){ return Date.now()+SFW_SKEW; }
+var SFW_T={up:3000,inst:6000,boot:9000,mboot:12000,confirm:12000};
+var SFW_OLD={ctl:"20.12.3",edge:"17.12.03a"}, SFW_NEW={ctl:"20.15.1",edge:"17.15.01a"};
+var SFW_IMG={"vmanage-20.15.1-x86_64.tar.gz":{kind:"vmanage",ver:"20.15.1",size:3462381568,plat:"Manager"},
+  "viptela-20.15.1-x86_64.tar.gz":{kind:"viptela",ver:"20.15.1",size:318767104,plat:"Validator・Controller（vEdge Cloud）"},
+  "viptela-20.12.3-x86_64.tar.gz":{kind:"viptela",ver:"20.12.3",size:312475648,plat:"Validator・Controller（vEdge Cloud）"},
+  "c8000be-universalk9.17.15.01a.SPA.bin":{kind:"c8000be",ver:"17.15.01a",size:1046478848,plat:"C8300・C8200（c8000be）"},
+  "c8000v-universalk9.17.15.01a.SPA.bin":{kind:"c8000v",ver:"17.15.01a",size:886046720,plat:"Catalyst 8000V（c8000v）"}};
+var SFW_BOOT={cap:880000000};   /* Validator・Controller の /boot（ラボ用の値） */
+function sfwHost(dv){ return (dv.sdw&&dv.sdw.conf&&dv.sdw.conf.host)||(dv.cfg&&dv.cfg.host)||dv.label; }
+function sfwSys(dv){ return (dv.sdw&&dv.sdw.conf&&dv.sdw.conf.sys&&dv.sdw.conf.sys.ip)||(dv.cfg&&dv.cfg.sdw&&dv.cfg.sdw.sys&&dv.cfg.sdw.sys.ip)||""; }
+function sfwKind(dv){ const k=sdwOf(dv); if(k==="manager") return "vmanage"; if(k==="validator"||k==="controller") return "viptela"; if(k==="edge") return /C8000V/i.test(dv.sdw.model||"")?"c8000v":"c8000be"; return null; }
+function sfwBase(dv){ return sdwOf(dv)==="edge"?SDW.xe:SDW.ver; }
+function sfwOf(dv){ if(!dv||!dv.sdw) return null; const S=dv.sdw.sw||(dv.sdw.sw={}); const b=sfwBase(dv);
+  if(!S.inst){ S.inst=[{v:b,t:Date.UTC(2026,8,30,2,10,0)}]; S.act=b; S.def=b; S.prev=null; S.conf="auto"; } return S; }
+function sfwAct(dv){ const S=dv&&dv.sdw?sfwOf(dv):null; return S?S.act:null; }
+/* 版の比べ方：20.15.1 と 17.15.01a は同じ列車（17.x の WAN Edge ⇔ 20.x のコントローラー） */
+function sfwKey(v){ const m=/^(\d+)\.(\d+)\.(\d+)/.exec(String(v||"")); if(!m) return [0,0,0]; return [+m[1]===17?20:+m[1],+m[2],+m[3]]; }
+function sfwCmp(a,b){ const x=sfwKey(a), y=sfwKey(b); for(let i=0;i<3;i++){ if(x[i]!==y[i]) return x[i]-y[i]; } return 0; }
+function sfwM(net){ const M=net.sdwMgrDev(); return M?M.sdw.mgr:null; }
+function sfwRepoOf(P){ const R=P.sfw||(P.sfw={repo:[],pc:[],tasks:[],seq:0}); ["repo","pc","tasks"].forEach(function(k){ if(!R[k]) R[k]=[]; }); return R; }
+function sfwSize(b){ return b>=1073741824?(b/1073741824).toFixed(2)+" GB":(b/1048576).toFixed(0)+" MB"; }
+function sfwTs(t){ return new Date(t).toISOString().replace(/\.\d+Z$/,"-00:00"); }
+function sfwTime(t){ const d=new Date(t), p=function(n){ return String(n).padStart(2,"0"); }; return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+" "+p(d.getHours())+":"+p(d.getMinutes())+":"+p(d.getSeconds()); }
+function sfwUsed(dv){ const S=sfwOf(dv); return S.inst.reduce(function(a,x){ const f=Object.keys(SFW_IMG).filter(function(k){ return SFW_IMG[k].kind==="viptela"&&SFW_IMG[k].ver===x.v; })[0]; return a+(f?SFW_IMG[f].size:300000000); },0); }
+function sfwFree(dv){ return sdwOf(dv)==="validator"||sdwOf(dv)==="controller"?Math.max(0,SFW_BOOT.cap-sfwUsed(dv)):null; }
+/* Manager とつながっているか（コントローラー・エッジ） */
+function sfwMgrUp(net,dv){ const S=net.sdwRt(), k=sdwOf(dv), M=net.sdwMgrDev(); if(!S||!M||M.off) return false; if(k==="manager") return !dv.off;
+  const X=k==="edge"?S.edge[dv.id]:S.ctl[dv.id]; return !!(X&&X.conns.some(function(c){ return c.type==="vmanage"; })); }
+/* 版の組み合わせ（シミュレーターの確認）：Manager → Validator → Controller → WAN Edge の順。コントローラーは WAN Edge と同じか新しい版 */
+function sfwCompat(net,dv,ver){ const k=sdwOf(dv), D=net.data.devs.filter(function(d){ return !!d.sdw; }), M=net.sdwMgrDev();
+  if(k==="validator"||k==="controller"){ if(M&&sfwCmp(ver,sfwAct(M))>0) return "（シミュレーター）Manager（"+sfwAct(M)+"）より新しい版にはできません。順番は Manager → Validator → Controller → WAN Edge です"; return null; }
+  if(k==="edge"){ const lo=D.filter(function(d){ return d.sdw.k!=="edge"; }).map(function(d){ return {d:d,v:sfwAct(d)}; }).filter(function(x){ return sfwCmp(ver,x.v)>0; });
+    if(lo.length) return "（シミュレーター）"+lo.map(function(x){ return sfwHost(x.d)+"（"+x.v+"）"; }).join("・")+" より新しい版の WAN Edge は使えません（コントローラーは WAN Edge と同じか新しい版。先にコントローラーを上げます）"; }
+  return null; }
+function sfwAvail(P,dv){ const kd=sfwKind(dv); return sfwRepoOf(P).repo.filter(function(r){ return r.st==="Uploaded"&&SFW_IMG[r.file]&&SFW_IMG[r.file].kind===kd; }).map(function(r){ return SFW_IMG[r.file].ver; }); }
+
+/* ---------- 起動：再起動（停電・reload）は Default の版で起動する ---------- */
+var SFW_BOOTING=false;
+(function(){ const r0=Net.prototype.reloadDev; Net.prototype.reloadDev=function(d){ const dv=this.dev(d);
+  if(dv&&dv.sdw&&dv.sdw.sw&&!SFW_BOOTING){ const S=dv.sdw.sw; if(S.def&&S.act!==S.def){ S.prev=S.act; S.act=S.def; S.conf="-"; S.why="再起動したので Default の版（"+S.def+"）で起動しました"; } delete S.pend; }
+  return r0.apply(this,arguments); }; })();
+/* 版をそのときの機器のものにして実行する（show version・起動の表示など） */
+function sfwWith(dv,fn){ const v0=SDW.ver, x0=SDW.xe; try{ if(dv&&dv.sdw){ const a=sfwAct(dv); if(sdwOf(dv)==="edge") SDW.xe=a; else SDW.ver=a; } return fn(); } finally{ SDW.ver=v0; SDW.xe=x0; } }
+(function(){ CMDS.forEach(function(c){ const f0=c.fn; if(typeof f0!=="function") return; c.fn=function(s){ if(!s||!s.dv||!s.dv.sdw) return f0.apply(this,arguments); const self=this, args=arguments; return sfwWith(s.dv,function(){ return f0.apply(self,args); }); }; }); })();
+(function(){ const m0=devModel, k0=devKind; devModel=function(d){ return d&&d.sdw?sfwWith(d,function(){ return m0(d); }):m0(d); }; })();
+function sfwBootDev(net,dv){ SFW_BOOTING=true; try{ sfwWith(dv,function(){ net.reloadDev(dv.id); }); } finally{ SFW_BOOTING=false; } }
+
+/* ---------- 操作（Manager の画面から） ---------- */
+Net.prototype.sfwDo=function(k,o){ const net=this, M=net.sdwMgrDev(), P=M&&M.sdw.mgr; if(!P) return sdwNot2("Manager がありません"); const R=sfwRepoOf(P), now=sfwNow(); o=o||{};
+  const devs=(o.devs||[]).map(function(d){ return net.dev(d); }).filter(function(d){ return d&&d.sdw; });
+  if(k==="upload"){ const f=R.pc.filter(function(x){ return x.path===o.path; })[0]; if(!f) return sdwNot2("ファイルが見つかりません"); if(!SFW_IMG[f.name]) return sdwNot2("（シミュレーター）SD-WAN のソフトウェアのファイルではありません");
+    if(R.repo.some(function(r){ return r.file===f.name; })) return sdwNot2("同じファイルがもうあります"); R.repo.push({file:f.name,st:"Uploading",t0:now,size:f.size}); sdwAudit(P,"Software Repository に "+f.name+" を追加しました"); net.sfwArm(); return {ok:true}; }
+  if(k==="repoDel"){ const n0=R.repo.length; R.repo=R.repo.filter(function(r){ return r.file!==o.file; }); return R.repo.length<n0?{ok:true}:sdwNot2("ファイルがありません"); }
+  if(!devs.length) return sdwNot2("機器を選びます");
+  if(k==="install"||k==="activate"){ const ver=o.ver; if(!ver) return sdwNot2("版を選びます");
+    for(const dv of devs){ const S=sfwOf(dv), h=sfwHost(dv);
+      if(dv.off) return sdwNot2(h+"：電源が切れているか、再起動中です"); if(!sfwMgrUp(net,dv)) return sdwNot2(h+"：Manager とつながっていません（制御接続）");
+      if(k==="install"){ if(sfwAvail(P,dv).indexOf(ver)<0) return sdwNot2(h+"：Software Repository にこの機器用の "+ver+" がありません"); if(S.act===ver) return sdwNot2(h+"：もう "+ver+" で動いています"); if(S.inst.some(function(x){ return x.v===ver; })&&!o.act) return sdwNot2(h+"：もう "+ver+" が入っています（Activate を使います）"); }
+      else { if(!S.inst.some(function(x){ return x.v===ver; })) return sdwNot2(h+"："+ver+" は入っていません（先に Upgrade）"); if(S.act===ver) return sdwNot2(h+"：もう "+ver+" で動いています"); }
+      const c=sfwCompat(net,dv,ver); if(c) return sdwNot2(h+"："+c); }
+    const T={id:++R.seq,name:k==="install"?(o.act?"Software Install（Activate and Reboot）":"Software Install"):"Software Activate",ver:ver,act:k==="activate"||!!o.act,t0:now,st:"In progress",
+      devs:devs.map(function(dv){ const has=sfwOf(dv).inst.some(function(x){ return x.v===ver; }); return {d:dv.id,host:sfwHost(dv),ph:k==="install"&&!has?"install":"activate",t0:now,st:"In progress",msg:"",log:[sfwTime(now)+" "+(k==="install"?"Software Install":"Software Activate")+" を始めました（"+ver+"）"].concat(k==="install"&&has?[sfwTime(now)+" "+ver+" はもう入っています（インストールは省きます）"]:[])}; })};
+    R.tasks.unshift(T); sdwAudit(P,T.name+"："+T.devs.map(function(x){ return x.host; }).join("・")+" → "+ver); net.sfwArm(); return {ok:true,task:T}; }
+  if(k==="setdef"){ const ver=o.ver; for(const dv of devs){ const S=sfwOf(dv); if(!S.inst.some(function(x){ return x.v===ver; })) return sdwNot2(sfwHost(dv)+"："+ver+" は入っていません"); }
+    devs.forEach(function(dv){ const S=sfwOf(dv); S.def=ver; delete S.why; });
+    R.tasks.unshift({id:++R.seq,name:"Set Default Version",ver:ver,t0:now,t1:now,st:"Success",devs:devs.map(function(dv){ return {d:dv.id,host:sfwHost(dv),st:"Success",msg:"Default の版を "+ver+" にしました",log:[sfwTime(now)+" status mkdefault "+ver+": successful"]}; })});
+    sdwAudit(P,"Set Default Version："+devs.map(function(d){ return sfwHost(d); }).join("・")+" → "+ver); return {ok:true}; }
+  if(k==="remove"){ const ver=o.ver; for(const dv of devs){ const S=sfwOf(dv), h=sfwHost(dv); if(!S.inst.some(function(x){ return x.v===ver; })) return sdwNot2(h+"："+ver+" は入っていません"); if(S.act===ver||S.def===ver) return sdwNot2(h+"："+ver+" は Active か Default なので消せません"); }
+    devs.forEach(function(dv){ const S=sfwOf(dv); S.inst=S.inst.filter(function(x){ return x.v!==ver; }); if(S.prev===ver) S.prev=null; });
+    R.tasks.unshift({id:++R.seq,name:"Delete Available Software",ver:ver,t0:now,t1:now,st:"Success",devs:devs.map(function(dv){ return {d:dv.id,host:sfwHost(dv),st:"Success",msg:ver+" を消しました",log:[sfwTime(now)+" status remove "+ver+": successful"]}; })});
+    sdwAudit(P,"Delete Available Software："+ver); return {ok:true}; }
+  return sdwNot2("unknown"); };
+function sdwNot2(m){ return {ok:false,msg:m}; }
+
+/* ---------- 機器での動き ---------- */
+function sfwInstall(net,dv,ver){ const S=sfwOf(dv), fr=sfwFree(dv), f=Object.keys(SFW_IMG).filter(function(k){ return SFW_IMG[k].kind===sfwKind(dv)&&SFW_IMG[k].ver===ver; })[0], need=f?SFW_IMG[f].size:0;
+  if(fr!=null&&fr<need) return {ok:false,msg:"（シミュレーター）Failed to install "+ver+"：/boot の空きが足りません（空き "+sfwSize(fr)+"・必要 "+sfwSize(need)+"）。使っていない版を消します（request software remove 〈版〉 か Delete Available Software）"};
+  if(!S.inst.some(function(x){ return x.v===ver; })) S.inst.push({v:ver,t:sfwNow()}); return {ok:true,file:f}; }
+function sfwActivate(net,dv,ver){ const S=sfwOf(dv); S.prev=S.act; S.act=ver; S.conf="-"; delete S.why; dv.off=true; dv.sfwBoot={t0:sfwNow(),ms:sdwOf(dv)==="manager"?SFW_T.mboot:SFW_T.boot}; net.recompute(); }
+/* 機器の側の時計：起動が終わる・upgrade-confirm・前の版に戻る */
+function sfwDevTick(net,dv,now){ const S=sfwOf(dv); let ch=false;
+  if(dv.sfwBoot&&now-dv.sfwBoot.t0>=dv.sfwBoot.ms){ const B=dv.sfwBoot; delete dv.sfwBoot; delete dv.off; sfwBootDev(net,dv); ch=true;
+    if(B.rb){ S.conf="auto"; S.why="upgrade-confirm の時間のうちに Manager とつながらなかったので、前の版（"+S.act+"）に戻りました"; }
+    else if(sdwOf(dv)==="manager") S.conf="auto"; else S.pend={to:S.act,from:S.prev,exp:now+SFW_T.confirm}; }
+  if(S.pend&&!dv.off){ net.recompute(); if(sfwMgrUp(net,dv)){ S.conf="auto"; delete S.pend; ch=true; }
+    else if(now>=S.pend.exp){ const P=S.pend; delete S.pend; S.act=P.from; S.prev=P.to; S.conf="auto"; dv.off=true; dv.sfwBoot={t0:now,ms:SFW_T.boot,rb:true}; ch=true;
+      try{ net.log(dv.id,"%SDWAN-1-UPGRADE_CONFIRM: （シミュレーター）upgrade-confirm timer expired. Reverting to "+P.from); }catch(e){} } }
+  return ch; }
+Net.prototype.sfwTick=function(){ const net=this, now=sfwNow(); let busy=false, ch=false;
+  (net.data.devs||[]).forEach(function(dv){ if(!dv.sdw||!dv.sdw.sw) return; if(dv.sfwBoot||dv.sdw.sw.pend) busy=true; if(sfwDevTick(net,dv,now)) ch=true; });
+  const M=net.sdwMgrDev(), P=M&&M.sdw.mgr, R=P&&P.sfw;
+  if(R){ R.repo.forEach(function(r){ if(r.st!=="Uploading") return; busy=true; if(now-r.t0<SFW_T.up) return; r.st="Uploaded"; r.t1=now; ch=true; });
+    R.tasks.forEach(function(T){ if(T.st!=="In progress") return; busy=true;
+      T.devs.forEach(function(x){ if(x.st!=="In progress") return; const dv=net.dev(x.d); if(!dv) return; const S=sfwOf(dv);
+        if(x.ph==="install"){ if(now-x.t0<SFW_T.inst) return; ch=true; const r=sfwInstall(net,dv,T.ver);
+          if(!r.ok){ x.st="Failure"; x.msg=r.msg; x.log.push(sfwTime(now)+" "+r.msg); return; }
+          x.log.push(sfwTime(now)+" "+(r.file||"")+" を Manager から受け取りました","Signature verification Suceeded.",sfwTime(now)+" Installed "+T.ver+"（再起動はまだ）");
+          if(!T.act){ x.st="Success"; x.msg="Installed "+T.ver; return; } x.ph="activate"; x.t0=now; }
+        if(x.ph==="activate"){ if(M.off&&dv!==M){ return; } ch=true; sfwActivate(net,dv,T.ver); x.ph="boot"; x.log.push(sfwTime(now)+" Activate "+T.ver+"：再起動します"); return; }
+        if(x.ph==="boot"){ if(dv.sfwBoot||dv.off) return; ch=true;
+          if(S.act===T.ver&&!S.pend){ x.st="Success"; x.msg="Activated "+T.ver+"（confirmed: auto）"; x.log.push(sfwTime(now)+" "+T.ver+" で起動し、Manager とつながりました（upgrade-confirm）"); }
+          else if(S.act!==T.ver){ x.st="Failure"; x.msg=S.why||"前の版に戻りました"; x.log.push(sfwTime(now)+" "+x.msg); } } });
+      if(T.devs.every(function(x){ return x.st!=="In progress"; })){ T.st=T.devs.some(function(x){ return x.st==="Failure"; })?"Failure":"Success"; T.t1=now; ch=true; sdwAudit(P,T.name+" が終わりました（"+T.st+"）"); } }); }
+  if(ch){ try{ net.recompute(); if(typeof scheduleUpdate==="function") scheduleUpdate(); if(typeof sdmRender==="function") sdmRender(); if(typeof renderCanvas==="function") renderCanvas(); }catch(e){} }
+  return busy; };
+Net.prototype.sfwArm=function(){ const net=this; if(net._sfwTm) return; net._sfwTm=setInterval(function(){ let b=false; try{ b=net.sfwTick(); }catch(e){ if(typeof console!=="undefined") console.error(e); } if(!b){ clearInterval(net._sfwTm); net._sfwTm=null; } },1000); };
+
+/* ---------- CLI ---------- */
+function sfwShowSw(dv,edge){ const S=sfwOf(dv), L=["VERSION    ACTIVE  DEFAULT  PREVIOUS  CONFIRMED  TIMESTAMP","----------------------------------------------------------------------------------"];
+  S.inst.slice().sort(function(a,b){ return sfwCmp(a.v,b.v); }).forEach(function(x){ L.push(padR(x.v,11)+padR(String(S.act===x.v),8)+padR(String(S.def===x.v),9)+padR(String(S.prev===x.v),10)+padR(S.act===x.v?(S.pend?"-":S.conf||"auto"):"-",11)+sfwTs(x.t)); });
+  if(edge){ L.push("","Total Space:7.3G Used Space:"+(1.1+0.95*S.inst.length).toFixed(1)+"G Available Space:"+(7.3-1.1-0.95*S.inst.length).toFixed(1)+"G"); }
+  return L; }
+vdef(VP_ALL,"P","show software",function(s){ return sfwShowSw(s.dv,false); });
+vdef(VP_ALL,"P","request software activate <word~Version>",function(s,a){ const dv=s.dv, S=sfwOf(dv), v=a[0];
+  if(!S.inst.some(function(x){ return x.v===v; })) return ["Error: Version "+v+" is not installed"]; if(S.act===v) return ["Version "+v+" is already active"];
+  s.print(["This will reboot the node with the activated version."]); s.ask("Are you sure you want to proceed? [yes,NO] ",function(x){ if(!/^y(es)?$/i.test(x.trim())) return; sfwActivate(s.net,dv,v); s.print(["Broadcast message from root@"+dv.sdw.conf.host+": The system is going down for reboot NOW!"]); s.net.sfwArm(); }); return null; });
+vdef(VP_ALL,"P","request software set-default <word~Version>",function(s,a){ const S=sfwOf(s.dv), v=a[0]; if(!S.inst.some(function(x){ return x.v===v; })) return ["Error: Version "+v+" is not installed"];
+  s.print(["This will change the default software version."]); s.ask("Are you sure you want to proceed? [yes,NO] ",function(x){ if(!/^y(es)?$/i.test(x.trim())) return; S.def=v; delete S.why; s.print(["status mkdefault "+v+": successful"]); }); return null; });
+vdef(VP_ALL,"P","request software remove <word~Version>",function(s,a){ const S=sfwOf(s.dv), v=a[0]; if(!S.inst.some(function(x){ return x.v===v; })) return ["Error: Version "+v+" is not installed"];
+  if(S.act===v||S.def===v) return ["Error: Cannot remove the active or default version "+v]; S.inst=S.inst.filter(function(x){ return x.v!==v; }); if(S.prev===v) S.prev=null; return ["status remove "+v+": successful"]; });
+vdef(VP_ALL,"P","request software upgrade-confirm",function(s){ const S=sfwOf(s.dv); if(!S.pend) return ["% （シミュレーター）確認を待っている版はありません"]; delete S.pend; S.conf="user"; return ["status upgrade-confirm: successful"]; });
+edef("P","show sdwan software",function(s){ return sfwShowSw(s.dv,true); });
+edef("P","request platform software sdwan software set-default <word~Version>",function(s,a){ const S=sfwOf(s.dv), v=a[0]; if(!S.inst.some(function(x){ return x.v===v; })) return ["% Version "+v+" is not installed"]; S.def=v; delete S.why; return ["Default version set to "+v]; });
+edef("P","request platform software sdwan software remove <word~Version>",function(s,a){ const S=sfwOf(s.dv), v=a[0]; if(!S.inst.some(function(x){ return x.v===v; })) return ["% Version "+v+" is not installed"];
+  if(S.act===v||S.def===v) return ["% Cannot remove the active or default version "+v]; S.inst=S.inst.filter(function(x){ return x.v!==v; }); if(S.prev===v) S.prev=null; return ["Removed "+v]; });
+
+/* =====================================================================
+   Sandbox V36 — Catalyst SD-WAN Manager の Maintenance タブ
+   Software Repository（Software Images・Add New Software › Manager）
+   Software Upgrade（WAN Edge・Controller・Manager のタブ、Upgrade・Activate・Set Default Version・Delete Available Software、タスク）
+   ===================================================================== */
+(function(){ const st=document.createElement("style"); st.textContent=
+  "#sdmWin .ap-form input[type=radio]{height:auto;width:auto;flex:0 0 auto;padding:0;border:0;margin:0;accent-color:#3C88C8}#sdmWin .afw-opt input{flex:0 0 auto;accent-color:#3C88C8}#sdmWin .afw-opt b.mono{word-break:break-all}"+
+  "#sdmWin .sw-chk{width:auto!important;height:auto!important;accent-color:#3C88C8}.sfw-task{border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:8px 10px;margin:6px 0;font-size:12.5px}.sfw-task>b{font-size:13px}";
+  document.head.appendChild(st); })();
+SM_SUBS.maint=[["swrepo","Software Repository"],["swup","Software Upgrade"]];
+(function(){ const r0=sdmRender; sdmRender=function(){ const dv=sdmDev(); if(!dv) return r0.apply(this,arguments);
+  const r=sfwWith(dv,function(){ return r0.apply(this,arguments); });
+  const A=App.sdm, tabs=document.querySelector("#smTop .ap-tabs");
+  if(A&&A.auth&&tabs&&!tabs.querySelector('[data-top="maint"]')){ const b=document.createElement("button"); b.setAttribute("role","tab"); b.dataset.top="maint"; b.textContent="Maintenance"; b.setAttribute("aria-selected",String(A.top==="maint")); const ad=tabs.querySelector('[data-top="admin"]'); tabs.insertBefore(b,ad); }
+  return r; }; })();
+(function(){ const v0=sdmView; sdmView=function(dv,P){ const A=App.sdm; if(A.top!=="maint") return v0.apply(this,arguments);
+  try{ return A.sub==="swrepo"?sfwvRepo(dv,P):sfwvUp(dv,P); }catch(e){ if(typeof console!=="undefined") console.error(e); return '<p class="ap-empty">表示できません：'+esc(e.message)+'</p>'; } }; })();
+(function(){ const d0=smDevRows; smDevRows=function(P,S){ const rows=d0.apply(this,arguments); rows.forEach(function(r){ const d=App.net.dev(r.d); if(d&&d.sdw) r.ver=sfwAct(d); }); return rows; }; })();
+/* ---------- Software Repository ---------- */
+function sfwvRepo(dv,P){ const A=App.sdm, R=sfwRepoOf(P);
+  let h=apHead("Software Repository","MAINTENANCE",["Maintenance","Software Repository","Software Images"],'<button class="btn sm pri" data-a="sfwAddForm">Add New Software › Manager</button>');
+  if(A.sfwAdd){ h+='<div class="ap-pend"><div class="ap-pendh"><b>Upload Software to Manager</b></div><div class="ap-form" data-form="sfwadd" style="display:block"><p class="ap-hint" style="margin:6px 0">（シミュレーター）Browse は、ブラウザーを開いているパソコンのファイルを Manager に送ります。下はそのパソコンにあるファイルです。</p><div class="afw-opt">'+
+      (R.pc.length?R.pc.map(function(f){ return '<label><input type="radio" name="sfwpc" value="'+esc(f.path)+'"><span><b class="mono">'+esc(f.path)+'</b><br><small>'+esc(sfwSize(f.size))+(f.mt?" · 更新日時 "+esc(f.mt):"")+'</small></span></label>'; }).join(""):'<p class="ap-empty">ファイルがありません</p>')+
+      '</div><div class="ap-fb"><button class="btn sm" data-a="sfwAddForm">Cancel</button><button class="btn sm pri" data-a="sfwUpload">Upload</button></div></div></div>'; }
+  h+=apTbl(["Software Version","Software Location","Platform","Image Type","File Name","Updated On",""],R.repo.map(function(r){ const I=SFW_IMG[r.file]||{};
+    return ['<span class="mono">'+esc(I.ver||"")+'</span>',"Manager",esc(I.plat||""),"Software",'<span class="mono">'+esc(r.file)+'</span>',r.st==="Uploading"?afwBar(Math.min(99,Math.round((sfwNow()-r.t0)/SFW_T.up*100))):esc(sfwTime(r.t1||r.t0)),sdaDel("sfwRepoDel",r.file)]; }),"まだソフトウェアはありません（Add New Software）");
+  return h+apHint("Cisco のページから落としたファイルを Manager に入れます。Manager 用（vmanage-…tar.gz）、Validator と Controller 用（viptela-…tar.gz、2 台で同じ）、WAN Edge 用（機種ごと：C8300 は c8000be-universalk9…bin）。WAN Edge の Upgrade の版の一覧には、その機種のファイルだけが出ます。"); }
+/* ---------- Software Upgrade ---------- */
+function sfwvUp(dv,P){ const A=App.sdm, N=App.net, R=sfwRepoOf(P), tab=A.tab==="ctl"||A.tab==="mgr"?A.tab:"edge", sel=A.sfwSel||[];
+  const devs=N.data.devs.filter(function(d){ return d.sdw&&(tab==="edge"?d.sdw.k==="edge":tab==="mgr"?d.sdw.k==="manager":(d.sdw.k==="validator"||d.sdw.k==="controller")); });
+  let h=apHead("Software Upgrade","MAINTENANCE",["Maintenance","Software Upgrade",tab==="edge"?"WAN Edge":tab==="mgr"?"Manager":"Controller"]);
+  h+='<div class="sw-focus">'+[["edge","WAN Edge"],["ctl","Controller"],["mgr","Manager"]].map(function(t){ return '<button data-tab="'+t[0]+'" aria-pressed="'+(tab===t[0])+'">'+t[1]+'</button>'; }).join("")+'</div>';
+  h+='<div class="afw-btns"><button class="btn sm pri" data-a="sfwDlg" data-o="install">Upgrade</button><button class="btn sm" data-a="sfwDlg" data-o="activate">Activate</button><button class="btn sm" data-a="sfwDlg" data-o="setdef">Set Default Version</button><button class="btn sm" data-a="sfwDlg" data-o="remove">Delete Available Software</button></div>';
+  if(A.sfwDlg){ const D=A.sfwDlg, ds=D.devs.map(function(d){ return N.dev(d); }).filter(Boolean);
+    const vers=D.k==="install"?ds.reduce(function(acc,d){ const L=sfwAvail(P,d); return acc==null?L:acc.filter(function(v){ return L.indexOf(v)>=0; }); },null)||[]:ds.reduce(function(acc,d){ const L=sfwOf(d).inst.map(function(x){ return x.v; }); return acc==null?L:acc.filter(function(v){ return L.indexOf(v)>=0; }); },null)||[];
+    const ttl={install:"Software Upgrade",activate:"Activate Software",setdef:"Set Default Version",remove:"Delete Available Software"}[D.k];
+    h+='<div class="ap-pend"><div class="ap-pendh"><b>'+ttl+'</b><span>'+esc(ds.map(function(d){ return sfwHost(d); }).join("・"))+'</span></div><div class="ap-form" data-form="sfwdlg" style="grid-template-columns:1fr;max-width:620px">'+
+      (D.k==="install"?'<fieldset class="ap-multi"><legend>Source</legend><label><input type="radio" checked> Manager</label><label style="opacity:.55"><input type="radio" disabled> Remote Server（このサンドボックスでは使えません）</label></fieldset>':'')+
+      '<label><span>Version</span><select data-k="ver">'+(vers.length?vers.map(function(v){ return '<option value="'+esc(v)+'">'+esc(v)+'</option>'; }).join(""):'<option value="">（選べる版がありません）</option>')+'</select></label>'+
+      (D.k==="install"?'<label class="ap-chk"><input type="checkbox" data-k="act"> Activate and Reboot（入れたあと、そのまま新しい版で再起動する）</label>':'')+
+      '</div><div class="ap-fb"><button class="btn sm" data-a="sfwDlgX">Cancel</button><button class="btn sm pri" data-a="sfwGo"'+(vers.length?"":" disabled")+'>'+(D.k==="install"?"Upgrade":D.k==="activate"?"Activate":D.k==="setdef"?"Set Default":"Delete")+'</button></div>'+
+      (D.k==="install"&&!vers.length?apHint("Software Repository に、選んだ機器に使えるファイルがありません（WAN Edge は機種ごとのファイル）。"):"")+'</div>'; }
+  h+='<div data-form="sfwsel">'+apTbl(["","Hostname","System IP","Device Model","Current Version","Available Versions","Default Version","Reachability",""],devs.map(function(d){ const S=sfwOf(d), id=d.id;
+    return ['<input type="checkbox" class="sw-chk" data-k="dev" value="'+esc(id)+'"'+(sel.indexOf(id)>=0?" checked":"")+' aria-label="'+esc(sfwHost(d))+' を選ぶ">',esc(sfwHost(d)),'<span class="mono">'+esc(sfwSys(d))+'</span>',esc(sdwOf(d)==="edge"?d.sdw.model:SDW.pers[d.sdw.k]),
+      '<span class="mono">'+esc(S.act)+'</span>'+(d.off?' <small>（再起動中）</small>':S.pend?' <small>（確認待ち）</small>':''),'<span class="mono">'+esc(S.inst.map(function(x){ return x.v; }).filter(function(v){ return v!==S.act; }).join(", ")||"—")+'</span>',
+      '<span class="mono">'+esc(S.def)+'</span>'+(S.def!==S.act?' <span class="ap-st ng">≠</span>':''),d.off?'<span class="ap-st ng">unreachable</span>':sfwMgrUp(N,d)?'<span class="ap-st ok">reachable</span>':'<span class="ap-st ng">unreachable</span>',S.why?'<small>'+esc(S.why)+'</small>':""]; }))+'</div>';
+  h+=apSec("Tasks");
+  h+=R.tasks.length?R.tasks.slice(0,8).map(function(T){ return '<div class="sfw-task"><b>'+esc(T.name)+'</b> <span class="mono">'+esc(T.ver||"")+'</span> '+afwSt(T.st==="In progress"?"":T.st).replace("—","")+(T.st==="In progress"?'<span class="ap-st">In progress</span>':'')+' <small>'+esc(sfwTime(T.t0))+'</small>'+
+    apTbl(["Hostname","Status","Message",""],T.devs.map(function(x){ return [esc(x.host),x.st==="Success"?'<span class="ap-st ok">Success</span>':x.st==="Failure"?'<span class="ap-st ng">Failure</span>':'<span class="ap-st">In progress</span>',esc(x.msg||(x.ph==="boot"?"再起動中・Manager とつながるのを待っています":x.ph==="install"?"インストール中":"")),'<button class="btn sm" data-a="sfwLog" data-o="'+T.id+':'+esc(x.d)+'">Log</button>']; }))+
+    T.devs.map(function(x){ return A.sfwLog===T.id+":"+x.d?'<div class="sw-log">'+esc(x.log.join("\n"))+'</div>':""; }).join("")+'</div>'; }).join(""):'<p class="ap-empty">まだタスクはありません</p>';
+  return h+apHint("順番は Manager → Validator → Controller → WAN Edge。Upgrade は入れるだけ（再起動しない）。Activate で新しい版で再起動し、Manager とつながると確定します（upgrade-confirm。つながらないと前の版に戻る）。最後に Set Default Version（しないと、次に再起動したとき前の版で起動する）。"); }
+/* ---------- 操作 ---------- */
+(function(){ const a0=sdmAct; sdmAct=function(a,b){ if(!/^sfw/.test(a)) return a0.apply(this,arguments); const A=App.sdm, N=App.net, o=b.dataset.o;
+  const sel=function(){ return Array.prototype.slice.call(document.querySelectorAll('#sdmWin [data-form="sfwsel"] [data-k="dev"]:checked')).map(function(e){ return e.value; }); };
+  switch(a){
+  case "sfwAddForm": A.sfwAdd=!A.sfwAdd; sdmRender(); return;
+  case "sfwUpload": { const r=document.querySelector('#sdmWin [name="sfwpc"]:checked'); if(!r) return void toast("ファイルを選びます"); if(sdmDo(function(){ const x=N.sfwDo("upload",{path:r.value}); if(x.ok) toast("Upload を始めました"); return x; })){ A.sfwAdd=false; sdmRender(); } return; }
+  case "sfwRepoDel": return void sdmDo(function(){ return N.sfwDo("repoDel",{file:o}); });
+  case "sfwDlg": { const L=sel(); A.sfwSel=L; if(!L.length) return void toast("機器にチェックを入れます"); A.sfwDlg={k:o,devs:L}; sdmRender(); return; }
+  case "sfwDlgX": A.sfwDlg=null; sdmRender(); return;
+  case "sfwGo": { const D=A.sfwDlg; if(!D) return; const v=smVal("sfwdlg","ver"), act=!!smVal("sfwdlg","act");
+    if(sdmDo(function(){ const x=N.sfwDo(D.k,{devs:D.devs,ver:v,act:act}); if(x.ok) toast({install:"Software Install を始めました",activate:"Activate を始めました",setdef:"Default の版を変えました",remove:"消しました"}[D.k]); return x; })){ A.sfwDlg=null; A.sfwSel=[]; sdmRender(); } return; }
+  case "sfwLog": A.sfwLog=A.sfwLog===o?null:o; sdmRender(); return;
+  } }; })();
+(function(){ const o0=sdmOpen; sdmOpen=function(){ const r=o0.apply(this,arguments); try{ App.net.sfwArm(); }catch(e){} return r; }; })();
+
+/* =====================================================================
+   V36 テンプレート — お題 229（Catalyst SD-WAN をあげる：Manager → Validator → Controller → WAN Edge）と障害対応 230-1〜5
+     テンプレート「Cisco SD-WAN（Manager・Validator・Controller・エッジ 3 台）」の完成形（20.12.3・17.12.03a）を 20.15.1・17.15.01a に
+     新しい番号で作ったテンプレートなので、_renum:1・_renum2:1
+   ===================================================================== */
+var SFWT_DL="C:\\Users\\admin\\Downloads\\";
+function sfwtPc(o){ o=o||{}; const L=["vmanage-20.15.1-x86_64.tar.gz","viptela-20.15.1-x86_64.tar.gz","c8000be-universalk9.17.15.01a.SPA.bin"]; if(o.v) L.push("c8000v-universalk9.17.15.01a.SPA.bin");
+  return L.map(function(f,i){ return {path:SFWT_DL+f,name:f,size:SFW_IMG[f].size,mt:"2026-12-21 1"+i+":0"+i}; }); }
+function sfwtBase(B,o){ o=o||{}; sdwLabBuild(B,true); const N=B.net, P=N.dev("mgr").sdw.mgr, R=sfwRepoOf(P); R.pc=sfwtPc(o);
+  N.data.devs.forEach(function(d){ if(d.sdw) sfwOf(d); }); N.recompute(); N.recompute(); }
+/* 版をそのまま変えた形にする（テンプレート用）：ids の機器を ver に（Default も） */
+function sfwtSet(N,ids,ver,o){ o=o||{}; ids.forEach(function(id){ const dv=N.dev(id), S=sfwOf(dv); const old=S.act;
+  if(!S.inst.some(function(x){ return x.v===ver; })) S.inst.push({v:ver,t:Date.now()-86400000*(o.days||1)}); S.act=ver; S.def=o.def===false?old:ver; S.prev=old!==ver?old:S.prev; S.conf="auto"; }); }
+function sfwtRepo(N,files){ const P=N.dev("mgr").sdw.mgr, R=sfwRepoOf(P), t=Date.now()-86400000*2; files.forEach(function(f){ R.repo.push({file:f,st:"Uploaded",t0:t,t1:t+60000,size:SFW_IMG[f].size}); }); }
+var SFWT_STEPS=["MANAGER：Maintenance › Software Upgrade（WAN Edge・Controller・Manager）と Tasks","各機器：show version・show software（エッジは show sdwan software）","エッジ：show sdwan control connections","BR1-PC：ping 192.168.10.10（HUB-SRV）"];
+var SFWT_TPL=[
+{id:"odai3005",_renum:1,_renum2:1,name:"お題 229 Catalyst SD-WAN をあげる（Manager → Validator → Controller → WAN Edge）",tag:"お題",
+ desc:"動いている SD-WAN（Manager・Validator・Controller が 20.12.3、HUB-ED・BR1-ED・BR2-ED が 17.12.03a）を、20.15.1・17.15.01a にあげます。Manager の GUI は admin / Sandbox#1。"+
+  "①事前確認：エッジの show sdwan control connections、BR1-PC から ping 192.168.10.10、MANAGER のコンソールで request nms configuration-db backup path /home/admin/db_backup ②Maintenance › Software Repository の Add New Software › Manager で、作業用のパソコンの 3 つのファイル（vmanage-20.15.1…・viptela-20.15.1…・c8000be-universalk9.17.15.01a…）を入れる"+
+  " ③Software Upgrade の Manager タブ：MANAGER を Upgrade（20.15.1）→ Activate（GUI が切れる。戻ったらサインインし直す）→ Set Default Version ④Controller タブ：VALIDATOR、次に CONTROLLER を、Upgrade（Activate and Reboot）→ Set Default Version。CONTROLLER の再起動中も BR1-PC から HUB-SRV に届くことを確かめる"+
+  " ⑤WAN Edge タブ：BR2-ED（1 台で様子を見る）→ BR1-ED → HUB-ED の順に 1 台ずつ、Upgrade（Activate and Reboot）→ Set Default Version ⑥全部の show version が 20.15.1・17.15.01a、Default も新しい版、制御接続と ping が戻っていれば完成です。",
+ build:function(B){ sfwtBase(B,{}); },
+ notes:odaiNote(-330,-40,["お題 229 Catalyst SD-WAN のソフトウェア更新","","Manager の GUI：admin / Sandbox#1","① 事前確認とバックアップ（configuration-db）","② Maintenance › Software Repository：","   Add New Software › Manager（3 つ）","③ Software Upgrade › Manager：Upgrade → Activate","   → Set Default Version","④ Controller：VALIDATOR → CONTROLLER","⑤ WAN Edge：BR2-ED → BR1-ED → HUB-ED（1 台ずつ）","",'確かめ方：'].concat(SFWT_STEPS))}];
+var SFWT_TS=[
+["1","BR1-ED の Upgrade で 17.15.01a が選べない","作業の担当から：「コントローラー 3 台は 20.15.1 にした。WAN Edge のファイルも Software Repository に入れたのに、BR1-ED を選んで Upgrade を押すと、Version に 17.15.01a が出てこない」。",
+ function(B){ sfwtBase(B,{v:true}); const N=B.net; sfwtSet(N,["mgr","val","ctl"],"20.15.1"); sfwtRepo(N,["vmanage-20.15.1-x86_64.tar.gz","viptela-20.15.1-x86_64.tar.gz","c8000v-universalk9.17.15.01a.SPA.bin"]); },["MANAGER：Maintenance › Software Repository（Platform の列）","BR1-ED：show version（機種）","作業用のパソコンのファイル（Add New Software）"]],
+["2","VALIDATOR が停電のあと 20.12.3 に戻った","監視の担当から：「先週、3 台のコントローラーを 20.15.1 にした。昨夜、データセンターで短い停電があった。けさ見ると VALIDATOR だけ 20.12.3 で動いている。MANAGER と CONTROLLER は 20.15.1 のまま」。",
+ function(B){ sfwtBase(B,{}); const N=B.net; sfwtSet(N,["mgr","ctl"],"20.15.1",{days:7}); sfwtSet(N,["val"],"20.15.1",{days:7,def:false}); const S=sfwOf(N.dev("val")); S.prev=S.act; S.act="20.12.3"; S.why="再起動したので Default の版（20.12.3）で起動しました"; sfwtRepo(N,["vmanage-20.15.1-x86_64.tar.gz","viptela-20.15.1-x86_64.tar.gz","c8000be-universalk9.17.15.01a.SPA.bin"]); },["MANAGER：Software Upgrade › Controller（Current Version と Default Version）","VALIDATOR：show software"]],
+["3","WAN Edge の Upgrade が ✖ で止まる","作業の担当から：「MANAGER は 20.15.1 にした（Default も）。時間がないので、支店の WAN Edge から先にあげようとしたら、BR2-ED の Upgrade でエラーが出て進めない」。",
+ function(B){ sfwtBase(B,{}); const N=B.net; sfwtSet(N,["mgr"],"20.15.1"); sfwtRepo(N,["vmanage-20.15.1-x86_64.tar.gz","viptela-20.15.1-x86_64.tar.gz","c8000be-universalk9.17.15.01a.SPA.bin"]); },["MANAGER：Software Upgrade › WAN Edge の Upgrade（エラーの中身）","MANAGER：Software Upgrade › Controller（Current Version）"]],
+["4","VALIDATOR の Upgrade が Failure になる","作業の担当から：「MANAGER は 20.15.1 にした。VALIDATOR を Upgrade したら、Tasks に Failure と出る。何度やっても同じ。CONTROLLER はまだ」。メモ：「VALIDATOR は 2 年前に 20.9.4 から 20.12.3 にあげたきり」。",
+ function(B){ sfwtBase(B,{}); const N=B.net; sfwtSet(N,["mgr"],"20.15.1"); sfwtRepo(N,["vmanage-20.15.1-x86_64.tar.gz","viptela-20.15.1-x86_64.tar.gz","c8000be-universalk9.17.15.01a.SPA.bin"]);
+   const S=sfwOf(N.dev("val")); S.inst.unshift({v:"20.9.4",t:Date.UTC(2024,10,12,1,0,0)}); S.inst.forEach(function(x){ if(x.v==="20.12.3") x.t=Date.UTC(2024,11,3,1,0,0); }); S.prev="20.9.4";
+   const P=N.dev("mgr").sdw.mgr, R=sfwRepoOf(P), t=Date.now()-1800000, msg=sfwInstall(N,N.dev("val"),"20.15.1").msg;
+   R.tasks.unshift({id:++R.seq,name:"Software Install",ver:"20.15.1",act:false,t0:t,t1:t+6000,st:"Failure",devs:[{d:"val",host:"VALIDATOR",st:"Failure",msg:msg,ph:"install",log:[sfwTime(t)+" Software Install を始めました（20.15.1）",sfwTime(t+6000)+" "+msg]}]}); },
+ ["MANAGER：Software Upgrade の Tasks（Failure の Message・Log）","VALIDATOR：show software"]],
+["5","BR2-ED が新しい版から元に戻った","作業の担当から：「コントローラー 3 台は 20.15.1 にした。昨夜 BR2-ED を Upgrade（Activate and Reboot）した。そのすぐあと、MANAGER の VM のメンテナンス（再起動）が予定どおり始まった。けさ見ると BR2-ED は 17.12.03a で動いていて、Tasks は Failure」。",
+ function(B){ sfwtBase(B,{}); const N=B.net; sfwtSet(N,["mgr","val","ctl"],"20.15.1",{days:3}); sfwtRepo(N,["vmanage-20.15.1-x86_64.tar.gz","viptela-20.15.1-x86_64.tar.gz","c8000be-universalk9.17.15.01a.SPA.bin"]);
+   const dv=N.dev("br2"), S=sfwOf(dv), t=Date.now()-9*3600000; S.inst.push({v:"17.15.01a",t:t+60000}); S.act="17.12.03a"; S.def="17.12.03a"; S.prev="17.15.01a"; S.conf="auto"; S.why="upgrade-confirm の時間のうちに Manager とつながらなかったので、前の版（17.12.03a）に戻りました";
+   const P=N.dev("mgr").sdw.mgr, R=sfwRepoOf(P);
+   R.tasks.unshift({id:++R.seq,name:"Software Install（Activate and Reboot）",ver:"17.15.01a",act:true,t0:t,t1:t+1500000,st:"Failure",devs:[{d:"br2",host:"BR2-ED",st:"Failure",msg:S.why,ph:"boot",
+     log:[sfwTime(t)+" Software Install を始めました（17.15.01a）",sfwTime(t+60000)+" c8000be-universalk9.17.15.01a.SPA.bin を Manager から受け取りました","Signature verification Suceeded.",sfwTime(t+60000)+" Installed 17.15.01a（再起動はまだ）",sfwTime(t+61000)+" Activate 17.15.01a：再起動します",
+       sfwTime(t+300000)+" 17.15.01a で起動しました。Manager とつながるのを待っています（upgrade-confirm 12 分）",sfwTime(t+1020000)+" （シミュレーター）upgrade-confirm timer expired. Reverting to 17.12.03a",sfwTime(t+1500000)+" "+S.why]}]});
+   sdwAudit(P,"Manager の VM のメンテナンスで再起動しました"); },["MANAGER：Software Upgrade › WAN Edge・Tasks（BR2-ED の Log）","BR2-ED：show sdwan software","MANAGER：Administration › Audit Log"]]];
+SFWT_TS.forEach(function(x){ const no="230-"+x[0];
+  SFWT_TPL.push({id:"ts3006_"+x[0],_renum:1,_renum2:1,name:"お題 "+no+" "+x[1]+"（障害あり）",tag:"障害対応",desc:"お題集のお題 "+no+"。"+x[2]+"［お題 229（Catalyst SD-WAN をあげる）の途中の形に、この申告の障害を入れてあります。Manager の GUI は admin / Sandbox#1］",
+    saved:true,tsNo:no,tsTicket:x[2],tsLive:[],tsLiveFn:null,build:function(B){ x[3](B); B.net.recompute(); },notes:odaiNote(-330,-40,["お題 "+no+" "+x[1],"障害対応：お題集の「お題 "+no+"」",""].concat(x[4]).concat(["","確かめ方："].concat(SFWT_STEPS)))}); });
+TS_TPL.push.apply(TS_TPL,SFWT_TPL.filter(function(T){ return /^ts/.test(T.id); })); TEMPLATES.push.apply(TEMPLATES,SFWT_TPL);
+/* Manager のバックアップ（Cisco の資料のコマンド） */
+vdef("manager","P","request nms configuration-db backup path <word~Path>",function(s,a){ return ["Starting backup of configuration-db","config-db backup logs are available in /var/log/nms/neo4j-backup.log file","Successfully saved database to "+a[0]+".tar.gz"]; });
+
+/* =====================================================================
+   Sandbox V36 — Cisco Meraki のファームウェア更新（ダッシュボード）
+   Organization › Monitor › Firmware upgrades：Overview・Schedule Upgrades・Scheduled changes・Rollbacks（14 日以内）
+   Network-wide › General › Firmware upgrades：Upgrade window（Meraki が自動で予定を入れるときは、この時間に入れる）
+   機器は予定の時刻にファームウェアを受け取り、再起動する（MX が再起動するあいだ、その拠点はインターネットにも VPN にも出られない）。
+   オフラインの機器は、オンラインになるまで受け取れない（シミュレーター）。
+   版の番号の付け方と「メジャーをまたぐときは、決まった版を経由する」きまりは Meraki の資料の例（MX 17.10.2 → MX 18.107.2 → MX 18.107.8）に合わせた。
+   ほかの番号はラボ用の値
+   新しい番号で作ったので、テンプレートは _renum:1・_renum2:1
+   ===================================================================== */
+var MKF_SKEW=0;
+function mkfNow(){ return Date.now()+MKF_SKEW; }
+var MKF_T={boot:8000};
+var MKF_CAT={mx:[{v:"MX 17.10.2",type:"Stable",maj:17},{v:"MX 18.107.2",type:"Stable",maj:18,step:true},{v:"MX 18.107.8",type:"Stable",maj:18},{v:"MX 18.211.2",type:"Stable Release Candidate",maj:18},{v:"MX 19.1.1",type:"Beta",maj:19}],
+  ms:[{v:"MS 15.21.1",type:"Stable",maj:15},{v:"MS 16.9",type:"Stable",maj:16},{v:"MS 17.1.3",type:"Beta",maj:17}]};
+var MKF_PROD={mx:"Security appliance（MX）",ms:"Switch（MS）"};
+var MKF_DAYS=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+function mkfCat(p,v){ return (MKF_CAT[p]||[]).filter(function(x){ return x.v===v; })[0]||null; }
+function mkfKey(v){ return String(v||"").replace(/^M[XS]\s*/,"").split(".").map(Number); }
+function mkfCmp(a,b){ const x=mkfKey(a), y=mkfKey(b); for(let i=0;i<Math.max(x.length,y.length);i++){ const d=(x[i]||0)-(y[i]||0); if(d) return d; } return 0; }
+function mkfNet(N){ if(!N.fwup) N.fwup={mx:{cur:"MX 18.107.2"},ms:{cur:"MS 15.21.1"}}; if(!N.win) N.win={day:"Sun",time:"02:00"}; ["mx","ms"].forEach(function(p){ if(!N.fwup[p]) N.fwup[p]={cur:MKF_CAT[p][0].v}; }); return N; }
+function mkfS(S){ if(!S.fwq) S.fwq=[]; if(!S.fwseq) S.fwseq=0; Object.keys(S.nets).forEach(function(n){ mkfNet(S.nets[n]); }); return S; }
+/* その版にそのままあげられるか（メジャーをまたぐときは step の版を経由する） */
+function mkfPath(p,from,to){ const F=mkfCat(p,from)||{maj:mkfKey(from)[0]}, T=mkfCat(p,to); if(!T) return "その版はありません"; if(from===to) return "もうその版です";
+  if(T.maj>F.maj){ const st=MKF_CAT[p].filter(function(x){ return x.maj===T.maj&&x.step; })[0]; if(T.maj-F.maj>1) return "（シミュレーター）メジャーを 2 つまたいではあげられません";
+    if(st&&st.v!==to) return "（シミュレーター）"+from+" から "+to+" へは、先に "+st.v+"（MX "+T.maj+" の決まった版）にします（Meraki の資料の例：MX 17.10.2 → MX 18.107.2 → MX 18.107.8）"; }
+  return null; }
+/* 次の Upgrade window（その曜日・時刻） */
+function mkfNextWin(N,now){ const W=mkfNet(N).win, di=MKF_DAYS.indexOf(W.day), hm=String(W.time||"02:00").split(":").map(Number), d=new Date(now);
+  for(let k=0;k<8;k++){ const c=new Date(d.getFullYear(),d.getMonth(),d.getDate()+k,hm[0],hm[1]||0,0); if(c.getDay()===di&&c.getTime()>now) return c.getTime(); } return now+86400000; }
+function mkfTs(t){ const d=new Date(t), p=function(n){ return String(n).padStart(2,"0"); }; return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+" "+p(d.getHours())+":"+p(d.getMinutes())+"（"+MKF_DAYS[d.getDay()]+"）"; }
+function mkfDevs(net,S,netName,p){ return net.data.devs.filter(function(d){ if(!mkDev(d)||d.mk.kind!==p) return false; const I=mkInv(S,d.mk.serial); return I&&I.net===netName; }); }
+function mkfDevVer(net,d){ const S=mkState(net); if(!d.mk.fwv){ const N=S&&mkNetOf(S,d); d.mk.fwv=N?mkfNet(N).fwup[d.mk.kind].cur:MKF_CAT[d.mk.kind][0].v; } return d.mk.fwv; }
+
+/* ---------- 操作 ---------- */
+function mkfAct(net,act,o){ const S=mkState(net); o=o||{}; const R=function(ok,msg,x){ return Object.assign({ok:ok,msg:msg},x||{}); }; if(!S) return R(false,"Meraki のクラウドがありません"); mkfS(S); const now=mkfNow();
+  if(act==="window"){ const N=S.nets[o.net]; if(!N) return R(false,"そのネットワークはありません"); if(MKF_DAYS.indexOf(o.day)<0||!/^\d{2}:\d{2}$/.test(o.time||"")) return R(false,"曜日と時刻を選びます");
+    N.win={day:o.day,time:o.time}; mkEv(S,o.net,"Upgrade window を "+o.day+" "+o.time+" にしました"); return R(true,o.net+" の Upgrade window を "+o.day+" "+o.time+" にしました"); }
+  if(act==="schedule"){ const p=o.prod; if(!MKF_CAT[p]) return R(false,"製品を選びます"); const nets=(o.nets||[]).filter(function(n){ return S.nets[n]; }); if(!nets.length) return R(false,"ネットワークを選びます");
+    if(!mkfCat(p,o.to)) return R(false,"版を選びます");
+    for(const n of nets){ const c=mkfPath(p,mkfNet(S.nets[n]).fwup[p].cur,o.to); if(c) return R(false,n+"："+c); if(!mkfDevs(net,S,n,p).length) return R(false,n+"：このネットワークに "+MKF_PROD[p]+" はありません"); }
+    nets.forEach(function(n){ S.fwq=S.fwq.filter(function(q){ return !(q.net===n&&q.prod===p&&q.st==="Scheduled"); });
+      const at=o.when==="now"?now:o.when==="window"?mkfNextWin(S.nets[n],now):(+o.at||now);
+      S.fwq.unshift({id:++S.fwseq,net:n,prod:p,from:mkfNet(S.nets[n]).fwup[p].cur,to:o.to,at:at,st:"Scheduled",kind:"upgrade",t0:now,devs:{}});
+      mkEv(S,n,MKF_PROD[p]+" を "+o.to+" にあげる予定を入れました（"+(o.when==="now"?"Perform the upgrade now":mkfTs(at))+"）"); });
+    net.mkfArm(); return R(true,nets.join("・")+" の "+MKF_PROD[p]+" を "+o.to+" にあげる予定を入れました"); }
+  if(act==="cancel"||act==="reschedule"){ const q=S.fwq.filter(function(x){ return x.id===+o.id; })[0]; if(!q||q.st!=="Scheduled") return R(false,"予定がありません");
+    if(act==="cancel"){ q.st="Canceled"; mkEv(S,q.net,MKF_PROD[q.prod]+" の "+q.to+" の予定をやめました"); return R(true,"予定をやめました"); }
+    q.at=o.when==="window"?mkfNextWin(S.nets[q.net],now):o.when==="now"?now:(+o.at||q.at); mkEv(S,q.net,MKF_PROD[q.prod]+" の "+q.to+" の予定を "+mkfTs(q.at)+" にしました"); net.mkfArm(); return R(true,"予定を "+mkfTs(q.at)+" にしました"); }
+  if(act==="rollback"){ const N=S.nets[o.net], p=o.prod; if(!N||!MKF_CAT[p]) return R(false,"ネットワークと製品を選びます"); const F=mkfNet(N).fwup[p];
+    if(!F.prev||!F.t) return R(false,"戻せる前の版がありません");
+    if(now-F.t>14*86400000) return R(false,"Rollback は、あげてから 14 日以内だけです（"+mkfTs(F.t)+" にあげた）。（シミュレーター）前の版にしたいときは、Schedule Upgrades でその版を選びます");
+    if(!o.reason) return R(false,"Rollback の理由（Reason）を選びます");
+    S.fwq=S.fwq.filter(function(q){ return !(q.net===o.net&&q.prod===p&&q.st==="Scheduled"); });
+    const at=o.when==="now"?now:o.when==="window"?mkfNextWin(N,now):(+o.at||now);
+    S.fwq.unshift({id:++S.fwseq,net:o.net,prod:p,from:F.cur,to:F.prev,at:at,st:"Scheduled",kind:"rollback",reason:o.reason,desc:o.desc||"",t0:now,devs:{}});
+    mkEv(S,o.net,MKF_PROD[p]+" を "+F.prev+" に戻す（Rollback）予定を入れました（理由："+o.reason+"）"); net.mkfArm(); return R(true,o.net+" の "+MKF_PROD[p]+" を "+F.prev+" に戻す予定を入れました"); }
+  return R(false,"unknown"); }
+
+/* ---------- 時計：予定の時刻になったら機器が受け取って再起動する ---------- */
+Net.prototype.mkfTick=function(){ const net=this, S=mkState(net); if(!S||!S.fwq) return false; const now=mkfNow(); let busy=false, ch=false;
+  S.fwq.forEach(function(q){ if(q.st!=="Scheduled"&&q.st!=="In progress") return; busy=true; if(now<q.at) return;
+    const N=S.nets[q.net], devs=mkfDevs(net,S,q.net,q.prod);
+    if(q.st==="Scheduled"){ q.st="In progress"; q.t1=now; ch=true; mkEv(S,q.net,MKF_PROD[q.prod]+" の "+(q.kind==="rollback"?"Rollback":"ファームウェアの更新")+"を始めました（"+q.from+" → "+q.to+"）"); }
+    devs.forEach(function(d){ const st=q.devs[d.mk.serial]||(q.devs[d.mk.serial]={st:"Waiting"});
+      if(st.st==="Waiting"){ if(!d.mk.online||d.off){ st.why="オフラインなので、ファームウェアを受け取れません（オンラインになると受け取ります）"; return; }
+        st.st="Rebooting"; st.t0=now; delete st.why; d.off=true; d.mkfBoot=true; ch=true; mkEv(S,q.net,(d.label||d.id)+"（"+d.mk.serial+"）が "+q.to+" を受け取り、再起動しています"); return; }
+      if(st.st==="Rebooting"&&now-st.t0>=MKF_T.boot){ delete d.off; delete d.mkfBoot; d.mk.fwv=q.to; st.st="Done"; ch=true; mkEv(S,q.net,(d.label||d.id)+"（"+d.mk.serial+"）が "+q.to+" で起動しました"); } });
+    if(devs.length&&devs.every(function(d){ return (q.devs[d.mk.serial]||{}).st==="Done"; })){ const F=mkfNet(N).fwup[q.prod]; F.prev=q.kind==="rollback"?null:q.from; F.cur=q.to; F.t=now; F.type=(mkfCat(q.prod,q.to)||{}).type;
+      q.st="Completed"; q.t2=now; ch=true; mkEv(S,q.net,MKF_PROD[q.prod]+" が "+q.to+" になりました"+(q.kind==="rollback"?"（Rollback）":"")); } });
+  if(ch){ try{ net.recompute(); mkSync(net); if(typeof renderCanvas==="function") renderCanvas(); if(typeof renderDevPane==="function"&&App&&App.sel&&mkCloudDev(net.dev(App.sel))) renderDevPane(); }catch(e){} }
+  return busy; };
+Net.prototype.mkfArm=function(){ const net=this; if(net._mkfTm) return; net._mkfTm=setInterval(function(){ let b=false; try{ b=net.mkfTick(); }catch(e){ if(typeof console!=="undefined") console.error(e); } if(!b){ clearInterval(net._mkfTm); net._mkfTm=null; } },1000); };
+/* 機器の版：ローカル ステータス ページとダッシュボードの一覧・型番に出す */
+(function(){ const m0=devModel; devModel=function(d){ const r=m0.apply(this,arguments); try{ if(mkDev(d)&&App&&App.net) return r+" · "+mkfDevVer(App.net,d); }catch(e){} return r; }; })();
+
+/* ---------- 画面（MERAKI のダッシュボードの Firmware upgrades タブ） ---------- */
+MK_TABS.splice(MK_TABS.length-1,0,["fwup","Firmware upgrades"]);
+function mkfPaneHtml(dv){ const net=App.net, S=mkfS(MKC(dv.cfg)), sub=(App.mkfsub||{})[dv.id]||"ov", nets=Object.keys(S.nets), now=mkfNow();
+  const row=function(r,th){ return '<tr>'+r.map(function(x,i){ return (th||i===0)?'<th style="white-space:nowrap">'+x+'</th>':'<td>'+x+'</td>'; }).join("")+'</tr>'; };
+  let h='<div class="m3box"><b>Organization › Monitor › Firmware upgrades</b><div class="m3tabs" role="tablist" style="margin-top:6px">'+[["ov","Overview"],["sch","Schedule Upgrades"],["chg","Scheduled changes"],["rb","Rollbacks"],["win","Upgrade window"]].map(function(t){ return '<button class="btn sm" data-mk="fwuSub" data-v="'+t[0]+'" aria-pressed="'+(t[0]===sub)+'">'+t[1]+'</button>'; }).join("")+'</div>';
+  if(sub==="ov"){ h+=nets.map(function(n){ const N=mkfNet(S.nets[n]); return ["mx","ms"].map(function(p){ const D=mkfDevs(net,S,n,p); if(!D.length) return ""; const F=N.fwup[p], c=mkfCat(p,F.cur)||{}, q=S.fwq.filter(function(x){ return x.net===n&&x.prod===p&&(x.st==="Scheduled"||x.st==="In progress"); })[0];
+      const newer=MKF_CAT[p].some(function(x){ return x.type==="Stable"&&mkfCmp(x.v,F.cur)>0; });
+      return '<div style="border-top:1px solid var(--line);padding:6px 0;font-size:12.5px"><b>'+esc(n)+'</b> · '+esc(MKF_PROD[p])+'<br>Current version：<span class="mono">'+esc(F.cur)+'</span>（'+esc(c.type||"")+'）<br>Devices：'+D.map(function(d){ return esc((d.label||d.id)+" "+mkfDevVer(net,d))+(d.mkfBoot?"（再起動中）":""); }).join("、")+'<br>'+
+        (q?m3Tag(true,(q.st==="In progress"?"In progress":"Scheduled "+mkfTs(q.at))+" → "+q.to):newer?m3Tag(false,"Upgrade available",true):m3Tag(true,"Up to date"))+'</div>'; }).join(""); }).join(""); }
+  if(sub==="sch"){ const p=(App.mkfprod||{})[dv.id]||"mx", sel=(App.mkfnets||{})[dv.id]||[];
+    h+='<div class="m3fm">Product <select id="mkfP" aria-label="Product">'+m3Opt([["mx",MKF_PROD.mx],["ms",MKF_PROD.ms]],p)+'</select><button class="btn sm" data-mk="fwuProd">選ぶ</button></div>'+
+      '<b>Target version</b><div style="font-size:12.5px;margin:4px 0">'+MKF_CAT[p].map(function(x,i){ const bad=sel.map(function(n){ return S.nets[n]?mkfPath(p,mkfNet(S.nets[n]).fwup[p].cur,x.v):null; }).filter(Boolean)[0];
+        const older=sel.length&&sel.every(function(n){ return S.nets[n]&&mkfCmp(x.v,mkfNet(S.nets[n]).fwup[p].cur)<0; });
+        return '<label style="display:flex;gap:6px;align-items:flex-start;margin:3px 0'+(bad?';opacity:.55':'')+'"><input type="radio" name="mkfTo" value="'+esc(x.v)+'"'+(bad?" disabled":"")+'><span><b>'+esc(x.v)+'</b>（'+esc(x.type)+'）'+(older&&!bad?'<small>（いまより古い版）</small>':'')+(bad?'<br><small>'+esc(bad)+'</small>':'')+'</span></label>'; }).join("")+'</div>'+
+      '<b>Networks</b><div style="font-size:12.5px;margin:4px 0">'+nets.map(function(n){ const D=mkfDevs(net,S,n,p); return '<label style="display:block"><input type="checkbox" class="mkfNet" value="'+esc(n)+'"'+(sel.indexOf(n)>=0?" checked":"")+(D.length?"":" disabled")+'> '+esc(n)+'（いま '+esc(mkfNet(S.nets[n]).fwup[p].cur)+(D.length?"":"・"+MKF_PROD[p]+" なし")+'）</label>'; }).join("")+
+      '<button class="btn sm" data-mk="fwuNets">選んだネットワークで版を見直す</button></div>'+
+      '<b>Upgrade time</b><div style="font-size:12.5px;margin:4px 0"><label style="display:block"><input type="radio" name="mkfWhen" value="window" checked> Schedule the upgrade for：次の Upgrade window</label><label style="display:block"><input type="radio" name="mkfWhen" value="now"> Perform the upgrade now</label></div>'+
+      '<button class="btn sm pri" data-mk="fwuSchedule">Submit</button>'+
+      '<p class="sylog-empty">（シミュレーター）Schedule the upgrade for は、日時の代わりに各ネットワークの次の Upgrade window を使います。MX が再起動するあいだ（実機では数分）、その拠点はインターネットにも VPN にも出られません。</p>'; }
+  if(sub==="chg"){ const L=S.fwq.slice(0,20);
+    h+=L.length?'<table class="addr iftbl m3tbl"><tbody>'+row(["Network","Product","Change","Time","Status",""],true)+L.map(function(q){ const ds=Object.keys(q.devs).map(function(s){ const st=q.devs[s]; return esc(s)+"："+esc(st.st)+(st.why?"（"+esc(st.why)+"）":""); }).join("<br>");
+      return row([esc(q.net),esc(MKF_PROD[q.prod]),esc(q.from+" → "+q.to)+(q.kind==="rollback"?"（Rollback："+esc(q.reason)+"）":""),esc(mkfTs(q.at)),esc(q.st)+(ds?"<br><small>"+ds+"</small>":""),
+        q.st==="Scheduled"?'<button class="btn sm" data-mk="fwuNow" data-i="'+q.id+'">今すぐ</button><button class="btn sm" data-mk="fwuWin" data-i="'+q.id+'">次の window</button><button class="btn sm danger" data-mk="fwuCancel" data-i="'+q.id+'">Cancel</button>':""]); }).join("")+'</tbody></table>':'<p class="sylog-empty">予定はありません。</p>';
+    const nx=S.fwq.filter(function(q){ return q.st==="Scheduled"; }).sort(function(a,b){ return a.at-b.at; })[0];
+    if(nx&&nx.at>now) h+='<button class="btn sm" data-mk="fwuSkip">（シミュレーター）予定の時刻（'+esc(mkfTs(nx.at))+'）まで時計を進める</button>'; }
+  if(sub==="rb"){ const L=[]; nets.forEach(function(n){ ["mx","ms"].forEach(function(p){ const F=mkfNet(S.nets[n]).fwup[p]; if(F.prev&&F.t) L.push({n:n,p:p,F:F}); }); });
+    h+=L.length?L.map(function(x){ const ok=now-x.F.t<=14*86400000, k=x.n+"|"+x.p;
+      return '<div class="m3box"><b>'+esc(x.n)+' · '+esc(MKF_PROD[x.p])+'</b><div style="font-size:12.5px">'+esc(x.F.prev)+' → '+esc(x.F.cur)+'（'+esc(mkfTs(x.F.t))+' にあげた）</div>'+
+        (ok?'<div class="m3fm"><select id="mkfRr_'+esc(k)+'" aria-label="Reason">'+m3Opt([["","Reason を選ぶ"],["Network problems","Network problems"],["Wrong version","Wrong version"],["Other","Other"]],"")+'</select><input type="text" id="mkfRd_'+esc(k)+'" placeholder="Description" aria-label="Description"><select id="mkfRw_'+esc(k)+'" aria-label="Time">'+m3Opt([["now","Perform the upgrade now"],["window","Schedule the upgrade for：次の Upgrade window"]],"now")+'</select><button class="btn sm pri" data-mk="fwuRollback" data-v="'+esc(k)+'">Rollback</button></div>':'<p class="sylog-empty">14 日を過ぎたので Rollback はできません。</p>')+'</div>'; }).join(""):'<p class="sylog-empty">戻せる更新はありません（Rollback は、あげてから 14 日以内）。</p>'; }
+  if(sub==="win"){ h+='<p class="sylog-empty" style="margin:4px 0">Network-wide › General › Firmware upgrades の Upgrade window（Meraki が自動でアップグレードの予定を入れるときも、この時間に入れます。予定の 7〜14 日前にメールで知らせます）</p><table class="addr iftbl m3tbl"><tbody>'+row(["Network","Upgrade window",""],true)+nets.map(function(n){ const W=mkfNet(S.nets[n]).win;
+      return row([esc(n),'<select id="mkfWd_'+esc(n)+'" aria-label="曜日">'+m3Opt(MKF_DAYS,W.day)+'</select> <select id="mkfWt_'+esc(n)+'" aria-label="時刻">'+m3Opt(["00:00","01:00","02:00","03:00","04:00","10:00","12:00","15:00","22:00","23:00"],W.time)+'</select>','<button class="btn sm pri" data-mk="fwuWinSave" data-v="'+esc(n)+'">保存</button>']); }).join("")+'</tbody></table>'; }
+  return h+'</div>'; }
+(function(){ const p0=mkPaneHtml; mkPaneHtml=function(dv){ const h=p0.apply(this,arguments); if(((App.mktab||{})[dv.id]||"ov")!=="fwup") return h; try{ return h+mkfPaneHtml(dv); }catch(e){ if(typeof console!=="undefined") console.error(e); return h+'<p class="sylog-empty">表示できません：'+esc(e.message)+'</p>'; } }; })();
+(function(){ const c0=mkClick; mkClick=function(b,dv){ const a=b.dataset.mk; if(!a||!/^fwu/.test(a)) return c0.apply(this,arguments); const net=App.net, S=mkfS(MKC(dv.cfg));
+  const say=function(r){ (App.mkmsg||(App.mkmsg={}))[dv.id]=r; if(r.msg) toast(r.msg); net.recompute(); renderDevPane(); renderCanvas(); scheduleSave(); return true; };
+  const nets=function(){ return Array.prototype.slice.call(document.querySelectorAll(".mkfNet:checked")).map(function(e){ return e.value; }); };
+  if(a==="fwuSub"){ (App.mkfsub||(App.mkfsub={}))[dv.id]=b.dataset.v; renderDevPane(); return true; }
+  if(a==="fwuProd"){ (App.mkfprod||(App.mkfprod={}))[dv.id]=m3V("mkfP"); renderDevPane(); return true; }
+  if(a==="fwuNets"){ (App.mkfnets||(App.mkfnets={}))[dv.id]=nets(); renderDevPane(); return true; }
+  if(a==="fwuSchedule"){ const to=(document.querySelector('[name="mkfTo"]:checked')||{}).value, w=(document.querySelector('[name="mkfWhen"]:checked')||{}).value||"window"; (App.mkfnets||(App.mkfnets={}))[dv.id]=nets();
+    return say(mkfAct(net,"schedule",{prod:(App.mkfprod||{})[dv.id]||"mx",to:to,nets:nets(),when:w})); }
+  if(a==="fwuNow") return say(mkfAct(net,"reschedule",{id:b.dataset.i,when:"now"}));
+  if(a==="fwuWin") return say(mkfAct(net,"reschedule",{id:b.dataset.i,when:"window"}));
+  if(a==="fwuCancel") return say(mkfAct(net,"cancel",{id:b.dataset.i}));
+  if(a==="fwuSkip"){ const nx=S.fwq.filter(function(q){ return q.st==="Scheduled"; }).sort(function(x,y){ return x.at-y.at; })[0]; if(nx){ MKF_SKEW+=Math.max(0,nx.at-mkfNow()); net.mkfArm(); } return say({ok:true,msg:"（シミュレーター）時計を "+mkfTs(mkfNow())+" まで進めました"}); }
+  if(a==="fwuRollback"){ const k=b.dataset.v, ps=k.split("|"); return say(mkfAct(net,"rollback",{net:ps[0],prod:ps[1],reason:m3V("mkfRr_"+k),desc:m3V("mkfRd_"+k),when:m3V("mkfRw_"+k)})); }
+  if(a==="fwuWinSave"){ const n=b.dataset.v; return say(mkfAct(net,"window",{net:n,day:m3V("mkfWd_"+n),time:m3V("mkfWt_"+n)})); }
+  return false; }; })();
+
+/* ---------- テンプレート：お題 231（Meraki のファームウェアを更新する）と障害対応 232-1〜5 ---------- */
+/* お題 259（もとの 249）を終えた形に、ファームウェアの状態を足す。o で 1 か所だけ崩す */
+function mkfBase(B,o){ o=o||{}; mkDone(B,{}); const N=B.net, S=mkfS(mkState(N)), now=Date.now();
+  const set=function(n,p,v,extra){ const F=mkfNet(S.nets[n]).fwup[p]; F.cur=v; F.type=(mkfCat(p,v)||{}).type; Object.assign(F,extra||{}); mkfDevs(N,S,n,p).forEach(function(d){ d.mk.fwv=v; }); };
+  set("Tokyo-HQ","mx","MX 18.107.2"); set("Osaka-Branch","mx",o.mx17?"MX 17.10.2":"MX 18.107.2"); set("Osaka-Branch","ms","MS 15.21.1");
+  S.nets["Tokyo-HQ"].win={day:"Sun",time:"02:00"}; S.nets["Osaka-Branch"].win=o.badWin?{day:"Wed",time:"10:00"}:{day:"Sun",time:"03:00"};
+  if(o.badWin){ const at=mkfNextWin(S.nets["Osaka-Branch"],now); S.fwq.unshift({id:++S.fwseq,net:"Osaka-Branch",prod:"mx",from:"MX 18.107.2",to:"MX 18.107.8",at:at,st:"Scheduled",kind:"upgrade",t0:now-5*86400000,devs:{},auto:true});
+    mkEv(S,"Osaka-Branch","Meraki が Security appliance（MX）を MX 18.107.8 にあげる予定を入れました（"+mkfTs(at)+"。Upgrade window に合わせて）"); }
+  if(o.beta){ set("Osaka-Branch","ms","MS 17.1.3",{prev:"MS 15.21.1",t:now-2*86400000}); mkEv(S,"Osaka-Branch","Switch（MS）が MS 17.1.3 になりました"); }
+  if(o.old){ set("Osaka-Branch","ms","MS 17.1.3",{prev:"MS 15.21.1",t:now-20*86400000}); }
+  if(o.msOff){ N.data.links.forEach(function(l){ if((l.a.d==="brms"&&l.a.i==="GigabitEthernet0/1")||(l.b.d==="brms"&&l.b.i==="GigabitEthernet0/1")) l.down=true; });
+    S.fwq.unshift({id:++S.fwseq,net:"Osaka-Branch",prod:"ms",from:"MS 15.21.1",to:"MS 16.9",at:now-6*3600000,st:"Scheduled",kind:"upgrade",t0:now-86400000,devs:{}}); }
+  N.recompute(); N.recompute(); }
+var MKF_STEPS=["MERAKI：Firmware upgrades（Overview・Schedule Upgrades・Scheduled changes・Rollbacks・Upgrade window）","MERAKI：Event log","PC01：ping 10.249.10.10（本社の SRV01）"];
+var MKF_TPL=[{id:"odai3007",_renum:1,_renum2:1,name:"お題 231 Cisco Meraki のファームウェアを更新する（Firmware upgrades・Upgrade window・Rollback）",tag:"お題",
+ desc:"お題 259 でつくった Meraki の本社（Tokyo-HQ）と大阪の支店（Osaka-Branch）のファームウェアを、ダッシュボード（MERAKI をクリック → Firmware upgrades）であげます。いまは MX が MX 18.107.2、MS が MS 15.21.1 です。"+
+  "①Overview で、ネットワークごとの版と Upgrade available を見る ②Upgrade window で、2 つのネットワークの更新の時間を業務の外（Tokyo-HQ：Sun 02:00、Osaka-Branch：Sun 03:00）にする ③Schedule Upgrades で、Security appliance（MX）を MX 18.107.8（Stable）に、まず Osaka-Branch だけ、Schedule the upgrade for（次の Upgrade window）で予定を入れる"+
+  " ④Scheduled changes で予定を確かめ、（シミュレーター）時計を進めて、BR-MX の再起動のあいだ支店から本社に届かないこと、終わると戻ることを確かめる ⑤Tokyo-HQ の MX も MX 18.107.8 にする ⑥Osaka-Branch の Switch（MS）を MS 16.9（Stable）にする ⑦Overview で全部が Up to date、PC01 から ping 10.249.10.10 が通れば完成です。",
+ build:function(B){ mkfBase(B,{}); },
+ notes:odaiNote(-330,-40,["お題 231 Meraki のファームウェア更新","","MERAKI → Firmware upgrades","① Overview：版と Upgrade available","② Upgrade window：業務の外に","③ Schedule Upgrades：MX → MX 18.107.8（Osaka-Branch から）","④ Scheduled changes：時計を進めて確かめる","⑤ Tokyo-HQ の MX ⑥ Osaka-Branch の MS → MS 16.9","","確かめ方："].concat(MKF_STEPS))}];
+var MKF_TS=[
+["1","支店の MX だけ MX 18.107.8 が選べない","情報システムから：「本社の MX は MX 18.107.8 にした。倉庫にあった MX を入れかえた大阪の支店も同じ版にしたいが、Schedule Upgrades で Osaka-Branch を選ぶと MX 18.107.8 が選べない（薄くなっている）」。",
+ function(B){ mkfBase(B,{mx17:true}); const S=mkState(B.net), F=mkfNet(S.nets["Tokyo-HQ"]).fwup.mx; F.prev="MX 18.107.2"; F.cur="MX 18.107.8"; F.t=Date.now()-3*86400000; mkfDevs(B.net,S,"Tokyo-HQ","mx").forEach(function(d){ d.mk.fwv="MX 18.107.8"; }); },["MERAKI：Firmware upgrades › Overview（Osaka-Branch の Current version）","MERAKI：Schedule Upgrades（MX 18.107.8 の下の説明）"]],
+["2","Meraki から「水曜 10:00 に支店の MX をあげる」とメールが来た","総務から：「Meraki から、大阪の支店の MX を次の水曜の 10:00 にアップグレードするとメールが来た。営業時間のど真ん中。止まるのは困る。誰かがそう設定したのか？」。",
+ function(B){ mkfBase(B,{badWin:true}); },["MERAKI：Firmware upgrades › Scheduled changes","MERAKI：Upgrade window（Osaka-Branch）","MERAKI：Event log"]],
+["3","支店のスイッチの更新が終わらない","情報システムから：「Osaka-Branch の MS を MS 16.9 にする予定を、けさ 3 時に入れておいた。もう昼なのに Scheduled changes が終わっていない」。支店から：「先週から、PC01・PC02 がつながらないことがある」。",
+ function(B){ mkfBase(B,{msOff:true}); },["MERAKI：Scheduled changes（MS の行の中身）","MERAKI：Overview・Event log（BR-MS のオンライン・オフライン）","BR-MX・BR-MS：ケーブル（構成図）"]],
+["4","支店のスイッチが Beta の版になっていた","情報システムから：「おととい、支店のスイッチを『いちばん新しい版』にした。あとで見たら MS 17.1.3 は Beta だった。本番で Beta は使わない決まり。元の版に戻したい」。",
+ function(B){ mkfBase(B,{beta:true}); },["MERAKI：Firmware upgrades › Overview（Release type）","MERAKI：Rollbacks"]],
+["5","支店のスイッチを前の版に戻せない","情報システムから：「支店のスイッチを MS 17.1.3（Beta）にしてしまったのに気づいた。Rollbacks に Rollback のボタンがない。どうすれば戻せる？」。",
+ function(B){ mkfBase(B,{old:true}); },["MERAKI：Rollbacks（いつあげたか）","MERAKI：Schedule Upgrades（Switch の版の一覧）"]]];
+MKF_TS.forEach(function(x){ const no="232-"+x[0];
+  MKF_TPL.push({id:"ts3008_"+x[0],_renum:1,_renum2:1,name:"お題 "+no+" "+x[1]+"（障害あり）",tag:"障害対応",desc:"お題集のお題 "+no+"。"+x[2]+"［お題 231（Cisco Meraki のファームウェアを更新する）の途中の形に、この申告の障害を入れてあります］",
+    saved:true,tsNo:no,tsTicket:x[2],tsLive:[],tsLiveFn:null,build:function(B){ x[3](B); B.net.recompute(); },notes:odaiNote(-330,-40,["お題 "+no+" "+x[1],"障害対応：お題集の「お題 "+no+"」",""].concat(x[4]).concat(["","確かめ方："].concat(MKF_STEPS)))}); });
+TS_TPL.push.apply(TS_TPL,MKF_TPL.filter(function(T){ return /^ts/.test(T.id); })); TEMPLATES.push.apply(TEMPLATES,MKF_TPL);
+/* 予定が残っていれば時計を動かす（テンプレートを開いたとき・ケーブルを直したときなど） */
+(function(){ const r0=Net.prototype.recompute; Net.prototype.recompute=function(){ const V=r0.apply(this,arguments); try{ if(!this._mkfTm&&this.data&&this.data.devs&&this.data.devs.some(mkCloudDev)){ const S=mkState(this); if(S&&S.fwq&&S.fwq.some(function(q){ return q.st==="Scheduled"||q.st==="In progress"; })) this.mkfArm(); } }catch(e){} return V; }; })();
+
+/* =====================================================================
+   Sandbox V36 — Cisco Nexus 9000（NX-OS）のソフトウェア更新：install all
+   bootflash:・usb1: のファイル（dir・copy・delete・show file … md5sum）、show install all impact、install all nxos（disruptive：設定を保存して再起動）、
+   show boot・boot nxos（次に起動するファイル）、reload は boot の変数のファイルで起動する
+   ファイル名は NX-OS 10.x の 64 ビットのイメージ（Cloud Scale：nxos64-cs、Silicon One：nxos64-msll）。大きさ・MD5・bootflash の大きさはラボ用の値
+   ISSU（install all … non-disruptive）は、このサンドボックスではまねしていない（シミュレーターの注記で知らせる）
+   新しい番号で作ったので、テンプレートは _renum:1・_renum2:1
+   ===================================================================== */
+var NXF_SKEW=0;
+function nxfNow(){ return Date.now()+NXF_SKEW; }
+var NXF_T={boot:10000,copy:0};
+var NXF_IMG={"nxos64-cs.10.3.4a.M.bin":{ver:"10.3(4a)",plat:"cs",size:2198766080,md5:"1e7c40a9d3b85f62c0a4e917b6d2f38c"},
+  "nxos64-cs.10.4.4.M.bin":{ver:"10.4(4)",plat:"cs",size:2363031552,md5:"6b3e9f0c2a71d58e4c09ab7f13d2e865"},
+  "nxos64-msll.10.4.4.M.bin":{ver:"10.4(4)",plat:"msll",size:2105540608,md5:"a92d06c7e1f4b3580d6c2e19f7ab4d03"},
+  "nxos64-cs.10.2.5.M.bin":{ver:"10.2(5)",plat:"cs",size:2093219840,md5:"0d4a7e2b91c6f3058e1d7a4c2b9f6e10"},
+  "nxos.9.3.12.bin":{ver:"9.3(12)",plat:"legacy",size:1987051520,md5:"57e0b2c4d9a1f7638e0c5b2a4d1f9e73"}};
+var NXF_CAP=7500000000;   /* bootflash（ラボ用の値） */
+function nxfOf(dv){ if(!dv||!dv.nx) return null; const F=dv.nx.fw||(dv.nx.fw={}); if(!F.ver){ F.ver=NX_VER; F.boot="nxos64-cs.10.3.4a.M.bin"; F.nextRun=F.boot; F.nextSaved=F.boot; F.bf={}; F.bf[F.boot]={size:NXF_IMG[F.boot].size,t:Date.UTC(2026,8,30,17,10,0)}; F.usb={}; F.hist=[]; } return F; }
+function nxfMd5(F,where,f){ const x=(where==="usb1"?F.usb:F.bf)[f]; if(!x) return null; return x.md5||(NXF_IMG[f]||{}).md5||"0".repeat(32); }
+function nxfUsed(F){ return Object.keys(F.bf).reduce(function(a,k){ return a+F.bf[k].size; },0)+4096; }
+function nxfFree(F){ return Math.max(0,NXF_CAP-nxfUsed(F)); }
+function nxfMon(t){ const d=new Date(t), M=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"], p=function(n){ return String(n).padStart(2,"0"); }; return M[d.getMonth()]+" "+p(d.getDate())+" "+p(d.getHours())+":"+p(d.getMinutes())+":"+p(d.getSeconds())+" "+d.getFullYear(); }
+function nxfPath(s){ const m=/^(bootflash|usb1):\/{0,3}(.*)$/.exec(String(s||"")); return m?{fs:m[1],f:m[2]}:null; }
+function nxfPlat(dv){ return "cs"; }   /* N9K-C93180YC-FX・N9K-C9336C-FX2 は Cloud Scale */
+/* ファイルの中身で見分ける（MD5 が同じなら、名前がちがっても同じイメージ） */
+function nxfImgOf(x,f){ if(x&&x.md5){ const k=Object.keys(NXF_IMG).filter(function(n){ return NXF_IMG[n].md5===x.md5; })[0]; if(k) return NXF_IMG[k]; } return NXF_IMG[String(f).replace(/_\d+(\.bin)$/,"$1")]||null; }
+function nxfChk(dv,f){ const F=nxfOf(dv), x=F.bf[f], I=nxfImgOf(x,f);
+  if(!x) return {ok:false,msg:"% （シミュレーター）bootflash:/"+f+" がありません"};
+  if(!I||I.plat!==nxfPlat(dv)) return {ok:false,step:2,msg:"（シミュレーター）Image type check failed: この機種（"+(dv.nx.model||NX_MODEL)+"）のイメージではありません（Cloud Scale の機種は nxos64-cs のイメージ）"};
+  if(x.bad||x.size!==I.size) return {ok:false,step:1,msg:"（シミュレーター）Image verification failed: ファイルが壊れているか、最後までコピーされていません（"+x.size+" バイト。MD5 "+nxfMd5(F,"bf",f)+"）"};
+  return {ok:true,ver:I.ver}; }
+function nxfImpact(dv,f,nd){ const F=nxfOf(dv), c=nxfChk(dv,f), bar="[####################] 100% -- ", L=["Installer will perform impact only check. Please wait.",""];
+  L.push('Verifying image bootflash:/'+f+' for boot variable "nxos".',bar+(c.ok||c.step!==1?"SUCCESS":"FAIL"),""); if(!c.ok&&c.step===1) return {ok:false,L:L.concat([c.msg])};
+  L.push("Verifying image type.",bar+(c.ok?"SUCCESS":"FAIL"),""); if(!c.ok) return {ok:false,L:L.concat([c.msg])};
+  L.push('Preparing "nxos" version info using image bootflash:/'+f+'.',bar+"SUCCESS","",'Preparing "bios" version info using image bootflash:/'+f+'.',bar+"SUCCESS","","Performing module support checks.",bar+"SUCCESS","","Notifying services about system upgrade.",bar+"SUCCESS","","",
+    "Compatibility check is done:","Module  bootable          Impact  Install-type  Reason","------  --------  --------------  ------------  ------","     1       yes      disruptive         reset  "+(nd?"（シミュレーター）ISSU はまねしていません":"Default upgrade is not hitless"),"","",
+    "Images will be upgraded according to following table:","Module       Image                  Running-Version(pri:alt)           New-Version  Upg-Required","------  ----------  ----------------------------------------  --------------------  ------------",
+    "     1        nxos"+" ".repeat(42-F.ver.length)+F.ver+" ".repeat(22-c.ver.length)+c.ver+"           "+(F.ver===c.ver?" no":"yes"),"     1        bios       v05.47(04/28/2022):v05.43(11/22/2020)    v05.47(04/28/2022)            no","");
+  if(nd) L.push(nxSim("このサンドボックスでは ISSU（non-disruptive）はまねしていません。vPC のペアは disruptive（再起動）で 1 台ずつあげます"));
+  return {ok:true,L:L,ver:c.ver}; }
+/* 起動：次に起動するファイル（保存した boot の変数）。ファイルがない・壊れているときは、いまのファイル */
+function nxfBootFile(dv){ const F=nxfOf(dv), n=F.nextSaved; if(n&&F.bf[n]&&nxfChk(dv,n).ok) return n; return F.boot; }
+(function(){ const r0=Net.prototype.reloadDev; Net.prototype.reloadDev=function(d){ const dv=this.dev(d);
+  if(dv&&nxDev(dv)&&dv.nx.fw){ const F=dv.nx.fw, b=nxfBootFile(dv); F.boot=b; const I=nxfImgOf(F.bf[b],b); F.ver=I?I.ver:F.ver; }
+  return r0.apply(this,arguments); }; })();
+(function(){ const s0=Net.prototype.nxSave; Net.prototype.nxSave=function(d){ const r=s0.apply(this,arguments); const dv=this.dev(d), F=nxfOf(dv); if(F) F.nextSaved=F.nextRun; return r; }; })();
+function nxfWith(dv,fn){ const v0=NX_VER; try{ const F=nxfOf(dv); if(F) NX_VER=F.ver; return fn(); } finally{ NX_VER=v0; } }
+/* 時計：install all の再起動 */
+Net.prototype.nxfTick=function(){ const net=this, now=nxfNow(); let busy=false;
+  net.data.devs.forEach(function(dv){ if(!nxDev(dv)||!dv.nx.fw||!dv.nx.fw.bootAt) return; busy=true; if(now<dv.nx.fw.bootAt) return; const F=dv.nx.fw; delete F.bootAt; delete dv.off; net.reloadDev(dv.id);
+    F.hist.unshift({t:now,msg:"Install has been successful. 起動しました（"+F.ver+"）"}); try{ net.recompute(); if(typeof renderCanvas==="function") renderCanvas(); }catch(e){} });
+  return busy; };
+Net.prototype.nxfArm=function(){ const net=this; if(net._nxfTm) return; net._nxfTm=setInterval(function(){ let b=false; try{ b=net.nxfTick(); }catch(e){ if(typeof console!=="undefined") console.error(e); } if(!b){ clearInterval(net._nxfTm); net._nxfTm=null; } },1000); };
+(function(){ const r0=Net.prototype.recompute; Net.prototype.recompute=function(){ const V=r0.apply(this,arguments); try{ if(!this._nxfTm&&this.data&&this.data.devs&&this.data.devs.some(function(d){ return d.nx&&d.nx.fw&&d.nx.fw.bootAt; })) this.nxfArm(); }catch(e){} return V; }; })();
+
+/* ---------- CLI ---------- */
+(function(){ const r0=NxShell.prototype.run; NxShell.prototype.run=function(line,pr){ const net=this.net, dv=net.dev(this.id), self=this; if(!dv||dv.off) return r0.apply(this,arguments); const F=nxfOf(dv);
+  let t=String(line).trim().replace(/\s+/g," "); if(/^do /.test(t)&&this.mode!=="exec") t=t.slice(3); let m;
+  const dirL=function(fs){ const D=fs==="usb1"?F.usb:F.bf, L=[]; if(fs==="bootflash") L.push("       4096    "+nxfMon(Date.UTC(2026,8,30,17,10,0))+"  .rpmstore/");
+    Object.keys(D).sort().forEach(function(k){ L.push(String(D[k].size).padStart(11)+"    "+nxfMon(D[k].t)+"  "+k); });
+    const used=fs==="usb1"?Object.keys(D).reduce(function(a,k){ return a+D[k].size; },0):nxfUsed(F), tot=fs==="usb1"?15728640000:NXF_CAP;
+    return L.concat(["","Usage for "+fs+"://sup-local"," "+used+" bytes used"," "+(tot-used)+" bytes free"," "+tot+" bytes total"]); };
+  if(this.mode==="exec"||/^(dir|show (install|file|boot|version))\b/.test(t)){
+    if((m=/^dir( (bootflash|usb1):\/{0,3})?$/.exec(t))) return dirL(m[2]||"bootflash");
+    if((m=/^copy (usb1|bootflash):\/{0,3}(\S+) (bootflash|usb1):\/{0,3}(\S*)$/.exec(t))&&this.mode==="exec"){ const src=m[1]==="usb1"?F.usb:F.bf, dst=m[3]==="usb1"?F.usb:F.bf, f=m[2], to=m[4]||m[2], x=src[f];
+      if(!x) return ["% （シミュレーター）"+m[1]+":"+f+" がありません（dir "+m[1]+": で確かめます）"]; if(src===dst&&f===to) return ["% （シミュレーター）同じファイルです"];
+      if(m[3]==="bootflash"&&nxfFree(F)+(F.bf[to]?F.bf[to].size:0)<x.size) return ["Copy progress  31% "+Math.round(nxfFree(F)/1048576)+"MB","%Error: No space left on device（シミュレーター：bootflash の空きは "+nxfFree(F)+" バイト、ファイルは "+x.size+" バイト）"];
+      dst[to]=Object.assign({},x,{t:nxfNow()}); return ["Copy progress 100% "+Math.round(x.size/1048576)+"MB","Copy complete, now saving to disk (please wait)...","Copy complete."]; }
+    if((m=/^show file (bootflash|usb1):\/{0,3}(\S+) md5sum$/.exec(t))){ const h=nxfMd5(F,m[1],m[2]); return h?[h]:["% （シミュレーター）"+m[1]+":"+m[2]+" がありません"]; }
+    if((m=/^delete (bootflash|usb1):\/{0,3}(\S+)( no-prompt)?$/.exec(t))&&this.mode==="exec"){ const D=m[1]==="usb1"?F.usb:F.bf, f=m[2]; if(!D[f]) return ["% （シミュレーター）"+m[1]+":"+f+" がありません"];
+      if(m[1]==="bootflash"&&f===F.boot) return ["% （シミュレーター）いま動いているイメージ（"+f+"）は消せません"];
+      const go=function(){ delete D[f]; if(F.nextRun===f) F.nextRun=F.boot; };
+      if(m[3]){ go(); return []; } this.pend={prompt:'Do you want to delete "/'+f+'" ? (yes/no/abort)   [y] ',fn:function(a){ if(/^(y|yes|)$/i.test(String(a).trim())) go(); }}; return []; }
+    if((m=/^show install all impact nxos bootflash:\/{0,3}(\S+)( non-disruptive)?$/.exec(t))) return nxfImpact(dv,m[1],!!m[2]).L;
+    if(t==="show install all status"){ return F.hist.length?F.hist.slice(0,12).reverse().map(function(h){ return nxfMon(h.t)+"  "+h.msg; }):["There is no install all operation in progress, and no install all history."]; }
+    if(t==="show boot"){ return ["Current Boot Variables:","","sup-1","NXOS variable = bootflash:/"+F.boot,"Boot POAP Disabled","","Boot Variables on next reload:","","sup-1","NXOS variable = bootflash:/"+(nxfBootFile(dv)===F.nextSaved?F.nextSaved:F.boot),"Boot POAP Disabled"]; }
+    if((m=/^install all nxos bootflash:\/{0,3}(\S+)( non-disruptive)?$/.exec(t))&&this.mode==="exec"){ const f=m[1], I=nxfImpact(dv,f,!!m[2]);
+      const L=I.L.map(function(x){ return x.replace("Installer will perform impact only check. Please wait.","Installer will perform compatibility check first. Please wait."); });
+      if(!I.ok){ F.hist.unshift({t:nxfNow(),msg:"Install all failed: "+f}); return L.concat(["","Install has failed. Return code 0x40930011（シミュレーター）."]); }
+      if(I.ver===F.ver&&F.boot===f) return L.concat(["","（シミュレーター）もうこの版で動いています。"]);
+      this.print(L); this.pend={prompt:"Switch will be reloaded for disruptive upgrade.\nDo you want to continue with the installation (y/n)?  [n] ",fn:function(a){ if(!/^y/i.test(String(a).trim())){ self.print("Install is aborted."); return; }
+        const bar="[####################] 100% -- SUCCESS"; net.nxSave(self.id); F.nextRun=f; F.nextSaved=f; F.hist.unshift({t:nxfNow(),msg:"Install all currently is in progress: "+f});
+        self.print(["Install is in progress, please wait.","","Performing runtime checks.",bar,"","Setting boot variables.",bar,"","Performing configuration copy.",bar,"","Module 1: Refreshing compact flash and upgrading bios/loader/bootrom.","Warning: please do not remove or power off the module at this time.",bar,"","","Finishing the upgrade, switch will reboot in 10 seconds."]);
+        dv.off=true; F.bootAt=nxfNow()+NXF_T.boot; self.mode="exec"; net.recompute(); net.nxfArm(); if(typeof renderCanvas==="function") try{ renderCanvas(); }catch(e){} }}; return []; } }
+  if(this.mode==="config"&&(m=/^(no )?boot nxos( bootflash:\/{0,3}(\S+))?$/.exec(t))){ if(m[1]){ F.nextRun=F.boot; return []; } const f=m[3]; if(!f) return ["% Incomplete command"]; if(!F.bf[f]) return ["% （シミュレーター）bootflash:/"+f+" がありません"];
+    F.nextRun=f; return ["Performing image verification and compatibility check, please wait....",nxSim("copy running-config startup-config で保存すると、次の reload からこのファイルで起動します")]; }
+  return nxfWith(dv,function(){ return r0.call(self,line,pr); }); }; })();
+(function(){ const v0=nxShowVersion; nxShowVersion=function(net,dv){ const F=nxfOf(dv); const L=nxfWith(dv,function(){ return v0(net,dv); }); if(F){ const i=L.indexOf("  NXOS: version "+F.ver); if(i>=0) L.splice(i+1,0,"  NXOS image file is: bootflash:///"+F.boot); } return L.map(function(x){ return x.replace("（ライセンスの文・ファイル名・メモリなどは省略）","（ライセンスの文・メモリなどは省略）"); }); }; })();
+(function(){ const m0=devModel; devModel=function(d){ const r=m0.apply(this,arguments); try{ if(nxDev(d)) return r+" · NX-OS "+nxfOf(d).ver+(d.off&&d.nx.fw.bootAt?"（再起動中）":""); }catch(e){} return r; }; })();
+NX_CMDS.exec=NX_CMDS.exec.concat(["delete","dir","install"]).sort(); NX_CMDS.config=NX_CMDS.config.concat(["boot"]).sort();
+
+/* ---------- テンプレート：お題 233（Nexus の NX-OS を更新する）と障害対応 234-1〜5 ---------- */
+var NXFT_USB={"nxos64-cs.10.4.4.M.bin":NXF_IMG["nxos64-cs.10.4.4.M.bin"]};
+function nxfBase(B,o){ o=o||{}; nxBase238(B,"fixed"); const N=B.net, now=Date.now();
+  N.data.devs.forEach(function(dv){ if(!nxDev(dv)) return; const F=nxfOf(dv); F.usb={}; Object.keys(o.usb||NXFT_USB).forEach(function(k){ const I=(o.usb||NXFT_USB)[k]; F.usb[k]={size:I.size,md5:I.md5,bad:!!I.bad,t:now-2*86400000}; }); });
+  if(o.full){ const F=nxfOf(N.dev(o.full)); F.bf["nxos.9.3.12.bin"]={size:NXF_IMG["nxos.9.3.12.bin"].size,t:Date.UTC(2024,2,10,1,0,0)}; F.bf["nxos64-cs.10.2.5.M.bin"]={size:NXF_IMG["nxos64-cs.10.2.5.M.bin"].size,t:Date.UTC(2025,3,6,1,0,0)}; F.bf["showtech_LEAF1_20261120.tar.gz"]={size:510656512,t:Date.UTC(2026,10,20,5,0,0),md5:"3f0e9a7c21b8d4e65a0f1c7b9e2d48a6"}; }
+  N.recompute(); }
+var NXFT_STEPS=["LEAF1・LEAF2：show version・show vpc・dir bootflash:・show boot","SRV1：ping -c 3 192.168.10.12（SRV2）・192.168.20.13（SRV3）"];
+var NXFT_TPL=[{id:"odai3009",_renum:1,_renum2:1,name:"お題 233 Nexus の NX-OS を更新する（install all・vPC のペアを 1 台ずつ）",tag:"お題",
+ desc:"お題 247 でつくったデータセンターの Nexus（SPINE1・LEAF1〜3、いまは NX-OS 10.3(4a)）を 10.4(4) にあげます。イメージ（nxos64-cs.10.4.4.M.bin、Cisco のページの MD5 は 6b3e9f0c2a71d58e4c09ab7f13d2e865）は、各スイッチに挿した USB メモリ（usb1:）にあります。ログインは admin／"+NX_ADMPW+"。"+
+  "①事前確認：show version・show vpc（peer adjacency formed ok・consistency success）・dir bootflash:（空き）、SRV1 から SRV2・SRV3 に ping ②各スイッチで copy usb1:nxos64-cs.10.4.4.M.bin bootflash: と show file bootflash:nxos64-cs.10.4.4.M.bin md5sum（Cisco の値と比べる） ③show install all impact nxos bootflash:nxos64-cs.10.4.4.M.bin で影響（disruptive）を見る"+
+  " ④LEAF1 で install all nxos bootflash:nxos64-cs.10.4.4.M.bin（y）。再起動のあいだも SRV1 から SRV2 に届くこと（LEAF2 が vPC を引き受ける）を確かめる ⑤LEAF1 が戻り、show vpc がそろってから LEAF2 を同じように ⑥LEAF3・SPINE1 は止まる時間がある（LEAF3 のサーバー、リーフどうしの通信）ので、作業の窓で 1 台ずつ ⑦4 台の show version が 10.4(4)、show boot が新しいファイル、vPC と ping が戻れば完成です。",
+ build:function(B){ nxfBase(B,{}); },
+ notes:odaiNote(-300,-330,["お題 233 Nexus の NX-OS の更新（install all）","","① show version・show vpc・dir bootflash:","② copy usb1:nxos64-cs.10.4.4.M.bin bootflash:","   show file bootflash:… md5sum","③ show install all impact nxos bootflash:…","④ LEAF1：install all nxos bootflash:…（y）","   SRV1 → SRV2 が届くか","⑤ LEAF1 が戻って vPC がそろってから LEAF2","⑥ LEAF3・SPINE1（止まる時間あり）","","確かめ方："].concat(NXFT_STEPS))}];
+var NXFT_TS=[
+["1","LEAF1 にイメージをコピーできない","データセンターの運用から：「LEAF2 にはコピーできた。LEAF1 で copy usb1:nxos64-cs.10.4.4.M.bin bootflash: をすると、途中でエラーになる」。メモ：「LEAF1 は 2 年前から何度か版をあげている」。",
+ function(B){ nxfBase(B,{full:"l1"}); },null,["LEAF1：dir bootflash:・show boot","LEAF2：dir bootflash:（比べる）"]],
+["2","install all が最初の確認で止まる","データセンターの運用から：「LEAF1 にイメージをコピーして install all をしたら、最初の確認で FAIL になって止まる。コピーのときにエラーは出なかった。USB メモリは、別の担当者がダウンロードして作ったもの」。その担当者から：「1 回目のダウンロードは途中で切れたので、やり直した」。",
+ function(B){ const I=NXF_IMG["nxos64-cs.10.4.4.M.bin"], u={}; u["nxos64-cs.10.4.4.M.bin"]={size:1287651328,md5:"c5d81e0f3a7b2964e1f0d8a3b6c7e252",bad:true}; u["nxos64-cs.10.4.4.M_1.bin"]={size:I.size,md5:I.md5}; nxfBase(B,{usb:u}); const F=nxfOf(B.net.dev("l1")); F.bf["nxos64-cs.10.4.4.M.bin"]={size:1287651328,md5:"c5d81e0f3a7b2964e1f0d8a3b6c7e252",bad:true,t:Date.now()-1800000}; },null,
+ ["LEAF1：install all の出力（FAIL の行）","LEAF1：show file bootflash:nxos64-cs.10.4.4.M.bin md5sum・dir bootflash:","Cisco のページの値：大きさ 2363031552 バイト・MD5 6b3e9f0c2a71d58e4c09ab7f13d2e865"]],
+["3","LEAF2 の install all を、いま始めてよいか","データセンターの運用から：「LEAF1 で install all を始めて、y を押した。待ち時間がもったいないので、LEAF2 も今すぐ install all したい。始めてよいか見てほしい」。",
+ function(B){ nxfBase(B,{}); },function(N){ const dv=N.dev("l1"), F=nxfOf(dv); F.bf["nxos64-cs.10.4.4.M.bin"]={size:NXF_IMG["nxos64-cs.10.4.4.M.bin"].size,t:Date.now()-600000}; const F2=nxfOf(N.dev("l2")); F2.bf["nxos64-cs.10.4.4.M.bin"]={size:NXF_IMG["nxos64-cs.10.4.4.M.bin"].size,t:Date.now()-500000};
+   N.nxSave("l1"); F.nextRun=F.nextSaved="nxos64-cs.10.4.4.M.bin"; F.hist.unshift({t:nxfNow(),msg:"Install all currently is in progress: nxos64-cs.10.4.4.M.bin"}); dv.off=true; F.bootAt=nxfNow()+3*NXF_T.boot; N.recompute(); N.nxfArm(); },["LEAF2：show vpc（peer の状態）","LEAF1 の状態（構成図・コンソール）","SRV1：ping -c 3 192.168.10.12"]],
+["4","reload したのに版が変わらない","データセンターの運用から：「LEAF1 に新しいイメージ（nxos64-cs.10.4.4.M.bin）をコピーして、昨夜 reload した。けさ show version を見たら 10.3(4a) のまま」。",
+ function(B){ nxfBase(B,{}); const N=B.net, dv=N.dev("l1"), F=nxfOf(dv); F.bf["nxos64-cs.10.4.4.M.bin"]={size:NXF_IMG["nxos64-cs.10.4.4.M.bin"].size,t:Date.now()-12*3600000}; dv.nxBoot=Date.now()-9*3600000; },null,["LEAF1：show version・show boot・dir bootflash:"]],
+["5","install all が Verifying image type で止まる","データセンターの運用から：「USB メモリのイメージを LEAF1 にコピーして install all をしたら、Verifying image type で FAIL になった。ファイルの名前に 10.4.4 とあるので、版はまちがっていないはず」。",
+ function(B){ const u={}; u["nxos64-msll.10.4.4.M.bin"]=NXF_IMG["nxos64-msll.10.4.4.M.bin"]; u["nxos64-cs.10.4.4.M.bin"]=NXF_IMG["nxos64-cs.10.4.4.M.bin"]; nxfBase(B,{usb:u}); const F=nxfOf(B.net.dev("l1")); F.bf["nxos64-msll.10.4.4.M.bin"]={size:NXF_IMG["nxos64-msll.10.4.4.M.bin"].size,t:Date.now()-1800000}; },null,
+ ["LEAF1：install all の出力・dir bootflash:・dir usb1:","LEAF1：show version（Hardware の機種）"]]];
+NXFT_TS.forEach(function(x){ const no="234-"+x[0];
+  NXFT_TPL.push({id:"ts3010_"+x[0],_renum:1,_renum2:1,name:"お題 "+no+" "+x[1]+"（障害あり）",tag:"障害対応",desc:"お題集のお題 "+no+"。"+x[2]+"［お題 233（Nexus の NX-OS を更新する）の途中の形に、この申告の障害を入れてあります。ログインは admin／"+NX_ADMPW+"］",
+    saved:true,tsNo:no,tsTicket:x[2],tsLive:[],tsLiveFn:x[4]||null,build:function(B){ x[3](B); B.net.recompute(); },notes:odaiNote(-300,-330,["お題 "+no+" "+x[1],"障害対応：お題集の「お題 "+no+"」",""].concat(x[5]).concat(["","確かめ方："].concat(NXFT_STEPS)))}); });
+TS_TPL.push.apply(TS_TPL,NXFT_TPL.filter(function(T){ return /^ts/.test(T.id); })); TEMPLATES.push.apply(TEMPLATES,NXFT_TPL);
+
 /* 総合演習（お題 255）の解答例のコードブロック（gen_sougou_cfg.py が docs/sougou/answers_255.md から作る。手で直さない） */
 var SG_CFG={
 "CORE-9400": "vlan 10\n name USER\nvlan 99\n name MGMT\nvlan 100\n name SERVER\nvlan 998\n name PARKING\nvlan 999\n name NATIVE\nredundancy\n mode sso\nip routing\nspanning-tree mode rapid-pvst\nspanning-tree vlan 10,99,100 root primary\nport-channel load-balance src-dst-ip\ninterface GigabitEthernet1/0/1\n description to FL-STK Gi1/0/1\n switchport mode trunk\n switchport trunk native vlan 999\n switchport trunk allowed vlan 10,99\n switchport nonegotiate\n channel-group 1 mode active\ninterface GigabitEthernet2/0/1\n description to FL-STK Gi2/0/1\n switchport mode trunk\n switchport trunk native vlan 999\n switchport trunk allowed vlan 10,99\n switchport nonegotiate\n channel-group 1 mode active\ninterface Port-channel1\n description to FL-STK (cross-stack)\n switchport mode trunk\n switchport trunk native vlan 999\n switchport trunk allowed vlan 10,99\n switchport nonegotiate\ninterface GigabitEthernet1/0/2\n description to HQ-SRVSW\n switchport mode trunk\n switchport trunk native vlan 999\n switchport trunk allowed vlan 99,100\n switchport nonegotiate\ninterface GigabitEthernet1/0/8\n description to HQ-WAN\n no switchport\n ip address 10.0.1.2 255.255.255.252\n ip ospf network point-to-point\n ip ospf authentication message-digest\n ip ospf message-digest-key 1 md5 Minato#Ospf1\ninterface GigabitEthernet2/0/7\n description to DC-FW (FTD campus)\n no switchport\n ip address 10.0.3.2 255.255.255.252\n ip ospf network point-to-point\ninterface GigabitEthernet2/0/8\n description to HQ-FW (ASA inside)\n no switchport\n ip address 10.0.2.2 255.255.255.252\ninterface range GigabitEthernet1/0/3 - 7\n switchport mode access\n switchport access vlan 998\n shutdown\ninterface range GigabitEthernet2/0/2 - 6\n switchport mode access\n switchport access vlan 998\n shutdown\ninterface Loopback0\n ip address 10.0.255.11 255.255.255.255\ninterface Vlan10\n description USER\n ip address 10.1.10.1 255.255.255.0\n no shutdown\ninterface Vlan99\n description MGMT\n ip address 10.1.99.1 255.255.255.0\n no shutdown\ninterface Vlan100\n description SERVER\n ip address 10.1.100.1 255.255.255.0\n no shutdown\nip dhcp excluded-address 10.1.10.1 10.1.10.10\nip dhcp pool USER\n network 10.1.10.0 255.255.255.0\n default-router 10.1.10.1\n dns-server 10.1.100.10\n domain-name minato.local\nip dhcp relay information trust-all\nip route 0.0.0.0 0.0.0.0 10.0.2.1\nrouter ospf 1\n router-id 10.0.255.11\n nsf\n passive-interface default\n no passive-interface GigabitEthernet1/0/8\n no passive-interface GigabitEthernet2/0/7\n network 10.0.1.0 0.0.0.3 area 0\n network 10.0.3.0 0.0.0.3 area 0\n network 10.0.255.11 0.0.0.0 area 0\n network 10.1.0.0 0.0.255.255 area 0\n default-information originate\nip access-list standard ACL-SNMP\n permit host 10.1.100.32\nsnmp-server community Mn#Ro2026 RO ACL-SNMP\nsnmp-server location Tokyo-HQ\nsnmp-server contact netops@minato.local\nsnmp-server host 10.1.100.32 version 2c Mn#Ro2026\nsnmp-server enable traps snmp linkdown linkup\nflow record REC-USER\n match ipv4 protocol\n match ipv4 source address\n match ipv4 destination address\n match transport source-port\n match transport destination-port\n match interface input\n collect interface output\n collect counter bytes\n collect counter packets\nflow exporter EXP-NFC1\n destination 10.1.100.31\n source Loopback0\n transport udp 9995\nflow monitor MON-USER\n record REC-USER\n exporter EXP-NFC1\n cache timeout active 60\ninterface Vlan10\n ip flow monitor MON-USER input",
@@ -65139,9 +66439,39 @@ function renumApply(){ let n=0;
   od.sort(function(p,q){ const a=renumKey(p.T), b=renumKey(q.T); return a[0]-b[0]||a[1]-b[1]||p.i-q.i; });
   const all=rest.concat(od).map(function(x){ return x.T; }); TEMPLATES.length=0; Array.prototype.push.apply(TEMPLATES,all);
   if(typeof TS_TPL!=="undefined"&&Array.isArray(TS_TPL)) TS_TPL.sort(function(p,q){ const a=renumKey(p), b=renumKey(q); return a[0]-b[0]||a[1]-b[1]; }); }
-renumApply();
+/* ======================================================================
+   12/26 2 回目の振り直し：お題 225〜255 → 235〜265（ファームウェア更新のお題 225〜234 を、お題 223・224 の続きに入れたため）
+   1 回目のあとの名前に当てる。新しく作ったファームウェア更新のテンプレート（_renum2:1）は当てない
+   ====================================================================== */
+const RENUM2_TK=[226,228,230,232,234,236,238,240,242,244,246,248,250,252,254];
+function renum2N(n){ return n>=225&&n<=255?n+10:n; }
+function renum2Tick(s){ const p=String(s).split("-"); if(p.length===2){ const a=+p[0], b=+p[1]; return (RENUM2_TK.indexOf(a)>=0&&b>=1&&b<=6?a+10:renum2N(a))+"-"+p[1]; } return String(renum2N(+s)); }
+function renum2List(s){ const all=s.match(/(?<![-\d])\d{1,3}/g)||[]; if(!all.every(function(x){ return +x>=1&&+x<=255; })) return null;
+  if(s.indexOf("-")>=0) return s.replace(/\d{1,3}(?:-\d{1,2})?/g,function(m){ return renum2Tick(m); });
+  const ns=[]; const parts=s.split("・");
+  for(let i=0;i<parts.length;i++){ const part=parts[i];
+    if(part.indexOf("〜")>=0){ const ab=part.split("〜"), a=+ab[0], b=+ab[1]; if(b<a) return null; for(let x=a;x<=b;x++) ns.push(renum2N(x)); }
+    else ns.push(renum2N(+part)); }
+  return renumNums(ns); }
+function renum2Text(s){ if(typeof s!=="string"||!s) return s;
+  const re=new RegExp("(お題[ （]|構築 |障害対応 |設計の比較 )("+RENUM_LIST+")|(?<![\\d.\\-/:A-Za-z_\\\\])(\\d{1,3})-(\\d{1,2})(?![\\d.\\-/:])","g");
+  return s.replace(re,function(m,pre,list,a,b){ if(pre){ const r=renum2List(list); return pre+(r!=null?r:list); }
+    a=+a; b=+b; if(RENUM2_TK.indexOf(a)>=0&&b>=1&&b<=6) return (a+10)+"-"+b; return m; }); }
+function renum2Apply(){ let n=0;
+  TEMPLATES.forEach(function(T){ if(T._renum2||!renumIsOdai(T)) return; T._renum2=1; n++;
+    if(!T._oldName) T._oldName=T.name; T._oldName2=T.name; T.name=renum2Text(T.name);
+    if(T.desc) T.desc=renum2Text(T.desc);
+    if(T.tsNo) T.tsNo=renum2Tick(T.tsNo);
+    if(T.tsTicket) T.tsTicket=renum2Text(T.tsTicket);
+    if(Array.isArray(T.notes)) T.notes=T.notes.map(function(x){ const y={}; Object.keys(x).forEach(function(k){ y[k]=x[k]; }); y.text=renum2Text(x.text); return y; }); });
+  if(!n) return;
+  const rest=[], od=[]; TEMPLATES.forEach(function(T,i){ (renumIsOdai(T)?od:rest).push({T:T,i:i}); });
+  od.sort(function(p,q){ const a=renumKey(p.T), b=renumKey(q.T); return a[0]-b[0]||a[1]-b[1]||p.i-q.i; });
+  const all=rest.concat(od).map(function(x){ return x.T; }); TEMPLATES.length=0; Array.prototype.push.apply(TEMPLATES,all);
+  if(typeof TS_TPL!=="undefined"&&Array.isArray(TS_TPL)) TS_TPL.sort(function(p,q){ const a=renumKey(p), b=renumKey(q); return a[0]-b[0]||a[1]-b[1]; }); }
+renumApply(); renum2Apply();
 /* あとから足されたテンプレート（統合サンドボックスなど）も、一覧を開くときに振り直す */
-(function(){ const r0=renderCfgDlg; renderCfgDlg=function(){ renumApply(); return r0.apply(this,arguments); }; })();
+(function(){ const r0=renderCfgDlg; renderCfgDlg=function(){ renumApply(); renum2Apply(); return r0.apply(this,arguments); }; })();
 
 /* ---------------- boot ---------------- */
 function boot(snap){

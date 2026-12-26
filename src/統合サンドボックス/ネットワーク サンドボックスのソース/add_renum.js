@@ -41,6 +41,36 @@ function renumApply(){ let n=0;
   od.sort(function(p,q){ const a=renumKey(p.T), b=renumKey(q.T); return a[0]-b[0]||a[1]-b[1]||p.i-q.i; });
   const all=rest.concat(od).map(function(x){ return x.T; }); TEMPLATES.length=0; Array.prototype.push.apply(TEMPLATES,all);
   if(typeof TS_TPL!=="undefined"&&Array.isArray(TS_TPL)) TS_TPL.sort(function(p,q){ const a=renumKey(p), b=renumKey(q); return a[0]-b[0]||a[1]-b[1]; }); }
-renumApply();
+/* ======================================================================
+   12/26 2 回目の振り直し：お題 225〜255 → 235〜265（ファームウェア更新のお題 225〜234 を、お題 223・224 の続きに入れたため）
+   1 回目のあとの名前に当てる。新しく作ったファームウェア更新のテンプレート（_renum2:1）は当てない
+   ====================================================================== */
+const RENUM2_TK=[226,228,230,232,234,236,238,240,242,244,246,248,250,252,254];
+function renum2N(n){ return n>=225&&n<=255?n+10:n; }
+function renum2Tick(s){ const p=String(s).split("-"); if(p.length===2){ const a=+p[0], b=+p[1]; return (RENUM2_TK.indexOf(a)>=0&&b>=1&&b<=6?a+10:renum2N(a))+"-"+p[1]; } return String(renum2N(+s)); }
+function renum2List(s){ const all=s.match(/(?<![-\d])\d{1,3}/g)||[]; if(!all.every(function(x){ return +x>=1&&+x<=255; })) return null;
+  if(s.indexOf("-")>=0) return s.replace(/\d{1,3}(?:-\d{1,2})?/g,function(m){ return renum2Tick(m); });
+  const ns=[]; const parts=s.split("・");
+  for(let i=0;i<parts.length;i++){ const part=parts[i];
+    if(part.indexOf("〜")>=0){ const ab=part.split("〜"), a=+ab[0], b=+ab[1]; if(b<a) return null; for(let x=a;x<=b;x++) ns.push(renum2N(x)); }
+    else ns.push(renum2N(+part)); }
+  return renumNums(ns); }
+function renum2Text(s){ if(typeof s!=="string"||!s) return s;
+  const re=new RegExp("(お題[ （]|構築 |障害対応 |設計の比較 )("+RENUM_LIST+")|(?<![\\d.\\-/:A-Za-z_\\\\])(\\d{1,3})-(\\d{1,2})(?![\\d.\\-/:])","g");
+  return s.replace(re,function(m,pre,list,a,b){ if(pre){ const r=renum2List(list); return pre+(r!=null?r:list); }
+    a=+a; b=+b; if(RENUM2_TK.indexOf(a)>=0&&b>=1&&b<=6) return (a+10)+"-"+b; return m; }); }
+function renum2Apply(){ let n=0;
+  TEMPLATES.forEach(function(T){ if(T._renum2||!renumIsOdai(T)) return; T._renum2=1; n++;
+    if(!T._oldName) T._oldName=T.name; T._oldName2=T.name; T.name=renum2Text(T.name);
+    if(T.desc) T.desc=renum2Text(T.desc);
+    if(T.tsNo) T.tsNo=renum2Tick(T.tsNo);
+    if(T.tsTicket) T.tsTicket=renum2Text(T.tsTicket);
+    if(Array.isArray(T.notes)) T.notes=T.notes.map(function(x){ const y={}; Object.keys(x).forEach(function(k){ y[k]=x[k]; }); y.text=renum2Text(x.text); return y; }); });
+  if(!n) return;
+  const rest=[], od=[]; TEMPLATES.forEach(function(T,i){ (renumIsOdai(T)?od:rest).push({T:T,i:i}); });
+  od.sort(function(p,q){ const a=renumKey(p.T), b=renumKey(q.T); return a[0]-b[0]||a[1]-b[1]||p.i-q.i; });
+  const all=rest.concat(od).map(function(x){ return x.T; }); TEMPLATES.length=0; Array.prototype.push.apply(TEMPLATES,all);
+  if(typeof TS_TPL!=="undefined"&&Array.isArray(TS_TPL)) TS_TPL.sort(function(p,q){ const a=renumKey(p), b=renumKey(q); return a[0]-b[0]||a[1]-b[1]; }); }
+renumApply(); renum2Apply();
 /* あとから足されたテンプレート（統合サンドボックスなど）も、一覧を開くときに振り直す */
-(function(){ const r0=renderCfgDlg; renderCfgDlg=function(){ renumApply(); return r0.apply(this,arguments); }; })();
+(function(){ const r0=renderCfgDlg; renderCfgDlg=function(){ renumApply(); renum2Apply(); return r0.apply(this,arguments); }; })();

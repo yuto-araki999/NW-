@@ -1,0 +1,78 @@
+"""お題 227（Catalyst Center の SWIM）と 228-1〜5 の確認。出力は out/swim/t_swim.txt"""
+import os, sys, json, re
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from ftlib import *
+OUTD = '/home/claude/lab/out/swim'; os.makedirs(OUTD, exist_ok=True)
+log = []
+def L(t, o): log.append('### ' + t + '\n' + str(o)); return o
+h = H()
+def J(js): return h.js(js)
+def D(k, o): return J("(function(){ const r=App.net.swDo('cc','%s',%s); App.net.recompute(); return r.ok?'OK':String(r.msg); })()" % (k, json.dumps(o, ensure_ascii=False)))
+def S(expr): return J("JSON.stringify((function(){ const P=App.net.dev('cc').sda.cc, S=swOf(P); return %s; })())" % expr)
+def RD(d): return J("JSON.stringify((function(){ const R=App.net.swReady('cc','%s'); return R.checks.map(function(x){return x.s+':'+x.n+':'+x.t}); })())" % d)
+def adv(ms, step=1000):
+    n = 0
+    while n < ms: J("(function(){ SW_SKEW+=%d; App.net.swTick(); App.net.recompute(); return 1; })()" % step); n += step
+LG = ['', 'netadmin', 'Minato#Adm1n']
+def IOS(dev, cmds): return h.run(dev, ['', 'enable'] + cmds, ['netadmin', 'Minato#Adm1n', 'Minato#En4ble'])
+def ver(dev): return IOS(dev, ['show version | include Cisco IOS XE Software|System image|INSTALL|BUNDLE'])
+DL = 'C:\\Users\\admin\\Downloads\\'
+h.tpl('odai3003')
+o = ver('ACC-SW1'); L('v0', o); h.ok('17.06.04' in o, '227-0 ACC-SW1 は 17.06.04', o)
+st = S("(P.inv||[]).map(function(e){ return [e.host,swStatus(P,App.net.dev(e.d)).k]; })"); h.ok(st.count('none') == 4, '227-0 golden がないので 4 台とも「golden なし」', st)
+for f in ['cat9k_iosxe.17.12.01.SPA.bin', 'cat9k_lite_iosxe.17.12.01.SPA.bin']:
+    r = D('import', {'path': DL + f}); h.ok(r == 'OK', '227-1 Import Image ' + f, r)
+adv(4000); im = S("S.imgs.map(function(i){ return [i.file,i.st,i.md5,i.fam]; })"); L('imgs', im)
+h.ok(im.count('Imported') == 2 and '8f7a1c0d5e2b9a64c3f18e7d0b5a2c91' in im and '3c9e0a7b41d2f58e6a0b7c3d9e1f2a48' in im, '227-1 2 つとも Imported、MD5 が Cisco の値と同じ', im)
+r = D('assign', {'file': 'cat9k_lite_iosxe.17.12.01.SPA.bin', 'fam': '9300'}); h.ok(r != 'OK', '227-2 9200 用を 9300 に割り当てようとすると断られる', r)
+r = D('golden', {'file': 'cat9k_iosxe.17.12.01.SPA.bin', 'on': True}); h.ok(r != 'OK', '227-2 Assign の前は golden にできない', r)
+r1 = D('assign', {'file': 'cat9k_iosxe.17.12.01.SPA.bin', 'fam': '9300'}); r2 = D('assign', {'file': 'cat9k_lite_iosxe.17.12.01.SPA.bin', 'fam': '9200'})
+r3 = D('golden', {'file': 'cat9k_iosxe.17.12.01.SPA.bin', 'on': True}); r4 = D('golden', {'file': 'cat9k_lite_iosxe.17.12.01.SPA.bin', 'on': True})
+h.ok([r1, r2, r3, r4] == ['OK'] * 4, '227-2 Assign と golden（2 つとも）', str([r1, r2, r3, r4]))
+st = S("(P.inv||[]).map(function(e){ return [e.host,swStatus(P,App.net.dev(e.d)).k]; })"); L('status', st); h.ok(st.count('old') == 4, '227-3 4 台とも Outdated', st)
+for d in ['acc1', 'acc2', 'acc3']:
+    rd = RD(d); L('ready ' + d, rd); h.ok('ng:' not in rd, '227-3 %s の準備の確認に ✖ が無い' % d, rd)
+r = D('update', {'name': '4F アクセス', 'devs': ['acc1', 'acc2', 'acc3'], 'order': 'sequential'}); h.ok(r == 'OK', '227-4 Image Update（Sequential）', r)
+adv(3000); t = S("S.tasks[0].devs.map(function(x){ return [x.host,x.dist.st,x.act.st]; })"); h.ok(t.count('Distribution in Progress') == 3, '227-5 3 台とも Distribution in Progress', t)
+adv(4000); t = S("S.tasks[0].devs.map(function(x){ return [x.host,x.dist.st,x.act.st,!!App.net.dev(x.d).off]; })"); L('after dist', t)
+h.ok(t.count('Distribution Success') == 3 and t.count('Activation in Progress') == 1, '227-5 配り終わり、Sequential なので 1 台目だけ Activation in Progress', t)
+o = h.run('PC3', ['ping 10.227.10.1']); h.ok('Reply from' in o, '227-5 1 台目（ACC-SW1）の再起動中も PC3（ACC-SW2）は通る', o)
+adv(10000); t = S("S.tasks[0].devs.map(function(x){ return [x.host,x.act.st]; })"); L('mid', t); h.ok('"ACC-SW1","Activation Success"' in t and '"ACC-SW2","Activation in Progress"' in t, '227-5 ACC-SW1 が終わって ACC-SW2 へ', t)
+adv(20000); t = S("[S.tasks[0].st].concat(S.tasks[0].devs.map(function(x){ return [x.host,x.act.st]; }))"); L('done', t); h.ok(t.count('Activation Success') == 3 and '"Success"' in t, '227-6 3 台とも Activation Success・タスクは Success', t)
+for d in ['ACC-SW1', 'ACC-SW2', 'ACC-SW3']:
+    o = ver(d); L('ver ' + d, o); h.ok(re.search(r'17\.12\.01\s+CAT9K\S*\s+INSTALL', o) is not None and not re.search(r'\s+BUNDLE\s*$', o, re.M), '227-6 %s は 17.12.01・INSTALL' % d, o)
+o = IOS('ACC-SW1', ['show install summary']); L('sum1', o); h.ok(re.search(r'IMG\s+C\s+17\.12\.01', o) is not None, '227-6 ACC-SW1 の show install summary で 17.12.01 が C', o)
+lg = S("S.tasks[0].devs[1].log"); L('log acc2', lg); h.ok('install_add_activate_commit' in lg and 'SUCCESS' in lg, '227-6 See Details に機器で実行した install の出力', lg[:1500])
+st = S("(P.inv||[]).map(function(e){ return [e.host,swStatus(P,App.net.dev(e.d)).k,e.ver]; })"); L('status2', st); h.ok(st.count('"ok"') == 3, '227-6 3 台は golden の版（CORE-SW だけ Outdated のまま）', st)
+o = h.run('PC1', ['ping 10.227.10.1']); h.ok('Reply from' in o, '227-6 PC1 から ping', o)
+# ---- 228 ----
+h.tpl('ts3004_1')
+st = S("(P.inv||[]).map(function(e){ return [e.host,swStatus(P,App.net.dev(e.d)).k]; })"); L('228-1 st', st); h.ok('"ACC-SW3","none"' in st, '228-1 ACC-SW3 は golden なし', st)
+r = D('update', {'devs': ['acc3']}); h.ok(r != 'OK', '228-1 ACC-SW3 は Image Update できない', r)
+D('assign', {'file': 'cat9k_lite_iosxe.17.12.01.SPA.bin', 'fam': '9200'}); D('golden', {'file': 'cat9k_lite_iosxe.17.12.01.SPA.bin', 'on': True})
+st = S("(P.inv||[]).map(function(e){ return [e.host,swStatus(P,App.net.dev(e.d)).k]; })"); h.ok('"ACC-SW3","old"' in st, '228-1 Assign と golden で ACC-SW3 も Outdated', st)
+h.tpl('ts3004_2')
+rd = RD('acc2'); L('228-2 rd', rd); h.ok('ng:Startup config check' in rd, '228-2 ACC-SW2 は Startup config check が ✖', rd)
+o = IOS('ACC-SW2', ['show startup-config']); L('228-2 sc', o); h.ok('not present' in o or 'startup-config is not present' in o or len(o) < 400, '228-2 show startup-config が無い', o[-300:])
+IOS('ACC-SW2', ['write memory']); rd = RD('acc2'); h.ok('ng:' not in rd, '228-2 write memory のあと ✖ が消える', rd)
+h.tpl('ts3004_3')
+rd = RD('acc1'); L('228-3 rd', rd); h.ok('ng:Flash check' in rd and 'Switch 2' in rd, '228-3 ACC-SW1 の Flash check が ✖（Switch 2）', rd)
+o = IOS('ACC-SW1', ['dir flash-2:']); L('228-3 dir2', o); h.ok('cap_gi2-0-1_1217.pcap' in o, '228-3 dir flash-2: に大きな pcap', o[-500:])
+o = h.run('ACC-SW1', ['delete flash-2:cap_gi2-0-1_1217.pcap'], ['', '']); L('228-3 del', o); o += IOS('ACC-SW1', ['dir flash-2:'])
+rd = RD('acc1'); h.ok('ng:' not in rd, '228-3 消したあと ✖ が消える', rd + o[-300:])
+h.tpl('ts3004_4')
+t = S("S.tasks[0].devs.map(function(x){ return [x.host,x.dist.st,x.act.st]; })"); L('228-4 t', t); h.ok(t.count('Skipped') == 3, '228-4 前のタスクは Activation Skipped', t)
+o = ver('ACC-SW1'); h.ok('17.06.04' in o, '228-4 版は 17.06.04 のまま', o)
+o = IOS('ACC-SW1', ['dir flash:*.bin']); h.ok('cat9k_iosxe.17.12.01.SPA.bin' in o, '228-4 .bin は配ってある', o)
+r = D('update', {'devs': ['acc1', 'acc2', 'acc3'], 'order': 'parallel'}); h.ok(r == 'OK', '228-4 Skip Activation なしでもう一度', r)
+adv(30000); t = S("S.tasks[0].devs.map(function(x){ return [x.host,x.act.st]; })"); h.ok(t.count('Activation Success') == 3, '228-4 3 台とも Activation Success', t)
+h.tpl('ts3004_5')
+t = S("S.tasks[0].devs.map(function(x){ return [x.host,x.act.st,x.act.why||'']; })"); L('228-5 t', t); h.ok('Super package already added' in t, '228-5 ACC-SW1 は Super package already added で Failed', t)
+o = IOS('ACC-SW1', ['show install summary']); L('228-5 sum', o); h.ok(re.search(r'IMG\s+I\s+17\.12\.01', o) is not None, '228-5 show install summary で 17.12.01 が I', o)
+o = h.run('ACC-SW1', ['install remove inactive', 'y'], []); L('228-5 rm', o)
+r = D('update', {'devs': ['acc1']}); h.ok(r == 'OK', '228-5 install remove inactive のあと、もう一度 Image Update', r + o[-600:])
+adv(20000); t = S("S.tasks[0].devs.map(function(x){ return [x.host,x.act.st,x.act.why||'']; })"); L('228-5 t2', t); h.ok('Activation Success' in t, '228-5 ACC-SW1 も Activation Success', t)
+o = ver('ACC-SW1'); h.ok('17.12.01' in o, '228-5 ACC-SW1 は 17.12.01', o)
+print('pageerrors', h.errors[:5])
+open(os.path.join(OUTD, 't_swim.txt'), 'w', encoding='utf8').write('\n'.join(log))
+h.done()

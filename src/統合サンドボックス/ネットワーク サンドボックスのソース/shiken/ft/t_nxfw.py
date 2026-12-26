@@ -1,0 +1,70 @@
+"""お題 233（Nexus の NX-OS の更新）と 234-1〜5 の確認。出力は out/nxfw/t_nxfw.txt"""
+import os, sys, json, re
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from ftlib import *
+OUTD = '/home/claude/lab/out/nxfw'; os.makedirs(OUTD, exist_ok=True)
+log = []
+def L(t, o): log.append('### ' + t + '\n' + str(o)); return o
+h = H()
+def J(js): return h.js(js)
+logged = set()
+def NX(dev, cmds, ans=None):
+    pre = [] if dev in logged else ['admin', 'Minato#Adm1n']; logged.add(dev)
+    return h.run(dev, pre + cmds, ans or [])
+def adv(ms, step=1000):
+    n = 0
+    while n < ms: J("(function(){ NXF_SKEW+=%d; App.net.nxfTick(); App.net.recompute(); return 1; })()" % step); n += step
+def ver(lbl): return J("nxfOf(__T.dev('%s')).ver" % lbl)
+def off(lbl): return J("!!__T.dev('%s').off" % lbl)
+def ping(ip='192.168.10.12', src='SRV1'): return ' 0% packet loss' in h.run(src, ['ping -c 3 ' + ip])
+IMG = 'nxos64-cs.10.4.4.M.bin'
+def newtpl(t):
+    logged.clear(); h.tpl(t)
+newtpl('odai3009')
+h.ok(ping() and ping('192.168.20.13'), '233-0 SRV1 から SRV2・SRV3 に届く')
+o = NX('LEAF1', ['show version', 'show vpc']); L('pre', o); h.ok('10.3(4a)' in o and 'peer adjacency formed ok' in o, '233-1 事前確認：10.3(4a)・vPC がそろっている', o[-900:])
+for lf in ['LEAF1', 'LEAF2', 'LEAF3', 'SPINE1']:
+    o = NX(lf, ['copy usb1:' + IMG + ' bootflash:', 'show file bootflash:' + IMG + ' md5sum']); L('copy ' + lf, o)
+    h.ok('Copy complete.' in o and '6b3e9f0c2a71d58e4c09ab7f13d2e865' in o, '233-2 %s にコピー・MD5 が Cisco の値' % lf, o[-400:])
+o = NX('LEAF1', ['show install all impact nxos bootflash:' + IMG]); L('impact', o); h.ok('disruptive' in o and 'reset' in o and re.search(r'10\.3\(4a\)\s+10\.4\(4\)\s+yes', o), '233-3 impact：disruptive・10.3(4a) → 10.4(4)', o)
+o = NX('LEAF1', ['install all nxos bootflash:' + IMG], ['y']); L('install1', o); h.ok('Finishing the upgrade' in o and 'Performing configuration copy' in o, '233-4 LEAF1 の install all', o[-700:])
+adv(2000); h.ok(off('LEAF1'), '233-4 LEAF1 が再起動中')
+ok1 = ping(); o = NX('LEAF2', ['show vpc brief']); L('vpc during', o); h.ok(ok1, '233-4 LEAF1 の再起動中も SRV1 から SRV2 に届く（LEAF2 が vPC を引き受ける）', o)
+adv(10000); h.ok(not off('LEAF1') and ver('LEAF1') == '10.4(4)', '233-4 LEAF1 は 10.4(4) で起動', ver('LEAF1'))
+logged.discard('LEAF1'); o = NX('LEAF1', ['show version', 'show boot', 'show vpc', 'show install all status']); L('after1', o)
+h.ok('NXOS: version 10.4(4)' in o and 'bootflash:/' + IMG in o and 'peer adjacency formed ok' in o, '233-5 LEAF1：show version・show boot・vPC がそろう', o[-1200:])
+o = NX('LEAF2', ['install all nxos bootflash:' + IMG], ['y']); adv(2000); h.ok(ping(), '233-5 LEAF2 の再起動中も SRV1 から SRV2 に届く')
+adv(10000); h.ok(ver('LEAF2') == '10.4(4)', '233-5 LEAF2 は 10.4(4)', ver('LEAF2'))
+o = NX('LEAF3', ['install all nxos bootflash:' + IMG], ['y']); adv(2000); h.ok(not ping(), '233-6 LEAF3 の再起動中は SRV2 に届かない（シングルホーム）')
+adv(10000); o = NX('SPINE1', ['install all nxos bootflash:' + IMG], ['y']); adv(12000)
+st = [ver(x) for x in ['SPINE1', 'LEAF1', 'LEAF2', 'LEAF3']]; L('final', st); h.ok(st == ['10.4(4)'] * 4, '233-7 4 台とも 10.4(4)', str(st))
+adv(2000); h.ok(ping() and ping('192.168.20.13'), '233-7 最後も SRV1 から SRV2・SRV3 に届く')
+logged.discard('LEAF1'); o = NX('LEAF1', ['reload'], ['y']); J("App.net.recompute(),1"); h.ok(ver('LEAF1') == '10.4(4)', '233-7 reload しても 10.4(4)（boot の変数が新しいファイル）', ver('LEAF1'))
+o = NX('LEAF1', ['install all nxos bootflash:' + IMG + ' non-disruptive']); h.ok('ISSU' in o, '233-x non-disruptive はまねしていないと出る', o[-500:])
+# 234
+newtpl('ts3010_1')
+o = NX('LEAF1', ['copy usb1:' + IMG + ' bootflash:']); L('234-1 copy', o); h.ok('No space left on device' in o, '234-1 LEAF1 は空きがなくてコピーできない', o)
+o = NX('LEAF1', ['dir bootflash:', 'show boot']); L('234-1 dir', o); h.ok('nxos.9.3.12.bin' in o and 'nxos64-cs.10.2.5.M.bin' in o, '234-1 古いイメージが残っている', o)
+o = NX('LEAF1', ['delete bootflash:nxos64-cs.10.3.4a.M.bin'], ['']); h.ok('消せません' in o, '234-1 いま動いているイメージは消せない', o)
+o = NX('LEAF1', ['delete bootflash:nxos.9.3.12.bin', 'delete bootflash:nxos64-cs.10.2.5.M.bin', 'copy usb1:' + IMG + ' bootflash:'], ['', '']); L('234-1 fix', o); h.ok('Copy complete.' in o, '234-1 古いイメージを消すとコピーできる', o[-500:])
+newtpl('ts3010_2')
+o = NX('LEAF1', ['install all nxos bootflash:' + IMG]); L('234-2 inst', o); h.ok('FAIL' in o and 'Install has failed' in o, '234-2 install all が FAIL で止まる', o[-600:])
+o = NX('LEAF1', ['show file bootflash:' + IMG + ' md5sum', 'dir usb1:']); L('234-2 md5', o); h.ok('c5d81e0f3a7b2964e1f0d8a3b6c7e252' in o and 'M_1.bin' in o, '234-2 MD5 がちがう・USB にやり直したファイル', o)
+o = NX('LEAF1', ['delete bootflash:' + IMG, 'copy usb1:nxos64-cs.10.4.4.M_1.bin bootflash:' + IMG, 'show file bootflash:' + IMG + ' md5sum', 'install all nxos bootflash:' + IMG], ['', 'y']); adv(12000)
+L('234-2 fix', o); h.ok('6b3e9f0c2a71d58e4c09ab7f13d2e865' in o and ver('LEAF1') == '10.4(4)', '234-2 正しいファイルで 10.4(4)', ver('LEAF1'))
+newtpl('ts3010_3')
+h.ok(off('LEAF1'), '234-3 LEAF1 は再起動中')
+o = NX('LEAF2', ['show vpc']); L('234-3 vpc', o); h.ok('peer adjacency formed ok' not in o, '234-3 LEAF2 の show vpc で peer がいない', o[-700:])
+J("(function(){ window.__snap=JSON.stringify(App.net.data); return 1; })()")
+o = NX('LEAF2', ['install all nxos bootflash:' + IMG], ['y']); adv(2000); bad = not ping(); h.ok(bad, '234-3（だめな例）LEAF2 も始めると SRV1 から届かなくなる')
+newtpl('ts3010_3'); adv(31000); h.ok(not off('LEAF1') and ver('LEAF1') == '10.4(4)', '234-3 待つと LEAF1 が 10.4(4) で戻る')
+o = NX('LEAF2', ['show vpc', 'install all nxos bootflash:' + IMG], ['y']); adv(2000); h.ok('peer adjacency formed ok' in o and ping(), '234-3 vPC がそろってから LEAF2 を始めると届く', o[-500:])
+newtpl('ts3010_4')
+o = NX('LEAF1', ['show version', 'show boot']); L('234-4', o); h.ok('10.3(4a)' in o and 'nxos64-cs.10.3.4a.M.bin' in o.split('Boot Variables on next reload')[-1], '234-4 boot の変数が古いファイルのまま', o[-600:])
+o = NX('LEAF1', ['install all nxos bootflash:' + IMG], ['y']); adv(12000); h.ok(ver('LEAF1') == '10.4(4)', '234-4 install all で 10.4(4)', ver('LEAF1'))
+newtpl('ts3010_5')
+o = NX('LEAF1', ['install all nxos bootflash:nxos64-msll.10.4.4.M.bin']); L('234-5', o); h.ok('Verifying image type.' in o and 'FAIL' in o, '234-5 msll のイメージは Verifying image type で FAIL', o[-600:])
+o = NX('LEAF1', ['delete bootflash:nxos64-msll.10.4.4.M.bin', 'copy usb1:' + IMG + ' bootflash:', 'install all nxos bootflash:' + IMG], ['', 'y']); adv(12000); h.ok(ver('LEAF1') == '10.4(4)', '234-5 nxos64-cs で 10.4(4)', ver('LEAF1'))
+print('pageerrors', h.errors[:5])
+open(os.path.join(OUTD, 't_nxfw.txt'), 'w', encoding='utf8').write('\n'.join(log))
+h.done()

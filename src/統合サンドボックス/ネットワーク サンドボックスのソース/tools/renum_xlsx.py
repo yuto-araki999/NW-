@@ -28,6 +28,7 @@ def run(src, dst, code=False, sort=True):
                 if isinstance(v, str):
                     if v.startswith('='):
                         w = fix_refs(v, ren)
+                        w = re.sub(r'"([^"]*)"', lambda m: '"' + txt(m.group(1), code) + '"', w)
                     else:
                         w = txt(v, code)
                     if w != v: c.value = w; nc += 1
