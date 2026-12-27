@@ -664,3 +664,31 @@
 - 影響した解答例を流し直して直した：お題 49（TTL=254 → 255）、51（126 → 127）、77（tracepath：FW1 が出ず、2 ホップ目が * で 3 ホップ）、61-1（tracert は最初から *）、82-1・82-4・82-5（FW1 を通るかはホップ数で見る：通ると 3 ホップ、通らないと 2 ホップ）、272（TTL 127 のまま、問い 7 と答えを足した）。
   タブ 03・04 のヒント、タブ 36 の TTL の行とつまずき、機器ガイドの ASA の表、試験項目一覧（データセンターACI の 77・82、通信の流れの 272）。
 - 回帰 reg41：98 本すべて rc=0（t_flow に TTL と decrement-ttl の確認を足した）。統合サンドボックス Version 41（1798343417-cdd5）。
+
+## V42（12/27 午後〜）後回しにした ③⑤⑩⑪⑫（ユーザー：「後回しにしたやつをお願い。11 は任せる」）
+- 置き場所：お題集に新しいタブ「設計・更改・性能」（総合演習の前）。番号：274 ③ 要件から設計を選ぶ／275 ⑤ 同じ要件を 3 社で組む／276 障害対応 3 社の機器／277 ⑪ 性能とキャパシティ／278 ⑩⑫ 更改プロジェクト（全社の設計を含む）。総合演習は 274 → 279（6 回目の振り直し renum6）。
+- ユーザーへ方針を送った（12/27）。サンドボックスに SRX・FortiGate の OSPF・VRRP・IPsec と IOS の ZBF を足すことも伝えた。
+- エンジン（ENGINE の最後）：add_mv.js（ifKind の st0.N・FortiGate のトンネル名、IOS の ZBF：zone security・class-map／policy-map type inspect・zone-pair・zone-member・show zone security／zone-pair security／policy-map type inspect zone-pair sessions。walk の出口・NAT の前で zbfCheck（build.py のパッチ））、
+  add_mv_srx.js（SRX：protocols ospf・routing-options router-id・vrrp-group（accept-data がないと仮想アドレスあては受けない）・security ike／ipsec（v2-only でないと IKEv1 扱い）→ c.ospf・f.vrrp・st0.N のトンネル・c.ikev2・c.crypto に直す。host-inbound-traffic protocols ospf／vrrp・system-services ike。ESP は IKE の外側のインターフェースあてなら受ける。
+    show ospf neighbor／interface・show vrrp・show security ike／ipsec security-associations（つながらないときは理由を（シミュレーター）で）・show route に OSPF。ログは Junos の形（RPD_OSPF_NBRUP など）、IOS の形は出さない。事前共有鍵は $9$ の形で表示（add_jun.js の 2 か所、旧 old_src/add_jun_v41.js））、
+  add_mv_fgt.js（FortiGate：router ospf・system interface の config vrrp・vpn ipsec phase1-interface／phase2-interface（既定 ike-version 1）・トンネルの system interface（ip・remote-ip）・static の device=トンネル。get router info ospf neighbor／interface・get router info vrrp・get vpn ipsec tunnel summary・routing-table に O・show vpn ipsec … と show router ospf）。
+- テンプレート（GUI、add_renum.js の前）：add_mv_tpl.js：odai2751（Cisco）・odai2752（Juniper）・odai2753（FortiGate）＝お題 275（キッティング済み）、ts276_1（Cisco：Tunnel1 の zone-member がない）・ts276_2（Juniper：BR-2 の vpn ゾーンに protocols ospf がない、BR-1 は電源オフ）・ts276_3（FortiGate：deny のポリシーが上）。mvCiscoDone・mvSrxDone・mvFgtDone が解答。
+  アドレス：ISP Gi0/0 198.51.100.1・Gi0/1 203.0.113.1・Gi0/2 203.0.113.5・Gi0/3 192.0.2.1／HQ-RTR 198.51.100.2・10.0.0.1・Tunnel1 169.254.10.1・Tunnel2 169.254.20.1（cost 100）／BR-1 203.0.113.2・192.168.10.2・169.254.10.2／BR-2 .6・.3・169.254.20.2／VIP 192.168.10.1／BR-PC1 .11・BR-SV .20・HQ-SV 10.0.0.10・INET-WEB 192.0.2.80。鍵 Minato#Vpn1／Minato#Vpn2。
+- 12/27 夜：3 社とも完成形で OSPF・VPN・VRRP・ポリシーが動くのを確かめた（/tmp/mv1〜4.py）。276 の 3 件も症状が出る。FortiGate のコンソールは最初の 1 行が空打ちになるので、テストでは "" を先に入れる。
+- 残り：274（案 A L2＋HSRP・案 B L3 アクセス＋OSPF・案 C C9400 SSO＋EtherChannel のテンプレート 3 つ）、277（拠点の WAN：キャリアが 20M で police、BR-RTR で shape＋LLQ、iperf3 と call）、278（現行と新しいコアのテンプレート）、t_mv.py（入力した解答で確かめる）、文書・Excel・PDF・振り直し・回帰・統合。
+- 12/27 夜：274（add_dsg_tpl.js：odai2741〜2743）・277（add_cap_tpl.js：odai277、capQos が解答）・278（add_rnw_tpl.js：odai278）のテンプレート。renum6（add_renum.js、旧 old_src/add_renum_v41.js）：総合演習 274 → 279。テンプレート 729。
+  テスト shiken/ft/t_mv.py・t_dsg.py・t_cap.py・t_rnw.py すべて 0 エラー。回帰 out/reg42（t_flow のあとに 4 本、計 102 本）を流し始めた。
+- お題集のタブ「設計・更改・性能」を作った（file f8ead70f-2e84 / node f1a3fec9-c2ff、order b099999999999995）。リポジトリは docs/お題/お題集/37_設計・更改・性能.md。
+- 解答例にお題 274〜278 を入れた（総合演習の見出し mhgdetk68c6.653673 の前、rev 1902）。下書きは /tmp/q/c274.md・c275.md・ans_a2.md・ans_b.md（一時）。
+- 12/27 V42 の仕上げ：
+  - 文書：解答例に 278 を入れ、総合演習の見出しを 279 に。総合演習・総合演習 手順書・はじめに・テーマ別の道順・手順書 Docs の総合演習タブ（名前も「総合演習（お題 279）」）を 274 → 279。
+    はじめに：ロードマップの仕上げ（設計の比較 → 設計・更改・性能 → 総合演習 279、障害対応 276）、タブの表に「設計・更改・性能」（54 件）、アドレス設計に 10.30・10.40・10.41 の行。
+    テーマ別の道順：決める・広げる・直すに 274〜278 を足した。総合演習タブの構成図の見出し（embed の caption）も 279。
+    機器ガイド Docs（876cece2-0098-4d1a-84fb-91240ac1420f）：Nexus の節の前に「3 社の機器で同じことをする（お題 275・276）」（対応表・IOS の ZBF・SRX・FortiGate）。
+  - エンジンの直し：FortiGate のトンネルのつながらない理由が「Junos の…既定は v1-only」になっていた → MV_TUNWHY_FGT（ike-version 1）。SRX の注記を mvJSim（「（シミュレーター）」）にそろえた。
+  - Excel：shiken/gen_shiken_dsg.py → 試験項目一覧_設計・更改・性能.xlsx（54 件：正常系 36・セキュリティ 5・故障試験 10・復旧確認 3）。shiken/gen_sagyo_dsg.py → 設計・更改の作業シート.xlsx（9 シート、式 56、recalc 0 エラー。評価表 64/51/54、帯域 18.872 → 50 Mbps を確かめた）。
+    tools/renum6_xlsx.py で 試験項目一覧_総合演習.xlsx（シート名 お題 279・お題 279 段階ごと）と パラメータシート/00_一覧.xlsx を 279 に。
+  - PDF：お題集_37・00・00-1・10・10-2 と機器ガイドは Docs の export。解答例 2 本（設計・更改・性能：274〜278／総合演習：279）は tools/renum6_pdfs.py。出力 out/v42x/deliver。
+  - 回帰 reg42：100 本すべて rc=0（ALLDONE）。直したあと t_mv を流し直して 0 errors。
+  - 統合サンドボックス Version 42（1798349834-caa8）：index.html だけ（相手は 1798343417-cdd5＝こちらの V41、sha256 一致）。make_integrated（相手の行 182）。integ_smoke：タイル 57・テンプレート 729・お題 706・並び OK・エラー 0。integ_flow2 もエラー 0。
+    公開された index.html の sha256 は out/integ42/index_served.html（前置き 531 バイト＋本体＋後ろ）と一致。

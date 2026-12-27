@@ -136,7 +136,7 @@ function junIsLeaf(n){ return n.t==="F"||n.t==="L"||n.t==="R"||n.t==="LL"||n.t==
 /* 表示（4 文字ずつ下げる） */
 function junLines(node,spec,dep,L){ L=L||[]; const ind="    ".repeat(dep);
   junOrder(spec,node.kids||[]).forEach(function(x){ const S=junKidSpec(spec,x);
-    if(junIsLeaf(x)){ L.push(ind+(x.sec?x.p[0]+' "'+x.v+'"':junLeafTxt(x))+";"+(x.sec?" ## SECRET-DATA":"")); return; }
+    if(junIsLeaf(x)){ L.push(ind+(x.sec?x.p[0]+' "'+(typeof mvSecTxt==="function"?mvSecTxt(x):x.v)+'"':junLeafTxt(x))+";"+(x.sec?" ## SECRET-DATA":"")); return; }
     if(x.t==="LB"){ L.push(ind+x.p[0]+" {"); (x.v||[]).forEach(function(v){ L.push(ind+"    "+junQ(v)+";"); }); L.push(ind+"}"); return; }
     const head=x.t==="K"?x.p[0]:x.p.join(" ");
     if(!x.kids||!x.kids.length){ L.push(ind+head+";"); return; }
@@ -147,7 +147,7 @@ function junLines(node,spec,dep,L){ L=L||[]; const ind="    ".repeat(dep);
 function junSetLines(node,spec,pre,L){ L=L||[];
   junOrder(spec,node.kids||[]).forEach(function(x){ const S=junKidSpec(spec,x), p=pre.concat(x.t==="K"?[x.p[0]]:x.p.slice(0,x.t==="NV"?2:x.p.length));
     if(x.t==="F") L.push("set "+pre.concat([x.k]).join(" "));
-    else if(x.t==="L"||x.t==="R") L.push("set "+pre.concat([x.p[0],x.sec?'"'+x.v+'"':junQ(x.v)]).join(" "));
+    else if(x.t==="L"||x.t==="R") L.push("set "+pre.concat([x.p[0],x.sec?'"'+(typeof mvSecTxt==="function"?mvSecTxt(x):x.v)+'"':junQ(x.v)]).join(" "));
     else if(x.t==="NV") L.push("set "+pre.concat([x.p[0],x.p[1],x.v]).join(" "));
     else if(x.t==="LL"||x.t==="LB") (x.v||[]).forEach(function(v){ L.push("set "+pre.concat([x.p[0],junQ(v)]).join(" ")); });
     else if(!x.kids||!x.kids.length) L.push("set "+p.join(" "));
