@@ -102,7 +102,8 @@ o = R('BR-PC1', 'ping -n 2 10.72.10.11'); h.ok('Reply from 10.72.10.11' in o, '2
 ok, o = curl_ok('HQ-PC1', 'http://10.72.50.80/'); h.ok(ok, '273-1 症状：本社の HQ-PC1 からは開ける', o[-200:])
 o, s = flow('BR-PC1', 'ping -n 1 10.72.50.80')
 h.ok('要求は届いたが、応答が戻れない' in s, '273-1 まとめ：BR-PC1 → WEB1 の要求は届くが、応答が戻れない', s[:600])
-h.ok('0.0.0.0/0 [S 1/0] に一致 → 次ホップ 203.0.113.1' in s.split('■ 帰り')[-1], '273-1 まとめ：帰りの HQ-FW はデフォルトルートで outside に出している', s.split('■ 帰り')[-1][:1500])
+h.ok('結果：要求は届いたが、応答が戻れない：HQ-FW' in s and 'inside 側に宛先 10.73.10.11 への経路がない' in s.split('■ 帰り')[-1], '273-1 まとめ：帰りの HQ-FW で止まる（戻りは行きの入口 inside から出すが、inside 側に支店への経路がない）', s.split('■ 帰り')[-1][:1500])
+o2 = R('HQ-FW', ['', 'enable', 'show asp drop', 'disable']); h.ok('No route to host (no-route)' in o2, '273-1 HQ-FW の show asp drop に no-route', o2[-400:])
 c = check(); h.ok(c and not any(x[1] for x in c), '273-1 直す前の自動の確認は全部 ×', c)
 # 障害対応モード：画面から打ったコマンドを記録する
 for c_ in ['curl http://www.minato.local/', 'ping 10.72.10.11']: ui('BR-PC1', c_)
