@@ -7,7 +7,7 @@ OUT = sys.argv[1] if len(sys.argv) > 1 else '/home/claude/lab/out/v39/試験項�
 S = {}
 S[272] = ('通信の流れを 1 台ずつたどる（シミュレーションモード）', [
  ('正常系', 'まとめ（本社 → DMZ）', 'パケットのタブを「シミュレーション」にする → HQ-PC1：ping -n 1 10.72.50.80 → パケットを選んで「まとめ」', '結果：成功：行きも帰りも届いた。HQ-FW に「FW: セキュリティレベル inside(100) → dmz(50)：高い方から低い方へは ACL がなくても許可」、帰りは「既存のセッションに一致する戻りの通信」'),
- ('正常系', 'TTL と VLAN のタグ', '同じまとめの区間の行と ★', 'ACC-SW Gi0/1 → HQ-CORE Gi1/0/1 だけ「802.1Q VLAN 10」。★ 802.1Q のタグ（VLAN 10）が付いた／外れた、★ TTL が 128 → 127（L3 の機器を通るたびに 1 減る）'),
+ ('正常系', 'TTL と VLAN のタグ', '同じまとめの区間の行と ★', 'ACC-SW Gi0/1 → HQ-CORE Gi1/0/1 だけ「802.1Q VLAN 10」。★ 802.1Q のタグ（VLAN 10）が付いた／外れた、★ TTL が 128 → 127（HQ-CORE）。HQ-FW では「TTL は減らさない（ASA の既定…）」と出て、TTL は 127 のまま'),
  ('正常系', 'ARP の要求と応答', 'HQ-PC1：arp -d * → クリア → ping -n 1 10.72.50.80 → もう一度 ping', '1 回目は一覧の先頭に「Who has 10.72.10.1? Tell 10.72.10.11」と「10.72.10.1 is at 52:54:00:b9:b0:a5」。2 回目は HQ-PC1 の ARP の行が出ない'),
  ('正常系', 'DNS（UDP 53）', 'HQ-PC1：nslookup www.minato.local → まとめ', 'Address 10.72.50.80。まとめは HQ-PC1 → 10.72.50.53（DNS … → 53）、結果：成功（HQ-FW で inside → dmz）'),
  ('正常系', 'DNS → TCP → HTTP', 'HQ-PC1：curl http://www.example.com/ → TCP（HTTP）の行を選んで「まとめ」', 'ページが返る。まとめの上に「この前に DNS の問い合わせ」。一覧に [SYN] → [SYN, ACK] → [ACK] → HTTP の要求 → HTTP の応答。まとめの最後に「このあと同じ経路で ACK（接続ができる） → HTTP の要求 → HTTP の応答」'),

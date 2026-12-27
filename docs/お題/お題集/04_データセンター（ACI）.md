@@ -982,7 +982,7 @@ interface FastEthernet0/1
 
 > 申告（アプリケーションチーム）：WEB1（10.80.10.11）から APP1 の Web（http://10.80.20.11/）が開けなくなった。ping は通る。APIC にフォルトはない。作業記録：昨日、サービスグラフ FW-GRAPH を作り直した。
 
-ヒント：FW1 の show conn の flags と bytes。WEB1 と APP1 の両方で tracepath -n を打ち、行きと戻りが FW1 を通っているかを比べる。
+ヒント：FW1 の show conn の flags と bytes。WEB1 と APP1 の両方で tracepath -n を打ち、ホップの数を比べる（FW1 は TTL を減らさないので出てこないが、FW1 を通ると、そのあとでもう一度リーフを通るので 1 ホップ多い）。
 
 ### 82-2 WEB から APP にまったく届かない
 

@@ -2186,7 +2186,7 @@ Net.prototype.ping=function(src,dst,srcIp,learn,n,vrf){
   var rv=this.walk(fw.end,rp,{learn:learn,ctx:ctx,n:n||1,vrf:fw.vrf});
   var ok=rv.ok&&rv.end===src, end=this.dev(fw.end);
   return {ok:ok,why:ok?null:"return",fw:fw,rv:rv,srcIp:srcIp,miss:fw.miss||rv.miss,
-    ttl:(isHost(end.type)?128:255)-Math.max(0,rv.hops.length-2)};
+    ttl:(isHost(end.type)?128:255)-(typeof asaTtlHops==="function"?asaTtlHops(this,rv):Math.max(0,rv.hops.length-2))};
 };
 /* TCP connection attempt (SYN / SYN-ACK). Returns {ok, why:'timeout'|'refused'|'acl', end, seenSrc} */
 Net.prototype.flow=function(src,dst,dport,learn,srcIp){
@@ -2230,6 +2230,7 @@ Net.prototype.trace=function(src,dst,srcIp,vrf){
     var h=fw.hops[i], hp=h.pkt||{};
     var replySrc=(fw.ok&&i===fw.hops.length-1)?hp.dst:h.inIp;
     var hv=h.inIf&&this.view.epBy[h.d]&&this.view.epBy[h.d][h.inIf]?(this.view.epBy[h.d][h.inIf].vrf||null):vrf;
+    if(!(fw.ok&&i===fw.hops.length-1)&&typeof asaTtlKeep==="function"&&asaTtlKeep(this,h.d,hp)) continue;
     if(hp.mpls&&!(fw.ok&&i===fw.hops.length-1)){ var by=this.dev(hp.mpls.by); if(by&&by.cfg.mplsNoTtl) continue; }
     var back=hp.src!=null?this.walk(h.d,{proto:"icmp",itype:i===fw.hops.length-1&&fw.ok?3:11,src:replySrc,dst:hp.src,emb:{proto:hp.proto,src:hp.src,dst:hp.dst,sport:hp.sport,dport:hp.dport}},{learn:true,ctx:ctx,vrf:hv}):{ok:false};
     if(hp.mpls&&!(back.ok&&back.end===src)){ /* a label switch router with no IP route back sends the ICMP on along the LSP; the egress LSR routes it home */
@@ -3816,12 +3817,12 @@ Net.prototype.ping6=function(src,dst,srcIp,learn,n){
     if((fw.why==="noroute"||fw.why==="acl")&&fw.at!==src){ var from=this.srcFor6(fw.at,srcIp); if(from!=null){ var bk=this.walk6(fw.at,{proto:"icmp6",itype:1,src:from,dst:srcIp},o); res.unreach=bk.ok&&bk.end===src; res.unreachFrom=from; res.rv=bk; } }
     return res; }
   var rv=this.walk6(fw.end,{proto:"icmp6",itype:129,src:dst,dst:srcIp},o), ok=rv.ok&&rv.end===src;
-  return {ok:ok,why:ok?null:"return",fw:fw,rv:rv,srcIp:srcIp,ttl:64-Math.max(0,rv.hops.length-2)};
+  return {ok:ok,why:ok?null:"return",fw:fw,rv:rv,srcIp:srcIp,ttl:64-(typeof asaTtlHops==="function"?asaTtlHops(this,rv,true):Math.max(0,rv.hops.length-2))};
 };
 Net.prototype.trace6=function(src,dst){
   var srcIp=this.srcFor6(src,dst), out=[]; if(srcIp==null) return {hops:[],ok:false};
   var fw=this.walk6(src,{proto:"udp",src:srcIp,dst:dst,dport:33434},{learn:true});
-  for(var i=1;i<fw.hops.length;i++){ var h=fw.hops[i], last=fw.ok&&i===fw.hops.length-1, rep=last?dst:h.inIp;
+  for(var i=1;i<fw.hops.length;i++){ var h=fw.hops[i], last=fw.ok&&i===fw.hops.length-1, rep=last?dst:h.inIp; if(!last&&typeof asaTtlKeep==="function"&&asaTtlKeep(this,h.d,null,true)) continue;
     var back=rep!=null?this.walk6(h.d,{proto:"icmp6",itype:last?1:3,src:rep,dst:srcIp},{}):{ok:false};
     out.push({ip:rep,ok:back.ok&&back.end===src,dest:last,d:h.d}); }
   return {hops:out,ok:fw.ok,fw:fw};
@@ -4562,7 +4563,7 @@ function walkWhy(w,net){ var at=w.at, nm=net.dev(at)?net.dev(at).cfg.host||at:at
 /* frames on links for one walk. role: "req" | "rep"; o: {len, init (initial TTL)} */
 Net.prototype.walkFrames=function(w,role,o){
   o=o||{}; var self=this, V=this.view, H=w.hops||[], A=w.anim||[], out=[], notes={}, vlanOf={};
-  var ttlAt=function(h){ var t=o.init||(isHost(self.dev(H[0].d).type)?128:255); for(var j=1;j<h;j++){ if(self.isRouter(self.dev(H[j].d))) t--; } return t; };
+  var ttlAt=function(h){ var t=o.init||(isHost(self.dev(H[0].d).type)?128:255); for(var j=1;j<h;j++){ if(self.isRouter(self.dev(H[j].d))&&!(typeof asaTtlKeep==="function"&&asaTtlKeep(self,H[j].d,H[j].pkt))) t--; } return t; };
   var noteOf=function(i){ if(!notes[i]) notes[i]=self.hopNotes(w,i); return notes[i]; };
   A.forEach(function(s,ix){ if(!s.b) return;
     var h=s.h!=null?s.h:Math.min(H.length-1,1), dst=H[h]||{}, src=H[h-1]||H[0], pk=dst.pkt||w.pkt;
@@ -22508,6 +22509,7 @@ fdef("asa","APC","inspect <line>",function(s,a,neg){ const C=asaCls(s), w=a[0].t
 var ASA_INSP_DEF=["dns preset_dns_map","ftp","h323 h225","h323 ras","ip-options","netbios","rsh","rtsp","skinny","esmtp","sqlnet","sunrpc","tftp","sip","xdmcp"];
 fdef("asa","APC","set connection <line>",function(s,a,neg){ const C=asaCls(s), t=a[0].trim().toLowerCase().split(/\s+/), X=C.set||(C.set={});
   const K={"conn-max":"max","embryonic-conn-max":"emb","per-client-max":"pcmax","per-client-embryonic-max":"pcemb"};
+  if(t.length===1&&t[0]==="decrement-ttl"){ if(neg) delete X.decttl; else X.decttl=true; if(!Object.keys(X).length) delete C.set; changed(s); return; }
   for(let i=0;i<t.length;i+=2){ const k=K[t[i]]; if(!k) return ["ERROR: % Invalid input detected at '^' marker."]; if(neg){ delete X[k]; continue; } const v=+t[i+1]; if(!(v>=0&&v<=20000000)) return ["ERROR: % Invalid input detected at '^' marker."]; X[k]=v; }
   if(!Object.keys(X).length) delete C.set; changed(s); },{neg:true});
 fdef("asa","APC","flow-export event-type <word~all|flow-create|flow-denied|flow-teardown|flow-update> destination <ip~Collector>",function(s,a,neg){ const C=asaCls(s), ev=a[0].toLowerCase();
@@ -22595,7 +22597,7 @@ function asaMpfLines(c){ const P=asaP(c), L=[];
   Object.keys(P.pm).sort(function(a,b){ return a==="global_policy"?-1:b==="global_policy"?1:0; }).forEach(function(nm){ const M=P.pm[nm]; L.push("policy-map "+nm);
     M.cls.forEach(function(cl){ L.push(" class "+cl.name); if(cl.name==="inspection_default"&&nm==="global_policy") ASA_INSP_DEF.forEach(function(x){ L.push("  inspect "+x); });
       (cl.insp||[]).forEach(function(x){ L.push("  inspect "+x); }); if(cl.name==="inspection_default"&&nm==="global_policy"&&P.insp&&P.insp.icmp&&(cl.insp||[]).indexOf("icmp")<0) L.push("  inspect icmp");
-      if(cl.set){ const X=cl.set, w=[]; if(X.max!=null) w.push("conn-max "+X.max); if(X.emb!=null) w.push("embryonic-conn-max "+X.emb); if(X.pcmax!=null) w.push("per-client-max "+X.pcmax); if(X.pcemb!=null) w.push("per-client-embryonic-max "+X.pcemb); L.push("  set connection "+w.join(" ")); }
+      if(cl.set){ const X=cl.set, w=[]; if(X.max!=null) w.push("conn-max "+X.max); if(X.emb!=null) w.push("embryonic-conn-max "+X.emb); if(X.pcmax!=null) w.push("per-client-max "+X.pcmax); if(X.pcemb!=null) w.push("per-client-embryonic-max "+X.pcemb); if(w.length) L.push("  set connection "+w.join(" ")); if(X.decttl) L.push("  set connection decrement-ttl"); }
       (cl.fe||[]).forEach(function(x){ L.push("  flow-export event-type "+x.ev+" destination "+x.dst); }); if(cl.ips) L.push("  ips "+cl.ips.mode+" "+cl.ips.fail+" sensor "+cl.ips.sensor); }); L.push("!"); });
   if(P.sp.global) L.push("service-policy "+P.sp.global+" global"); Object.keys(P.sp.ifs).forEach(function(n){ L.push("service-policy "+P.sp.ifs[n]+" interface "+n); });
   return L; }
@@ -22798,7 +22800,7 @@ fdef("asa",SHOWM,"show threat-detection statistics top tcp-intercept",function(s
 fdef("asa",SHOWM,"show service-policy",function(s){ const P=asaP(s.c), R=asaRt(s.net,s.id), L=[]; const emit=function(pm,where){ const M=P.pm[pm]; if(!M) return; L.push("",where,"  Service-policy: "+pm);
   M.cls.forEach(function(cl){ L.push("    Class-map: "+cl.name); if(cl.name==="inspection_default"){ ASA_INSP_DEF.concat(cl.insp||[]).concat(P.insp&&P.insp.icmp&&(cl.insp||[]).indexOf("icmp")<0?["icmp"]:[]).forEach(function(x){ L.push("      Inspect: "+x+", packet 0, lock fail 0, drop 0, reset-drop 0, 5-min-pkt-rate 0 pkts/sec, v6-fail-close 0 sctp-drop-override 0"); }); }
     if(cl.set){ const X=cl.set, k=pm+"|"+cl.name, I=R.icpt[k]; const w=[]; if(X.max!=null) w.push("conn-max "+X.max); if(X.emb!=null) w.push("embryonic-conn-max "+X.emb); if(X.pcmax!=null) w.push("per-client-max "+X.pcmax); if(X.pcemb!=null) w.push("per-client-embryonic-max "+X.pcemb);
-      L.push("      Set connection policy: "+w.join(" "),"        current embryonic conns "+(I&&Date.now()-I.last<4000?(X.emb||X.pcemb||0):0)+", current conns "+(R.clsConn[k]||0)+", drop "+(I?I.n:0)); }
+      if(w.length) L.push("      Set connection policy: "+w.join(" "),"        current embryonic conns "+(I&&Date.now()-I.last<4000?(X.emb||X.pcemb||0):0)+", current conns "+(R.clsConn[k]||0)+", drop "+(I?I.n:0)); }
     (cl.fe||[]).forEach(function(x){ L.push("      Flow-export: event-type "+x.ev+", destination "+x.dst+", packets "+R.nsel); }); }); };
   if(P.sp.global) emit(P.sp.global,"Global policy:"); Object.keys(P.sp.ifs).forEach(function(n){ emit(P.sp.ifs[n],"Interface "+n+":"); }); return L; },{user:true});
 fdef("asa",SHOWM,"show flow-export counters",function(s){ const P=asaP(s.c), R=asaRt(s.net,s.id), L=["destination: "+((P.fe[0]||{}).nif||"-")+" "+((P.fe[0]||{}).ip||"-")+" "+((P.fe[0]||{}).port||"-"),"  Statistics:","    packets sent                               "+R.nsel,"  Errors:","    block allocation failure                   0","    invalid interface                          0","    template send failure                      0"]; return L; },{user:true});
@@ -49652,6 +49654,29 @@ function asaRetOn(dv){ const k=typeof fwOf==="function"?fwOf(dv):null; return (k
       fwPt(opt&&opt.trace,"ROUTE-LOOKUP","DROP",[],["Routing failed to locate next hop for "+P+" from "+nif+":"+n2ip(pkt.src)+" to "+want+":"+n2ip(pkt.dst)]);
       return fwDrop("fw","戻りの通信（既存のセッション）は、行きが入ってきた "+want+" から出す。"+want+" 側に宛先 "+n2ip(pkt.dst)+" への経路がない（ルーティングテーブルでは "+(ro||outIf)+" に向いている）",opt&&opt.trace,{asp:"no-route"}); } }
   return fo.apply(this,arguments); }; })();
+
+/* =====================================================================
+   Sandbox V39 — ASA・FTD の TTL（12/27 のレビューで直した）
+   実機の ASA は、通る IP パケットの TTL を既定では減らさない（traceroute にも ASA は出てこない）。
+   policy-map の class で set connection decrement-ttl を入れたときだけ減らす（IPv6 の hop limit は減らさない）。
+   FTD も既定では減らさない（FMC の Threat Defense Service Policy の Enable Decrement TTL は、このサンドボックスにはない）。
+   前はほかの L3 機器と同じように 1 減らし、traceroute に ASA のアドレスが出ていた。
+   使う場所（build.py のパッチ）：walkFrames の TTL・ping の応答の TTL・traceroute（IPv4 / IPv6）
+   ===================================================================== */
+function asaTtlKeep(net,d,pkt,v6){ const dv=net.dev(d); if(!dv||!dv.fw) return false; const k=typeof fwOf==="function"?fwOf(dv):null;
+  if(k!=="asa"&&k!=="ftd") return false; if(k==="ftd"||v6) return true;
+  try{ const P=asaP(dv.cfg), pols=[]; if(P.sp&&P.sp.global) pols.push(P.sp.global); Object.keys((P.sp&&P.sp.ifs)||{}).forEach(function(n){ pols.push(P.sp.ifs[n]); });
+    for(let i=0;i<pols.length;i++){ const M=P.pm&&P.pm[pols[i]]; if(!M) continue;
+      for(let j=0;j<M.cls.length;j++){ const cl=M.cls[j]; if(cl.set&&cl.set.decttl&&(cl.name==="class-default"||!pkt||(typeof asaClsMatch==="function"&&asaClsMatch(P,cl,pkt)))) return false; } } }catch(e){}
+  return true; }
+/* ping の応答の TTL：途中の機器のうち、TTL を減らす機器の数 */
+function asaTtlHops(net,rv,v6){ const H=(rv&&rv.hops)||[]; let n=Math.max(0,H.length-2);
+  for(let j=1;j<H.length-1;j++){ if(asaTtlKeep(net,H[j].d,H[j].pkt,v6)) n--; } return Math.max(0,n); }
+/* 通信の流れのまとめ：ASA の行に「TTL はそのまま」を足す */
+(function(){ const h0=Net.prototype.hopNotes; if(!h0) return; Net.prototype.hopNotes=function(w,i){ const out=h0.apply(this,arguments);
+  try{ const H=w&&w.hops, h=H&&H[i]; if(Array.isArray(out)&&h&&i>0&&i<H.length-1&&!w.v6&&asaTtlKeep(this,h.d,h.pkt||w.pkt)){ const k=fwOf(this.dev(h.d));
+      const t=k==="ftd"?"TTL は減らさない（FTD の既定）":"TTL は減らさない（ASA の既定。policy-map の class に set connection decrement-ttl を入れると 1 減らす）", ai=out.findIndex(function(x){ return /^ARP: /.test(x); }); if(ai>=0) out.splice(ai,0,t); else out.push(t); } }catch(e){}
+  return out; }; })();
 
 /* =====================================================================
    CCNP Lab — guided labs (topology, preconfig, tasks with live checks)

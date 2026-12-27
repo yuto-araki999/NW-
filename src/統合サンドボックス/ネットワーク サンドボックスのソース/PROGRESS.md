@@ -656,3 +656,11 @@
   - テーマ別の道順：お題 5・12・13・23・24・33・34・47・50・62〜65・229・231・260・261 が抜けていた（IPv6・マルチキャストのテーマを足した）。25・89・132〜136 の書き方を題名に合わせ、読む資料（18・19・28・31・34・38・39・53・深掘り08・16）を足した。
 - 直さずに書き足したもの（シミュレーターと実機の違い）：このサンドボックスの ASA は TTL を 1 減らし traceroute に出るが、実機は set connection decrement-ttl がないと減らさない。タブ 36 の TTL の行と解答例 272 の通信 5 に「（シミュレーター）」で書いた。
 - 回帰 reg39b：98 本すべて rc=0。統合サンドボックス Version 40（1798339335-b92d）：index.html だけ（相手は 1798333090-6472＝こちらの V39）。integ_smoke：テンプレート 718・並び OK・エラー 0。
+
+## V41（12/27）ASA・FTD は TTL を既定で減らさない（ユーザーの「じゃあお願い」）
+- 実機の ASA は、set connection decrement-ttl を入れないと TTL を減らさず、traceroute にも出てこない（Cisco の資料と同じ）。FTD も既定は同じ。
+- サンドボックス：add_asa_ttl.js（ENGINE の最後）。asaTtlKeep（ASA は global／interface の policy-map の class に set connection decrement-ttl があれば減らす。FTD と IPv6 は減らさない）、asaTtlHops（ping の応答の TTL）、まとめの ASA の行に「TTL は減らさない（ASA の既定…）」。
+  build.py のパッチ 8 つ：set connection decrement-ttl（CLI・running-config・show service-policy）、walkFrames の TTL、ping・ping6 の TTL、trace・trace6 で ASA のホップを飛ばす。
+- 影響した解答例を流し直して直した：お題 49（TTL=254 → 255）、51（126 → 127）、77（tracepath：FW1 が出ず、2 ホップ目が * で 3 ホップ）、61-1（tracert は最初から *）、82-1・82-4・82-5（FW1 を通るかはホップ数で見る：通ると 3 ホップ、通らないと 2 ホップ）、272（TTL 127 のまま、問い 7 と答えを足した）。
+  タブ 03・04 のヒント、タブ 36 の TTL の行とつまずき、機器ガイドの ASA の表、試験項目一覧（データセンターACI の 77・82、通信の流れの 272）。
+- 回帰 reg41：98 本すべて rc=0（t_flow に TTL と decrement-ttl の確認を足した）。統合サンドボックス Version 41（1798343417-cdd5）。
