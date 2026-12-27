@@ -131,6 +131,24 @@ function renum4Apply(){ let n=0;
   od.sort(function(p,q){ const a=renumKey(p.T), b=renumKey(q.T); return a[0]-b[0]||a[1]-b[1]||p.i-q.i; });
   const all=rest.concat(od).map(function(x){ return x.T; }); TEMPLATES.length=0; Array.prototype.push.apply(TEMPLATES,all);
   if(typeof TS_TPL!=="undefined"&&Array.isArray(TS_TPL)) TS_TPL.sort(function(p,q){ const a=renumKey(p), b=renumKey(q); return a[0]-b[0]||a[1]-b[1]; }); }
-renumApply(); renum2Apply(); renum3Apply(); renum4Apply();
+/* ======================================================================
+   12/27 5 回目の振り直し：総合演習 272 → 274（タブ 36「通信の流れと障害対応の進め方」のお題 272・273 を総合演習の前に入れたため）
+   4 回目までのあとの名前に当てる。新しいお題 272・273 のテンプレート（_renum5:1）は当てない
+   ====================================================================== */
+function renum5Text(s){ if(typeof s!=="string"||!s) return s;
+  return s.replace(/(お題[ （]|総合演習（お題 ?)272(?![\d\-])/g,"$1274").replace(/(お題[ （])272-(\d{1,2})(?![\d])/g,"$1274-$2"); }
+function renum5Apply(){ let n=0;
+  TEMPLATES.forEach(function(T){ if(T._renum5||!renumIsOdai(T)) return; T._renum5=1;
+    const nm=renum5Text(T.name), ds=T.desc?renum5Text(T.desc):T.desc, nt=Array.isArray(T.notes)?T.notes.map(function(x){ return renum5Text(x.text); }):null;
+    if(nm===T.name&&ds===T.desc&&!(nt&&nt.some(function(x,i){ return x!==T.notes[i].text; }))) return; n++;
+    if(nm!==T.name){ if(!T._oldName) T._oldName=T.name; T._oldName5=T.name; T.name=nm; }
+    T.desc=ds; if(T.tsNo) T.tsNo=String(T.tsNo).replace(/^272-/,"274-"); if(T.tsTicket) T.tsTicket=renum5Text(T.tsTicket);
+    if(nt) T.notes=T.notes.map(function(x,i){ const y={}; Object.keys(x).forEach(function(k){ y[k]=x[k]; }); y.text=nt[i]; return y; }); });
+  if(!n) return;
+  const rest=[], od=[]; TEMPLATES.forEach(function(T,i){ (renumIsOdai(T)?od:rest).push({T:T,i:i}); });
+  od.sort(function(p,q){ const a=renumKey(p.T), b=renumKey(q.T); return a[0]-b[0]||a[1]-b[1]||p.i-q.i; });
+  const all=rest.concat(od).map(function(x){ return x.T; }); TEMPLATES.length=0; Array.prototype.push.apply(TEMPLATES,all);
+  if(typeof TS_TPL!=="undefined"&&Array.isArray(TS_TPL)) TS_TPL.sort(function(p,q){ const a=renumKey(p), b=renumKey(q); return a[0]-b[0]||a[1]-b[1]; }); }
+renumApply(); renum2Apply(); renum3Apply(); renum4Apply(); renum5Apply();
 /* あとから足されたテンプレート（統合サンドボックスなど）も、一覧を開くときに振り直す */
-(function(){ const r0=renderCfgDlg; renderCfgDlg=function(){ renumApply(); renum2Apply(); renum3Apply(); renum4Apply(); return r0.apply(this,arguments); }; })();
+(function(){ const r0=renderCfgDlg; renderCfgDlg=function(){ renumApply(); renum2Apply(); renum3Apply(); renum4Apply(); renum5Apply(); return r0.apply(this,arguments); }; })();

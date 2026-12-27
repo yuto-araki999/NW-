@@ -2155,12 +2155,12 @@ Net.prototype.walk=function(src,pkt0,opt){
     if(!tgt){ anim.push({a:cur,b:null}); return R({ok:false,why:"arp",at:cur}); }
     var rt=this.r(cur), ak=f.ifn+"|"+n2ip(f.nh);
     if(this.arpStale){ var sx=this.arpStale(cur,f.ifn,f.nh,tgt,rt,ak); if(sx){ anim.push({a:cur,b:null}); return R({ok:false,why:"arpstale",at:cur,staleMac:sx.mac}); } }
-    if(!rt.arp[ak]||rt.arp[ak].mac!==tgt.mac){ miss=true; if(opt.learn){ if(this.arpMerge&&e.ip!=null) this.arpMerge(e.seg,e.ip,macOf(cur,f.ifn.split(".")[0]),cur); rt.arp[ak]={mac:tgt.mac,t:Date.now(),ip:f.nh,ifn:f.ifn};
+    var arpNew=false; if(!rt.arp[ak]||rt.arp[ak].mac!==tgt.mac){ miss=true; arpNew=true; if(opt.learn){ if(this.arpMerge&&e.ip!=null) this.arpMerge(e.seg,e.ip,macOf(cur,f.ifn.split(".")[0]),cur); rt.arp[ak]={mac:tgt.mac,t:Date.now(),ip:f.nh,ifn:f.ifn};
       var tr=this.r(tgt.d); if(e.ip!=null) tr.arp[tgt.n+"|"+n2ip(e.ip)]={mac:macOf(cur,f.ifn.split(".")[0]),t:Date.now(),ip:e.ip,ifn:tgt.n}; } }
     var l2s=this.l2path(cur,f.ifn,tgt.d,tgt.n,e.seg); if(this.mlsQos) pkt=this.mlsQos(l2s,pkt,hits);
     if(this.l2Filter){ var lf=this.l2Filter(cur,f.ifn,tgt,e.seg,pkt,l2s,hits); if(lf){ anim=anim.concat(wTag(lf.anim||[],hops.length,null)); return R({ok:false,why:lf.why,at:lf.at,vmap:lf.vmap,vlan:lf.vlan}); } }
     anim=anim.concat(wTag(l2s,hops.length,null));
-    hops.push({d:tgt.d,inIf:tgt.n,inIp:tgt.ip,from:cur,outIf:f.ifn,nh:f.nh,pkt:cpk(pkt)});
+    hops.push({d:tgt.d,inIf:tgt.n,inIp:tgt.ip,from:cur,outIf:f.ifn,nh:f.nh,pkt:cpk(pkt),arpNew:arpNew});
     cur=tgt.d; inIf=tgt.n;
   }
   return R({ok:false,why:"ttl",at:cur});
@@ -66315,7 +66315,7 @@ function mkfPaneHtml(dv){ const net=App.net, S=mkfS(MKC(dv.cfg)), sub=(App.mkfsu
 
 /* ---------- テンプレート：お題 231（Meraki のファームウェアを更新する）と障害対応 232-1〜5 ---------- */
 /* お題 259（もとの 249）を終えた形に、ファームウェアの状態を足す。o で 1 か所だけ崩す */
-function mkfBase(B,o){ o=o||{}; mkDone(B,{}); const N=B.net, S=mkfS(mkState(N)), now=Date.now();
+function mkfBase(B,o){ o=o||{}; mkDone(B,{}); const N=B.net, S=mkfS(mkState(N)), now=mkfNow();
   const set=function(n,p,v,extra){ const F=mkfNet(S.nets[n]).fwup[p]; F.cur=v; F.type=(mkfCat(p,v)||{}).type; Object.assign(F,extra||{}); mkfDevs(N,S,n,p).forEach(function(d){ d.mk.fwv=v; }); };
   set("Tokyo-HQ","mx","MX 18.107.2"); set("Osaka-Branch","mx",o.mx17?"MX 17.10.2":"MX 18.107.2"); set("Osaka-Branch","ms","MS 15.21.1");
   S.nets["Tokyo-HQ"].win={day:"Sun",time:"02:00"}; S.nets["Osaka-Branch"].win=o.badWin?{day:"Wed",time:"10:00"}:{day:"Sun",time:"03:00"};
@@ -66335,7 +66335,7 @@ var MKF_TPL=[{id:"odai3007",_renum:1,_renum2:1,name:"お題 231 Cisco Meraki の
  notes:odaiNote(-330,-40,["お題 231 Meraki のファームウェア更新","","MERAKI → Firmware upgrades","① Overview：版と Upgrade available","② Upgrade window：業務の外に","③ Schedule Upgrades：MX → MX 18.107.8（Osaka-Branch から）","④ Scheduled changes：時計を進めて確かめる","⑤ Tokyo-HQ の MX ⑥ Osaka-Branch の MS → MS 16.9","","確かめ方："].concat(MKF_STEPS))}];
 var MKF_TS=[
 ["1","支店の MX だけ MX 18.107.8 が選べない","情報システムから：「本社の MX は MX 18.107.8 にした。倉庫にあった MX を入れかえた大阪の支店も同じ版にしたいが、Schedule Upgrades で Osaka-Branch を選ぶと MX 18.107.8 が選べない（薄くなっている）」。",
- function(B){ mkfBase(B,{mx17:true}); const S=mkState(B.net), F=mkfNet(S.nets["Tokyo-HQ"]).fwup.mx; F.prev="MX 18.107.2"; F.cur="MX 18.107.8"; F.t=Date.now()-3*86400000; mkfDevs(B.net,S,"Tokyo-HQ","mx").forEach(function(d){ d.mk.fwv="MX 18.107.8"; }); },["MERAKI：Firmware upgrades › Overview（Osaka-Branch の Current version）","MERAKI：Schedule Upgrades（MX 18.107.8 の下の説明）"]],
+ function(B){ mkfBase(B,{mx17:true}); const S=mkState(B.net), F=mkfNet(S.nets["Tokyo-HQ"]).fwup.mx; F.prev="MX 18.107.2"; F.cur="MX 18.107.8"; F.t=mkfNow()-3*86400000; mkfDevs(B.net,S,"Tokyo-HQ","mx").forEach(function(d){ d.mk.fwv="MX 18.107.8"; }); },["MERAKI：Firmware upgrades › Overview（Osaka-Branch の Current version）","MERAKI：Schedule Upgrades（MX 18.107.8 の下の説明）"]],
 ["2","Meraki から「水曜 10:00 に支店の MX をあげる」とメールが来た","総務から：「Meraki から、大阪の支店の MX を次の水曜の 10:00 にアップグレードするとメールが来た。営業時間のど真ん中。止まるのは困る。誰かがそう設定したのか？」。",
  function(B){ mkfBase(B,{badWin:true}); },["MERAKI：Firmware upgrades › Scheduled changes","MERAKI：Upgrade window（Osaka-Branch）","MERAKI：Event log"]],
 ["3","支店のスイッチの更新が終わらない","情報システムから：「Osaka-Branch の MS を MS 16.9 にする予定を、けさ 3 時に入れておいた。もう昼なのに Scheduled changes が終わっていない」。支店から：「先週から、PC01・PC02 がつながらないことがある」。",
@@ -66804,6 +66804,558 @@ function sgDone(B){ const N=B.net, SK=(typeof window!=="undefined"&&window.SG_SK
     build:function(B){ T.build(B); sgDone(B); },
     notes:odaiNote(-260,40,["お題 255 総合演習（完成形）","手順書どおりに全部の設定が入っています。","確かめる項目は「試験項目一覧_総合演習.xlsx」"])}); })();
 
+/* =====================================================================
+   Sandbox V39 ①：通信の流れ — シミュレーションモードの「流れのまとめ」と、足りなかったパケット
+   ・ARP：その通信で ARP の表になかった次ホップは、データの前に ARP の要求（ブロードキャスト）と応答を出す
+          （walk が hop に arpNew を付ける。build.py の PATCHES）
+   ・TCP：つながった通信は SYN → SYN, ACK のあとに ACK → データ（HTTP など）→ 応答 を足す（同じ経路）。
+          待ち受けていないポートへの SYN には、応答を RST, ACK にする
+   ・パケットのタブの「まとめ」：選んだパケットの通信を、行き（要求）と帰り（応答）に分け、
+          機器ごとの判断と、区間ごとのフレームの中身（MAC・VLAN・IP・ポート・TTL）、変わったところ（NAT・タグなど）を 1 枚に並べる
+   エンジンの判断（hopNotes・walkFrames）をそのまま使うので、表示が実際の動きとずれない
+   ===================================================================== */
+(function(){ const css=[
+  ".flsum{font-size:12px;line-height:1.6}",
+  ".flhd{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;margin:0 0 6px}",
+  ".flhd b{color:var(--term-fg);font-size:13px}.flhd span{color:var(--term-dim);font-family:var(--font-mono);font-size:11.5px;overflow-wrap:anywhere}",
+  ".flhd button{margin-left:auto}",
+  ".flres{margin:0 0 8px;padding:6px 10px;border-radius:8px;background:rgba(120,200,140,.12);color:#9FDDB0}",
+  ".flres.ng{background:rgba(243,163,154,.12);color:#F3A39A}",
+  ".fldir{margin:10px 0 4px;font-weight:600;color:var(--term-pr)}",
+  ".flst{list-style:none;margin:0;padding:0}",
+  ".flst>li{margin:0;padding:3px 8px;border-left:2px solid var(--term-line)}",
+  ".flst>li.dev b{color:var(--term-fg)}.flst>li.dev ul{margin:0;padding-left:18px}.flst>li.dev li.ng{color:#F3A39A}",
+  ".flst>li.lnk{color:var(--term-dim);font-family:var(--font-mono);font-size:11px;border-left:2px dashed var(--term-line);padding-left:14px}",
+  ".flst>li.lnk .flh{color:var(--term-fg);overflow-wrap:anywhere}",
+  ".flst>li.lnk .flch{color:var(--term-log);font-family:var(--font-ui);font-size:11.5px}",
+  ".flst>li.arp{color:var(--term-dim);font-size:11.5px;padding-left:14px;border-left:2px dashed var(--term-line)}",
+  ".flst>li.cur{background:rgba(147,200,240,.10);border-left-color:var(--term-pr)}",
+  ".flext,.flpre{margin:8px 0 0;color:var(--term-dim)}",
+  ".flnote{margin:10px 0 0;color:var(--term-dim);font-size:11.5px}"].join("\n");
+  const st=document.createElement("style"); st.textContent=css; document.head.appendChild(st); })();
+
+/* ---------- 直前の TCP 接続の結果（RST を見分ける） ---------- */
+(function(){ const f0=Net.prototype.flow; Net.prototype.flow=function(){ const r=f0.apply(this,arguments); try{ if(r&&r.fw) this._flLast=r; }catch(e){} return r; }; })();
+
+/* ---------- ARP：その通信で調べた次ホップ ---------- */
+(function(){ const h0=Net.prototype.hopNotes; Net.prototype.hopNotes=function(w,i){ let out=h0.apply(this,arguments); const H=w&&w.hops, h=H&&H[i], nx=H&&H[i+1];
+  if(!Array.isArray(out)||!h) return out;
+  if(nx&&nx.arpNew) out=out.map(function(x){ return /^ARP: /.test(x)?x.replace(/（ARP テーブル）$|（ARP で解決）$/,"（ARP テーブルになかったので、ARP で調べた）"):x; });
+  /* 宛先を NAT で戻した（変えた）ときは、変えたあとの宛先で経路を引く（ASA の戻り・IOS の outside → inside） */
+  try{ const pk=h.pkt||w.pkt, np=nx&&nx.pkt; if(np&&pk&&np.dst!==pk.dst&&!nx.esp&&!nx.tun){ const V=this.view, ie=i>0&&V.epBy[h.d]&&V.epBy[h.d][h.inIf], vrf=ie?(ie.vrf||null):null, f=this.fwd(h.d,np.dst,false,vrf);
+      if(f&&f.r){ const r=f.r, line="ルーティングテーブル（NAT で変えたあとの宛先 "+n2ip(np.dst)+" で引く）: "+r.k+" ["+r.code+(r.code==="C"||r.code==="L"?"":" "+r.ad+"/"+r.m)+"] に一致"+(r.paths&&r.paths.length>1?"（等コスト "+r.paths.length+" 本）":"")+" → "+(r.code==="C"?"直接接続、出力 "+f.ifn:"次ホップ "+n2ip(f.nh)+"・出力 "+f.ifn);
+        out=out.map(function(x){ return /^ルーティングテーブル: /.test(x)?line:x; }); } } }catch(e){}
+  return out; }; })();
+function flArpFrames(net,w,h,steps,role){ const H=w.hops, dst=H[h], src=H[h-1]; if(!dst||!src||dst.nh==null||!dst.inIf) return [];
+  const V=net.view, sd=net.dev(src.d), dd=net.dev(dst.d); if(!sd||!dd) return [];
+  const e=V.epBy[src.d]&&V.epBy[src.d][dst.outIf], spa=e&&e.ip!=null?n2ip(e.ip):"?", tpa=n2ip(dst.nh);
+  const smac=pmac(isHost(sd.type)?macOf(src.d,"Ethernet0"):(ifKind(dst.outIf)==="svi"?macOf(src.d,dst.outIf):macOf(src.d,dst.outIf.split(".")[0])));
+  const tmac=pmac(isHost(dd.type)?macOf(dst.d,"Ethernet0"):(ifKind(dst.inIf)==="svi"?macOf(dst.d,dst.inIf):macOf(dst.d,dst.inIf.split(".")[0])));
+  const out=[], vl=function(L){ try{ if(!net.linkTrunk(L)) return null; const e0=V.epBy[src.d]&&V.epBy[src.d][dst.outIf]; const v=e0?net.segVlan(e0.seg):null; const o=V.oper[L.a.d+"|"+L.a.i]||V.oper[L.b.d+"|"+L.b.i]; return v===(o?o.nat:1)?null:v; }catch(x){ return null; } };
+  const mk=function(a,b,l,op,first){ const L=l?net.linkById(l):null, v=L?vl(L):null, req=op==="req";
+    const lay=[["Ethernet II",[["宛先 MAC",req?"ff:ff:ff:ff:ff:ff（ブロードキャスト）":smac],["送信元 MAC",req?smac:tmac],["タイプ",v!=null?"802.1Q (0x8100)":"ARP (0x0806)"]]]];
+    if(v!=null) lay.push(["802.1Q",[["VLAN ID",String(v)]]]);
+    lay.push(["ARP",[["種類",req?"要求（request）":"応答（reply）"],["送信元 MAC",req?smac:tmac],["送信元 IP",req?spa:tpa],["探している IP",req?tpa:spa],["探している MAC",req?"00:00:00:00:00:00（まだ知らない）":smac]]]);
+    const fr={a:a,b:b,l:l,h:h,role:role,proto:"ARP",src:req?smac:tmac,dst:req?"ff:ff:ff:ff:ff:ff":smac,len:v!=null?64:60,
+      info:req?"Who has "+tpa+"? Tell "+spa:tpa+" is at "+tmac,layers:lay,vlan:v,notes:[],arp:{op:op,spa:spa,tpa:tpa,mac:tmac},flx:"arp"};
+    if(first&&req) fr.notes.push({d:src.d,t:["次ホップ "+tpa+" の MAC アドレスが ARP テーブルにない → ARP の要求をブロードキャストで送る（同じ VLAN の全員に届く）"]});
+    const bd=net.dev(b); if(req&&bd&&isSw(bd.type)&&b!==dst.d) fr.notes.push({d:b,t:["ブロードキャストなので、受けたポート以外の同じ VLAN のポートすべてに送る（フラッディング）。送信元 MAC "+smac+" を MAC アドレステーブルに覚える"]});
+    if(req&&b===dst.d) fr.notes.push({d:b,t:[dst.inIp!=null&&dst.inIp!==dst.nh?"探している IP "+tpa+" は自分のインターフェースのアドレスではないが、NAT の公開アドレスなので代わりに応答する（プロキシ ARP）":"探している IP "+tpa+" は自分のアドレス → ARP の応答を返す（相手の MAC "+smac+" も覚える）"]});
+    if(!req&&b===src.d) fr.notes.push({d:b,t:["ARP の応答で "+tpa+" の MAC "+tmac+" がわかった → ARP テーブルに入れて、待たせていたパケットを送る"]});
+    return fr; };
+  steps.forEach(function(s,k){ out.push(mk(s.a,s.b,s.l,"req",k===0)); });
+  steps.slice().reverse().forEach(function(s){ out.push(mk(s.b,s.a,s.l,"rep",false)); });
+  return out; }
+/* 802.1Q のタグ：その区間を送った機器の出力インターフェース（H[h].outIf）の VLAN で決める（前は 1 つ前の区間の値を見ていて、タグが出なかった） */
+function flFixVlan(net,w,out){ const V=net.view, H=(w&&w.hops)||[]; if(!V) return;
+  out.forEach(function(fr){ if(fr.flx||!fr.l||fr.h==null||!(fr.layers||[]).length) return; const L=net.linkById(fr.l); if(!L) return;
+    if(fr.layers.some(function(x){ return /外側/.test(x[0]); })) return;
+    const dst=H[fr.h], src=H[fr.h-1]; if(!dst||!src||!dst.outIf) return;
+    let v=null; try{ if(net.linkTrunk(L)){ const e0=V.epBy[src.d]&&V.epBy[src.d][dst.outIf]; v=e0?net.segVlan(e0.seg):null; const oa=V.oper[L.a.d+"|"+L.a.i]||V.oper[L.b.d+"|"+L.b.i]; if(v===(oa?oa.nat:1)) v=null; } }catch(e){ v=null; }
+    const has=fr.layers.findIndex(function(x){ return x[0]==="802.1Q"; });
+    if(v==null){ if(has>=0){ fr.layers.splice(has,1); fr.len-=4; } fr.vlan=null; flSetLy(fr,"Ethernet II","タイプ","IPv4 (0x0800)"); return; }
+    if(has>=0) fr.layers[has][1].forEach(function(kv){ if(kv[0]==="VLAN ID") kv[1]=String(v); });
+    else { fr.layers.splice(1,0,["802.1Q",[["VLAN ID",String(v)],["優先度 (CoS)","0"]]]); fr.len+=4; }
+    fr.vlan=v; flSetLy(fr,"Ethernet II","タイプ","802.1Q (0x8100)");
+    (fr.notes||[]).forEach(function(n){ n.t=n.t.map(function(t){ return /^L2 で転送: 宛先 MAC \S+ を/.test(t)&&t.indexOf("（VLAN ")<0?t.replace(/^(L2 で転送: 宛先 MAC \S+)/,"$1（VLAN "+v+"）"):t; }); }); }); }
+(function(){ const w0=Net.prototype.walkFrames; Net.prototype.walkFrames=function(w,role,o){ const out=w0.apply(this,arguments);
+  try{ flFixVlan(this,w,out); }catch(e){ if(typeof console!=="undefined") console.error(e); }
+  /* 端末が最初の ARP で止まったとき：端末の判断（直接か、ゲートウェイか）と、ARP に返事がないことを書き足す */
+  try{ const H0=w&&w.hops&&w.hops[0], d0=H0?this.dev(H0.d):null, pk=w&&(w.pkt||(H0&&H0.pkt));
+    if(w&&!w.ok&&w.why==="arp"&&w.at===(H0&&H0.d)&&d0&&isHost(d0.type)&&pk){ const df=out.find(function(f){ return f.drop&&f.a===H0.d; });
+      if(df){ const c=d0.cfg, me=ip2n(c.ip||""), len=c.mask?maskLen(ip2n(c.mask)):null, same=me!=null&&len!=null&&inNet(pk.dst,me,len), nh=same?n2ip(pk.dst):(c.gw||"?");
+        const add=[same?"宛先 "+n2ip(pk.dst)+" は同じサブネット → 直接送る（まず ARP で MAC アドレスを調べる）":"宛先 "+n2ip(pk.dst)+" は別のネットワーク → デフォルトゲートウェイ "+nh+" へ送る（まず ARP で MAC アドレスを調べる）",
+          "ARP の要求（Who has "+nh+"?）をブロードキャストで送ったが、返事がない → 同じ VLAN の中に "+nh+" が見えていない（ケーブル・ポートの VLAN・トランクの許可 VLAN・相手の状態を確かめる）"];
+        df.notes.forEach(function(n){ if(n.d===H0.d) n.t=add.concat(n.t.filter(function(t){ return add.indexOf(t)<0; })); }); df.info="（ARP に返事がなく、送れなかった）"; } } }catch(e){}
+  try{ const H=(w&&w.hops)||[], A=(w&&w.anim)||[], self=this; if(!H.some(function(h){ return h&&h.arpNew; })) return out;
+    for(let h=H.length-1;h>=1;h--){ const hp=H[h]; if(!hp||!hp.arpNew||hp.tun||hp.esp||hp.nh==null) continue;
+      const steps=A.filter(function(s){ return s.b&&s.h===h&&!s.enc; }); if(!steps.length) continue;
+      const fr=flArpFrames(self,w,h,steps,role); if(!fr.length) continue;
+      let at=out.findIndex(function(f){ return f.h===h&&!f.flx; }); if(at<0) at=out.length;
+      Array.prototype.splice.apply(out,[at,0].concat(fr)); } }catch(e){ if(typeof console!=="undefined") console.error(e); }
+  return out; }; })();
+
+/* ---------- TCP の続き（ACK・データ・応答）と RST ---------- */
+const FL_APP={80:"HTTP",8080:"HTTP",443:"HTTPS",8443:"HTTPS",22:"SSH",23:"Telnet",3306:"MySQL",25:"SMTP",445:"SMB",3389:"RDP",389:"LDAP",21:"FTP",110:"POP3",143:"IMAP",5432:"PostgreSQL"};
+function flSetLy(fr,ly,key,val){ (fr.layers||[]).forEach(function(L){ if(L[0]===ly) L[1].forEach(function(kv){ if(kv[0]===key) kv[1]=val; }); }); }
+function flPorts(fr){ const m=/(\d+) → (\d+)/.exec(fr.info||""); return m?{sp:+m[1],dp:+m[2]}:null; }
+function flIsFw(net,d){ const dv=net.dev(d); return !!(dv&&(dv.fw||(typeof fgtDev==="function"&&fgtDev(dv))||(typeof junDev==="function"&&junDev(dv)&&dv.type==="srx300")||(typeof panDev==="function"&&panDev(dv)))); }
+function flTcpMore(net,r,fl){
+  const pk=r&&r.fw&&r.fw.pkt; if(!pk||pk.proto!=="tcp") return;
+  const rows=PK.rows.filter(function(x){ return x.flow===fl&&!x.ctl; });
+  const req=rows.filter(function(x){ return x.role==="req"&&x.b&&!x.drop&&!x.flx; }), rep=rows.filter(function(x){ return x.role==="rep"&&x.b&&!x.drop&&!x.flx; });
+  const L=net._flLast, refused=!!(L&&L.fw===r.fw&&L.why==="refused");
+  if(refused){ if(!rep.length) return;
+    rep.forEach(function(x){ x.info=String(x.info).replace("[SYN, ACK]","[RST, ACK]"); flSetLy(x,"TCP","フラグ","RST, ACK"); });
+    rep[0].notes.unshift({d:rep[0].a,t:["宛先ポート "+pk.dport+" で待ち受けているサービスがない（または接続を断る設定）→ RST を返して接続を断る"]}); return; }
+  if(!r.ok||!req.length||!rep.length) return;
+  const p0=flPorts(req[0]), dp=p0?p0.dp:pk.dport, app=FL_APP[dp]||null;
+  const stage=function(src,role,flags,proto,info,extraLy,note,add,label){
+    const seenFw={};
+    src.forEach(function(x,k){ const y=JSON.parse(JSON.stringify(x)); delete y.no; delete y.t; delete y.flow; y.flx="tcp"; y.role=role;
+      const p=flPorts(x); y.info=String(x.info).replace(/\[[^\]]*\]/,"["+flags+"]")+(info?"  "+info:""); flSetLy(y,"TCP","フラグ",flags);
+      if(proto&&x.proto!=="ESP"&&x.proto!=="GRE") y.proto=proto;
+      if(extraLy&&x.proto!=="ESP") y.layers.push(extraLy); y.len=(x.len||60)+(add||0);
+      y.flStage=label; y.notes=[]; if(k===0) y.notes.push({d:x.a,t:[note]});
+      (x.notes||[]).forEach(function(n){ if(seenFw[n.d]||!flIsFw(net,n.d)) return; if(!n.t.some(function(t){ return /^FW|ポリシー|アクセスリスト|policy|セキュリティレベル/.test(t); })) return;
+        seenFw[n.d]=1; y.notes.push({d:n.d,t:["ステートフルな FW：SYN のときに作ったコネクション（セッション）に一致 → そのまま通す（NAT も同じ変換を使う）"]}); });
+      pkAdd(y,fl); }); };
+  stage(req,"req","ACK","TCP","",null,"3 ウェイハンドシェイクの 3 つ目（ACK）。SYN → SYN, ACK → ACK で TCP の接続ができる",0,"ACK（接続ができる）");
+  const ap=app==="HTTP"?["HTTP","HTTP の要求（GET など）",["HTTP",[["内容","要求（GET / HTTP/1.1・Host ヘッダーなど）"]]],"接続ができたので、HTTP の要求（GET など）を送る。経路は SYN と同じ",120]:
+    app==="HTTPS"?["TLS","TLS（Client Hello → 暗号化したデータ）",["TLS",[["内容","暗号化されていて中身は見えない（SNI だけは平文）"]]],"接続ができたので、TLS で暗号化を始めて HTTPS の要求を送る。中身は暗号化されていて見えない",280]:
+    app?[app,app+" のデータ",[app,[["内容",app+" のデータ"]]],"接続ができたので、"+app+" のデータを送る。経路は SYN と同じ",80]:
+    [null,"データ",null,"接続ができたので、アプリケーションのデータを送る。経路は SYN と同じ",80];
+  stage(req,"req","PSH, ACK",ap[0],ap[1],ap[2],ap[3],ap[4],ap[1].replace(/（.*$/,""));
+  const bp=app==="HTTP"?["HTTP","HTTP の応答（ステータスコードは curl などの出力で確かめる）",["HTTP",[["内容","応答（HTTP/1.1 のステータスと本文）"]]],"サーバーが HTTP の応答を返す。経路は SYN, ACK と同じ（NAT の戻しも同じ変換）",600]:
+    app==="HTTPS"?["TLS","TLS（Server Hello → 暗号化したデータ）",["TLS",[["内容","暗号化されていて中身は見えない"]]],"サーバーが暗号化した応答を返す。経路は SYN, ACK と同じ",900]:
+    app?[app,app+" のデータ",[app,[["内容",app+" のデータ"]]],"サーバーが "+app+" のデータを返す。経路は SYN, ACK と同じ",120]:
+    [null,"データ",null,"サーバーがデータを返す。経路は SYN, ACK と同じ",120];
+  stage(rep,"rep","PSH, ACK",bp[0],bp[1],bp[2],bp[3],bp[4],bp[1].replace(/（.*$/,"")); }
+/* 名前解決：記録しないで引いた名前（PC の curl・ping など）は、その通信の前に DNS の問い合わせとして出す */
+(function(){ const r0=Net.prototype.resolveName; Net.prototype.resolveName=function(from,name){ const r=r0.apply(this,arguments);
+  try{ if(r&&r.fw&&!r.direct&&!r.local) this._flDns={r:r,from:from,t:Date.now(),shown:false}; }catch(e){} return r; }; })();
+(function(){ const q0=Net.prototype.dnsQuery; Net.prototype.dnsQuery=function(from){ const r=q0.apply(this,arguments);
+  try{ if(r&&r.fw) this._flDns={r:r,from:from,t:Date.now(),shown:false}; }catch(e){} return r; }; })();
+(function(){ const p0=pkOnPing; pkOnPing=function(src,r){
+  try{ const D=App.net&&App.net._flDns; if(D&&!D.shown){ if(r&&r.fw&&D.r.fw===r.fw) D.shown=true;
+      else if(D.from===src&&Date.now()-D.t<3000&&r&&!r.self){ D.shown=true; p0.call(this,src,{ok:!!D.r.ok||D.r.why==="nxdomain",fw:D.r.fw,rv:D.r.rv||{anim:[],hops:[]},self:false}); } } }catch(e){}
+  const res=p0.apply(this,arguments);
+  try{ if(r&&!r.self&&!r.walks){ flTcpMore(App.net,r,PK.flow); pkRender(); } }catch(e){ if(typeof console!=="undefined") console.error(e); }
+  return res; }; })();
+
+/* ---------- 流れのまとめ ---------- */
+PK.sum=false;
+function flHdr(fr){ const o={}; (fr.layers||[]).forEach(function(L){ L[1].forEach(function(kv){ o[L[0]+"|"+kv[0]]=kv[1]; }); });
+  const g=function(a){ for(let i=0;i<a.length;i++){ if(o[a[i]]!=null) return String(o[a[i]]); } return null; };
+  return {smac:g(["Ethernet II|送信元 MAC"]),dmac:g(["Ethernet II|宛先 MAC"]),vlan:g(["802.1Q|VLAN ID"]),src:g(["IPv4|送信元","IPv4（内側）|送信元"]),dst:g(["IPv4|宛先","IPv4（内側）|宛先"]),
+    ttl:g(["IPv4|TTL","IPv4（内側）|TTL"]),osrc:g(["IPv4（外側）|送信元"]),odst:g(["IPv4（外側）|宛先"]),esp:o["ESP|SPI"]!=null,gre:o["GRE|プロトコル"]!=null,
+    sport:g(["TCP|送信元ポート","UDP|送信元ポート"]),dport:(g(["TCP|宛先ポート","UDP|宛先ポート"])||"").replace(/（.*$/,"")||null,flags:g(["TCP|フラグ"]),icmp:g(["ICMP|タイプ"])}; }
+function flHdrTxt(H,fr){ const p=[];
+  if(H.dmac||H.smac) p.push("MAC "+(H.smac||"?")+" → "+(H.dmac||"?"));
+  if(H.vlan) p.push("802.1Q VLAN "+H.vlan);
+  if(H.osrc) p.push("外側の IP "+H.osrc+" → "+H.odst+(H.esp?"（ESP）":H.gre?"（GRE）":""));
+  if(H.src) p.push("IP "+H.src+" → "+H.dst);
+  else if(H.esp) p.push("中身は暗号化されている");
+  if(H.sport) p.push(String(fr.proto==="UDP"||fr.proto==="DNS"||fr.proto==="DHCP"||fr.proto==="SNMP"||fr.proto==="NTP"||fr.proto==="TFTP"||fr.proto==="Syslog"||fr.proto==="RADIUS"?"UDP":"TCP")+" "+H.sport+" → "+H.dport+(H.flags?" ["+H.flags+"]":""));
+  if(H.icmp) p.push("ICMP "+H.icmp);
+  if(H.ttl) p.push("TTL "+H.ttl);
+  return p.join("｜"); }
+function flChanges(H,P){ const c=[]; if(!P) return c;
+  if(H.src&&P.src&&H.src!==P.src) c.push("送信元 IP が "+P.src+" → "+H.src+" に変わった（NAT）");
+  if(H.dst&&P.dst&&H.dst!==P.dst) c.push("宛先 IP が "+P.dst+" → "+H.dst+" に変わった（NAT）");
+  if(H.sport&&P.sport&&H.sport!==P.sport) c.push("送信元ポートが "+P.sport+" → "+H.sport+" に変わった（PAT）");
+  if(H.dport&&P.dport&&H.dport!==P.dport) c.push("宛先ポートが "+P.dport+" → "+H.dport+" に変わった（ポートフォワード）");
+  if(H.vlan&&!P.vlan) c.push("802.1Q のタグ（VLAN "+H.vlan+"）が付いた（トランク）");
+  if(!H.vlan&&P.vlan) c.push("802.1Q のタグが外れた");
+  if(H.vlan&&P.vlan&&H.vlan!==P.vlan) c.push("VLAN が "+P.vlan+" → "+H.vlan+" になった");
+  if(H.ttl&&P.ttl&&+H.ttl<+P.ttl) c.push("TTL が "+P.ttl+" → "+H.ttl+"（L3 の機器を通るたびに 1 減る）");
+  if(H.osrc&&!P.osrc) c.push("外側のヘッダーが付いた（"+(H.esp?"IPsec で暗号化":"GRE でカプセル化")+"）");
+  if(!H.osrc&&P.osrc) c.push("外側のヘッダーがはずれて、元のパケットに戻った");
+  return c; }
+function flNg(t){ return /破棄|拒否|deny|失敗|できない|届かない|RST を返して/.test(t); }
+function flStory(rows){ const out=[]; let prev=null, n=0;
+  const dev=function(d,lines,cur){ if(!lines||!lines.length) return; const last=out[out.length-1];
+    if(last&&last.k==="dev"&&last.d===d){ lines.forEach(function(x){ if(last.t.indexOf(x)<0) last.t.push(x); }); if(cur) last.cur=true; return; }
+    out.push({k:"dev",d:d,n:++n,t:lines.slice(),cur:!!cur}); };
+  const arps={};
+  rows.forEach(function(r){ const cur=PK.rows.indexOf(r)===PK.sel;
+    if(r.flx==="arp"){ const k=r.h; if(!arps[k]) arps[k]={nos:[],cur:false,t:""}; const A=arps[k]; A.nos.push(r.no); if(cur) A.cur=true;
+      if(r.arp.op==="rep") A.t="→ ARP の要求（ブロードキャスト）で "+r.arp.tpa+" の MAC アドレスを聞き、応答で "+r.arp.mac+" とわかった（No. "+A.nos[0]+"〜"+r.no+"）"; return; }
+    (r.notes||[]).filter(function(x){ return x.d===r.a; }).forEach(function(x){ dev(x.d,x.t,cur); });
+    if(arps[r.h]&&!arps[r.h].done&&r.b){ arps[r.h].done=1; dev(r.a,[arps[r.h].t||"→ ARP で次ホップの MAC アドレスを調べた（No. "+arps[r.h].nos.join("・")+"）"],arps[r.h].cur); }
+    if(r.b){ const L=r.l?App.net.linkById(r.l):null, ea=L?App.net.linkEnd(L,r.a):null, eb=L?App.net.linkEnd(L,r.b):null, H=flHdr(r);
+      out.push({k:"lnk",r:r,H:H,ch:flChanges(H,prev),cur:cur,txt:pkDevLabel(r.a)+(ea?" "+shortIf(ea.i):"")+" → "+pkDevLabel(r.b)+(eb?" "+shortIf(eb.i):"")}); prev=H; }
+    (r.notes||[]).filter(function(x){ return x.d!==r.a; }).forEach(function(x){ dev(x.d,x.t,cur); }); });
+  return out; }
+function flLastFlow(){ for(let i=PK.rows.length-1;i>=0;i--){ if(PK.rows[i].flow>0) return PK.rows[i].flow; } return 0; }
+function flSummary(fl){ const rows=PK.rows.filter(function(x){ return x.flow===fl; }); if(!rows.length) return null;
+  const base=rows.filter(function(x){ return x.flx!=="tcp"; }), req=base.filter(function(x){ return x.role==="req"; }), rep=base.filter(function(x){ return x.role==="rep"; });
+  const more=rows.filter(function(x){ return x.flx==="tcp"; });
+  const f0=req.find(function(x){ return !x.flx; })||req[0]||rows[0];
+  const first=function(rs){ for(const r of rs){ for(const n of (r.notes||[])){ for(const t of n.t){ if(flNg(t)&&!/^宛先ポート .* RST/.test(t)) return {d:n.d,t:t}; } } } return null; };
+  const ngQ=first(req), ngP=first(rep);
+  const reached=req.some(function(r){ return (r.notes||[]).some(function(n){ return n.t.some(function(t){ return /は自分のアドレス → 受信して処理/.test(t); }); }); });
+  let res, ok=false;
+  if(ngQ) res="行きの途中で止まった："+pkDevLabel(ngQ.d)+" — "+ngQ.t;
+  else if(ngP) res="要求は届いたが、応答が戻れない："+pkDevLabel(ngP.d)+" — "+ngP.t;
+  else if(rep.length&&rep.some(function(r){ return /RST/.test(r.info||""); })) res="相手までは届いたが、相手が RST で接続を断った（そのポートで待ち受けていない）。経路と FW は通っている";
+  else if(rep.length){ ok=true; res="成功：行きも帰りも届いた"; }
+  else if(reached){ ok=true; res="行きは相手に届いた（この通信には応答のパケットがない）"; }
+  else res="応答のパケットがない（届いたかどうかは、相手の側で確かめる）";
+  if(ok&&f0.proto==="ICMP"&&rows.some(function(x){ return x.flx==="arp"&&x.role==="req"&&x.arp&&x.arp.op==="req"&&!isHost((App.net.dev(x.a)||{}).type)&&x.notes&&x.notes.some(function(n){ return /^次ホップ/.test(n.t[0]||""); }); }))
+    res+="（途中のルーターが ARP で調べている間、最初の 1 発は捨てられることがある：ping の最初の「.」や Request timed out はこのため）";
+  const dns=PK.rows.filter(function(x){ return x.flow===fl-1&&x.proto==="DNS"; });
+  return {fl:fl,f0:f0,req:flStory(req),rep:flStory(rep),more:more,res:res,ok:ok,dns:dns,
+    title:pkDevLabel(f0.a)+" → "+(f0.dst||"?")+"（"+f0.proto+" "+(f0.drop?"送れずに止まった":String(f0.info||"").replace(/\s+/g," ").slice(0,60))+"）"}; }
+function flStoryHtml(S){ return '<ol class="flst">'+S.map(function(b){
+  if(b.k==="dev") return '<li class="dev'+(b.cur?" cur":"")+'"><b>'+b.n+'. '+esc(pkDevLabel(b.d))+'</b><ul>'+b.t.map(function(t){ return '<li'+(flNg(t)?' class="ng"':'')+'>'+esc(t)+'</li>'; }).join("")+'</ul></li>';
+  if(b.k==="arp") return '<li class="arp'+(b.cur?" cur":"")+'">'+esc(b.t)+'</li>';
+  return '<li class="lnk'+(b.cur?" cur":"")+'">── '+esc(b.txt)+' ──<div class="flh">'+esc(flHdrTxt(b.H,b.r))+'</div>'+b.ch.map(function(c){ return '<div class="flch">★ '+esc(c)+'</div>'; }).join("")+'</li>'; }).join("")+'</ol>'; }
+function flStoryTxt(S){ const L=[]; S.forEach(function(b){
+  if(b.k==="dev"){ L.push(b.n+". "+pkDevLabel(b.d)); b.t.forEach(function(t){ L.push("   ・"+t); }); }
+  else if(b.k==="arp") L.push("   （"+b.t+"）");
+  else { L.push("   ── "+b.txt+" ──  "+flHdrTxt(b.H,b.r)); b.ch.forEach(function(c){ L.push("      ★ "+c); }); } }); return L; }
+function flMoreTxt(S){ if(!S.more.length) return ""; const a=S.more[0].no, b=S.more[S.more.length-1].no, kinds=[];
+  S.more.forEach(function(x){ const k=x.flStage||""; if(k&&kinds.indexOf(k)<0) kinds.push(k); });
+  return "このあと同じ経路で "+kinds.join(" → ")+" が流れます（フレームの一覧の No. "+a+"〜"+b+"）。"; }
+function flSumText(fl){ const S=flSummary(fl||flLastFlow()); if(!S) return "";
+  const L=["通信の流れのまとめ："+S.title,"結果："+S.res];
+  if(S.dns.length) L.push("（この前に DNS の問い合わせ：No. "+S.dns[0].no+"〜"+S.dns[S.dns.length-1].no+"）");
+  L.push("","■ 行き（要求）"); Array.prototype.push.apply(L,flStoryTxt(S.req));
+  if(S.rep.length){ L.push("","■ 帰り（応答）"); Array.prototype.push.apply(L,flStoryTxt(S.rep)); }
+  const m=flMoreTxt(S); if(m) L.push("",m);
+  return L.join("\n"); }
+function flSumHtml(r){ const fl=r&&r.flow>0?r.flow:flLastFlow(), S=fl?flSummary(fl):null;
+  if(!S) return '<p class="pkempty">ping・tracert・curl・nslookup などを実行すると、ここに 1 つの通信の流れ（行きと帰り、機器ごとの判断、区間ごとのフレームの中身）をまとめて表示します。</p>';
+  let h='<div class="flsum"><div class="flhd"><b>通信の流れのまとめ</b><span>'+esc(S.title)+'</span><button class="pkb wide" id="flCopy">テキストでコピー</button></div>';
+  h+='<div class="flres'+(S.ok?"":" ng")+'">結果：'+esc(S.res)+'</div>';
+  if(S.dns.length) h+='<p class="flpre">この前に DNS の問い合わせがあります（No. '+S.dns[0].no+'〜'+S.dns[S.dns.length-1].no+'）。そのパケットを選ぶと、名前解決の流れも見られます。</p>';
+  h+='<div class="fldir">行き（要求）</div>'+flStoryHtml(S.req);
+  if(S.rep.length) h+='<div class="fldir">帰り（応答）</div>'+flStoryHtml(S.rep);
+  const m=flMoreTxt(S); if(m) h+='<p class="flext">'+esc(m)+'</p>';
+  h+='<p class="flnote">読み方：MAC アドレスは L3 の機器（ルーター・L3 スイッチ・FW）を通るたびに付け替わります。IP アドレスとポートは、NAT がなければ最後まで変わりません。★ は前の区間から変わったところです。</p></div>';
+  return h; }
+(function(){ const d0=pkDetailHtml; pkDetailHtml=function(r){ if(PK.sum) return flSumHtml(r); return d0.apply(this,arguments); };
+  const h0=pkHtml; pkHtml=function(){ let h=h0.apply(this,arguments);
+    h=h.replace('<button class="pkb wide" id="pkClear">','<button class="pkb wide" id="pkSum" aria-pressed="'+(PK.sum?"true":"false")+'" title="選んだパケットの通信を、行きと帰りに分けて 1 台ずつまとめて見る">'+(PK.sum?"1 つずつ":"まとめ")+'</button><button class="pkb wide" id="pkClear">');
+    h=h.replace("ping・tracert・curl などを実行すると、通ったリンクごとのフレームがここに記録されます。","ping・tracert・curl などを実行すると、通ったリンクごとのフレームがここに記録されます。「まとめ」を押すと、1 つの通信を行きと帰りに分けて、機器ごとの判断を 1 枚で見られます。");
+    return h; };
+  document.addEventListener("click",function(e){ const t=e.target; if(!t||!t.closest) return;
+    if(t.closest("#pkSum")){ PK.sum=!PK.sum; pkRender(); return; }
+    if(t.closest("#flCopy")){ const r=PK.rows[PK.sel], txt=flSumText(r&&r.flow>0?r.flow:0);
+      const done=function(){ toast("通信の流れのまとめをコピーしました"); };
+      try{ if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done,function(){ flCopyFallback(txt); }); else flCopyFallback(txt); }catch(x){ flCopyFallback(txt); } } }); })();
+function flCopyFallback(txt){ try{ const ta=document.createElement("textarea"); ta.value=txt; ta.style.position="fixed"; ta.style.opacity="0"; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); document.body.removeChild(ta); toast("通信の流れのまとめをコピーしました"); }catch(e){ toast("コピーできませんでした"); } }
+
+/* =====================================================================
+   Sandbox V39 — お題 272「通信の流れを 1 台ずつたどる」・お題 273「障害対応 本社と支店（記録と報告書まで）」
+   みなと商事 本社（10.72.0.0/16）と横浜支店（10.73.0.0/16）。支店は閉域網（IP-VPN）で本社の HQ-CORE につながり、
+   インターネットへは本社の HQ-FW（ASA）から出る。公開 Web（WEB1）と DNS（DNS1）は DMZ
+     VLAN 10 社員（HQ-PC1）・VLAN 20 経理（HQ-PC2：社員の VLAN へは ACL で止める）・VLAN 99 管理
+     HQ-FW：inside 10.72.255.2/30・dmz 10.72.50.1/24・outside 203.0.113.2/29（PAT、WEB1 は 203.0.113.5 に static NAT）
+   パスワードはラボ用の架空の値
+   ===================================================================== */
+const FL_EN="Minato#En4ble", FL_ADM="Minato#Adm1n";
+function flCommon(host){ return "hostname "+host+"\nenable secret "+FL_EN+"\nusername netadmin privilege 15 secret "+FL_ADM+"\nservice password-encryption\nno ip domain lookup\nip domain name minato.local\ncrypto key generate rsa modulus 2048\nip ssh version 2\nline vty 0 4\n login local\n transport input ssh\n"; }
+function flCore(){ return flCommon("HQ-CORE")+"ip routing\nvlan 10\n name STAFF\nvlan 20\n name ACCOUNTING\nvlan 99\n name MGMT\n"+
+  "interface GigabitEthernet1/0/1\n description to ACC-SW\n switchport trunk encapsulation dot1q\n switchport mode trunk\n switchport trunk allowed vlan 10,20,99\n"+
+  "interface GigabitEthernet1/0/2\n description to HQ-FW inside\n no switchport\n ip address 10.72.255.1 255.255.255.252\n no shutdown\n"+
+  "interface GigabitEthernet1/0/3\n description to BR-RTR (IP-VPN)\n no switchport\n ip address 10.72.254.1 255.255.255.252\n no shutdown\n"+
+  "interface Vlan10\n description STAFF\n ip address 10.72.10.1 255.255.255.0\n no shutdown\n"+
+  "interface Vlan20\n description ACCOUNTING\n ip address 10.72.20.1 255.255.255.0\n ip access-group VL20-IN in\n no shutdown\n"+
+  "interface Vlan99\n description MGMT\n ip address 10.72.99.1 255.255.255.0\n no shutdown\n"+
+  "ip access-list extended VL20-IN\n remark accounting PCs may not reach the staff VLAN\n deny ip 10.72.20.0 0.0.0.255 10.72.10.0 0.0.0.255\n permit ip any any\n"+
+  "router ospf 1\n router-id 10.72.255.1\n passive-interface default\n no passive-interface GigabitEthernet1/0/3\n network 10.72.0.0 0.0.255.255 area 0\n default-information originate\n"+
+  "ip route 0.0.0.0 0.0.0.0 10.72.255.2\n"; }
+function flAcc(){ return flCommon("ACC-SW")+"vlan 10\n name STAFF\nvlan 20\n name ACCOUNTING\nvlan 99\n name MGMT\n"+
+  "interface FastEthernet0/1\n description HQ-PC1\n switchport mode access\n switchport access vlan 10\n spanning-tree portfast\n"+
+  "interface FastEthernet0/2\n description HQ-PC2\n switchport mode access\n switchport access vlan 20\n spanning-tree portfast\n"+
+  "interface GigabitEthernet0/1\n description to HQ-CORE\n switchport mode trunk\n switchport trunk allowed vlan 10,20,99\n"+
+  "interface Vlan99\n ip address 10.72.99.2 255.255.255.0\n no shutdown\nip default-gateway 10.72.99.1\n"; }
+function flBr(){ return flCommon("BR-RTR")+
+  "interface GigabitEthernet0/0\n description to HQ-CORE (IP-VPN)\n ip address 10.72.254.2 255.255.255.252\n no shutdown\n"+
+  "interface GigabitEthernet0/1\n description YOKOHAMA LAN\n ip address 10.73.10.1 255.255.255.0\n no shutdown\n"+
+  "router ospf 1\n router-id 10.73.10.1\n passive-interface GigabitEthernet0/1\n network 10.72.254.0 0.0.0.3 area 0\n network 10.73.10.0 0.0.0.255 area 0\n"; }
+const FL_ASA=["enable","configure terminal","hostname HQ-FW","enable password "+FL_EN,"username netadmin password "+FL_ADM+" privilege 15",
+  "interface Ethernet1/1"," nameif outside"," security-level 0"," ip address 203.0.113.2 255.255.255.248"," no shutdown",
+  "interface Ethernet1/2"," nameif inside"," security-level 100"," ip address 10.72.255.2 255.255.255.252"," no shutdown",
+  "interface Ethernet1/3"," nameif dmz"," security-level 50"," ip address 10.72.50.1 255.255.255.0"," no shutdown",
+  "route outside 0.0.0.0 0.0.0.0 203.0.113.1","route inside 10.72.0.0 255.255.0.0 10.72.255.1","route inside 10.73.0.0 255.255.0.0 10.72.255.1",
+  "object network OBJ-HQ"," subnet 10.72.0.0 255.255.0.0"," nat (inside,outside) dynamic interface",
+  "object network OBJ-BRANCH"," subnet 10.73.0.0 255.255.0.0"," nat (inside,outside) dynamic interface",
+  "object network OBJ-WEB1"," host 10.72.50.80"," nat (dmz,outside) static 203.0.113.5",
+  "access-list OUTSIDE_IN extended permit tcp any host 10.72.50.80 eq www","access-group OUTSIDE_IN in interface outside",
+  "policy-map global_policy"," class inspection_default","  inspect icmp","end","write memory"];
+function flBase(B,o){ const N=B.net; o=o||{};
+  B.dev("router","isp","ISP",560,-20); B.linux("iweb","INET-WEB",840,-20,"198.51.100.80","255.255.255.0","198.51.100.1");
+  B.fw("asa","fw","HQ-FW",560,140); B.dev("switch","dmz","DMZ-SW",820,140);
+  B.linux("web1","WEB1",1040,80,"10.72.50.80","255.255.255.0","10.72.50.1"); B.dev("server","dns1","DNS1",1040,220);
+  B.dev("l3switch","core","HQ-CORE",560,300); B.dev("router","br","BR-RTR",860,330); B.dev("pc","brpc","BR-PC1",1060,400);
+  B.dev("switch","acc","ACC-SW",340,420); B.dev("pc","pc1","HQ-PC1",200,560); B.dev("pc","pc2","HQ-PC2",480,560);
+  B.link("isp","GigabitEthernet0/0","fw","Ethernet1/1"); B.link("isp","GigabitEthernet0/1","iweb","Ethernet0");
+  B.link("fw","Ethernet1/3","dmz","GigabitEthernet0/1"); B.link("dmz","FastEthernet0/1","web1","Ethernet0"); B.link("dmz","FastEthernet0/2","dns1","Ethernet0");
+  B.link("fw","Ethernet1/2","core","GigabitEthernet1/0/2"); B.link("core","GigabitEthernet1/0/3","br","GigabitEthernet0/0"); B.link("br","GigabitEthernet0/1","brpc","Ethernet0");
+  B.link("core","GigabitEthernet1/0/1","acc","GigabitEthernet0/1"); B.link("acc","FastEthernet0/1","pc1","Ethernet0"); B.link("acc","FastEthernet0/2","pc2","Ethernet0");
+  B.pc("pc1","10.72.10.11","255.255.255.0","10.72.10.1"); B.pc("pc2","10.72.20.11","255.255.255.0","10.72.20.1"); B.pc("brpc","10.73.10.11","255.255.255.0","10.73.10.1");
+  B.pc("dns1","10.72.50.53","255.255.255.0","10.72.50.1"); B.dnsSrv("dns1",[{name:"www.minato.local",ip:"10.72.50.80"},{name:"www.example.com",ip:"198.51.100.80"}]);
+  ["pc1","pc2","brpc"].forEach(function(id){ N.dev(id).cfg.dns="10.72.50.53"; });
+  B.conf("isp","hostname ISP\ninterface GigabitEthernet0/0\n description to MINATO HQ-FW\n ip address 203.0.113.1 255.255.255.248\n no shutdown\ninterface GigabitEthernet0/1\n description INTERNET\n ip address 198.51.100.1 255.255.255.0\n no shutdown\n");
+  B.conf("core",flCore()); B.conf("acc",flAcc()); B.conf("br",flBr()); B.conf("dmz","hostname DMZ-SW\n");
+  B.net.recompute();
+  B.lxPkgs("web1",["httpd"]); B.lx("web1",["echo 'WEB1（みなと商事の Web）' > /var/www/html/index.html","systemctl enable --now httpd","firewall-cmd --add-service=http --permanent","firewall-cmd --reload"]);
+  B.lxPkgs("iweb",["httpd"]); B.lx("iweb",["echo 'www.example.com（インターネットの Web）' > /var/www/html/index.html","systemctl enable --now httpd","firewall-cmd --add-service=http --permanent","firewall-cmd --reload"]);
+  B.fwConf("fw",FL_ASA,FL_EN);
+  ["isp","core","acc","br","dmz"].forEach(function(id){ B.cli(id,["enable","write memory"],"y"); });
+  N.recompute(); N.recompute(); }
+const FL_TPL=[
+{id:"odai272",name:"お題 272 通信の流れを 1 台ずつたどる（設定済み）",tag:"お題",_renum:1,_renum2:1,_renum3:1,_renum4:1,_renum5:1,
+ desc:"お題集のお題 272。みなと商事の本社（ACC-SW・HQ-CORE・HQ-FW と DMZ の WEB1・DNS1）と横浜支店（BR-RTR）は、設定がすべて入っています。パケットのタブをシミュレーションモードにして ping・nslookup・curl を実行し、「まとめ」で、1 つの通信が機器ごとにどう判断されて進むか（ARP・MAC アドレステーブル・VLAN のタグ・ルーティングテーブル・ACL・FW のセキュリティレベル・NAT・TTL）をたどります。",saved:true,
+ build:function(B){ flBase(B,{}); },
+ notes:odaiNote(-300,-40,["お題 272 通信の流れを 1 台ずつたどる","","① パケットのタブ → シミュレーション","② 予想してから ping・curl を実行","③「まとめ」で 1 台ずつ確かめる","   行き・帰り・★ 変わったところ","","PC1 → PC2（ACL）","PC1 → www.minato.local（DNS → FW）","PC1 → www.example.com（PAT）","INET-WEB → 203.0.113.5（static NAT）","BR-PC1 → インターネット（OSPF）"])}];
+/* お題 273：障害対応（同じネットワークに障害を入れる。障害対応モードで記録し、報告書まで書く） */
+const FL_TS=[
+["1","横浜支店から社内 Web もインターネットも開けない",
+ "横浜支店の利用者から：「BR-PC1 から、社内 Web（http://www.minato.local/）も、インターネットの Web（http://www.example.com/）も開けない。きのうまでは開けた」。本社の HQ-PC1 からはどちらも開ける。BR-PC1 から本社の HQ-PC1（10.72.10.11）には ping が通る。作業記録：先週、HQ-FW で使っていないルートを整理した。",
+ [["fw",["configure terminal","no route inside 10.73.0.0 255.255.0.0 10.72.255.1","end","write memory"]]],
+ ["支店から Web が開けない","（本社の PC への ping は通る）","","BR-PC1 で nslookup・curl","→ まとめで「帰り」を見る","HQ-FW：show route"]],
+["2","経理の PC2 からインターネットの Web だけ開けない",
+ "本社の経理担当から：「HQ-PC2 から、インターネットの Web（http://www.example.com/）が開けない。社内 Web（http://www.minato.local/）は開ける」。社員の VLAN の HQ-PC1 は、どちらも開ける。作業記録：きのう、HQ-FW の NAT の object を見直した（本社のアドレスを書き直した）。",
+ [["fw",["configure terminal","object network OBJ-HQ"," subnet 10.72.10.0 255.255.255.0","end","write memory"]]],
+ ["PC2 からインターネットだけ NG","","PC1 と PC2 で curl して","まとめの ★（NAT）をくらべる","HQ-FW：show nat・show xlate"]],
+["3","支店が全部つながらず、公開 Web も見えない（2 件）",
+ "けさ、2 件の連絡が続けて来た。①横浜支店から：「BR-PC1 が、本社にもインターネットにもつながらない」。②取引先から：「みなと商事の公開 Web（http://203.0.113.5/）が見えない」。本社の利用者からの申告はない。作業記録：きのうの夜、BR-RTR の OSPF の設定を見直した（いらない Hello を止める）。同じ夜、HQ-FW の公開用アドレスの割り当てを見直した。",
+ [["br",["configure terminal","router ospf 1"," passive-interface default","end","write memory"]],["fw",["configure terminal","object network OBJ-WEB1"," nat (dmz,outside) static 203.0.113.6","end","write memory"]]],
+ ["2 件の申告（支店・公開 Web）","","どちらが先？ 影響の大きさは？","BR-RTR：show ip ospf neighbor","INET-WEB → 203.0.113.5 の curl","→ まとめでどこで止まる？"]],
+["4","経理の PC2 だけ、どこにもつながらない",
+ "本社の経理担当から：「けさから、HQ-PC2 がどこにもつながらない」。HQ-PC2 からゲートウェイの 10.72.20.1 にも ping が通らない。同じ ACC-SW につながっている HQ-PC1 は使える。作業記録：けさ、ACC-SW のトランクで、使っていない VLAN を止めた。",
+ [["acc",["configure terminal","interface GigabitEthernet0/1"," switchport trunk allowed vlan 10,99","end","write memory"]]],
+ ["PC2 だけどこにもつながらない","","PC2 → 10.72.20.1 の ping","→ まとめ：どこで止まる？","ACC-SW：show interfaces trunk"]]];
+/* 申告の症状が直ったか（障害対応モードの振り返りで使う。学習のための自動の確認） */
+function flOk(N,src,ip,port){ const a=N.dev(src); if(!a) return false; N.recompute(); const r=port?N.flow(src,ip2n(ip),port,false):N.ping(src,ip2n(ip),null,false); return !!(r&&r.ok); }
+function flName(N,src,name){ const r=N.resolveName(src,name); return !!(r&&r.ok); }
+const FL_CHECK={
+  "1":function(N){ return [["BR-PC1 → www.minato.local の名前解決",flName(N,"brpc","www.minato.local")],["BR-PC1 → WEB1（10.72.50.80:80）",flOk(N,"brpc","10.72.50.80",80)],["BR-PC1 → インターネットの Web（198.51.100.80:80）",flOk(N,"brpc","198.51.100.80",80)]]; },
+  "2":function(N){ return [["HQ-PC2 → インターネットの Web（198.51.100.80:80）",flOk(N,"pc2","198.51.100.80",80)],["HQ-PC1 → インターネットの Web",flOk(N,"pc1","198.51.100.80",80)],["HQ-PC2 → WEB1",flOk(N,"pc2","10.72.50.80",80)]]; },
+  "3":function(N){ return [["BR-PC1 → HQ-PC1（ping）",flOk(N,"brpc","10.72.10.11",0)],["BR-PC1 → インターネットの Web",flOk(N,"brpc","198.51.100.80",80)],["INET-WEB → 公開 Web（203.0.113.5:80）",flOk(N,"iweb","203.0.113.5",80)]]; },
+  "4":function(N){ return [["HQ-PC2 → ゲートウェイ 10.72.20.1（ping）",flOk(N,"pc2","10.72.20.1",0)],["HQ-PC2 → インターネットの Web",flOk(N,"pc2","198.51.100.80",80)],["HQ-PC1 → インターネットの Web",flOk(N,"pc1","198.51.100.80",80)]]; }};
+FL_TS.forEach(function(x){ const no="273-"+x[0];
+  FL_TPL.push({id:"ts273_"+x[0],name:"お題 "+no+" "+x[1]+"（障害あり）",tag:"障害対応",_renum:1,_renum2:1,_renum3:1,_renum4:1,_renum5:1,
+    desc:"お題集のお題 "+no+"。"+x[2]+"［お題 272 の設定済みのネットワークに、この申告の原因となる障害を入れてあります。障害対応モードで記録をとり、報告書まで書きます］",
+    saved:true,tsNo:no,tsTicket:x[2],tsLive:x[3],tsCheck:FL_CHECK[x[0]],build:function(B){ flBase(B,{}); },
+    notes:odaiNote(-300,-40,["お題 "+no+" "+x[1],"障害対応：お題集の「お題 "+no+"」","障害対応モードで記録 → 報告書",""].concat(x[4]))}); });
+TS_TPL.push.apply(TS_TPL,FL_TPL.filter(function(T){ return /^ts/.test(T.id); })); TEMPLATES.push.apply(TEMPLATES,FL_TPL);
+
+/* =====================================================================
+   Sandbox V39 ②：障害対応モード — 作業の記録・振り返り・障害報告書の下書き
+   ・「障害あり」のテンプレートを開くと自動で始まる（ほかの構成でも、構成ペインの「障害対応モード」から始められる）
+   ・ターミナルに打ったコマンドを、時刻・機器と一緒に記録する（パスワードは記録しない）
+   ・機器の設定が変わったかは、running-config（Linux はファイルとサービス、PC は IP の設定）を始めたときと比べて見る
+   ・振り返り：症状を確かめたか・変える前にその機器を見たか・控えをとったか・関係のない機器を変えていないか・
+             影響の大きい操作・直したあとに確かめたか・保存したか・（お題 273 は）申告の症状が直ったか
+   ・報告書の下書き：記録から、切り分けの経過・変えた設定（+ と −）・確認・切り戻しの候補を入れる。原因・影響・再発防止は自分で書く
+   ===================================================================== */
+(function(){ const css=[
+  "#tsmDlgWrap{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:12px;background:rgba(10,20,30,.45)}",
+  "#tsmDlgWrap[hidden]{display:none}",
+  "#tsmDlgWrap .dlg{width:min(860px,100%);max-height:calc(100% - 8px)}",
+  ".tsmtabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}",
+  ".tsmtabs button[aria-pressed=true]{background:var(--acc,#2f6fb0);color:#fff}",
+  ".tsmev{list-style:none;margin:0;padding:0}.tsmev li{display:grid;grid-template-columns:2.2em 1fr;gap:6px;padding:6px 0;border-bottom:1px solid var(--line,#ddd);line-height:1.6}",
+  ".tsmev .mk{font-weight:700;text-align:center}.tsmev .mk.ok{color:#2c8a4b}.tsmev .mk.ng{color:#c0392b}.tsmev .mk.na{color:#888}",
+  ".tsmev small{display:block;color:var(--fg-2,#666)}",
+  ".tsmscore{margin:0 0 8px;font-weight:600}",
+  ".tsmlog{width:100%;border-collapse:collapse;font-size:12px}.tsmlog td,.tsmlog th{padding:3px 6px;border-bottom:1px solid var(--line,#ddd);text-align:left;vertical-align:top}",
+  ".tsmlog td.c{font-family:var(--font-mono);overflow-wrap:anywhere}.tsmlog tr.chg td{background:rgba(224,179,95,.14)}",
+  ".tsmrep{width:100%;min-height:380px;font-family:var(--font-mono);font-size:12px;line-height:1.5;padding:8px;border-radius:8px;border:1px solid var(--line,#ccc);background:var(--bg,#fff);color:inherit}",
+  ".tsmbar{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}",
+  ".tsmst{margin:4px 0;color:var(--fg-2,#555)}"].join("\n");
+  const st=document.createElement("style"); st.textContent=css; document.head.appendChild(st); })();
+
+let TSM={on:false,log:[]};
+const TSM_SKIP=/^(Building configuration|Current configuration|! Last configuration change|! NVRAM config last updated|: Saved|: Written|Cryptochecksum|: end|: Serial Number|: Hardware|ntp clock-period)/;
+function tsmHm(t){ const d=new Date(t); return ("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2)+":"+("0"+d.getSeconds()).slice(-2); }
+function tsmLbl(d){ const dv=App.net&&App.net.dev(d); return dv?dv.label:String(d); }
+function tsmSig(net,dv){
+  try{ if(dv.aci) return JSON.stringify(dv.aci.pol||dv.aci);
+    if(dv.lx){ const L=lxOf(dv); return JSON.stringify([L.fs,L.sv,L.en,L.fw,L.pkgs,L.sysctl,L.host,dv.cfg.ip,dv.cfg.mask,dv.cfg.gw]); }
+    if(isHost(dv.type)){ const c=dv.cfg; if(c.win) return cfgSig(c); return JSON.stringify([c.ip,c.mask,c.gw,c.dns,c.dhcp&&c.dhcp.on?1:0,c.ip6||null]); }
+    return runningConfig(net,dv,dv.cfg,false).filter(function(l){ return !TSM_SKIP.test(l); }).join("\n"); }
+  catch(e){ try{ return cfgSig(dv.cfg); }catch(x){ return ""; } } }
+function tsmText(net,dv){ try{ if(!isHost(dv.type)&&!dv.aci&&!dv.lx) return runningConfig(net,dv,dv.cfg,false).filter(function(l){ return !TSM_SKIP.test(l); }); }catch(e){} return null; }
+function tsmTplOf(tid){ const T=tid?TEMPLATES.find(function(t){ return t.id===tid; }):null; if(T) return T;
+  const n=App.cur&&App.cur.name; if(!n||typeof TS_TPL==="undefined") return null;
+  return TS_TPL.find(function(t){ return t.name===n||t._oldName===n||t._oldName4===n; })||null; }
+function tsmStart(o){ o=o||{}; const net=App.net; if(!net) return;
+  const T=tsmTplOf(o.tid), isTs=!!(T&&T.tsNo);
+  TSM={on:true,net:net,t0:Date.now(),auto:!!o.auto,log:[],sig:{},txt:{},sig0:{},end:null,
+    T:isTs?{id:T.id,no:T.tsNo,name:T.name,ticket:T.tsTicket,live:(T.tsLive||[]).map(function(x){ return x[0]; }),check:T.tsCheck||null}:null};
+  net.data.devs.forEach(function(dv){ const g=tsmSig(net,dv); TSM.sig[dv.id]=g; TSM.sig0[dv.id]=g; TSM.txt[dv.id]=tsmText(net,dv); });
+  tsmTimer(); }
+function tsmStop(){ if(!TSM.on) return; tsmScan(); TSM.on=false; TSM.end=Date.now(); tsmTimer(); }
+let TSM_T=null;
+function tsmTimer(){ if(TSM_T){ clearInterval(TSM_T); TSM_T=null; } if(TSM.on) TSM_T=setInterval(function(){ try{ tsmScan(); }catch(e){} },5000); }
+/* 設定が変わった機器を見つけて、その機器で最後に打ったコマンドに印を付ける（なければ「画面の操作」） */
+function tsmScan(){ if(!TSM.on||!App.net) return; if(TSM.net!==App.net){ tsmTimer(); TSM={on:false,log:[]}; if(TSM_T){ clearInterval(TSM_T); TSM_T=null; } return; } const net=App.net, now=Date.now();
+  net.data.devs.forEach(function(dv){ const g=tsmSig(net,dv); if(TSM.sig[dv.id]===undefined){ TSM.sig[dv.id]=g; TSM.sig0[dv.id]=g; TSM.txt[dv.id]=tsmText(net,dv); return; }
+    if(g===TSM.sig[dv.id]) return; TSM.sig[dv.id]=g;
+    let e=null; for(let i=TSM.log.length-1;i>=0;i--){ const x=TSM.log[i]; if(x.d===dv.id){ e=x; break; } }
+    if(!e||now-e.t>120000||e.kind==="look"||e.kind==="test"){ e={t:now,d:dv.id,cmd:"（画面の操作・自動の処理など）",kind:"gui",mode:""}; TSM.log.push(e); }
+    e.chg=true; }); }
+function tsmKind(s,v){ const c=String(v||"").trim(), lc=c.toLowerCase().replace(/^do\s+/,""); if(!c) return "none";
+  if(s&&s.hidden&&s.hidden()) return "secret";
+  if(/^(ping|traceroute|tracert|trace\s|trace$|curl|wget|nslookup|dig|host\s|test-connection|test-netconnection|tnc\s|resolve-dnsname|telnet|ssh\s|packet-tracer|mtr|invoke-webrequest|iwr\s)/.test(lc)) return "test";
+  if(/^(wr|write\s+mem|write$|copy\s+(run|running-config|system:running-config)\s+(start|startup-config)|save$|save\s|commit)/.test(lc)) return "save";
+  if(/^(reload|reboot|write\s+erase|erase\s|delete\s|format\s|clear\s+(ip\s+(ospf|bgp|route)|bgp|arp-cache|mac|counters|xlate|conn)|init\s+6|restart-computer|shutdown\s+-r)/.test(lc)) return "risky";
+  if(s&&s.mode&&typeof isCfg==="function"&&isCfg(s.mode)){ if(/^(shut|shutdown)$|^no\s+(router|vlan|interface|ip\s+routing|spanning-tree)|^no\s+access-group|^no\s+ip\s+access-group/.test(lc)) return "risky"; if(/^(end|exit|do\s)/.test(c.toLowerCase())) return "other"; return "cfg"; }
+  if(/^(conf|configure)/.test(lc)) return "cfg";
+  if(/^(sh|show|display|get|more|dir|ipconfig(\s+\/all)?$|ifconfig|ip\s+(a|addr|r|route|link|neigh|-br)|arp|ss|netstat|cat|less|head|tail|grep|ls|journalctl|systemctl\s+(status|is-active|is-enabled|list)|firewall-cmd\s+--(list|state|get|query)|nmcli\s+(c|con|connection|d|dev|device)(\s+show)?|get-|route\s+print|capture|tcpdump|monitor|debug|undebug|terminal|ter\s)/.test(lc)) return "look";
+  if(/^(systemctl\s+(stop|restart|start|disable|enable|mask)|firewall-cmd|nmcli|ip\s+(addr|route)\s+(add|del)|ipconfig\s+\/(release|renew)|sed\s+-i|vi\s|vim\s|nano\s|echo\s.*>|set-|new-|remove-|netsh)/.test(lc)) return "chg";
+  return "other"; }
+function tsmLogLine(s,v){ if(!TSM.on||!s) return; tsmScan(); if(!TSM.on) return;
+  const k=tsmKind(s,v); if(k==="none") return;
+  TSM.log.push({t:Date.now(),d:s.id,cmd:k==="secret"?"（パスワードなど。記録しない）":String(v),kind:k,mode:s.mode||""}); tsmStat(); }
+(function(){ const s0=submitLine; submitLine=function(){ try{ const s=cur(); if(TSM.on&&s&&!(s.busy&&!s.pend)) tsmLogLine(s,$("tin").value); }catch(e){} return s0.apply(this,arguments); }; })();
+(function(){ const o0=openTemplate; openTemplate=function(tid){ const r=o0.apply(this,arguments);
+  try{ tsmStop(); TSM={on:false,log:[]}; if(/^ts\d/.test(tid)&&App.net){ tsmStart({auto:true,tid:tid}); }
+    if(typeof buildCfgPane==="function") buildCfgPane(); }catch(e){ if(typeof console!=="undefined") console.error(e); }
+  return r; }; })();
+
+/* ---------- 振り返り ---------- */
+function tsmChanged(){ const net=App.net, out=[]; net.data.devs.forEach(function(dv){ if(TSM.sig0[dv.id]!==undefined&&tsmSig(net,dv)!==TSM.sig0[dv.id]) out.push(dv.id); }); return out; }
+function tsmTouched(){ const s={}; TSM.log.forEach(function(e){ if(e.chg) s[e.d]=1; }); return Object.keys(s); }
+function tsmIsBackup(c){ return /^(do\s+)?(sh(ow)?\s+run|sh(ow)?\s+running|more\s+system:running|copy\s+(run|running-config)\s+(flash|tftp|scp|disk|bootflash)|show\s+configuration|show\s+conf|show\s+archive|cp\s+.*\.(conf|cfg)|show\s+full-configuration)/i.test(String(c).trim()); }
+function tsmEval(){ tsmScan(); if(!TSM.sig0) TSM.sig0={}; if(!TSM.txt) TSM.txt={}; const net=App.net, L=TSM.log, items=[];
+  const chg=L.filter(function(e){ return e.chg; }), first=chg[0]||null, last=chg[chg.length-1]||null;
+  const before=first?L.slice(0,L.indexOf(first)):L.slice(), after=last?L.slice(L.indexOf(last)+1):[];
+  const touched=tsmTouched(), now=tsmChanged(), reverted=touched.filter(function(d){ return now.indexOf(d)<0; });
+  const add=function(k,state,t,msg){ items.push({k:k,st:state,t:t,msg:msg}); };
+  /* 1 症状を自分で確かめた */
+  const t0=before.filter(function(e){ return e.kind==="test"; });
+  add("repro",t0.length?"ok":"ng","変える前に、申告の症状を自分で確かめた",t0.length?"確かめたコマンド："+t0.slice(0,3).map(function(e){ return tsmLbl(e.d)+" の "+e.cmd; }).join("、")+(t0.length>3?" ほか":""):"設定を変える前に ping・curl などで症状を出していません。申告者の端末で、だれが・どこへ・何ができないかを先に確かめます。");
+  /* 2 変える前にその機器を見た */
+  if(!touched.length) add("look","na","変える前に、その機器の状態を見た","まだ設定を変えていません。");
+  else { const nl=touched.filter(function(d){ const f=chg.find(function(e){ return e.d===d; }); const idx=L.indexOf(f); return !L.slice(0,idx).some(function(e){ return e.d===d&&(e.kind==="look"||e.kind==="test"); }); });
+    add("look",nl.length?"ng":"ok","変える前に、その機器の状態を見た",nl.length?nl.map(tsmLbl).join("・")+" は、show などで見る前に設定を変えています。原因をたしかめてから変えます。":"変えた機器は、どれも先に show などで見ています。"); }
+  /* 3 控え（切り戻しの準備） */
+  if(!touched.length) add("backup","na","変える前に、いまの設定を控えた（すぐ戻せるように）","まだ設定を変えていません。");
+  else { const nb=touched.filter(function(d){ const dv=net.dev(d); if(!dv||isHost(dv.type)||dv.lx) return false; const f=chg.find(function(e){ return e.d===d; }); const idx=L.indexOf(f); return !L.slice(0,idx).some(function(e){ return e.d===d&&tsmIsBackup(e.cmd); }); });
+    add("backup",nb.length?"ng":"ok","変える前に、いまの設定を控えた（すぐ戻せるように）",nb.length?nb.map(tsmLbl).join("・")+" は、変える前に show running-config などで控えていません。":"変える前に、いまの設定を見て（控えて）います。"); }
+  /* 4 関係のない機器を変えていない */
+  const fault=TSM.T&&TSM.T.live&&TSM.T.live.length?TSM.T.live:null;
+  if(!now.length) add("scope","na","関係のない機器を変えていない",reverted.length?"変えた設定は、ぜんぶ元に戻っています（"+reverted.map(tsmLbl).join("・")+"）。":"まだ設定を変えていません。");
+  else if(!fault) add("scope","na","関係のない機器を変えていない","変えた機器："+now.map(tsmLbl).join("・")+"。この申告では自動で判定できないので、変えたところが全部必要だったか、報告書の「対処」を見て自分で確かめます。");
+  else { const ex=now.filter(function(d){ return fault.indexOf(d)<0; });
+    add("scope",ex.length?"ng":"ok","関係のない機器を変えていない",ex.length?ex.map(tsmLbl).join("・")+" も変えています。原因の機器ではないので、その変更が必要だったか見直します（いらなければ元に戻す）。":"変えたのは "+now.map(tsmLbl).join("・")+" だけです。"+(reverted.length?"（"+reverted.map(tsmLbl).join("・")+" は変えて元に戻しています）":"")); }
+  /* 5 影響の大きい操作 */
+  const rk=L.filter(function(e){ return e.kind==="risky"; });
+  add("risky",rk.length?"ng":"ok","影響の大きい操作を、考えずにしていない",rk.length?"次の操作は、ほかの利用者の通信も止めることがあります："+rk.slice(0,4).map(function(e){ return tsmLbl(e.d)+" の「"+e.cmd+"」"; }).join("、")+"。本番では、影響と連絡を考えてから行います。":"reload・clear・shutdown のような、影響の大きい操作はしていません。");
+  /* 6 直したあとに確かめた */
+  if(!touched.length) add("verify","na","直したあとに、申告の症状が消えたことを確かめた","まだ設定を変えていません。");
+  else { const ta=after.filter(function(e){ return e.kind==="test"; });
+    add("verify",ta.length?"ok":"ng","直したあとに、申告の症状が消えたことを確かめた",ta.length?"確かめたコマンド："+ta.slice(0,3).map(function(e){ return tsmLbl(e.d)+" の "+e.cmd; }).join("、"):"最後に設定を変えたあと、ping・curl などで確かめていません。申告者の端末から確かめます。"); }
+  /* 7 保存した */
+  const us=now.filter(function(d){ const dv=net.dev(d); return dv&&!isHost(dv.type)&&!dv.lx&&!dv.aci&&dv.start!==undefined&&dv.start!==null&&cfgSig(dv.start)!==cfgSig(dv.cfg); });
+  if(!now.length) add("save","na","変えた設定を保存した","まだ設定を変えていません。");
+  else add("save",us.length?"ng":"ok","変えた設定を保存した",us.length?us.map(tsmLbl).join("・")+" は保存していません（write memory・copy running-config startup-config）。再起動すると元に戻ります。":"変えた機器は保存してあります。");
+  /* 8 申告の症状が直ったか（お題 273 など、自動で確かめられるもの） */
+  if(TSM.T&&typeof TSM.T.check==="function"){ let R=[]; try{ R=TSM.T.check(net)||[]; }catch(e){ R=[]; }
+    const bad=R.filter(function(x){ return !x[1]; });
+    add("fixed",R.length&&!bad.length?"ok":"ng","申告の症状が直った（自動の確認）",R.map(function(x){ return (x[1]?"○ ":"× ")+x[0]; }).join("　")); }
+  const ap=items.filter(function(x){ return x.st!=="na"; }), okn=ap.filter(function(x){ return x.st==="ok"; }).length;
+  return {items:items,ok:okn,n:ap.length,touched:touched,now:now,reverted:reverted,chg:chg,first:first,last:last}; }
+/* running-config の差分（親の行といっしょに） */
+function tsmPairs(lines){ const out=[]; let parent=null; (lines||[]).forEach(function(l){ const t=l.replace(/\s+$/,""); if(!t.trim()||t.trim()==="!"||TSM_SKIP.test(t)) return; if(/^\S/.test(t)){ parent=t; out.push({p:null,l:t}); } else out.push({p:parent,l:t}); }); return out; }
+function tsmDiff(a,b){ const key=function(x){ return (x.p||"")+"\u0001"+x.l; }, A={}, B={};
+  a.forEach(function(x){ const k=key(x); A[k]=(A[k]||0)+1; }); b.forEach(function(x){ const k=key(x); B[k]=(B[k]||0)+1; });
+  const A2=Object.assign({},A), B2=Object.assign({},B), plus=[], minus=[];
+  b.forEach(function(x){ const k=key(x); if(A2[k]>0){ A2[k]--; return; } plus.push(x); });
+  a.forEach(function(x){ const k=key(x); if(B2[k]>0){ B2[k]--; return; } minus.push(x); });
+  /* 親の行が変わったときは、子の行は親の変化として扱う */
+  const topP={}, topM={}; plus.forEach(function(x){ if(!x.p) topP[x.l]=1; }); minus.forEach(function(x){ if(!x.p) topM[x.l]=1; });
+  return {plus:plus.filter(function(x){ return !x.p||!topP[x.p]; }).concat([]),minus:minus.filter(function(x){ return !x.p||!topM[x.p]; }),plusAll:plus,minusAll:minus}; }
+function tsmDiffLines(d){ const net=App.net, dv=net.dev(d); if(!dv) return [];
+  const a=TSM.txt[d], bt=tsmText(net,dv);
+  if(!a||!bt){ if(dv.lx) return ["  （Linux：ファイルやサービスの設定が変わりました。何を変えたかは記録のコマンドを見て書く）"]; if(dv.aci) return ["  （APIC：画面や REST API でポリシーが変わりました。何を変えたかは自分で書く）"]; if(isHost(dv.type)){ const c=dv.cfg; return ["  （いまの設定：IP "+(c.ip||"なし")+" / "+(c.mask||"")+"・ゲートウェイ "+(c.gw||"なし")+"・DNS "+(c.dns||"なし")+"）"]; } return ["  （設定が変わりました）"]; }
+  const D=tsmDiff(tsmPairs(a),tsmPairs(bt)), out=[], groups={}, order=[];
+  const put=function(x,sign){ const g=x.p||""; if(!groups[g]){ groups[g]=[]; order.push(g); } groups[g].push(sign+" "+(x.p?x.l.trim():x.l)); };
+  D.minus.forEach(function(x){ put(x,"−"); }); D.plus.forEach(function(x){ put(x,"+"); });
+  order.forEach(function(g){ if(g){ out.push("  "+g); groups[g].forEach(function(l){ out.push("      "+l); }); } else groups[g].forEach(function(l){ out.push("  "+l); }); });
+  return out.length?out:["  （running-config の行は変わっていません）"]; }
+function tsmRollback(d){ const net=App.net, dv=net.dev(d); const a=TSM.txt[d], bt=dv?tsmText(net,dv):null; if(!a||!bt) return ["  （元に戻す手順は、記録のコマンドを見て自分で書く）"];
+  const D=tsmDiff(tsmPairs(a),tsmPairs(bt)), out=[], groups={}, order=[];
+  const put=function(p,l){ const g=p||""; if(!groups[g]){ groups[g]=[]; order.push(g); } groups[g].push(l); };
+  D.plus.forEach(function(x){ if(x.p) put(x.p," no "+x.l.trim()); else put(null,"no "+x.l); });
+  D.minus.forEach(function(x){ if(x.p) put(x.p," "+x.l.trim()); else put(null,x.l); });
+  order.forEach(function(g){ if(g){ out.push("  "+g); groups[g].forEach(function(l){ out.push("  "+l); }); } else groups[g].forEach(function(l){ out.push("  "+l); }); });
+  return out; }
+function tsmReport(){ const E=tsmEval(), L=TSM.log, T=TSM.T, end=TSM.end||Date.now(), net=App.net;
+  const title=T?T.name.replace(/（障害あり）$/,"").replace(/^お題 [\d-]+ /,""):((App.cur&&App.cur.name)||"");
+  const tests=function(a){ return a.filter(function(e){ return e.kind==="test"; }); }, looks=function(a){ return a.filter(function(e){ return e.kind==="test"||e.kind==="look"; }); };
+  const fi=E.first?L.indexOf(E.first):L.length, li=E.last?L.indexOf(E.last):-1;
+  const pre=tests(L.slice(0,fi)), mid=looks(L.slice(0,fi)), post=looks(L.slice(li+1));
+  const saved=E.now.map(function(d){ const dv=net.dev(d); if(!dv||isHost(dv.type)||dv.lx||dv.aci||dv.start==null) return null; return tsmLbl(d)+(cfgSig(dv.start)===cfgSig(dv.cfg)?"：保存した":"：まだ保存していない"); }).filter(Boolean);
+  const R=["障害報告書（下書き）","","記録から作った下書きです。（書く）のところを自分の言葉で埋め、事実と推測を分けて書きます。","",
+    "■ 件名："+(title?title:"（いつ・どこで・何が起きたかを 1 行で書く）"),
+    "■ 発生・復旧の日時：発生（書く。ログで分かる最初の時刻）／対応の開始 "+tsmHm(TSM.t0).slice(0,5)+"／復旧 "+(E.last?tsmHm(E.last.t).slice(0,5)+"（最後に設定を変えた時刻。直ったことを確かめたら確定）":"（書く）")+"／影響があった時間（書く）",
+    "■ 影響範囲：（書く。だれが・どこへ・何ができなかったか。影響がなかった範囲も書く）",
+    "■ 事象："+(T&&T.ticket?"申告「"+T.ticket+"」":"（申告の内容を書く）"),
+    "   自分で確かめた症状（記録から）："];
+  if(!pre.length) R.push("   （設定を変える前に確かめた記録がありません）"); pre.slice(0,8).forEach(function(e){ R.push("   ・"+tsmLbl(e.d)+" で "+e.cmd+" →（結果を書く）"); });
+  R.push("■ 原因：（書く。直接の原因＝どの機器の、どの設定か。それが入った経緯＝作業や手順のどこに問題があったか）","■ 対処（入れた設定。記録から）：");
+  if(!E.now.length) R.push("   （設定は変えていません）");
+  E.now.forEach(function(d){ R.push("   "+tsmLbl(d)); tsmDiffLines(d).forEach(function(l){ R.push("   "+l); }); });
+  if(E.reverted.length) R.push("   （"+E.reverted.map(tsmLbl).join("・")+" は、変えたあと元に戻した）");
+  R.push("   確かめた結果（記録から）："); if(!post.filter(function(e){ return e.kind==="test"; }).length) R.push("   （直したあとに確かめた記録がありません。申告者の端末から確かめて書く）");
+  tests(post).slice(0,8).forEach(function(e){ R.push("   ・"+tsmLbl(e.d)+" で "+e.cmd+" →（結果を書く）"); });
+  if(saved.length) R.push("   保存："+saved.join("、"));
+  R.push("■ 再発防止：（書く。「気をつける」ではなく、手順書・確認コマンド・監視をどう変えるか。担当と期限）","■ 経過（記録から）：","   "+tsmHm(TSM.t0).slice(0,5)+" 対応を始める（障害対応モードの開始）");
+  const step=function(e,w){ R.push("   "+tsmHm(e.t).slice(0,5)+" "+w+"："+tsmLbl(e.d)+" "+e.cmd); };
+  const ms=mid.length>10?mid.filter(function(e,i){ return e.kind==="test"||i%2===0; }).slice(0,10):mid; ms.forEach(function(e){ step(e,e.kind==="test"?"症状の確認":"切り分け"); });
+  L.filter(function(e){ return e.chg; }).forEach(function(e){ step(e,"対処"); });
+  post.slice(0,6).forEach(function(e){ step(e,"確認"); });
+  R.push("   （このあと：報告。時刻を書く）","","■ 切り戻しの手順（変えた設定を元に戻すとき。自動で作った候補なので、流す前に確かめる）：");
+  if(!E.now.length) R.push("   （変えた設定がないので不要）");
+  E.now.forEach(function(d){ R.push("   "+tsmLbl(d)); tsmRollback(d).forEach(function(l){ R.push("   "+l); }); });
+  R.push("","■ 直した直後の一次報告（メールやチャット。件名＋4 行）",
+    "【復旧】"+(title||"（件名）")+"（"+(E.last?tsmHm(E.last.t).slice(0,5):"--:--")+" 復旧）","事象：（書く）","原因：（書く）","対処："+(E.now.length?E.now.map(tsmLbl).join("・")+" の設定を直した（書き足す）":"（書く）"),"今後：（再発防止と、報告書を出す予定を書く）");
+  R.push("","（振り返り："+E.ok+" / "+E.n+" 項目が ○）");
+  return R.join("\n"); }
+/* ---------- 画面 ---------- */
+function tsmStat(){ const el=document.getElementById("tsmStat"); if(el) el.textContent=tsmStatTxt(); }
+function tsmStatTxt(){ if(!TSM.on) return TSM.end?"終えました（記録 "+TSM.log.length+" 件）":"止まっています"; const n=TSM.log.filter(function(e){ return e.kind!=="gui"; }).length, c=TSM.log.filter(function(e){ return e.chg; }).length;
+  return "記録中："+tsmHm(TSM.t0).slice(0,5)+" から・コマンド "+n+" 件・設定の変更 "+c+" 件"; }
+function tsmPanelHtml(){ const on=TSM.on, has=TSM.on||TSM.end;
+  return '<div class="tsmpanel"><p class="tsmst" id="tsmStat">'+esc(tsmStatTxt())+'</p><div class="tsmbar">'+
+    (on?'<button class="btn sm" data-tsm="stop">終える</button>':'<button class="btn sm pri" data-tsm="start">'+(has?"記録をやり直す":"障害対応モードを始める")+'</button>')+
+    (has?'<button class="btn sm" data-tsm="ev">振り返り</button><button class="btn sm" data-tsm="rep">報告書の下書き</button><button class="btn sm" data-tsm="log">記録を見る</button>':'')+'</div>'+
+    '<p class="fineline">ターミナルに打ったコマンドを時刻と一緒に記録し、設定が変わった機器を見つけます。「振り返り」で進め方（確かめる → 変える → 確かめる → 保存）を見直し、「報告書の下書き」で障害報告書のひな形を作ります。パスワードは記録しません。</p></div>'; }
+(function(){ const g=GUIDES.find(function(x){ return x.k==="ts"; });
+  if(g){ const d=Object.getOwnPropertyDescriptor(g,"h"), get0=d&&d.get?d.get:null, v0=d&&!d.get?d.value:"";
+    Object.defineProperty(g,"h",{configurable:true,enumerable:true,get:function(){ const base=get0?get0.call(this):v0; return base+'<p style="margin-top:10px"><b>障害対応モード</b></p>'+tsmPanelHtml(); }}); }
+  GUIDES.push({k:"tsm",t:"障害対応モード（作業の記録と報告書）",has:function(){ return !(TSM.T&&TSM.T.no)&&!(typeof TS_TPL!=="undefined"&&App.cur&&TS_TPL.some(function(T){ return T.name===App.cur.name; })); },get h(){ return tsmPanelHtml(); }}); })();
+function tsmDlg(tab){ let w=document.getElementById("tsmDlgWrap");
+  if(!w){ w=document.createElement("div"); w.id="tsmDlgWrap"; w.hidden=true; w.innerHTML='<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="tsmDlgTitle"><div class="dlg-h"><h2 id="tsmDlgTitle">障害対応モード</h2><button class="iconbtn" data-tsm="close" aria-label="閉じる"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div><div id="tsmDlgBody"></div></div>';
+    document.body.appendChild(w); w.addEventListener("click",function(e){ if(e.target===w) w.hidden=true; }); }
+  const tabs='<div class="tsmtabs">'+[["ev","振り返り"],["rep","報告書の下書き"],["log","記録"]].map(function(t){ return '<button class="btn sm" data-tsm="'+t[0]+'" aria-pressed="'+(t[0]===tab)+'">'+t[1]+'</button>'; }).join("")+'</div>';
+  let h=tabs;
+  if(tab==="ev"){ const E=tsmEval(), mk={ok:"○",ng:"△",na:"—"};
+    h+=(TSM.T?'<p class="fineline"><b>お題 '+esc(TSM.T.no)+' の申告</b>　'+esc(TSM.T.ticket||"")+'</p>':'');
+    h+='<p class="tsmscore">'+E.ok+' / '+E.n+' 項目が ○'+(TSM.on?'（記録中。直し終えたら、もう一度開く）':'')+'</p><ul class="tsmev">'+E.items.map(function(x){ return '<li><span class="mk '+x.st+'">'+(x.k==="fixed"&&x.st==="ng"?"×":mk[x.st])+'</span><span>'+esc(x.t)+'<small>'+esc(x.msg)+'</small></span></li>'; }).join("")+'</ul>';
+    h+='<p class="fineline">△ は「本番では気をつけたいところ」です。お題の答え（原因と直し方）は解答例タブで確かめます。</p>'; }
+  else if(tab==="rep"){ h+='<p class="fineline">記録から作った下書きです。（書く）のところを自分の言葉で埋めます。ここで直した文字は、コピーしてメモなどに残してください（この画面を閉じると消えます）。</p><textarea class="tsmrep" id="tsmRep" spellcheck="false">'+esc(tsmReport())+'</textarea><div class="tsmbar"><button class="btn sm pri" data-tsm="copy">コピー</button><button class="btn sm" data-tsm="rep">記録から作り直す</button></div>'; }
+  else { const L=TSM.log, KN={test:"確認（通信）",look:"確認（表示）",cfg:"設定",chg:"変更",save:"保存",risky:"影響大",gui:"画面",other:"その他",secret:"入力"};
+    h+='<p class="fineline">'+esc(tsmStatTxt())+'。色の付いた行で設定が変わりました。</p><div class="tblwrap"><table class="tsmlog"><thead><tr><th>時刻</th><th>機器</th><th>種類</th><th>コマンド</th></tr></thead><tbody>'+
+      (L.length?L.map(function(e){ return '<tr class="'+(e.chg?"chg":"")+'"><td>'+tsmHm(e.t)+'</td><td>'+esc(tsmLbl(e.d))+'</td><td>'+(KN[e.kind]||e.kind)+'</td><td class="c">'+esc(e.cmd)+'</td></tr>'; }).join(""):'<tr><td colspan="4">まだ記録がありません。</td></tr>')+'</tbody></table></div>'; }
+  document.getElementById("tsmDlgBody").innerHTML=h; w.hidden=false; }
+document.addEventListener("click",function(e){ const b=e.target&&e.target.closest&&e.target.closest("[data-tsm]"); if(!b) return; const a=b.dataset.tsm;
+  if(a==="start"){ tsmStart({}); toast("障害対応モードを始めました（コマンドを記録します）"); buildCfgPane(); return; }
+  if(a==="stop"){ tsmStop(); toast("障害対応モードを終えました。振り返りと報告書の下書きを見られます"); buildCfgPane(); tsmDlg("ev"); return; }
+  if(a==="close"){ const w=document.getElementById("tsmDlgWrap"); if(w) w.hidden=true; return; }
+  if(a==="copy"){ const ta=document.getElementById("tsmRep"); if(!ta) return; const txt=ta.value;
+    try{ if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(txt).then(function(){ toast("報告書の下書きをコピーしました"); },function(){ ta.select(); document.execCommand("copy"); toast("報告書の下書きをコピーしました"); }); return; } }catch(x){}
+    ta.select(); try{ document.execCommand("copy"); toast("報告書の下書きをコピーしました"); }catch(x){} return; }
+  if(a==="ev"||a==="rep"||a==="log"){ if(!TSM.on&&!TSM.end){ toast("先に障害対応モードを始めます"); return; } tsmDlg(a); } });
+
 /* ======================================================================
    12/24 お題の番号の振り直し（旧 → 新。お題集のタブの順に、構築 → 障害対応の順で 1〜243。12/24 に総合演習を 255 に移した）
    テンプレートの名前・説明・申告・キャンバスのメモを新しい番号にし、「新しく始める」の一覧を新しい番号の順に並べる。
@@ -66937,9 +67489,27 @@ function renum4Apply(){ let n=0;
   od.sort(function(p,q){ const a=renumKey(p.T), b=renumKey(q.T); return a[0]-b[0]||a[1]-b[1]||p.i-q.i; });
   const all=rest.concat(od).map(function(x){ return x.T; }); TEMPLATES.length=0; Array.prototype.push.apply(TEMPLATES,all);
   if(typeof TS_TPL!=="undefined"&&Array.isArray(TS_TPL)) TS_TPL.sort(function(p,q){ const a=renumKey(p), b=renumKey(q); return a[0]-b[0]||a[1]-b[1]; }); }
-renumApply(); renum2Apply(); renum3Apply(); renum4Apply();
+/* ======================================================================
+   12/27 5 回目の振り直し：総合演習 272 → 274（タブ 36「通信の流れと障害対応の進め方」のお題 272・273 を総合演習の前に入れたため）
+   4 回目までのあとの名前に当てる。新しいお題 272・273 のテンプレート（_renum5:1）は当てない
+   ====================================================================== */
+function renum5Text(s){ if(typeof s!=="string"||!s) return s;
+  return s.replace(/(お題[ （]|総合演習（お題 ?)272(?![\d\-])/g,"$1274").replace(/(お題[ （])272-(\d{1,2})(?![\d])/g,"$1274-$2"); }
+function renum5Apply(){ let n=0;
+  TEMPLATES.forEach(function(T){ if(T._renum5||!renumIsOdai(T)) return; T._renum5=1;
+    const nm=renum5Text(T.name), ds=T.desc?renum5Text(T.desc):T.desc, nt=Array.isArray(T.notes)?T.notes.map(function(x){ return renum5Text(x.text); }):null;
+    if(nm===T.name&&ds===T.desc&&!(nt&&nt.some(function(x,i){ return x!==T.notes[i].text; }))) return; n++;
+    if(nm!==T.name){ if(!T._oldName) T._oldName=T.name; T._oldName5=T.name; T.name=nm; }
+    T.desc=ds; if(T.tsNo) T.tsNo=String(T.tsNo).replace(/^272-/,"274-"); if(T.tsTicket) T.tsTicket=renum5Text(T.tsTicket);
+    if(nt) T.notes=T.notes.map(function(x,i){ const y={}; Object.keys(x).forEach(function(k){ y[k]=x[k]; }); y.text=nt[i]; return y; }); });
+  if(!n) return;
+  const rest=[], od=[]; TEMPLATES.forEach(function(T,i){ (renumIsOdai(T)?od:rest).push({T:T,i:i}); });
+  od.sort(function(p,q){ const a=renumKey(p.T), b=renumKey(q.T); return a[0]-b[0]||a[1]-b[1]||p.i-q.i; });
+  const all=rest.concat(od).map(function(x){ return x.T; }); TEMPLATES.length=0; Array.prototype.push.apply(TEMPLATES,all);
+  if(typeof TS_TPL!=="undefined"&&Array.isArray(TS_TPL)) TS_TPL.sort(function(p,q){ const a=renumKey(p), b=renumKey(q); return a[0]-b[0]||a[1]-b[1]; }); }
+renumApply(); renum2Apply(); renum3Apply(); renum4Apply(); renum5Apply();
 /* あとから足されたテンプレート（統合サンドボックスなど）も、一覧を開くときに振り直す */
-(function(){ const r0=renderCfgDlg; renderCfgDlg=function(){ renumApply(); renum2Apply(); renum3Apply(); renum4Apply(); return r0.apply(this,arguments); }; })();
+(function(){ const r0=renderCfgDlg; renderCfgDlg=function(){ renumApply(); renum2Apply(); renum3Apply(); renum4Apply(); renum5Apply(); return r0.apply(this,arguments); }; })();
 
 /* ---------------- boot ---------------- */
 function boot(snap){

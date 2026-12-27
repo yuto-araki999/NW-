@@ -125,7 +125,7 @@ function mkfPaneHtml(dv){ const net=App.net, S=mkfS(MKC(dv.cfg)), sub=(App.mkfsu
 
 /* ---------- テンプレート：お題 231（Meraki のファームウェアを更新する）と障害対応 232-1〜5 ---------- */
 /* お題 259（もとの 249）を終えた形に、ファームウェアの状態を足す。o で 1 か所だけ崩す */
-function mkfBase(B,o){ o=o||{}; mkDone(B,{}); const N=B.net, S=mkfS(mkState(N)), now=Date.now();
+function mkfBase(B,o){ o=o||{}; mkDone(B,{}); const N=B.net, S=mkfS(mkState(N)), now=mkfNow();
   const set=function(n,p,v,extra){ const F=mkfNet(S.nets[n]).fwup[p]; F.cur=v; F.type=(mkfCat(p,v)||{}).type; Object.assign(F,extra||{}); mkfDevs(N,S,n,p).forEach(function(d){ d.mk.fwv=v; }); };
   set("Tokyo-HQ","mx","MX 18.107.2"); set("Osaka-Branch","mx",o.mx17?"MX 17.10.2":"MX 18.107.2"); set("Osaka-Branch","ms","MS 15.21.1");
   S.nets["Tokyo-HQ"].win={day:"Sun",time:"02:00"}; S.nets["Osaka-Branch"].win=o.badWin?{day:"Wed",time:"10:00"}:{day:"Sun",time:"03:00"};
@@ -145,7 +145,7 @@ var MKF_TPL=[{id:"odai3007",_renum:1,_renum2:1,name:"お題 231 Cisco Meraki の
  notes:odaiNote(-330,-40,["お題 231 Meraki のファームウェア更新","","MERAKI → Firmware upgrades","① Overview：版と Upgrade available","② Upgrade window：業務の外に","③ Schedule Upgrades：MX → MX 18.107.8（Osaka-Branch から）","④ Scheduled changes：時計を進めて確かめる","⑤ Tokyo-HQ の MX ⑥ Osaka-Branch の MS → MS 16.9","","確かめ方："].concat(MKF_STEPS))}];
 var MKF_TS=[
 ["1","支店の MX だけ MX 18.107.8 が選べない","情報システムから：「本社の MX は MX 18.107.8 にした。倉庫にあった MX を入れかえた大阪の支店も同じ版にしたいが、Schedule Upgrades で Osaka-Branch を選ぶと MX 18.107.8 が選べない（薄くなっている）」。",
- function(B){ mkfBase(B,{mx17:true}); const S=mkState(B.net), F=mkfNet(S.nets["Tokyo-HQ"]).fwup.mx; F.prev="MX 18.107.2"; F.cur="MX 18.107.8"; F.t=Date.now()-3*86400000; mkfDevs(B.net,S,"Tokyo-HQ","mx").forEach(function(d){ d.mk.fwv="MX 18.107.8"; }); },["MERAKI：Firmware upgrades › Overview（Osaka-Branch の Current version）","MERAKI：Schedule Upgrades（MX 18.107.8 の下の説明）"]],
+ function(B){ mkfBase(B,{mx17:true}); const S=mkState(B.net), F=mkfNet(S.nets["Tokyo-HQ"]).fwup.mx; F.prev="MX 18.107.2"; F.cur="MX 18.107.8"; F.t=mkfNow()-3*86400000; mkfDevs(B.net,S,"Tokyo-HQ","mx").forEach(function(d){ d.mk.fwv="MX 18.107.8"; }); },["MERAKI：Firmware upgrades › Overview（Osaka-Branch の Current version）","MERAKI：Schedule Upgrades（MX 18.107.8 の下の説明）"]],
 ["2","Meraki から「水曜 10:00 に支店の MX をあげる」とメールが来た","総務から：「Meraki から、大阪の支店の MX を次の水曜の 10:00 にアップグレードするとメールが来た。営業時間のど真ん中。止まるのは困る。誰かがそう設定したのか？」。",
  function(B){ mkfBase(B,{badWin:true}); },["MERAKI：Firmware upgrades › Scheduled changes","MERAKI：Upgrade window（Osaka-Branch）","MERAKI：Event log"]],
 ["3","支店のスイッチの更新が終わらない","情報システムから：「Osaka-Branch の MS を MS 16.9 にする予定を、けさ 3 時に入れておいた。もう昼なのに Scheduled changes が終わっていない」。支店から：「先週から、PC01・PC02 がつながらないことがある」。",
