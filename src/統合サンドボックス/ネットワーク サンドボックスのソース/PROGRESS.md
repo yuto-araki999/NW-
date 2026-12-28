@@ -742,3 +742,29 @@
 - PDF：お題集_38・39・00・00-1・10・10-2、手順書（総合演習：お題 289）、機器ガイドは Docs の export。解答例 3 本（運用で起きること 279〜284／構成をコードにする 285〜288／総合演習 289）は tools/renum7_pdfs.py。
 - シミュレーターの制限（解答例に書いた）：rsyslog の <= は使えない（== の行を並べる）、grep の '|' がすべての行に当たる、PC の ssh のパスワード違いでは SEC_LOGIN が出ない、curl の telnet:// は使えない（/dev/tcp で確かめる）。
 - 統合サンドボックス Version 43（1798476285-5104）：index.html だけ（相手は 1798349834-caa8＝こちらの V42、sha256 一致）。make_integrated（相手の行 182）。integ_smoke：タイル 57・テンプレート 749・お題 726・並び OK・エラー 0。
+
+## V44（12/29 朝〜）8 回目の振り直し：分野ごとにタブを並べ直して 1〜289 を全部振り直す（利用者：「もう一度番号を整理して振り直して」→「分野ごとにまとめる」）
+- 対応表：tools/renum8_map.py → out/renum8/map.json（map・tickets・tabs（新しい順・group・order b01〜b44・総合演習 b45・md の新しい名前））。
+  分野：基礎 1〜4／LAN 5〜22／ルーティングと WAN 23〜57／セキュリティ 58〜97／無線 LAN 98〜105／データセンター 106〜129／サーバー 130〜174／クラウド 175〜207／
+  監視と運用 208〜246／自動化 247〜260／現場の作業 261〜277／設計 278〜288／総合演習 289（変わらない）。
+- 変換：tools/renum8.py（renum.py ＋ 道順の行（区切りの直後の番号・二重に写さない）・ロードマップの単位の前の数字は変えない・パラメータシート名 お題NN_）。
+- Docs のお題集：タブは out/renum8/exp/<tab>.md（12/29 のエクスポート）→ tools/renum8_tabs.py → out/renum8/tabs/<tab>.first.md・.body.md・.blocks.json（図の埋め込みは 12/24 の out/renum/tabs/*.blocks.json の ref、
+  通信の流れ 6d11294b-3f03、ACI 入門 97146934-b2b3・37a6ff4b-3ee8。チップ：「はじめに タブ、…解答例 タブ」の文・ACI 入門 タブ・はじめにの表は全部の行にチップ）。
+  解答例は tools/renum8_ans.py 129 → 解答例（お題 1〜129）・解答例 2（お題 130〜289）。アップロード用 out/renum8/up/（a1_1・a1_2・a2_1・a2_2 は解答例の半分ずつ）。
+  総合演習タブ（62d5d639）と総合演習 手順書（0e305766）はその場で find（「解答例」タブ → 「解答例 2」タブ、チップの付け替え）。
+- 12/29 Docs の流し込み（進行中）：手順＝upload_asset（お題集 slug 7e7051de-466a-437a-a6d3-4150895231ae）→ batch で blob の create（minted）→ batch[node create（source.from blob＋blocks）, file update kind patch content]。
+  済みは out/renum8/done.txt、blob は out/renum8/blobs.json。ack はアウトラインで大きい（約 25KB で切られる）。
+- 12/29 お題集 Docs 完了：全タブ流し込み（解答例 2 つは a?_1 で node 作成 → insert root end で a?_2）、総合演習・手順書タブはその場で直し、タブの順（b01〜b46）と解答例の名前変更。docx 書き出し（/tmp/claude-tool-results/…）を tools/renum8_verify.py で全タブ比べて差なし（図のキャプションは docx に出ないので除外）。
+  - 見つけた取りこぼし：表の 2 列目先頭の「272 の…」「275 の完成形」、「障害対応 3 社」の 3 が消える、「お題 201〜220」の範囲 → renum8.py の FIX で直し、Docs も find で直した。
+- 12/29 手順書 Docs（17 タブ、325 op）・機器ガイド（134 op＋ACI 入門の文）・Packet Tracer 20 題（106 op、一覧の表の 1・3 を先頭へ、確認項目 217-k・272-k → 3-k・1-k は tools/renum8.py の tr_pt）完了。
+  手順書のタブの順を分野ごとに（b01 BIG-IP … b16 総合演習）、名前に番号のある 6 タブを新しい番号に。手順書のはじめにの「対象のお題」の列は古い番号のままだった → 各タブの見出しから作り直した。
+  FIX に足したもの：PT の「構築 13・障害対応 5」の数、機器ガイドの「お題 126-2〜4」、ACI 入門の文（66 で登録…72 は障害対応 → 106〜112）。
+- サンドボックス：add_renum.js に renum8（全 289 の対応表と枝番。障害対応 3 社 の 3 は写さない）。旧は old_src/add_renum_v43.js。
+- 統合サンドボックス Version 44（1798500643-f9db）：index.html だけ（相手は 1798476285-5104＝こちらの V43）。make_integrated（相手の行 182）。integ_smoke：タイル 57・テンプレート 749・お題 726・並び OK・エラー 0。
+  テンプレートの題名を お題集の見出しと突き合わせ（番号の抜けなし、題名の違いは短い名前だけ）。公開後の形は out/integ44/served/index.html（sha256 7e890c5b…）。
+- 12/29 リポジトリのファイル：tools/renum8_files.py（xlsx 429・drawio 110・PT の txt 84・名前の変更 233。LibreOffice で再計算してエラー 0）、
+  学習ログ Sheets（番号を新しくして並べ替え rev 9、Packet Tracer の比較のシートの番号・枝番と並び rev 10 → xlsx で書き出してリポジトリへ）。
+- PDF：解答例 47 本は tools/renum8_pdfs.py（out/renum8/pdf_kaitou、名前の範囲も新しく）。お題集 48 本（out/renum8/pdf_odai、名前の先頭はタブの新しい順、総合演習 手順書は 45-2）、
+  手順書 17 本（out/renum8/pdf_tej、名前の範囲だけ新しく）、機器ガイド・PT は Docs から書き出し。ページ数は前と同じ（手順書）。
+- リポジトリの Markdown：tools/renum8_repo_md.py（お題集は md_new の名前、解答例 99_解答例（お題1〜129）.md・99-2_解答例2（お題130〜289）.md、手順書は Docs のタブの順に 00〜16、
+  正本のバックアップの 対応表.json の md・pdf・名前と並び）。番号の対応表.md にいちばん上の表（289 行）。commit 675a0c8（お題系のファイル）。
