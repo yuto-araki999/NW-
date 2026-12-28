@@ -328,7 +328,7 @@ def n_is_trunk(typ, trunk):
     return typ.startswith("トランク") or (trunk and typ.startswith("ポートチャネル"))
 
 
-SECK = re.compile(r"^(pw|pass|password|secret|key|psk|authPw|privPw|enpw|keyStr|md5|auth_key|preshared|pre)$", re.I)
+SECK = re.compile(r"^(pw|pass|password|secret|key|authPw|privPw|enpw|keyStr|md5|auth_key|preshared|pre)$|psk", re.I)
 
 
 def secrets(devs):
@@ -339,7 +339,7 @@ def secrets(devs):
             for k, v in o.items():
                 if isinstance(v, (dict, list)):
                     walk(v, path + [str(k)], lab)
-                elif isinstance(v, str) and v and SECK.match(str(k)) and not v.startswith(("$", "*")):
+                elif isinstance(v, str) and v and SECK.search(str(k)) and not v.startswith(("$", "*")):
                     rows.append([lab, " › ".join(jp(x) for x in path + [str(k)]), v])
         elif isinstance(o, list):
             for i, v in enumerate(o):
@@ -520,7 +520,8 @@ JP = {"name": "名前", "id": "ID", "ip": "IP アドレス", "mask": "マスク"
       "actdef": "動作定義ファイル", "defs": "定義", "sev": "重大度", "re": "正規表現", "cmd": "コマンド", "srv": "サーバーも検出", "iface": "インターフェースの種類", "comm": "コミュニティ",
       "tpl": "テンプレート", "triggers": "トリガー", "items": "アイテム", "msg": "メッセージ", "not": "一致しないとき", "exit": "ここで終わる", "out": "AWS 側の外側アドレス", "inside": "トンネルの内側（/30）", "upper": "上位の JP1/IM", "umap": "ユーザーの対応", "fwd": "転送", "limit": "上限", "retry": "再試行",
       "ftype": "ファイルの種類", "head": "先頭から読む", "iv": "監視間隔（秒）", "dot1x": "802.1X の認証", "fo": "フェイルオーバー", "tacacs": "TACACS+ サーバー", "radius": "RADIUS サーバー",
-      "fwsnmp": "SNMP", "ikev2": "IKEv2", "tgs": "トンネルグループ", "lines": "ライン", "vty": "VTY", "con": "コンソール", "keys": "鍵", "enpw": "enable パスワード"}
+      "fwsnmp": "SNMP", "ikev2": "IKEv2", "tgs": "トンネルグループ", "fwp": "FW の設定（GUI）", "lines": "ライン", "vty": "VTY", "con": "コンソール", "keys": "鍵", "enpw": "enable パスワード", "rpsk": "相手の事前共有キー", "lpsk": "自分の事前共有キー", "pskL": "自分の事前共有キー", "pskR": "相手の事前共有キー",
+      "tg": "トンネルグループ", "krs": "キーリング", "peers": "相手", "vpn": "VPN"}
 SKIPK = {"nseq", "iseq", "ltseq", "q", "marks", "inc", "tasks", "ev", "log", "logs", "hist", "audit", "live", "sent", "sentAt", "deployed", "seq", "vseq", "_sig", "_lk", "depAt", "pend", "dep", "appliedAt", "online", "why", "pos", "x", "y"}
 
 

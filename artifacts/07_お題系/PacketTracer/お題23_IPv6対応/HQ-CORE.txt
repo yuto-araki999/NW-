@@ -1,0 +1,115 @@
+! お題 23（Packet Tracer 用）HQ-CORE：C9407R → 3650-24PS
+! enable → configure terminal のあとに、まとめて貼り付けます。
+service password-encryption
+hostname HQ-CORE
+vlan 10
+ name USERS
+vlan 99
+ name MGMT
+vlan 100
+ name SERVERS
+enable secret Minato#En4ble
+no ip domain lookup
+ip domain-name minato.local
+crypto key generate rsa general-keys modulus 2048
+ip ssh version 2
+ipv6 unicast-routing
+ipv6 cef
+username netadmin privilege 15 secret Minato#Adm1n
+ipv6 dhcp pool HQ-USERS
+ dns-server 2001:DB8:100:100::10
+ domain-name minato.local
+ipv6 dhcp pool YKH-LAN
+ address prefix 2001:DB8:100:1410::/64
+ dns-server 2001:DB8:100:100::10
+ domain-name minato.local
+interface GigabitEthernet1/0/1
+ description to HQ-ACC1
+ switchport trunk allowed vlan 10,99
+ switchport mode trunk
+interface GigabitEthernet1/0/2
+ description to EDGE
+ no switchport
+ ip address 10.0.35.1 255.255.255.252
+ ip ospf network point-to-point
+ ip ospf message-digest-key 1 md5 Minato#Ospf1
+ ipv6 address 2001:DB8:100:F001::1/64
+ ipv6 ospf network point-to-point
+ ipv6 ospf 1 area 0
+ no shutdown
+interface GigabitEthernet1/0/3
+ description to YKH-RT
+ no switchport
+ ip address 10.0.35.5 255.255.255.252
+ ip ospf network point-to-point
+ ip ospf message-digest-key 1 md5 Minato#Ospf1
+ ipv6 address 2001:DB8:100:F002::1/64
+ ipv6 ospf network point-to-point
+ ipv6 ospf 1 area 0
+ ipv6 dhcp server YKH-LAN
+ no shutdown
+interface GigabitEthernet1/0/5
+ description SRV1
+ switchport access vlan 100
+ switchport mode access
+ spanning-tree portfast
+interface Loopback0
+ ip address 10.0.255.91 255.255.255.255
+ ipv6 address 2001:DB8:100:FFFF::91/128
+ ipv6 ospf 1 area 0
+interface Vlan10
+ description USERS
+ ip address 10.1.10.1 255.255.255.0
+ ipv6 address FE80::1 link-local
+ ipv6 address 2001:DB8:100:10::1/64
+ ipv6 ospf 1 area 0
+ ipv6 nd other-config-flag
+ ipv6 dhcp server HQ-USERS
+ no shutdown
+interface Vlan99
+ description MGMT
+ ip address 10.1.99.1 255.255.255.0
+ no shutdown
+interface Vlan100
+ description SERVERS
+ ip address 10.1.100.1 255.255.255.0
+ ipv6 address FE80::1 link-local
+ ipv6 address 2001:DB8:100:100::1/64
+ ipv6 ospf 1 area 0
+ ipv6 traffic-filter ACL6-SERVERS out
+ no shutdown
+router ospf 1
+ router-id 10.0.255.91
+ area 0 authentication message-digest
+ passive-interface default
+ no passive-interface GigabitEthernet1/0/2
+ no passive-interface GigabitEthernet1/0/3
+ network 10.0.35.0 0.0.0.7 area 0
+ network 10.0.255.91 0.0.0.0 area 0
+ network 10.1.10.0 0.0.0.255 area 0
+ network 10.1.99.0 0.0.0.255 area 0
+ network 10.1.100.0 0.0.0.255 area 0
+ip access-list standard ACL-VTY
+ permit 10.1.99.0 0.0.0.255
+ deny   any log
+ipv6 router ospf 1
+ router-id 10.0.255.91
+ passive-interface Vlan10
+ passive-interface Vlan100
+ipv6 access-list ACL6-SERVERS
+ sequence 10 permit tcp any host 2001:DB8:100:100::10 eq www
+ sequence 20 permit tcp any host 2001:DB8:100:100::10 eq 443
+ sequence 30 permit udp any host 2001:DB8:100:100::10 eq domain
+ sequence 40 permit icmp any any
+ sequence 50 deny ipv6 any 2001:DB8:100:100::/64 log
+ sequence 60 permit ipv6 any any
+banner motd ^CAuthorized access only^C
+line con 0
+ exec-timeout 10 0
+ login local
+line vty 0 4
+ exec-timeout 10 0
+ login local
+ access-class ACL-VTY in
+ transport input ssh
+end

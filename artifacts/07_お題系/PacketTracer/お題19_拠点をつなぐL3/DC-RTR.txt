@@ -1,0 +1,23 @@
+! お題 19（Packet Tracer 用）DC-RTR：IOSv → 2911
+! enable → configure terminal のあとに、まとめて貼り付けます。
+hostname DC-RTR
+interface GigabitEthernet0/0
+ ip address 10.10.200.1 255.255.255.0
+ no shutdown
+interface GigabitEthernet0/1
+ ip address 100.64.11.2 255.255.255.252
+ no shutdown
+interface GigabitEthernet0/2
+ ip address 100.64.12.2 255.255.255.252
+ no shutdown
+interface Loopback0
+ ip address 10.10.255.1 255.255.255.255
+ip route 10.0.0.0 255.0.0.0 100.64.11.1
+ip route 172.20.0.0 255.255.0.0 100.64.11.1
+ip route 192.168.200.0 255.255.255.0 100.64.11.1
+ip route 100.64.1.0 255.255.255.252 100.64.11.1
+ip route 10.0.0.0 255.0.0.0 100.64.12.1 250
+ip route 172.20.0.0 255.255.0.0 100.64.12.1 250
+ip route 192.168.200.0 255.255.255.0 100.64.12.1 250
+ip route 100.64.2.0 255.255.255.252 100.64.12.1
+end

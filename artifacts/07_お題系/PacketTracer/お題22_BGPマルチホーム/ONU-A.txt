@@ -1,0 +1,4 @@
+! お題 22（Packet Tracer 用）ONU-A：2960 → 2960-24TT
+! enable → configure terminal のあとに、まとめて貼り付けます。
+hostname ONU-A
+end

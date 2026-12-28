@@ -1,0 +1,140 @@
+! お題 2（Packet Tracer 用）HQ-ACC2：2960 → 2960-24TT
+! enable → configure terminal のあとに、まとめて貼り付けます。
+service password-encryption
+hostname HQ-ACC2
+vlan 10
+ name SALES
+vlan 20
+ name DEV
+vlan 50
+ name GUEST
+vlan 99
+ name MGMT
+vlan 100
+ name SERVER
+vlan 998
+ name PARKING
+vlan 999
+ name NATIVE
+enable secret Minato#En4ble
+no ip domain lookup
+ip domain-name minato.local
+crypto key generate rsa general-keys modulus 2048
+ip ssh version 2
+spanning-tree mode rapid-pvst
+username netadmin privilege 15 secret Minato#Adm1n
+ip dhcp snooping vlan 10,20,50
+ip dhcp snooping
+ip arp inspection vlan 10,20,50
+interface FastEthernet0/1
+ description USER
+ switchport access vlan 20
+ switchport mode access
+ spanning-tree portfast
+ switchport port-security maximum 2
+ switchport port-security
+ switchport port-security violation restrict
+ switchport port-security mac-address sticky
+ ip dhcp snooping limit rate 15
+ spanning-tree bpduguard enable
+interface FastEthernet0/2
+ description USER
+ switchport access vlan 20
+ switchport mode access
+ spanning-tree portfast
+ switchport port-security maximum 2
+ switchport port-security
+ switchport port-security violation restrict
+ switchport port-security mac-address sticky
+ ip dhcp snooping limit rate 15
+ spanning-tree bpduguard enable
+interface FastEthernet0/3
+ description USER
+ switchport access vlan 20
+ switchport mode access
+ spanning-tree portfast
+ switchport port-security maximum 2
+ switchport port-security
+ switchport port-security violation restrict
+ switchport port-security mac-address sticky
+ ip dhcp snooping limit rate 15
+ spanning-tree bpduguard enable
+interface FastEthernet0/4
+ description USER
+ switchport access vlan 20
+ switchport mode access
+ spanning-tree portfast
+ switchport port-security maximum 2
+ switchport port-security
+ switchport port-security violation restrict
+ switchport port-security mac-address sticky
+ ip dhcp snooping limit rate 15
+ spanning-tree bpduguard enable
+interface FastEthernet0/5
+ description GUEST (meeting room)
+ switchport access vlan 50
+ switchport mode access
+ spanning-tree portfast
+ switchport port-security maximum 3
+ switchport port-security
+ switchport port-security violation restrict
+ switchport port-security aging time 10
+ ip dhcp snooping limit rate 15
+ spanning-tree bpduguard enable
+interface FastEthernet0/6
+ description GUEST (meeting room)
+ switchport access vlan 50
+ switchport mode access
+ spanning-tree portfast
+ switchport port-security maximum 3
+ switchport port-security
+ switchport port-security violation restrict
+ switchport port-security aging time 10
+ ip dhcp snooping limit rate 15
+ spanning-tree bpduguard enable
+interface FastEthernet0/7
+ description UNUSED
+ switchport access vlan 998
+ switchport mode access
+ shutdown
+interface FastEthernet0/8
+ description SRV1
+ switchport access vlan 100
+ switchport mode access
+ spanning-tree portfast
+ switchport port-security
+ switchport port-security mac-address sticky
+ spanning-tree bpduguard enable
+interface GigabitEthernet0/1
+ description uplink to HQ-CORE1/2
+ switchport trunk native vlan 999
+ switchport trunk allowed vlan 10,20,50,99-100
+ switchport mode trunk
+ switchport nonegotiate
+ ip arp inspection trust
+ ip dhcp snooping trust
+interface GigabitEthernet0/2
+ description uplink to HQ-CORE1/2
+ switchport trunk native vlan 999
+ switchport trunk allowed vlan 10,20,50,99-100
+ switchport mode trunk
+ switchport nonegotiate
+ ip arp inspection trust
+ ip dhcp snooping trust
+interface Vlan99
+ ip address 10.1.99.22 255.255.255.0
+ip default-gateway 10.1.99.1
+ip access-list standard ACL-VTY
+ permit 10.1.99.0 0.0.0.255
+ deny   any log
+banner motd ^CAuthorized access only^C
+line con 0
+ exec-timeout 10 0
+ logging synchronous
+ login local
+line vty 0 4
+ exec-timeout 10 0
+ login local
+ access-class ACL-VTY in
+ transport input ssh
+end

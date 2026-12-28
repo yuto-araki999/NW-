@@ -1,0 +1,107 @@
+! お題 5（Packet Tracer 用）HQ-CORE：C9407R → 3650-24PS
+! enable → configure terminal のあとに、まとめて貼り付けます。
+service timestamps debug datetime msec localtime show-timezone
+service timestamps log datetime msec localtime show-timezone
+service password-encryption
+hostname HQ-CORE
+vlan 99
+ name MGMT
+vlan 100
+ name SERVER
+vlan 110
+ name FL11-USER
+enable secret Minato#En4ble
+aaa new-model
+! [Packet Tracer ではサーバーのグループを使わず、上の tacacs-server／radius-server を使う] aaa group server tacacs+ ISE-GRP
+aaa authentication login default group tacacs+ local
+aaa authentication login CON local
+aaa authentication enable default enable
+aaa authorization exec default group tacacs+ local if-authenticated
+aaa authorization commands 15 default group tacacs+ local if-authenticated
+aaa accounting exec default start-stop group tacacs+
+aaa accounting commands 15 default start-stop group tacacs+
+aaa session-id common
+clock timezone JST 9 0
+ip dhcp excluded-address 10.13.110.1 10.13.110.10
+ip dhcp pool FL11-USER
+ network 10.13.110.0 255.255.255.0
+ default-router 10.13.110.1 
+ dns-server 10.1.100.10 
+no ip domain lookup
+ip domain-name minato.local
+crypto key generate rsa general-keys modulus 2048
+ip ssh version 2
+spanning-tree mode rapid-pvst
+spanning-tree vlan 99 priority 4096
+spanning-tree vlan 100 priority 4096
+spanning-tree vlan 110 priority 4096
+username netadmin privilege 15 secret Minato#Adm1n
+login on-failure log
+login on-success log
+interface Port-channel11
+ description to FL11-STK
+ switchport trunk allowed vlan 99,110
+ switchport mode trunk
+interface GigabitEthernet1/0/1
+ description to FL11-STK
+ switchport trunk allowed vlan 99,110
+ switchport mode trunk
+ channel-group 11 mode active
+interface GigabitEthernet1/0/2
+ description to FL11-STK
+ switchport trunk allowed vlan 99,110
+ switchport mode trunk
+ channel-group 11 mode active
+interface GigabitEthernet1/0/5
+ description SERVER
+ switchport access vlan 100
+ switchport mode access
+ spanning-tree portfast
+interface GigabitEthernet1/0/6
+ description SERVER
+ switchport access vlan 100
+ switchport mode access
+ spanning-tree portfast
+interface GigabitEthernet1/0/7
+ description SERVER
+ switchport access vlan 100
+ switchport mode access
+ spanning-tree portfast
+interface GigabitEthernet1/0/8
+ description ADM-PC
+ switchport access vlan 99
+ switchport mode access
+ spanning-tree portfast
+interface Loopback0
+ ip address 10.0.255.61 255.255.255.255
+interface Vlan99
+ ip address 10.1.99.1 255.255.255.0
+ no shutdown
+interface Vlan100
+ ip address 10.1.100.1 255.255.255.0
+ no shutdown
+interface Vlan110
+ ip address 10.13.110.1 255.255.255.0
+ no shutdown
+ip access-list standard ACL-VTY
+ permit 10.1.99.0 0.0.0.255
+ deny   any log
+! [Packet Tracer では入らない見込み] archive
+!   log config
+!    logging enable
+!    notify syslog contenttype plaintext
+!    hidekeys
+tacacs-server host 10.1.100.30 key Minato#Tacacs2026
+logging buffered 64000 informational
+logging source-interface Loopback0
+logging host 10.1.100.20
+banner motd ^CAuthorized access only^C
+line con 0
+ exec-timeout 10 0
+ login authentication CON
+line vty 0 4
+ exec-timeout 10 0
+ access-class ACL-VTY in
+ transport input ssh
+ntp server 10.1.100.20
+end

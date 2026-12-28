@@ -1,0 +1,147 @@
+! お題 45（Packet Tracer 用）HQ-ASA1：FPR-1120 ASA → ASA 5506-X
+! enable → configure terminal のあとに、まとめて貼り付けます。
+hostname HQ-ASA
+enable password Minato#En4ble
+interface GigabitEthernet1/1
+ nameif outside
+ security-level 0
+ ip address 203.0.113.2 255.255.255.240
+ no shutdown
+interface GigabitEthernet1/2
+ nameif inside
+ security-level 100
+ ip address 10.67.10.1 255.255.255.0
+ no shutdown
+interface GigabitEthernet1/3
+ nameif dmz
+ security-level 50
+ ip address 172.16.67.1 255.255.255.0
+ no shutdown
+interface GigabitEthernet1/7
+ description LAN Failover Interface
+ no nameif
+ no security-level
+ no ip address
+ no shutdown
+interface GigabitEthernet1/8
+ description STATE Failover Interface
+ no nameif
+ no security-level
+ no ip address
+ no shutdown
+object network NET-HQ
+ subnet 10.67.10.0 255.255.255.0
+object network NET-BR
+ subnet 10.68.10.0 255.255.255.0
+object network NET-AC
+ subnet 10.67.200.0 255.255.255.0
+object network OBJ-HQ-PAT
+ subnet 10.67.10.0 255.255.255.0
+object network OBJ-WEB
+ host 172.16.67.10
+access-list OUTSIDE-IN extended permit tcp any host 172.16.67.10 eq https
+access-list ACL-WEB extended permit tcp any host 172.16.67.10 eq https
+access-list VPN-BR extended permit ip object NET-HQ object NET-BR
+access-list SPLIT-AC standard permit 10.67.10.0 255.255.255.0
+logging enable
+logging timestamp
+logging trap informational
+logging host inside 10.67.10.50
+mtu outside 1500
+mtu inside 1500
+mtu dmz 1500
+! [Packet Tracer では入らない見込み] ip local pool AC-POOL 10.67.200.1-10.67.200.50 mask 255.255.255.0
+ip verify reverse-path interface outside
+icmp deny any outside
+! [Packet Tracer では入らない見込み] failover
+! [Packet Tracer では入らない見込み] failover lan unit primary
+! [Packet Tracer では入らない見込み] failover lan interface FOLINK Ethernet1/7
+! [Packet Tracer では入らない見込み] failover key *****
+! [Packet Tracer では入らない見込み] failover link STATE Ethernet1/8
+! [Packet Tracer では入らない見込み] failover interface ip FOLINK 10.0.67.249 255.255.255.252 standby 10.0.67.250
+! [Packet Tracer では入らない見込み] failover interface ip STATE 10.0.67.253 255.255.255.252 standby 10.0.67.254
+nat (inside,outside) source static NET-HQ NET-HQ destination static NET-BR NET-BR no-proxy-arp route-lookup
+nat (inside,outside) source static NET-HQ NET-HQ destination static NET-AC NET-AC no-proxy-arp route-lookup
+object network OBJ-HQ-PAT
+ nat (inside,outside) dynamic interface
+object network OBJ-WEB
+ nat (dmz,outside) static 203.0.113.10
+access-group OUTSIDE-IN in interface outside
+route outside 0.0.0.0 0.0.0.0 203.0.113.1 1
+! [Packet Tracer では入らない見込み] flow-export destination inside 10.67.10.50 2055
+aaa-server ISE-TAC protocol tacacs+
+aaa-server ISE-TAC (inside) host 10.67.10.30
+ key Minato#Tac67
+aaa-server ISE-RAD protocol radius
+aaa-server ISE-RAD (inside) host 10.67.10.30
+ key Minato#Rad67
+aaa authentication ssh console ISE-TAC LOCAL
+aaa authorization exec authentication-server auto-enable
+! [Packet Tracer では入らない見込み] threat-detection scanning-threat shun
+! [Packet Tracer では入らない見込み] threat-detection scanning-threat shun except ip-address 10.0.0.0 255.0.0.0
+! [Packet Tracer では入らない見込み] threat-detection statistics tcp-intercept
+! [Packet Tracer では入らない見込み] snmp-server group NMS-GRP v3 priv
+! [Packet Tracer では入らない見込み] snmp-server user nmsuser NMS-GRP v3 engineID 80000009fe1c24b8a7 encrypted auth sha ***** priv aes 128 *****
+! [Packet Tracer では入らない見込み] snmp-server host inside 10.67.10.50 version 3 nmsuser
+! [Packet Tracer では入らない見込み] crypto ipsec ikev2 ipsec-proposal PROP-AES256
+!   protocol esp encryption aes-256
+!   protocol esp integrity sha-256
+crypto map OUTSIDE-MAP 10 match address VPN-BR
+crypto map OUTSIDE-MAP 10 set peer 198.51.100.2
+! [Packet Tracer では入らない見込み] crypto map OUTSIDE-MAP 10 set ikev2 ipsec-proposal PROP-AES256
+crypto map OUTSIDE-MAP interface outside
+! [Packet Tracer では入らない見込み] crypto ikev2 policy 10
+!   encryption aes-256
+!   integrity sha256
+!   group 14
+!   prf sha256
+!   lifetime seconds 86400
+! [Packet Tracer では入らない見込み] crypto ikev2 enable outside client-services port 443
+ssh 10.67.10.0 255.255.255.0 inside
+! [Packet Tracer では入らない見込み] webvpn
+!   enable outside
+!   anyconnect image disk0:/cisco-secure-client-win-5.1.2.42-webdeploy-k9.pkg 1
+!   anyconnect enable
+!   tunnel-group-list enable
+! [Packet Tracer では入らない見込み] group-policy GP-AC internal
+! [Packet Tracer では入らない見込み] group-policy GP-AC attributes
+!   vpn-tunnel-protocol ssl-client
+!   split-tunnel-policy tunnelspecified
+!   split-tunnel-network-list value SPLIT-AC
+!   default-domain value minato.local
+username netadmin privilege 15 secret Minato#Adm1n
+tunnel-group 198.51.100.2 type ipsec-l2l
+tunnel-group 198.51.100.2 ipsec-attributes
+! [Packet Tracer では入らない見込み] tunnel-group TG-AC type remote-access
+! [Packet Tracer では入らない見込み] tunnel-group TG-AC general-attributes
+!   address-pool AC-POOL
+!   authentication-server-group ISE-RAD LOCAL
+!   default-group-policy GP-AC
+! [Packet Tracer では入らない見込み] tunnel-group TG-AC webvpn-attributes
+!   group-alias EMPLOYEE enable
+class-map CM-WEB
+ match access-list ACL-WEB
+policy-map global_policy
+ class inspection_default
+  inspect dns preset_dns_map
+  inspect ftp
+  inspect h323 h225
+  inspect h323 ras
+  inspect ip-options
+  inspect netbios
+  inspect rsh
+  inspect rtsp
+  inspect skinny
+  inspect esmtp
+  inspect sqlnet
+  inspect sunrpc
+  inspect tftp
+  inspect sip
+  inspect xdmcp
+  inspect icmp
+ class CM-WEB
+  set connection conn-max 2000 embryonic-conn-max 100 per-client-max 50 per-client-embryonic-max 10
+ class class-default
+  flow-export event-type all destination 10.67.10.50
+prompt hostname priority state
+end

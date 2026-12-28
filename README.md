@@ -54,7 +54,7 @@
 
 | チャット | おもな受け持ち |
 | --- | --- |
-| ネットワーク サンドボックスとお題集 | `src/統合サンドボックス/`、`artifacts/07_お題系/`、`docs/お題/`、`docs/01_…txt` |
+| ネットワーク サンドボックスとお題集 | `src/統合サンドボックス/`、`artifacts/07_お題系/`、`docs/お題/`、`docs/01_…txt`、お題系の自動点検（`.github/workflows/odai-check.yml`・`.github/scripts/odai_check.py`） |
 | ACI・SD-WAN・SD-Access | `src/ACI、SD-WAN、SD-Access/`、`artifacts/01〜03`・`artifacts/08_無線LAN`、`docs/01〜03`・`docs/08_無線LAN` の資料、`docs/02_…txt`、統合サンドボックスの lab.html・wlan.html |
 | サーバー・AWS・JP1 | `src/サーバー、AWS、JP1/`、`artifacts/04〜06`、`docs/04〜06` の資料、`docs/03_…txt` |
 | NW技術資料（パワポ） | `NW技術資料/` |

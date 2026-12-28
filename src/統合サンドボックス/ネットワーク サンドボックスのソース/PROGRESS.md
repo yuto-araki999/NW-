@@ -713,3 +713,15 @@
     暗号化や ***** で見えないパスワード・鍵は「参考_パスワードと鍵」に。FortiGate は config／edit を表に。Linux・Windows は新しく入れた状態と比べる（gen_parashi の lx_sheets・win_sheets＋AD・DHCP スコープ・共有）。
   - GUI の製品はデータ（aci.pol・sda.cc・sda.ise・sdw・fwp・aws・nfv・hv・lx.jp1／nnmi／zbx）を表に分ける（同じ名前の表は 1 枚に、機器の列を付ける）。
   - 結果：465 本（一覧の 465 行と一致）、構成図 76 枚（テンプレートの 14 枚は新規）。PC のものと比べて抜けた値は cmp_old.py で確かめた（残りは書き方の違い・確認用の機器・証明書の本文・MySQL のレプリケーションの SQL など）。
+- 12/28 別の AI の指摘の検討（利用者：「まかせる。A は Packet Tracer しかないかな」）。A・B・C・D・E を実施。
+  - A Packet Tracer で確かめる 20 題：構築 13（1 2 4 5 17 19 20 21 22 23 28 45 88）・障害対応 5（9 11 14 31 35）・パケット 2（217 272）。
+    regen/pt_export.py（out/regen/cfg と cfg_def から、C9407R→3650-24PS（Gi2/0/x→Gi1/0/(20+x)）、C9300 スタック→3650 1 台（Gi2/0/x→Gi1/0/(12+x)）、
+    2960→2960-24TT、IOSv・Internet→2911（4 本目は HWIC-1GE-SFP の Gi0/0/0）、FPR-1120 ASA→ASA 5506-X 1 台（フェイルオーバーなし）。
+    IKEv2 の行はコメントにして IKEv1（crypto isakmp）を足す。入らない見込みの行は「! [Packet Tracer では入らない見込み]」）→ out/pt/<フォルダ>/<機器>.txt 84 本と index.json。
+    regen/pt_doc.py → /tmp/ptdoc/<番号>.md（機器・配線・アドレスの表）。out/pt/比較.csv 182 行、out/pt/ts_base.json（問い合わせ → もとにする版。11-6 は 19、35-5 は 23）。
+    Docs「Packet Tracer で確かめる 20 題」https://claude.ai/artifact/C91UWK1sNwHYnAdQzggyCb（slug 5a32c486-…、tab d7c576e1-0ed2、26 ページ）。
+  - E 学習ログ：Sheets「お題の学習ログ」https://claude.ai/artifact/Ju5vQck4KCrivqx4JRbaUg（slug 90f110d9-…、学習ログ 279 行・Packet Tracer の比較 182 行）。
+  - B 定期タスク「お題の正本を週 1 回リポジトリに保存」trig_01Mfr1qYLZngKeMsJgSvrjrC（日曜 20:17 JST、自動承認）。対応表と手順はリポジトリの docs/お題/正本のバックアップ/。
+  - D GitHub Actions「お題系の点検」：.github/workflows/odai-check.yml と .github/scripts/odai_check.py。
+  - C ファイルの見分け方.md（old_test.html は t_compat.py、old_src は make_integrated.py、base_v38.html は build.py が使う → 消さない）。
+  - gen_regen.py：SECK に psk を足し、ラベル（rpsk・lpsk・pskL・pskR・tg・krs・peers・vpn・fwp）を日本語に。odai2 4 6 11 25 67 75 と tpl 3 組を作り直し、変わった 10 本をリポジトリへ。

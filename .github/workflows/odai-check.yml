@@ -1,0 +1,33 @@
+# お題系の軽い自動点検（.github/scripts/odai_check.py）
+# 見るのはお題系の場所だけ：docs/お題・artifacts/07_お題系・src/統合サンドボックス
+name: お題系の点検
+
+on:
+  push:
+    paths:
+      - "docs/お題/**"
+      - "artifacts/07_お題系/**"
+      - "src/統合サンドボックス/**"
+      - ".github/scripts/odai_check.py"
+      - ".github/workflows/odai-check.yml"
+  pull_request:
+    paths:
+      - "docs/お題/**"
+      - "artifacts/07_お題系/**"
+      - "src/統合サンドボックス/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install openpyxl
+      - run: python3 .github/scripts/odai_check.py

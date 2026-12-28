@@ -1,0 +1,115 @@
+! お題 28（Packet Tracer 用）HQ-CORE：C9407R → 3650-24PS
+! enable → configure terminal のあとに、まとめて貼り付けます。
+service password-encryption
+hostname HQ-CORE
+vlan 10
+ name USERS
+vlan 50
+ name PUBLIC
+enable secret Minato#En4ble
+no ip domain lookup
+ip domain-name minato.local
+crypto key generate rsa general-keys modulus 2048
+ip ssh version 2
+username netadmin privilege 15 secret Minato#Adm1n
+interface GigabitEthernet1/0/1
+ description to DC-RT
+ no switchport
+ ip address 10.0.62.1 255.255.255.252
+ ip ospf message-digest-key 1 md5 Minato#Ospf1
+ no shutdown
+interface GigabitEthernet1/0/2
+ description to LAB-RT
+ no switchport
+ ip address 10.0.62.5 255.255.255.252
+ ip ospf message-digest-key 1 md5 Minato#Ospf1
+ no shutdown
+interface GigabitEthernet1/0/3
+ description to LOG-RT main
+ no switchport
+ ip address 10.0.62.9 255.255.255.252
+ no shutdown
+interface GigabitEthernet1/0/4
+ description to LOG-RT backup
+ no switchport
+ ip address 10.0.62.13 255.255.255.252
+ no shutdown
+interface GigabitEthernet1/0/5
+ description to PARTNER
+ no switchport
+ ip address 10.0.62.17 255.255.255.252
+ no shutdown
+interface GigabitEthernet1/0/6
+ switchport access vlan 10
+ switchport mode access
+interface GigabitEthernet1/0/7
+ switchport access vlan 50
+ switchport mode access
+interface Loopback0
+ ip address 10.0.255.180 255.255.255.255
+interface Vlan10
+ ip address 10.1.10.1 255.255.255.0
+ no shutdown
+interface Vlan50
+ ip address 10.1.50.1 255.255.255.0
+ no shutdown
+router eigrp 100
+ network 10.0.62.8 0.0.0.3
+ network 10.0.62.12 0.0.0.3
+ redistribute ospf 1 metric 1000000 10 255 1 1500 route-map RM-OSPF-TO-EIGRP
+ offset-list 0 in 1000 GigabitEthernet1/0/4
+router bgp 64500
+ bgp router-id 10.0.255.180
+ bgp log-neighbor-changes
+ network 10.1.10.0 mask 255.255.255.0
+ network 10.1.50.0 mask 255.255.255.0
+ neighbor 10.0.62.18 remote-as 65062
+ neighbor 10.0.62.18 description PARTNER
+ neighbor 10.0.62.18 prefix-list PL-PARTNER-IN in
+ neighbor 10.0.62.18 distribute-list 50 out
+router ospf 1
+ router-id 10.0.255.180
+ area 0 authentication message-digest
+ area 20 authentication message-digest
+ redistribute eigrp 100 subnets route-map RM-EIGRP-TO-OSPF
+ passive-interface default
+ no passive-interface GigabitEthernet1/0/1
+ no passive-interface GigabitEthernet1/0/2
+ network 10.0.62.0 0.0.0.3 area 0
+ network 10.0.62.4 0.0.0.3 area 20
+ network 10.0.255.180 0.0.0.0 area 0
+ network 10.1.0.0 0.0.255.255 area 0
+ area 20 filter-list prefix PL-AREA20-OUT out
+ area 20 filter-list prefix PL-AREA20-IN in
+ip access-list standard ACL-VTY
+ permit 10.1.99.0 0.0.0.255
+ deny   any log
+access-list 50 permit 10.1.50.0 0.0.0.255
+ip prefix-list PL-AREA20-IN seq 5 deny 10.18.99.0/24
+ip prefix-list PL-AREA20-IN seq 10 permit 0.0.0.0/0 le 32
+ip prefix-list PL-AREA20-OUT seq 5 deny 10.19.99.0/24
+ip prefix-list PL-AREA20-OUT seq 10 permit 0.0.0.0/0 le 32
+ip prefix-list PL-LAN seq 5 permit 10.0.0.0/8 ge 16 le 24
+ip prefix-list PL-NO-REDIST seq 5 permit 10.18.99.0/24
+ip prefix-list PL-NO-REDIST seq 10 permit 10.19.99.0/24
+ip prefix-list PL-PARTNER-IN seq 5 deny 172.30.99.0/24
+ip prefix-list PL-PARTNER-IN seq 10 permit 172.30.0.0/16 le 24
+route-map RM-EIGRP-TO-OSPF deny 10
+ match tag 110
+route-map RM-EIGRP-TO-OSPF permit 20
+ set tag 100
+route-map RM-OSPF-TO-EIGRP deny 10
+ match ip address prefix-list PL-NO-REDIST
+route-map RM-OSPF-TO-EIGRP permit 20
+ match ip address prefix-list PL-LAN
+ set tag 110
+banner motd ^CAuthorized access only^C
+line con 0
+ exec-timeout 10 0
+ login local
+line vty 0 4
+ exec-timeout 10 0
+ login local
+ access-class ACL-VTY in
+ transport input ssh
+end
