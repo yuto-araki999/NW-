@@ -1,0 +1,25 @@
+! お題 28（Packet Tracer 用）ISP-B：IOSv → 2911
+! enable → configure terminal のあとに、まとめて貼り付けます。
+hostname ISP-B
+interface GigabitEthernet0/0
+ description customer MINATO (EDGE2)
+ ip address 203.0.113.1 255.255.255.252
+ no shutdown
+interface GigabitEthernet0/1
+ description to INET
+ ip address 203.0.113.9 255.255.255.252
+ no shutdown
+interface Loopback1
+ description ISP-B customer net
+ ip address 100.80.1.1 255.255.255.0
+router bgp 64502
+ bgp router-id 10.255.255.2
+ bgp log-neighbor-changes
+ network 100.80.1.0 mask 255.255.255.0
+ neighbor 203.0.113.2 remote-as 64500
+ neighbor 203.0.113.2 password Minato#BgpB30
+ neighbor 203.0.113.2 default-originate
+ neighbor 203.0.113.2 prefix-list PL-MINATO in
+ neighbor 203.0.113.10 remote-as 64510
+ip prefix-list PL-MINATO seq 5 permit 192.0.2.0/24
+end

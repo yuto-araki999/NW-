@@ -1,0 +1,50 @@
+! お題 34（Packet Tracer 用）LAB-RT：IOSv → 2911
+! enable → configure terminal のあとに、まとめて貼り付けます。
+service password-encryption
+hostname LAB-RT
+enable secret Minato#En4ble
+no ip domain lookup
+ip domain-name minato.local
+crypto key generate rsa general-keys modulus 2048
+ip ssh version 2
+username netadmin privilege 15 secret Minato#Adm1n
+interface GigabitEthernet0/0
+ description to HQ-CORE
+ ip address 10.0.62.6 255.255.255.252
+ ip ospf message-digest-key 1 md5 Minato#Ospf1
+ no shutdown
+interface GigabitEthernet0/1
+ description lab LAN
+ ip address 10.19.1.1 255.255.255.0
+ no shutdown
+interface Loopback0
+ ip address 10.0.255.182 255.255.255.255
+interface Loopback2
+ description lab LAN 2
+ ip address 10.19.2.1 255.255.255.0
+ ip ospf network point-to-point
+interface Loopback99
+ description experiment network (area 20 only)
+ ip address 10.19.99.1 255.255.255.0
+ ip ospf network point-to-point
+router ospf 1
+ router-id 10.0.255.182
+ area 20 authentication message-digest
+ passive-interface default
+ no passive-interface GigabitEthernet0/0
+ network 10.0.62.4 0.0.0.3 area 20
+ network 10.0.255.182 0.0.0.0 area 20
+ network 10.19.0.0 0.0.255.255 area 20
+ip access-list standard ACL-VTY
+ permit 10.1.99.0 0.0.0.255
+ deny   any log
+banner motd ^CAuthorized access only^C
+line con 0
+ exec-timeout 10 0
+ login local
+line vty 0 4
+ exec-timeout 10 0
+ login local
+ access-class ACL-VTY in
+ transport input ssh
+end

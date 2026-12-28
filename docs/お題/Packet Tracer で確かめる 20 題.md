@@ -52,32 +52,32 @@ PC の MAC アドレスは Packet Tracer で変わるので、ポートセキュ
 
 | お題 | 種類 | 題名 | 確かめる項目 |
 | --- | --- | --- | --- |
-| 1 | 構築 | 本社キャンパス LAN | 12 |
-| 2 | 構築 | ゲストネットワークの分離 | 11 |
-| 4 | 構築 | 物流センターの L2 | 14 |
-| 5 | 構築 | スタックと機器ログインの AAA | 11 |
-| 9 | 障害対応 | 本社キャンパス LAN（問い合わせ 6 件） | 6 |
-| 11 | 障害対応 | 切り替わらない ① | 6 |
-| 14 | 障害対応 | STP と ARP | 6 |
-| 17 | 構築 | 拠点間 WAN | 9 |
-| 19 | 構築 | 拠点をつなぐ L3 | 10 |
-| 20 | 構築 | 2 回線の拠点 VPN | 9 |
-| 21 | 構築 | OSPF と EIGRP の統合 | 6 |
-| 22 | 構築 | BGP マルチホーム | 6 |
-| 23 | 構築 | IPv6 対応 | 10 |
-| 28 | 構築 | 経路の出し入れ | 11 |
-| 31 | 障害対応 | OSPF と EIGRP | 6 |
-| 35 | 障害対応 | ACL と NAT | 6 |
-| 45 | 構築 | 本社のインターネット境界（ASA） | 15 |
-| 88 | 構築 | 運用監視の組み込み | 8 |
-| 217 | パケット | キャプチャで通信を読む | 7 |
-| 272 | パケット | 通信の流れを 1 台ずつたどる | 13 |
+| 1 | パケット | 通信の流れを 1 台ずつたどる | 13 |
+| 3 | パケット | キャプチャで通信を読む | 7 |
+| 5 | 構築 | 本社キャンパス LAN | 12 |
+| 6 | 構築 | ゲストネットワークの分離 | 11 |
+| 8 | 構築 | 物流センターの L2 | 14 |
+| 9 | 構築 | スタックと機器ログインの AAA | 11 |
+| 13 | 障害対応 | 本社キャンパス LAN（問い合わせ 6 件） | 6 |
+| 15 | 障害対応 | 切り替わらない ① | 6 |
+| 18 | 障害対応 | STP と ARP | 6 |
+| 23 | 構築 | 拠点間 WAN | 9 |
+| 25 | 構築 | 拠点をつなぐ L3 | 10 |
+| 26 | 構築 | 2 回線の拠点 VPN | 9 |
+| 27 | 構築 | OSPF と EIGRP の統合 | 6 |
+| 28 | 構築 | BGP マルチホーム | 6 |
+| 29 | 構築 | IPv6 対応 | 10 |
+| 34 | 構築 | 経路の出し入れ | 11 |
+| 37 | 障害対応 | OSPF と EIGRP | 6 |
+| 41 | 障害対応 | ACL と NAT | 6 |
+| 59 | 構築 | 本社のインターネット境界（ASA） | 15 |
+| 208 | 構築 | 運用監視の組み込み | 8 |
 
 全部で 182 項目です。サンドボックスのお題のうち、ACI・SD-WAN・SD-Access・FortiGate・FTD・クラウド・サーバーのお題は Packet Tracer に機器がないので入れていません。
 
-## お題 1 本社キャンパス LAN
+## お題 5 本社キャンパス LAN
 
-設定ファイルは `artifacts/07_お題系/PacketTracer/お題01_本社キャンパスLAN/` の 5 本です。比べる項目は学習ログの「Packet Tracer の比較」シートのお題 1 の 12 行です。
+設定ファイルは `artifacts/07_お題系/PacketTracer/お題05_本社キャンパスLAN/` の 5 本です。比べる項目は学習ログの「Packet Tracer の比較」シートのお題 5 の 12 行です。
 
 **置く機器**
 
@@ -123,9 +123,9 @@ PC の MAC アドレスは Packet Tracer で変わるので、ポートセキュ
 - DAI（ip arp inspection）は Packet Tracer の 2960 で入らない可能性がある（要確認）。入らなければ試験項目 11 は「できない」にする
 - 試験項目 10〜12 の ROGUE・持ち込みスイッチは、試すときに Packet Tracer で置く
 
-## お題 2 ゲストネットワークの分離
+## お題 6 ゲストネットワークの分離
 
-設定ファイルは `artifacts/07_お題系/PacketTracer/お題02_ゲストネットワークの分離/` の 7 本です。比べる項目は学習ログの「Packet Tracer の比較」シートのお題 2 の 11 行です。
+設定ファイルは `artifacts/07_お題系/PacketTracer/お題06_ゲストネットワークの分離/` の 7 本です。比べる項目は学習ログの「Packet Tracer の比較」シートのお題 6 の 11 行です。
 
 **置く機器**
 
@@ -176,9 +176,9 @@ PC の MAC アドレスは Packet Tracer で変わるので、ポートセキュ
 
 - 来客用の VRF（ip vrf GUEST）は 3650 で入らない可能性がある（要確認）。入らなければ VRF の行を外し、ACL で分ける形にして比べる
 
-## お題 4 物流センターの L2
+## お題 8 物流センターの L2
 
-設定ファイルは `artifacts/07_お題系/PacketTracer/お題04_物流センターのL2/` の 6 本です。比べる項目は学習ログの「Packet Tracer の比較」シートのお題 4 の 14 行です。
+設定ファイルは `artifacts/07_お題系/PacketTracer/お題08_物流センターのL2/` の 6 本です。比べる項目は学習ログの「Packet Tracer の比較」シートのお題 8 の 14 行です。
 
 **置く機器**
 
@@ -228,9 +228,9 @@ PC の MAC アドレスは Packet Tracer で変わるので、ポートセキュ
 - MST（spanning-tree mode mst）は Packet Tracer で入らない可能性がある（要確認）。入らなければ rapid-pvst にして、VLAN ごとのプライオリティで同じ分け方にする
 - VTP は version 2 のまま入る見込み
 
-## お題 5 スタックと機器ログインの AAA
+## お題 9 スタックと機器ログインの AAA
 
-設定ファイルは `artifacts/07_お題系/PacketTracer/お題05_スタックと機器ログインのAAA/` の 2 本です。比べる項目は学習ログの「Packet Tracer の比較」シートのお題 5 の 11 行です。
+設定ファイルは `artifacts/07_お題系/PacketTracer/お題09_スタックと機器ログインのAAA/` の 2 本です。比べる項目は学習ログの「Packet Tracer の比較」シートのお題 9 の 11 行です。
 
 **置く機器**
 
@@ -271,9 +271,9 @@ PC の MAC アドレスは Packet Tracer で変わるので、ポートセキュ
 - MON1（syslog）と NTP は Server-PT の Syslog・NTP サービスを使う
 - ファイルの中でコメントにした行：`aaa group server tacacs+`（Packet Tracer では tacacs-server host を使う）、`archive`
 
-## お題 17 拠点間 WAN
+## お題 23 拠点間 WAN
 
-設定ファイルは `artifacts/07_お題系/PacketTracer/お題17_拠点間WAN/` の 8 本です。比べる項目は学習ログの「Packet Tracer の比較」シートのお題 17 の 9 行です。
+設定ファイルは `artifacts/07_お題系/PacketTracer/お題23_拠点間WAN/` の 8 本です。比べる項目は学習ログの「Packet Tracer の比較」シートのお題 23 の 9 行です。
 
 **置く機器**
 
@@ -314,9 +314,9 @@ PC の MAC アドレスは Packet Tracer で変わるので、ポートセキュ
 - 2911 で暗号を使うには、先に `license boot module c2900 technology-package securityk9` → write → reload
 - BGP の route-map（local-preference）が効くかは要確認
 
-## お題 19 拠点をつなぐ L3
+## お題 25 拠点をつなぐ L3
 
-設定ファイルは `artifacts/07_お題系/PacketTracer/お題19_拠点をつなぐL3/` の 11 本です。比べる項目は学習ログの「Packet Tracer の比較」シートのお題 19 の 10 行です。
+設定ファイルは `artifacts/07_お題系/PacketTracer/お題25_拠点をつなぐL3/` の 11 本です。比べる項目は学習ログの「Packet Tracer の比較」シートのお題 25 の 10 行です。
 
 **置く機器**
 
@@ -368,9 +368,9 @@ PC の MAC アドレスは Packet Tracer で変わるので、ポートセキュ
 - IP SLA と PBR（route-map の set ip next-hop）が入るかは要確認
 - OSPF の NSSA と EIGRP との再配布は入る見込み
 
-## お題 20 2 回線の拠点 VPN
+## お題 26 2 回線の拠点 VPN
 
-設定ファイルは `artifacts/07_お題系/PacketTracer/お題20_2回線の拠点VPN/` の 8 本です。比べる項目は学習ログの「Packet Tracer の比較」シートのお題 20 の 9 行です。
+設定ファイルは `artifacts/07_お題系/PacketTracer/お題26_2回線の拠点VPN/` の 8 本です。比べる項目は学習ログの「Packet Tracer の比較」シートのお題 26 の 9 行です。
 
 **置く機器**
 
@@ -410,13 +410,13 @@ PC の MAC アドレスは Packet Tracer で変わるので、ポートセキュ
 
 **Packet Tracer で変えること**
 
-- IKEv2 の行はコメントにして、IKEv1 の行を足してある（お題 17 と同じ）。2911 は securityk9 のライセンスが必要
+- IKEv2 の行はコメントにして、IKEv1 の行を足してある（お題 23 と同じ）。2911 は securityk9 のライセンスが必要
 - IP SLA と track（予備のトンネルへの切りかえ）が入るかは要確認
 - 4 本つなぐ INET は、電源を切って 2911 に HWIC-1GE-SFP を差し、4 本目を GigabitEthernet0/0/0 にする（名前は差したあと show ip interface brief で確かめる）
 
-## お題 21 OSPF と EIGRP の統合
+## お題 27 OSPF と EIGRP の統合
 
-設定ファイルは `artifacts/07_お題系/PacketTracer/お題21_OSPFとEIGRPの統合/` の 6 本です。比べる項目は学習ログの「Packet Tracer の比較」シートのお題 21 の 6 行です。
+設定ファイルは `artifacts/07_お題系/PacketTracer/お題27_OSPFとEIGRPの統合/` の 6 本です。比べる項目は学習ログの「Packet Tracer の比較」シートのお題 27 の 6 行です。
 
 **置く機器**
 
@@ -453,12 +453,12 @@ PC の MAC アドレスは Packet Tracer で変わるので、ポートセキュ
 
 **Packet Tracer で変えること**
 
-- 4 本つなぐ SUB-HUB は 2911 に HWIC-1GE-SFP を足す（お題 20 と同じ）
+- 4 本つなぐ SUB-HUB は 2911 に HWIC-1GE-SFP を足す（お題 26 と同じ）
 - 再配布の route-map で付けるタグ（set tag）が効くかは要確認
 
-## お題 22 BGP マルチホーム
+## お題 28 BGP マルチホーム
 
-設定ファイルは `artifacts/07_お題系/PacketTracer/お題22_BGPマルチホーム/` の 8 本です。比べる項目は学習ログの「Packet Tracer の比較」シートのお題 22 の 6 行です。
+設定ファイルは `artifacts/07_お題系/PacketTracer/お題28_BGPマルチホーム/` の 8 本です。比べる項目は学習ログの「Packet Tracer の比較」シートのお題 28 の 6 行です。
 
 **置く機器**
 
@@ -499,9 +499,9 @@ PC の MAC アドレスは Packet Tracer で変わるので、ポートセキュ
 - 4 本つなぐ INET は 2911 に HWIC-1GE-SFP を足す
 - BGP の route-map（local-preference・AS パスのプリペンド）が効くかは要確認。効かなければ試験項目 1〜4 は「違う」にして、違いを書く
 
-## お題 23 IPv6 対応
+## お題 29 IPv6 対応
 
-設定ファイルは `artifacts/07_お題系/PacketTracer/お題23_IPv6対応/` の 6 本です。比べる項目は学習ログの「Packet Tracer の比較」シートのお題 23 の 10 行です。
+設定ファイルは `artifacts/07_お題系/PacketTracer/お題29_IPv6対応/` の 6 本です。比べる項目は学習ログの「Packet Tracer の比較」シートのお題 29 の 10 行です。
 
 **置く機器**
 
@@ -543,9 +543,9 @@ PC の MAC アドレスは Packet Tracer で変わるので、ポートセキュ
 - OSPFv3・SLAAC・DHCPv6（stateless と stateful のリレー）は入る見込み
 - RA ガードと IPv6 の BGP（MP-BGP）は入らない可能性がある（要確認）
 
-## お題 28 経路の出し入れ
+## お題 34 経路の出し入れ
 
-設定ファイルは `artifacts/07_お題系/PacketTracer/お題28_経路の出し入れ/` の 5 本です。比べる項目は学習ログの「Packet Tracer の比較」シートのお題 28 の 11 行です。
+設定ファイルは `artifacts/07_お題系/PacketTracer/お題34_経路の出し入れ/` の 5 本です。比べる項目は学習ログの「Packet Tracer の比較」シートのお題 34 の 11 行です。
 
 **置く機器**
 
@@ -589,9 +589,9 @@ PC の MAC アドレスは Packet Tracer で変わるので、ポートセキュ
 - 4 本つなぐ LOG-RT は 2911 に HWIC-1GE-SFP を足す
 - area filter-list と offset-list が入るかは要確認
 
-## お題 45 本社のインターネット境界（ASA の Active/Standby）
+## お題 59 本社のインターネット境界（ASA の Active/Standby）
 
-設定ファイルは `artifacts/07_お題系/PacketTracer/お題45_本社のインターネット境界（ASAのActive／Standby）/` の 7 本です。比べる項目は学習ログの「Packet Tracer の比較」シートのお題 45 の 15 行です。
+設定ファイルは `artifacts/07_お題系/PacketTracer/お題59_本社のインターネット境界（ASAのActive／Standby）/` の 7 本です。比べる項目は学習ログの「Packet Tracer の比較」シートのお題 59 の 15 行です。
 
 **置く機器**
 
@@ -642,9 +642,9 @@ PC の MAC アドレスは Packet Tracer で変わるので、ポートセキュ
 - ISE は Server-PT の AAA（TACACS+ と RADIUS）で代わりにする
 - 外から WEB への公開（NAT と ACL）と、内から外への通信は Packet Tracer でも比べられる
 
-## お題 88 運用監視の組み込み
+## お題 208 運用監視の組み込み
 
-設定ファイルは `artifacts/07_お題系/PacketTracer/お題88_運用監視の組み込み/` の 5 本です。比べる項目は学習ログの「Packet Tracer の比較」シートのお題 88 の 8 行です。
+設定ファイルは `artifacts/07_お題系/PacketTracer/お題208_運用監視の組み込み/` の 5 本です。比べる項目は学習ログの「Packet Tracer の比較」シートのお題 208 の 8 行です。
 
 **置く機器**
 
@@ -692,7 +692,7 @@ PC の MAC アドレスは Packet Tracer で変わるので、ポートセキュ
 - NNMi の代わりは PC の MIB Browser（SNMP v2c のコミュニティ）で確かめる
 - Flexible NetFlow の行（flow record・flow exporter・flow monitor）はコメントにしてある。入る版なら、古い書き方の `ip flow-export` で試す（要確認）
 
-## 障害対応 5 題（お題 9・11・14・31・35）
+## 障害対応 5 題（お題 13・15・18・37・41）
 
 障害対応のお題は、もとになる構築のお題の Packet Tracer 版に、解答例の「原因」と同じ障害を入れて比べます。比べる項目は「Packet Tracer の比較」シートに、問い合わせ 1 件につき 1 行あります。
 
@@ -708,26 +708,26 @@ PC の MAC アドレスは Packet Tracer で変わるので、ポートセキュ
 
 | 問い合わせ | もとにする版 | メモ |
 | --- | --- | --- |
-| 9-1〜9-6 | お題 1 |  |
-| 11-1 | お題 1 | HSRP の上り監視は `standby N track` に書きかえた形で再現する |
-| 11-2 | お題 4 |  |
-| 11-3 | なし | お題 44 は Packet Tracer 版を作っていない。サンドボックスだけで解く |
-| 11-4 | お題 19 | VRRP が入らず HSRP にしたときは、HSRP の preempt で同じ形を作る（要確認） |
-| 11-5 | お題 20 | IP SLA と track が入らないと再現できない（要確認） |
-| 11-6 | お題 19 | IP SLA が入らないと再現できない（要確認） |
-| 14-1 | お題 2 |  |
-| 14-2 | お題 4 | MST を rapid-pvst にしたときは、症状が違うことがある（違えば比較シートに書く） |
-| 14-3〜14-6 | お題 1 |  |
-| 31-1〜31-6 | お題 21 |  |
-| 35-1〜35-3 | なし | お題 6 は Packet Tracer 版を作っていない。サンドボックスだけで解く |
-| 35-4・35-5 | お題 23 |  |
-| 35-6 | なし | お題 44 は Packet Tracer 版を作っていない |
+| 13-1〜13-6 | お題 5 |  |
+| 15-1 | お題 5 | HSRP の上り監視は `standby N track` に書きかえた形で再現する |
+| 15-2 | お題 8 |  |
+| 15-3 | なし | お題 58 は Packet Tracer 版を作っていない。サンドボックスだけで解く |
+| 15-4 | お題 25 | VRRP が入らず HSRP にしたときは、HSRP の preempt で同じ形を作る（要確認） |
+| 15-5 | お題 26 | IP SLA と track が入らないと再現できない（要確認） |
+| 15-6 | お題 25 | IP SLA が入らないと再現できない（要確認） |
+| 18-1 | お題 6 |  |
+| 18-2 | お題 8 | MST を rapid-pvst にしたときは、症状が違うことがある（違えば比較シートに書く） |
+| 18-3〜18-6 | お題 5 |  |
+| 37-1〜37-6 | お題 27 |  |
+| 41-1〜41-3 | なし | お題 10 は Packet Tracer 版を作っていない。サンドボックスだけで解く |
+| 41-4・41-5 | お題 29 |  |
+| 41-6 | なし | お題 58 は Packet Tracer 版を作っていない |
 
 障害を入れる前に、正しい状態のファイル（.pkt）を別の名前で保存しておくと、何度でもやり直せます。
 
-## パケットの見方 2 題（お題 217・272）
+## パケットの見方 2 題（お題 1・3）
 
-お題 217（キャプチャで通信を読む）と 272（通信の流れを 1 台ずつたどる）は、Packet Tracer のシミュレーションモードで同じものを見ます。この 2 題の構成は Packet Tracer 版を作っていないので、**お題 1 の Packet Tracer 版**（NAT とファイアウォールは**お題 45 の Packet Tracer 版**）で見ます。アドレスはサンドボックスと違うので、比べるのは「パケットの種類・順番・フラグ」です。
+お題 3（キャプチャで通信を読む）と 1（通信の流れを 1 台ずつたどる）は、Packet Tracer のシミュレーションモードで同じものを見ます。この 2 題の構成は Packet Tracer 版を作っていないので、**お題 5 の Packet Tracer 版**（NAT とファイアウォールは**お題 59 の Packet Tracer 版**）で見ます。アドレスはサンドボックスと違うので、比べるのは「パケットの種類・順番・フラグ」です。
 
 **シミュレーションモードの使い方**
 
@@ -736,23 +736,23 @@ PC の MAC アドレスは Packet Tracer で変わるので、ポートセキュ
 3. 端末で ping などを打ち、Capture/Forward で 1 歩ずつ進める
 4. Event List の封筒をクリックすると、OSI Model・Inbound PDU Details・Outbound PDU Details のタブで中身（MAC・IP・TTL・802.1Q のタグ・TCP のフラグ）が見える
 
-**見るもの**（お題 1 の Packet Tracer 版で）
+**見るもの**（お題 5 の Packet Tracer 版で）
 
 | 確かめること | Packet Tracer でやること | 見るところ |
 | --- | --- | --- |
-| DHCP（217-2） | PC1 の Command Prompt で `ipconfig /release` → `ipconfig /renew` | Discover・Offer・Request・Ack の 4 つ。最初は送信元 0.0.0.0、宛先 255.255.255.255 |
-| ARP（217-3・272-3） | PC1 で `arp -d` → `ping 10.1.100.10` | ARP の要求（Who has）と応答。そのあとの ICMP の宛先 MAC が応答の MAC と同じか |
-| DNS（217-4・272-4） | SRV1 の Services → DNS で名前を 1 つ登録し、ADM1 の DNS Server を 10.1.100.10 にして `nslookup <名前>` | UDP 53 番への問い合わせと応答 |
-| TCP の 3 ウェイ（217-5・272-5） | PC1 の Web Browser で http://10.1.100.10 を開く | TCP の SYN → SYN+ACK → ACK のあとに HTTP |
-| 待ち受けていないポート（217-6・272-9） | SRV1 の Services → HTTP を Off にして、もう一度開く | 相手から RST が返るか（Packet Tracer で同じ形になるかは要確認） |
-| TTL と VLAN のタグ（272-1・272-2） | PC1 から `ping 10.1.100.10`（VLAN 10 → VLAN 100） | アクセス SW とコアの間だけ 802.1Q のタグが付く。コアを通ると TTL が 1 減る |
-| SPAN（217-1） | HQ-ACC1 で `monitor session 1 source interface Fa0/1` と `destination interface Fa0/24` | 入るかは要確認。Packet Tracer にはキャプチャ用の Sniffer もある（使い方は版による：要確認） |
-| 保存と読み込み（217-7） | − | Packet Tracer では pcap を保存できない。「Packet Tracer ではできない」にする |
+| DHCP（3-2） | PC1 の Command Prompt で `ipconfig /release` → `ipconfig /renew` | Discover・Offer・Request・Ack の 4 つ。最初は送信元 0.0.0.0、宛先 255.255.255.255 |
+| ARP（3-3・1-3） | PC1 で `arp -d` → `ping 10.1.100.10` | ARP の要求（Who has）と応答。そのあとの ICMP の宛先 MAC が応答の MAC と同じか |
+| DNS（3-4・1-4） | SRV1 の Services → DNS で名前を 1 つ登録し、ADM1 の DNS Server を 10.1.100.10 にして `nslookup <名前>` | UDP 53 番への問い合わせと応答 |
+| TCP の 3 ウェイ（3-5・1-5） | PC1 の Web Browser で http://10.1.100.10 を開く | TCP の SYN → SYN+ACK → ACK のあとに HTTP |
+| 待ち受けていないポート（3-6・1-9） | SRV1 の Services → HTTP を Off にして、もう一度開く | 相手から RST が返るか（Packet Tracer で同じ形になるかは要確認） |
+| TTL と VLAN のタグ（1-1・1-2） | PC1 から `ping 10.1.100.10`（VLAN 10 → VLAN 100） | アクセス SW とコアの間だけ 802.1Q のタグが付く。コアを通ると TTL が 1 減る |
+| SPAN（3-1） | HQ-ACC1 で `monitor session 1 source interface Fa0/1` と `destination interface Fa0/24` | 入るかは要確認。Packet Tracer にはキャプチャ用の Sniffer もある（使い方は版による：要確認） |
+| 保存と読み込み（3-7） | − | Packet Tracer では pcap を保存できない。「Packet Tracer ではできない」にする |
 
-**お題 45 の Packet Tracer 版で見るもの**
+**お題 59 の Packet Tracer 版で見るもの**
 
-- PAT・static NAT（272-6・272-7）：内の端末から外へ、外の端末から WEB へ ping か Web Browser。ASA で送信元・宛先のアドレスが変わるところを PDU Details で見る
-- 外からの ping が止まる（272-12）：ATTACKER から WEB の公開アドレスへ ping。ASA で止まるか
-- ACL で行き・帰りが止まる（272-10・272-11）：お題 1 の版に 1 行の ACL を足して試す（終わったら消す）
+- PAT・static NAT（1-6・1-7）：内の端末から外へ、外の端末から WEB へ ping か Web Browser。ASA で送信元・宛先のアドレスが変わるところを PDU Details で見る
+- 外からの ping が止まる（1-12）：ATTACKER から WEB の公開アドレスへ ping。ASA で止まるか
+- ACL で行き・帰りが止まる（1-10・1-11）：お題 5 の版に 1 行の ACL を足して試す（終わったら消す）
 
 サンドボックスのシミュレーションモード（シミュレーター）と Packet Tracer のシミュレーションモードは別のものです。画面の作りと出る言葉は同じではないので、中身（どのパケットがどの順番で、どこで止まるか）で比べてください。

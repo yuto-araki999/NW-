@@ -1,0 +1,13 @@
+! お題 59（Packet Tracer 用）ISP：IOSv → 2911
+! enable → configure terminal のあとに、まとめて貼り付けます。
+hostname ISP
+interface GigabitEthernet0/0
+ ip address 203.0.113.1 255.255.255.240
+ no shutdown
+interface GigabitEthernet0/1
+ ip address 198.51.100.1 255.255.255.252
+ no shutdown
+interface GigabitEthernet0/2
+ ip address 192.0.2.1 255.255.255.0
+ no shutdown
+end

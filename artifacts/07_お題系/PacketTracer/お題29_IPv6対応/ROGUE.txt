@@ -1,0 +1,4 @@
+! お題 29（Packet Tracer 用）ROGUE：IOSv → 2911
+! enable → configure terminal のあとに、まとめて貼り付けます。
+hostname ROGUE
+end

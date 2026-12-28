@@ -1,0 +1,39 @@
+! お題 25（Packet Tracer 用）FAC-RTR：IOSv → 2911
+! enable → configure terminal のあとに、まとめて貼り付けます。
+service password-encryption
+hostname FAC-RTR
+enable secret Minato#En4ble
+no ip domain lookup
+ip domain-name minato.local
+crypto key generate rsa general-keys modulus 2048
+ip ssh version 2
+username netadmin privilege 15 secret Minato#Adm1n
+interface GigabitEthernet0/0
+ description to FAC-BR
+ ip address 172.20.0.2 255.255.255.252
+ no shutdown
+interface GigabitEthernet0/1
+ description FAC-PC LAN
+ ip address 172.20.10.1 255.255.255.0
+ no shutdown
+interface GigabitEthernet0/2
+ description FAC-IOT LAN
+ ip address 172.20.20.1 255.255.255.0
+ no shutdown
+router eigrp 100
+ network 172.20.0.0 0.0.255.255
+ passive-interface GigabitEthernet0/1
+ passive-interface GigabitEthernet0/2
+ip access-list standard ACL-VTY
+ permit 10.1.99.0 0.0.0.255
+ deny   any log
+banner motd ^CAuthorized access only^C
+line con 0
+ exec-timeout 10 0
+ login local
+line vty 0 4
+ exec-timeout 10 0
+ login local
+ access-class ACL-VTY in
+ transport input ssh
+end

@@ -1,4 +1,0 @@
-! お題 17（Packet Tracer 用）OSA-SW1：2960 → 2960-24TT
-! enable → configure terminal のあとに、まとめて貼り付けます。
-hostname OSA-SW1
-end

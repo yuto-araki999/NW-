@@ -1,0 +1,61 @@
+! お題 25（Packet Tracer 用）EDGE：IOSv → 2911
+! enable → configure terminal のあとに、まとめて貼り付けます。
+service password-encryption
+hostname EDGE
+enable secret Minato#En4ble
+no ip domain lookup
+ip domain-name minato.local
+crypto key generate rsa general-keys modulus 2048
+ip ssh version 2
+username netadmin privilege 15 secret Minato#Adm1n
+track 1 ip sla 1 reachability
+interface GigabitEthernet0/0
+ description to HQ-CORE
+ ip address 10.0.20.10 255.255.255.252
+ ip policy route-map PBR-IOT
+ ip ospf network point-to-point
+ ip ospf message-digest-key 1 md5 Minato#Ospf1
+ no shutdown
+interface GigabitEthernet0/1
+ description to CARRIER-A (main)
+ ip address 100.64.1.2 255.255.255.252
+ no shutdown
+interface GigabitEthernet0/2
+ description to CARRIER-B (backup)
+ ip address 100.64.2.2 255.255.255.252
+ no shutdown
+interface Loopback0
+ ip address 10.0.255.24 255.255.255.255
+router ospf 1
+ router-id 10.0.255.24
+ area 0 authentication message-digest
+ passive-interface default
+ no passive-interface GigabitEthernet0/0
+ network 10.0.20.8 0.0.0.3 area 0
+ network 10.0.255.24 0.0.0.0 area 0
+ default-information originate
+ip route 10.10.255.1 255.255.255.255 100.64.1.1
+ip route 0.0.0.0 0.0.0.0 100.64.1.1 track 1
+ip route 0.0.0.0 0.0.0.0 100.64.2.1 250
+ip access-list extended ACL-IOT
+ permit ip 172.20.20.0 0.0.0.255 any
+ip access-list standard ACL-VTY
+ permit 10.1.99.0 0.0.0.255
+ deny   any log
+route-map PBR-IOT permit 10
+ match ip address ACL-IOT
+ set ip next-hop 100.64.2.1
+ip sla 1
+ icmp-echo 10.10.255.1 source-interface GigabitEthernet0/1
+ frequency 5
+ip sla schedule 1 life forever start-time now
+banner motd ^CAuthorized access only^C
+line con 0
+ exec-timeout 10 0
+ login local
+line vty 0 4
+ exec-timeout 10 0
+ login local
+ access-class ACL-VTY in
+ transport input ssh
+end

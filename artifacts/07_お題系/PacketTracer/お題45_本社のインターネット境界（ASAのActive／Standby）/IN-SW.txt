@@ -1,4 +1,0 @@
-! お題 45（Packet Tracer 用）IN-SW：2960 → 2960-24TT
-! enable → configure terminal のあとに、まとめて貼り付けます。
-hostname IN-SW
-end

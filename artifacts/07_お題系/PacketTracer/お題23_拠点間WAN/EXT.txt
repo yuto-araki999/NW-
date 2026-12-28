@@ -1,0 +1,8 @@
+! お題 23（Packet Tracer 用）EXT：IOSv → 2911
+! enable → configure terminal のあとに、まとめて貼り付けます。
+hostname EXT
+interface GigabitEthernet0/0
+ ip address 192.0.2.2 255.255.255.252
+ no shutdown
+ip route 0.0.0.0 0.0.0.0 192.0.2.1
+end

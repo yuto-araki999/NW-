@@ -4,355 +4,10 @@
   {
    "doc": "お題集",
    "slug": "GcZnrhmhL9WDS364bkWiKX",
-   "tab": "62d5d639-c9c7",
-   "name": "総合演習",
-   "md": "docs/お題/お題集/10_総合演習.md",
-   "pdf": "artifacts/07_お題系/お題集と解答/お題集_10_総合演習.pdf"
-  },
-  {
-   "doc": "お題集",
-   "slug": "GcZnrhmhL9WDS364bkWiKX",
-   "tab": "a3571d36-f523",
-   "name": "解答例",
-   "md": "docs/お題/お題集/99_解答例（全お題）.md",
-   "pdf": null,
-   "memo": "PDF は分野ごとに lab の mkpdf_md.py で作る（エクスポートしない）"
-  },
-  {
-   "doc": "お題集",
-   "slug": "GcZnrhmhL9WDS364bkWiKX",
-   "tab": "de3a58a4-17b0",
-   "name": "サーバー（Linux・Windows）",
-   "md": "docs/お題/お題集/07_サーバー（Linux・Windows）.md",
-   "pdf": "artifacts/07_お題系/お題集と解答/お題集_07_サーバー.pdf"
-  },
-  {
-   "doc": "お題集",
-   "slug": "GcZnrhmhL9WDS364bkWiKX",
-   "tab": "c33a8844-cec5",
-   "name": "セキュリティ（FW・負荷分散）",
-   "md": "docs/お題/お題集/03_セキュリティ（FW・負荷分散）.md",
-   "pdf": "artifacts/07_お題系/お題集と解答/お題集_03_セキュリティ.pdf"
-  },
-  {
-   "doc": "お題集",
-   "slug": "GcZnrhmhL9WDS364bkWiKX",
-   "tab": "66707bea-a846",
-   "name": "仮想化・コンテナ・自動化",
-   "md": "docs/お題/お題集/08_仮想化・コンテナ・自動化.md",
-   "pdf": "artifacts/07_お題系/お題集と解答/お題集_08_仮想化・コンテナ・自動化.pdf"
-  },
-  {
-   "doc": "お題集",
-   "slug": "GcZnrhmhL9WDS364bkWiKX",
    "tab": "df1d3d74-26fe",
    "name": "はじめに",
    "md": "docs/お題/お題集/00_はじめに.md",
    "pdf": "artifacts/07_お題系/お題集と解答/お題集_00_はじめに.pdf"
-  },
-  {
-   "doc": "お題集",
-   "slug": "GcZnrhmhL9WDS364bkWiKX",
-   "tab": "3f862795-d100",
-   "name": "AWS",
-   "md": "docs/お題/お題集/09_AWS.md",
-   "pdf": "artifacts/07_お題系/お題集と解答/お題集_09_AWS.pdf"
-  },
-  {
-   "doc": "お題集",
-   "slug": "GcZnrhmhL9WDS364bkWiKX",
-   "tab": "2f2b2680-c2a2",
-   "name": "LAN（スイッチング）",
-   "md": "docs/お題/お題集/01_LAN（スイッチング）.md",
-   "pdf": "artifacts/07_お題系/お題集と解答/お題集_01_LAN.pdf"
-  },
-  {
-   "doc": "お題集",
-   "slug": "GcZnrhmhL9WDS364bkWiKX",
-   "tab": "bc9e4240-3d0f",
-   "name": "ルーティングと WAN",
-   "md": "docs/お題/お題集/02_ルーティングとWAN.md",
-   "pdf": "artifacts/07_お題系/お題集と解答/お題集_02_ルーティングとWAN.pdf"
-  },
-  {
-   "doc": "お題集",
-   "slug": "GcZnrhmhL9WDS364bkWiKX",
-   "tab": "5e9f6662-0b6a",
-   "name": "データセンター（ACI）",
-   "md": "docs/お題/お題集/04_データセンター（ACI）.md",
-   "pdf": "artifacts/07_お題系/お題集と解答/お題集_04_データセンターACI.pdf"
-  },
-  {
-   "doc": "お題集",
-   "slug": "GcZnrhmhL9WDS364bkWiKX",
-   "tab": "f86eacf5-da70",
-   "name": "SD-WAN・SD-Access",
-   "md": "docs/お題/お題集/05_SD-WAN・SD-Access.md",
-   "pdf": "artifacts/07_お題系/お題集と解答/お題集_05_SD-WAN・SD-Access.pdf"
-  },
-  {
-   "doc": "お題集",
-   "slug": "GcZnrhmhL9WDS364bkWiKX",
-   "tab": "af8e61df-2de4",
-   "name": "監視と運用",
-   "md": "docs/お題/お題集/06_監視と運用.md",
-   "pdf": "artifacts/07_お題系/お題集と解答/お題集_06_監視と運用.pdf"
-  },
-  {
-   "doc": "お題集",
-   "slug": "GcZnrhmhL9WDS364bkWiKX",
-   "tab": "35b09d0d-a369",
-   "name": "JP1（運用管理）",
-   "md": "docs/お題/お題集/11_JP1（運用管理）.md",
-   "pdf": "artifacts/07_お題系/お題集と解答/お題集_11_JP1.pdf"
-  },
-  {
-   "doc": "お題集",
-   "slug": "GcZnrhmhL9WDS364bkWiKX",
-   "tab": "8b72d8af-426f",
-   "name": "無線 LAN",
-   "md": "docs/お題/お題集/12_無線LAN.md",
-   "pdf": "artifacts/07_お題系/お題集と解答/お題集_12_無線LAN.pdf"
-  },
-  {
-   "doc": "お題集",
-   "slug": "GcZnrhmhL9WDS364bkWiKX",
-   "tab": "599491c5-8cd9",
-   "name": "BIG-IP と Palo Alto",
-   "md": "docs/お題/お題集/13_BIG-IPとPaloAlto.md",
-   "pdf": "artifacts/07_お題系/お題集と解答/お題集_13_BIG-IPとPaloAlto.pdf"
-  },
-  {
-   "doc": "お題集",
-   "slug": "GcZnrhmhL9WDS364bkWiKX",
-   "tab": "1b1f2f08-7a47",
-   "name": "ネットワークの自動化",
-   "md": "docs/お題/お題集/14_ネットワークの自動化.md",
-   "pdf": "artifacts/07_お題系/お題集と解答/お題集_14_ネットワークの自動化.pdf"
-  },
-  {
-   "doc": "お題集",
-   "slug": "GcZnrhmhL9WDS364bkWiKX",
-   "tab": "b02671dd-d234",
-   "name": "Azure",
-   "md": "docs/お題/お題集/15_Azure.md",
-   "pdf": "artifacts/07_お題系/お題集と解答/お題集_15_Azure.pdf"
-  },
-  {
-   "doc": "お題集",
-   "slug": "GcZnrhmhL9WDS364bkWiKX",
-   "tab": "2c4b1b79-138e",
-   "name": "パケット解析と切り分け",
-   "md": "docs/お題/お題集/16_パケット解析と切り分け.md",
-   "pdf": "artifacts/07_お題系/お題集と解答/お題集_16_パケット解析と切り分け.pdf"
-  },
-  {
-   "doc": "お題集",
-   "slug": "GcZnrhmhL9WDS364bkWiKX",
-   "tab": "5cb38f56-3dbb",
-   "name": "安全な自動化",
-   "md": "docs/お題/お題集/17_安全な自動化.md",
-   "pdf": "artifacts/07_お題系/お題集と解答/お題集_17_安全な自動化.pdf"
-  },
-  {
-   "doc": "お題集",
-   "slug": "GcZnrhmhL9WDS364bkWiKX",
-   "tab": "b28322cd-1ded",
-   "name": "設計の比較",
-   "md": "docs/お題/お題集/18_設計の比較.md",
-   "pdf": "artifacts/07_お題系/お題集と解答/お題集_18_設計の比較.pdf"
-  },
-  {
-   "doc": "お題集",
-   "slug": "GcZnrhmhL9WDS364bkWiKX",
-   "tab": "0c371fd4-e385",
-   "name": "機器の入れ替え（移行）",
-   "md": "docs/お題/お題集/19_機器の入れ替え（移行）.md",
-   "pdf": "artifacts/07_お題系/お題集と解答/お題集_19_機器の入れ替え（移行）.pdf"
-  },
-  {
-   "doc": "お題集",
-   "slug": "GcZnrhmhL9WDS364bkWiKX",
-   "tab": "fce537a2-df13",
-   "name": "IOS XE のバージョンアップ",
-   "md": "docs/お題/お題集/20_IOS XE のバージョンアップ.md",
-   "pdf": "artifacts/07_お題系/お題集と解答/お題集_20_IOS XE のバージョンアップ.pdf"
-  },
-  {
-   "doc": "お題集",
-   "slug": "GcZnrhmhL9WDS364bkWiKX",
-   "tab": "91f02d75-c42c",
-   "name": "設定のレビュー（まちがい探し）",
-   "md": "docs/お題/お題集/21_設定のレビュー（まちがい探し）.md",
-   "pdf": "artifacts/07_お題系/お題集と解答/お題集_21_設定のレビュー（まちがい探し）.pdf"
-  },
-  {
-   "doc": "お題集",
-   "slug": "GcZnrhmhL9WDS364bkWiKX",
-   "tab": "5bf69188-4bd3",
-   "name": "セキュリティ事故の一次対応",
-   "md": "docs/お題/お題集/22_セキュリティ事故の一次対応.md",
-   "pdf": "artifacts/07_お題系/お題集と解答/お題集_22_セキュリティ事故の一次対応.pdf"
-  },
-  {
-   "doc": "お題集",
-   "slug": "GcZnrhmhL9WDS364bkWiKX",
-   "tab": "82751e95-a786",
-   "name": "ヤマハ RTX830 で営業所をつなぐ",
-   "md": "docs/お題/お題集/23_ヤマハRTX830で営業所をつなぐ.md",
-   "pdf": "artifacts/07_お題系/お題集と解答/お題集_23_ヤマハ RTX830 で営業所をつなぐ.pdf"
-  },
-  {
-   "doc": "お題集",
-   "slug": "GcZnrhmhL9WDS364bkWiKX",
-   "tab": "4c7a896b-5058",
-   "name": "NEC IX2215 で営業所をつなぐ",
-   "md": "docs/お題/お題集/24_NEC IX2215で営業所をつなぐ.md",
-   "pdf": "artifacts/07_お題系/お題集と解答/お題集_24_NEC IX2215 で営業所をつなぐ.pdf"
-  },
-  {
-   "doc": "お題集",
-   "slug": "GcZnrhmhL9WDS364bkWiKX",
-   "tab": "3398aaf5-27d4",
-   "name": "アライドテレシス x230 でフロアスイッチを入れる",
-   "md": "docs/お題/お題集/25_アライドテレシスx230でフロアスイッチを入れる.md",
-   "pdf": "artifacts/07_お題系/お題集と解答/お題集_25_アライドテレシス x230 でフロアスイッチを入れる.pdf"
-  },
-  {
-   "doc": "お題集",
-   "slug": "GcZnrhmhL9WDS364bkWiKX",
-   "tab": "f41e852f-0436",
-   "name": "Juniper SRX300 と EX2300 で営業所をつくる",
-   "md": "docs/お題/お題集/26_JuniperSRX300とEX2300で営業所をつくる.md",
-   "pdf": "artifacts/07_お題系/お題集と解答/お題集_26_Juniper SRX300 と EX2300 で営業所をつくる.pdf"
-  },
-  {
-   "doc": "お題集",
-   "slug": "GcZnrhmhL9WDS364bkWiKX",
-   "tab": "9bc60040-4a83",
-   "name": "Nexus の vPC と VXLAN EVPN でサーバーのネットワークをつくる",
-   "md": "docs/お題/お題集/27_NexusのvPCとVXLANEVPNでサーバーのネットワークをつくる.md",
-   "pdf": "artifacts/07_お題系/お題集と解答/お題集_27_Nexus の vPC と VXLAN EVPN でサーバーのネットワークをつくる.pdf"
-  },
-  {
-   "doc": "お題集",
-   "slug": "GcZnrhmhL9WDS364bkWiKX",
-   "tab": "e079e7e4-ff52",
-   "name": "オンプレミスの AD を Microsoft 365 につなぐ",
-   "md": "docs/お題/お題集/28_オンプレミスのADをMicrosoft365につなぐ.md",
-   "pdf": "artifacts/07_お題系/お題集と解答/お題集_28_オンプレミスの AD を Microsoft 365 につなぐ.pdf"
-  },
-  {
-   "doc": "お題集",
-   "slug": "GcZnrhmhL9WDS364bkWiKX",
-   "tab": "97e45db6-145c",
-   "name": "支店のインターネットを Cisco Secure Access 経由にする（SASE）",
-   "md": "docs/お題/お題集/29_支店のインターネットをCiscoSecureAccess経由にする（SASE）.md",
-   "pdf": "artifacts/07_お題系/お題集と解答/お題集_29_支店のインターネットを Cisco Secure Access 経由にする（SASE）.pdf"
-  },
-  {
-   "doc": "お題集",
-   "slug": "GcZnrhmhL9WDS364bkWiKX",
-   "tab": "d0dc4da2-0a17",
-   "name": "本社の PC に Cisco Secure Endpoint を入れる（Secure Malware Analytics）",
-   "md": "docs/お題/お題集/30_本社のPCにCiscoSecureEndpointを入れる（SecureMalwareAnalytics）.md",
-   "pdf": "artifacts/07_お題系/お題集と解答/お題集_30_本社の PC に Cisco Secure Endpoint を入れる（Secure Malware Analytics）.pdf"
-  },
-  {
-   "doc": "お題集",
-   "slug": "GcZnrhmhL9WDS364bkWiKX",
-   "tab": "8a206957-e17c",
-   "name": "本社のメールを Cisco Secure Email Gateway で守る（Talos・Secure Malware Analytics）",
-   "md": "docs/お題/お題集/31_本社のメールをCiscoSecureEmailGatewayで守る（Talos・SecureMalwareAnalytics）.md",
-   "pdf": "artifacts/07_お題系/お題集と解答/お題集_31_本社のメールを Cisco Secure Email Gateway で守る（Talos・Secure Malware Analytics）.pdf"
-  },
-  {
-   "doc": "お題集",
-   "slug": "GcZnrhmhL9WDS364bkWiKX",
-   "tab": "9a8102cb-c4ec",
-   "name": "本社の Web を Cisco Secure Web Appliance で守る（Talos・Secure Malware Analytics）",
-   "md": "docs/お題/お題集/32_本社のWebをCiscoSecureWebApplianceで守る（Talos・SecureMalwareAnalytics）.md",
-   "pdf": "artifacts/07_お題系/お題集と解答/お題集_32_本社の Web を Cisco Secure Web Appliance で守る（Talos・Secure Malware Analytics）.pdf"
-  },
-  {
-   "doc": "お題集",
-   "slug": "GcZnrhmhL9WDS364bkWiKX",
-   "tab": "563f121f-4ce7",
-   "name": "大阪の支店を Cisco Meraki の MX と MS でつくる（ダッシュボード・Auto VPN）",
-   "md": "docs/お題/お題集/33_大阪の支店をCiscoMerakiのMXとMSでつくる（ダッシュボード・AutoVPN）.md",
-   "pdf": "artifacts/07_お題系/お題集と解答/お題集_33_大阪の支店を Cisco Meraki の MX と MS でつくる（ダッシュボード・Auto VPN）.pdf"
-  },
-  {
-   "doc": "お題集",
-   "slug": "GcZnrhmhL9WDS364bkWiKX",
-   "tab": "1ee64e38-4b3a",
-   "name": "本社の通信を Cisco Secure Network Analytics で見る（Flexible NetFlow・ホスト グループ・アラーム）",
-   "md": "docs/お題/お題集/34_本社の通信をCiscoSecureNetworkAnalyticsで見る（FlexibleNetFlow・ホストグループ・アラーム）.md",
-   "pdf": "artifacts/07_お題系/お題集と解答/お題集_34_本社の通信を Cisco Secure Network Analytics で見る（Flexible NetFlow・ホスト グループ・アラーム）.pdf"
-  },
-  {
-   "doc": "お題集",
-   "slug": "GcZnrhmhL9WDS364bkWiKX",
-   "tab": "000d9672-3f7e",
-   "name": "本社と支店から SaaS の見え方を Cisco ThousandEyes で測る（Enterprise Agent・テスト・Path Visualization・アラート）",
-   "md": "docs/お題/お題集/35_本社と支店からSaaSの見え方をCiscoThousandEyesで測る（EnterpriseAgent・テスト・PathVisualization・アラート）.md",
-   "pdf": "artifacts/07_お題系/お題集と解答/お題集_35_本社と支店から SaaS の見え方を Cisco ThousandEyes で測る（Enterprise Agent・テスト・Path Visualization・アラート）.pdf"
-  },
-  {
-   "doc": "お題集",
-   "slug": "GcZnrhmhL9WDS364bkWiKX",
-   "tab": "0e305766-c9d5",
-   "name": "総合演習 手順書",
-   "md": "docs/お題/お題集/10-2_総合演習手順書.md",
-   "pdf": "artifacts/07_お題系/お題集と解答/お題集_10-2_総合演習 手順書.pdf"
-  },
-  {
-   "doc": "お題集",
-   "slug": "GcZnrhmhL9WDS364bkWiKX",
-   "tab": "ebf77bc0-e4d4",
-   "name": "ACI のファームウェア更新",
-   "md": "docs/お題/お題集/20-1_ACI のファームウェア更新.md",
-   "pdf": "artifacts/07_お題系/お題集と解答/お題集_20-1_ACI のファームウェア更新.pdf"
-  },
-  {
-   "doc": "お題集",
-   "slug": "GcZnrhmhL9WDS364bkWiKX",
-   "tab": "1a7a5f26-277d",
-   "name": "Catalyst Center の SWIM",
-   "md": "docs/お題/お題集/20-2_Catalyst Center の SWIM.md",
-   "pdf": "artifacts/07_お題系/お題集と解答/お題集_20-2_Catalyst Center の SWIM.pdf"
-  },
-  {
-   "doc": "お題集",
-   "slug": "GcZnrhmhL9WDS364bkWiKX",
-   "tab": "3a7e00a3-2965",
-   "name": "Catalyst SD-WAN のソフトウェア更新",
-   "md": "docs/お題/お題集/20-3_Catalyst SD-WAN のソフトウェア更新.md",
-   "pdf": "artifacts/07_お題系/お題集と解答/お題集_20-3_Catalyst SD-WAN のソフトウェア更新.pdf"
-  },
-  {
-   "doc": "お題集",
-   "slug": "GcZnrhmhL9WDS364bkWiKX",
-   "tab": "de495b56-497f",
-   "name": "Meraki のファームウェア更新",
-   "md": "docs/お題/お題集/20-4_Meraki のファームウェア更新.md",
-   "pdf": "artifacts/07_お題系/お題集と解答/お題集_20-4_Meraki のファームウェア更新.pdf"
-  },
-  {
-   "doc": "お題集",
-   "slug": "GcZnrhmhL9WDS364bkWiKX",
-   "tab": "2793a1cf-3cf1",
-   "name": "Nexus の NX-OS の更新",
-   "md": "docs/お題/お題集/20-5_Nexus の NX-OS の更新.md",
-   "pdf": "artifacts/07_お題系/お題集と解答/お題集_20-5_Nexus の NX-OS の更新.pdf"
-  },
-  {
-   "doc": "お題集",
-   "slug": "GcZnrhmhL9WDS364bkWiKX",
-   "tab": "50bb133a-3694",
-   "name": "ACI 入門",
-   "md": "docs/お題/お題集/04-0_ACI 入門.md",
-   "pdf": "artifacts/07_お題系/お題集と解答/お題集_04-0_ACI 入門.pdf"
   },
   {
    "doc": "お題集",
@@ -367,39 +22,384 @@
    "slug": "GcZnrhmhL9WDS364bkWiKX",
    "tab": "8c7e7f64-2417",
    "name": "通信の流れと障害対応の進め方",
-   "md": "docs/お題/お題集/36_通信の流れと障害対応の進め方.md",
-   "pdf": "artifacts/07_お題系/お題集と解答/お題集_36_通信の流れと障害対応の進め方.pdf"
+   "md": "docs/お題/お題集/01_通信の流れと障害対応の進め方.md",
+   "pdf": "artifacts/07_お題系/お題集と解答/お題集_01_通信の流れと障害対応の進め方.pdf"
   },
   {
    "doc": "お題集",
    "slug": "GcZnrhmhL9WDS364bkWiKX",
-   "tab": "f8ead70f-2e84",
-   "name": "設計・更改・性能",
-   "md": "docs/お題/お題集/37_設計・更改・性能.md",
-   "pdf": "artifacts/07_お題系/お題集と解答/お題集_37_設計・更改・性能.pdf"
+   "tab": "2c4b1b79-138e",
+   "name": "パケット解析と切り分け",
+   "md": "docs/お題/お題集/02_パケット解析と切り分け.md",
+   "pdf": "artifacts/07_お題系/お題集と解答/お題集_02_パケット解析と切り分け.pdf"
+  },
+  {
+   "doc": "お題集",
+   "slug": "GcZnrhmhL9WDS364bkWiKX",
+   "tab": "2f2b2680-c2a2",
+   "name": "LAN（スイッチング）",
+   "md": "docs/お題/お題集/03_LAN（スイッチング）.md",
+   "pdf": "artifacts/07_お題系/お題集と解答/お題集_03_LAN.pdf"
+  },
+  {
+   "doc": "お題集",
+   "slug": "GcZnrhmhL9WDS364bkWiKX",
+   "tab": "3398aaf5-27d4",
+   "name": "アライドテレシス x230 でフロアスイッチを入れる",
+   "md": "docs/お題/お題集/04_アライドテレシスx230でフロアスイッチを入れる.md",
+   "pdf": "artifacts/07_お題系/お題集と解答/お題集_04_アライドテレシス x230 でフロアスイッチを入れる.pdf"
+  },
+  {
+   "doc": "お題集",
+   "slug": "GcZnrhmhL9WDS364bkWiKX",
+   "tab": "bc9e4240-3d0f",
+   "name": "ルーティングと WAN",
+   "md": "docs/お題/お題集/05_ルーティングとWAN.md",
+   "pdf": "artifacts/07_お題系/お題集と解答/お題集_05_ルーティングとWAN.pdf"
+  },
+  {
+   "doc": "お題集",
+   "slug": "GcZnrhmhL9WDS364bkWiKX",
+   "tab": "82751e95-a786",
+   "name": "ヤマハ RTX830 で営業所をつなぐ",
+   "md": "docs/お題/お題集/06_ヤマハRTX830で営業所をつなぐ.md",
+   "pdf": "artifacts/07_お題系/お題集と解答/お題集_06_ヤマハ RTX830 で営業所をつなぐ.pdf"
+  },
+  {
+   "doc": "お題集",
+   "slug": "GcZnrhmhL9WDS364bkWiKX",
+   "tab": "4c7a896b-5058",
+   "name": "NEC IX2215 で営業所をつなぐ",
+   "md": "docs/お題/お題集/07_NEC IX2215で営業所をつなぐ.md",
+   "pdf": "artifacts/07_お題系/お題集と解答/お題集_07_NEC IX2215 で営業所をつなぐ.pdf"
+  },
+  {
+   "doc": "お題集",
+   "slug": "GcZnrhmhL9WDS364bkWiKX",
+   "tab": "f41e852f-0436",
+   "name": "Juniper SRX300 と EX2300 で営業所をつくる",
+   "md": "docs/お題/お題集/08_JuniperSRX300とEX2300で営業所をつくる.md",
+   "pdf": "artifacts/07_お題系/お題集と解答/お題集_08_Juniper SRX300 と EX2300 で営業所をつくる.pdf"
+  },
+  {
+   "doc": "お題集",
+   "slug": "GcZnrhmhL9WDS364bkWiKX",
+   "tab": "563f121f-4ce7",
+   "name": "大阪の支店を Cisco Meraki の MX と MS でつくる（ダッシュボード・Auto VPN）",
+   "md": "docs/お題/お題集/09_大阪の支店をCiscoMerakiのMXとMSでつくる（ダッシュボード・AutoVPN）.md",
+   "pdf": "artifacts/07_お題系/お題集と解答/お題集_09_大阪の支店を Cisco Meraki の MX と MS でつくる（ダッシュボード・Auto VPN）.pdf"
+  },
+  {
+   "doc": "お題集",
+   "slug": "GcZnrhmhL9WDS364bkWiKX",
+   "tab": "c33a8844-cec5",
+   "name": "セキュリティ（FW・負荷分散）",
+   "md": "docs/お題/お題集/10_セキュリティ（FW・負荷分散）.md",
+   "pdf": "artifacts/07_お題系/お題集と解答/お題集_10_セキュリティ.pdf"
+  },
+  {
+   "doc": "お題集",
+   "slug": "GcZnrhmhL9WDS364bkWiKX",
+   "tab": "599491c5-8cd9",
+   "name": "BIG-IP と Palo Alto",
+   "md": "docs/お題/お題集/11_BIG-IPとPaloAlto.md",
+   "pdf": "artifacts/07_お題系/お題集と解答/お題集_11_BIG-IPとPaloAlto.pdf"
+  },
+  {
+   "doc": "お題集",
+   "slug": "GcZnrhmhL9WDS364bkWiKX",
+   "tab": "97e45db6-145c",
+   "name": "支店のインターネットを Cisco Secure Access 経由にする（SASE）",
+   "md": "docs/お題/お題集/12_支店のインターネットをCiscoSecureAccess経由にする（SASE）.md",
+   "pdf": "artifacts/07_お題系/お題集と解答/お題集_12_支店のインターネットを Cisco Secure Access 経由にする（SASE）.pdf"
+  },
+  {
+   "doc": "お題集",
+   "slug": "GcZnrhmhL9WDS364bkWiKX",
+   "tab": "d0dc4da2-0a17",
+   "name": "本社の PC に Cisco Secure Endpoint を入れる（Secure Malware Analytics）",
+   "md": "docs/お題/お題集/13_本社のPCにCiscoSecureEndpointを入れる（SecureMalwareAnalytics）.md",
+   "pdf": "artifacts/07_お題系/お題集と解答/お題集_13_本社の PC に Cisco Secure Endpoint を入れる（Secure Malware Analytics）.pdf"
+  },
+  {
+   "doc": "お題集",
+   "slug": "GcZnrhmhL9WDS364bkWiKX",
+   "tab": "8a206957-e17c",
+   "name": "本社のメールを Cisco Secure Email Gateway で守る（Talos・Secure Malware Analytics）",
+   "md": "docs/お題/お題集/14_本社のメールをCiscoSecureEmailGatewayで守る（Talos・SecureMalwareAnalytics）.md",
+   "pdf": "artifacts/07_お題系/お題集と解答/お題集_14_本社のメールを Cisco Secure Email Gateway で守る（Talos・Secure Malware Analytics）.pdf"
+  },
+  {
+   "doc": "お題集",
+   "slug": "GcZnrhmhL9WDS364bkWiKX",
+   "tab": "9a8102cb-c4ec",
+   "name": "本社の Web を Cisco Secure Web Appliance で守る（Talos・Secure Malware Analytics）",
+   "md": "docs/お題/お題集/15_本社のWebをCiscoSecureWebApplianceで守る（Talos・SecureMalwareAnalytics）.md",
+   "pdf": "artifacts/07_お題系/お題集と解答/お題集_15_本社の Web を Cisco Secure Web Appliance で守る（Talos・Secure Malware Analytics）.pdf"
+  },
+  {
+   "doc": "お題集",
+   "slug": "GcZnrhmhL9WDS364bkWiKX",
+   "tab": "5bf69188-4bd3",
+   "name": "セキュリティ事故の一次対応",
+   "md": "docs/お題/お題集/16_セキュリティ事故の一次対応.md",
+   "pdf": "artifacts/07_お題系/お題集と解答/お題集_16_セキュリティ事故の一次対応.pdf"
+  },
+  {
+   "doc": "お題集",
+   "slug": "GcZnrhmhL9WDS364bkWiKX",
+   "tab": "8b72d8af-426f",
+   "name": "無線 LAN",
+   "md": "docs/お題/お題集/17_無線LAN.md",
+   "pdf": "artifacts/07_お題系/お題集と解答/お題集_17_無線LAN.pdf"
+  },
+  {
+   "doc": "お題集",
+   "slug": "GcZnrhmhL9WDS364bkWiKX",
+   "tab": "50bb133a-3694",
+   "name": "ACI 入門",
+   "md": "docs/お題/お題集/18_ACI 入門.md",
+   "pdf": "artifacts/07_お題系/お題集と解答/お題集_18_ACI 入門.pdf"
+  },
+  {
+   "doc": "お題集",
+   "slug": "GcZnrhmhL9WDS364bkWiKX",
+   "tab": "5e9f6662-0b6a",
+   "name": "データセンター（ACI）",
+   "md": "docs/お題/お題集/19_データセンター（ACI）.md",
+   "pdf": "artifacts/07_お題系/お題集と解答/お題集_19_データセンターACI.pdf"
+  },
+  {
+   "doc": "お題集",
+   "slug": "GcZnrhmhL9WDS364bkWiKX",
+   "tab": "9bc60040-4a83",
+   "name": "Nexus の vPC と VXLAN EVPN でサーバーのネットワークをつくる",
+   "md": "docs/お題/お題集/20_NexusのvPCとVXLANEVPNでサーバーのネットワークをつくる.md",
+   "pdf": "artifacts/07_お題系/お題集と解答/お題集_20_Nexus の vPC と VXLAN EVPN でサーバーのネットワークをつくる.pdf"
+  },
+  {
+   "doc": "お題集",
+   "slug": "GcZnrhmhL9WDS364bkWiKX",
+   "tab": "f86eacf5-da70",
+   "name": "SD-WAN・SD-Access",
+   "md": "docs/お題/お題集/21_SD-WAN・SD-Access.md",
+   "pdf": "artifacts/07_お題系/お題集と解答/お題集_21_SD-WAN・SD-Access.pdf"
+  },
+  {
+   "doc": "お題集",
+   "slug": "GcZnrhmhL9WDS364bkWiKX",
+   "tab": "de3a58a4-17b0",
+   "name": "サーバー（Linux・Windows）",
+   "md": "docs/お題/お題集/22_サーバー（Linux・Windows）.md",
+   "pdf": "artifacts/07_お題系/お題集と解答/お題集_22_サーバー.pdf"
+  },
+  {
+   "doc": "お題集",
+   "slug": "GcZnrhmhL9WDS364bkWiKX",
+   "tab": "66707bea-a846",
+   "name": "仮想化・コンテナ・自動化",
+   "md": "docs/お題/お題集/23_仮想化・コンテナ・自動化.md",
+   "pdf": "artifacts/07_お題系/お題集と解答/お題集_23_仮想化・コンテナ・自動化.pdf"
+  },
+  {
+   "doc": "お題集",
+   "slug": "GcZnrhmhL9WDS364bkWiKX",
+   "tab": "3f862795-d100",
+   "name": "AWS",
+   "md": "docs/お題/お題集/24_AWS.md",
+   "pdf": "artifacts/07_お題系/お題集と解答/お題集_24_AWS.pdf"
+  },
+  {
+   "doc": "お題集",
+   "slug": "GcZnrhmhL9WDS364bkWiKX",
+   "tab": "b02671dd-d234",
+   "name": "Azure",
+   "md": "docs/お題/お題集/25_Azure.md",
+   "pdf": "artifacts/07_お題系/お題集と解答/お題集_25_Azure.pdf"
+  },
+  {
+   "doc": "お題集",
+   "slug": "GcZnrhmhL9WDS364bkWiKX",
+   "tab": "e079e7e4-ff52",
+   "name": "オンプレミスの AD を Microsoft 365 につなぐ",
+   "md": "docs/お題/お題集/26_オンプレミスのADをMicrosoft365につなぐ.md",
+   "pdf": "artifacts/07_お題系/お題集と解答/お題集_26_オンプレミスの AD を Microsoft 365 につなぐ.pdf"
+  },
+  {
+   "doc": "お題集",
+   "slug": "GcZnrhmhL9WDS364bkWiKX",
+   "tab": "af8e61df-2de4",
+   "name": "監視と運用",
+   "md": "docs/お題/お題集/27_監視と運用.md",
+   "pdf": "artifacts/07_お題系/お題集と解答/お題集_27_監視と運用.pdf"
+  },
+  {
+   "doc": "お題集",
+   "slug": "GcZnrhmhL9WDS364bkWiKX",
+   "tab": "1ee64e38-4b3a",
+   "name": "本社の通信を Cisco Secure Network Analytics で見る（Flexible NetFlow・ホスト グループ・アラーム）",
+   "md": "docs/お題/お題集/28_本社の通信をCiscoSecureNetworkAnalyticsで見る（FlexibleNetFlow・ホストグループ・アラーム）.md",
+   "pdf": "artifacts/07_お題系/お題集と解答/お題集_28_本社の通信を Cisco Secure Network Analytics で見る（Flexible NetFlow・ホスト グループ・アラーム）.pdf"
+  },
+  {
+   "doc": "お題集",
+   "slug": "GcZnrhmhL9WDS364bkWiKX",
+   "tab": "000d9672-3f7e",
+   "name": "本社と支店から SaaS の見え方を Cisco ThousandEyes で測る（Enterprise Agent・テスト・Path Visualization・アラート）",
+   "md": "docs/お題/お題集/29_本社と支店からSaaSの見え方をCiscoThousandEyesで測る（EnterpriseAgent・テスト・PathVisualization・アラート）.md",
+   "pdf": "artifacts/07_お題系/お題集と解答/お題集_29_本社と支店から SaaS の見え方を Cisco ThousandEyes で測る（Enterprise Agent・テスト・Path Visualization・アラート）.pdf"
+  },
+  {
+   "doc": "お題集",
+   "slug": "GcZnrhmhL9WDS364bkWiKX",
+   "tab": "35b09d0d-a369",
+   "name": "JP1（運用管理）",
+   "md": "docs/お題/お題集/30_JP1（運用管理）.md",
+   "pdf": "artifacts/07_お題系/お題集と解答/お題集_30_JP1.pdf"
   },
   {
    "doc": "お題集",
    "slug": "GcZnrhmhL9WDS364bkWiKX",
    "tab": "4eaeff17-d011",
    "name": "運用で起きること",
-   "md": "docs/お題/お題集/38_運用で起きること.md",
-   "pdf": "artifacts/07_お題系/お題集と解答/お題集_38_運用で起きること.pdf"
+   "md": "docs/お題/お題集/31_運用で起きること.md",
+   "pdf": "artifacts/07_お題系/お題集と解答/お題集_31_運用で起きること.pdf"
+  },
+  {
+   "doc": "お題集",
+   "slug": "GcZnrhmhL9WDS364bkWiKX",
+   "tab": "1b1f2f08-7a47",
+   "name": "ネットワークの自動化",
+   "md": "docs/お題/お題集/32_ネットワークの自動化.md",
+   "pdf": "artifacts/07_お題系/お題集と解答/お題集_32_ネットワークの自動化.pdf"
+  },
+  {
+   "doc": "お題集",
+   "slug": "GcZnrhmhL9WDS364bkWiKX",
+   "tab": "5cb38f56-3dbb",
+   "name": "安全な自動化",
+   "md": "docs/お題/お題集/33_安全な自動化.md",
+   "pdf": "artifacts/07_お題系/お題集と解答/お題集_33_安全な自動化.pdf"
   },
   {
    "doc": "お題集",
    "slug": "GcZnrhmhL9WDS364bkWiKX",
    "tab": "dd3413c8-5fa2",
    "name": "構成をコードにする（自動化トラック）",
-   "md": "docs/お題/お題集/39_構成をコードにする（自動化トラック）.md",
-   "pdf": "artifacts/07_お題系/お題集と解答/お題集_39_構成をコードにする（自動化トラック）.pdf"
+   "md": "docs/お題/お題集/34_構成をコードにする（自動化トラック）.md",
+   "pdf": "artifacts/07_お題系/お題集と解答/お題集_34_構成をコードにする（自動化トラック）.pdf"
+  },
+  {
+   "doc": "お題集",
+   "slug": "GcZnrhmhL9WDS364bkWiKX",
+   "tab": "0c371fd4-e385",
+   "name": "機器の入れ替え（移行）",
+   "md": "docs/お題/お題集/35_機器の入れ替え（移行）.md",
+   "pdf": "artifacts/07_お題系/お題集と解答/お題集_35_機器の入れ替え（移行）.pdf"
+  },
+  {
+   "doc": "お題集",
+   "slug": "GcZnrhmhL9WDS364bkWiKX",
+   "tab": "fce537a2-df13",
+   "name": "IOS XE のバージョンアップ",
+   "md": "docs/お題/お題集/36_IOS XE のバージョンアップ.md",
+   "pdf": "artifacts/07_お題系/お題集と解答/お題集_36_IOS XE のバージョンアップ.pdf"
+  },
+  {
+   "doc": "お題集",
+   "slug": "GcZnrhmhL9WDS364bkWiKX",
+   "tab": "ebf77bc0-e4d4",
+   "name": "ACI のファームウェア更新",
+   "md": "docs/お題/お題集/37_ACI のファームウェア更新.md",
+   "pdf": "artifacts/07_お題系/お題集と解答/お題集_37_ACI のファームウェア更新.pdf"
+  },
+  {
+   "doc": "お題集",
+   "slug": "GcZnrhmhL9WDS364bkWiKX",
+   "tab": "1a7a5f26-277d",
+   "name": "Catalyst Center の SWIM",
+   "md": "docs/お題/お題集/38_Catalyst Center の SWIM.md",
+   "pdf": "artifacts/07_お題系/お題集と解答/お題集_38_Catalyst Center の SWIM.pdf"
+  },
+  {
+   "doc": "お題集",
+   "slug": "GcZnrhmhL9WDS364bkWiKX",
+   "tab": "3a7e00a3-2965",
+   "name": "Catalyst SD-WAN のソフトウェア更新",
+   "md": "docs/お題/お題集/39_Catalyst SD-WAN のソフトウェア更新.md",
+   "pdf": "artifacts/07_お題系/お題集と解答/お題集_39_Catalyst SD-WAN のソフトウェア更新.pdf"
+  },
+  {
+   "doc": "お題集",
+   "slug": "GcZnrhmhL9WDS364bkWiKX",
+   "tab": "de495b56-497f",
+   "name": "Meraki のファームウェア更新",
+   "md": "docs/お題/お題集/40_Meraki のファームウェア更新.md",
+   "pdf": "artifacts/07_お題系/お題集と解答/お題集_40_Meraki のファームウェア更新.pdf"
+  },
+  {
+   "doc": "お題集",
+   "slug": "GcZnrhmhL9WDS364bkWiKX",
+   "tab": "2793a1cf-3cf1",
+   "name": "Nexus の NX-OS の更新",
+   "md": "docs/お題/お題集/41_Nexus の NX-OS の更新.md",
+   "pdf": "artifacts/07_お題系/お題集と解答/お題集_41_Nexus の NX-OS の更新.pdf"
+  },
+  {
+   "doc": "お題集",
+   "slug": "GcZnrhmhL9WDS364bkWiKX",
+   "tab": "91f02d75-c42c",
+   "name": "設定のレビュー（まちがい探し）",
+   "md": "docs/お題/お題集/42_設定のレビュー（まちがい探し）.md",
+   "pdf": "artifacts/07_お題系/お題集と解答/お題集_42_設定のレビュー（まちがい探し）.pdf"
+  },
+  {
+   "doc": "お題集",
+   "slug": "GcZnrhmhL9WDS364bkWiKX",
+   "tab": "b28322cd-1ded",
+   "name": "設計の比較",
+   "md": "docs/お題/お題集/43_設計の比較.md",
+   "pdf": "artifacts/07_お題系/お題集と解答/お題集_43_設計の比較.pdf"
+  },
+  {
+   "doc": "お題集",
+   "slug": "GcZnrhmhL9WDS364bkWiKX",
+   "tab": "f8ead70f-2e84",
+   "name": "設計・更改・性能",
+   "md": "docs/お題/お題集/44_設計・更改・性能.md",
+   "pdf": "artifacts/07_お題系/お題集と解答/お題集_44_設計・更改・性能.pdf"
+  },
+  {
+   "doc": "お題集",
+   "slug": "GcZnrhmhL9WDS364bkWiKX",
+   "tab": "62d5d639-c9c7",
+   "name": "総合演習",
+   "md": "docs/お題/お題集/45_総合演習.md",
+   "pdf": "artifacts/07_お題系/お題集と解答/お題集_45_総合演習.pdf"
+  },
+  {
+   "doc": "お題集",
+   "slug": "GcZnrhmhL9WDS364bkWiKX",
+   "tab": "0e305766-c9d5",
+   "name": "総合演習 手順書",
+   "md": "docs/お題/お題集/45-2_総合演習手順書.md",
+   "pdf": "artifacts/07_お題系/お題集と解答/お題集_45-2_総合演習 手順書.pdf"
+  },
+  {
+   "doc": "お題集",
+   "slug": "GcZnrhmhL9WDS364bkWiKX",
+   "tab": "a3571d36-f523",
+   "name": "解答例（お題 1〜129）",
+   "md": "docs/お題/お題集/99_解答例（お題1〜129）.md",
+   "pdf": null,
+   "memo": "PDF は分野ごとに lab の mkpdf_md.py で作る（エクスポートしない）"
   },
   {
    "doc": "お題集",
    "slug": "GcZnrhmhL9WDS364bkWiKX",
    "tab": "4cb89c59-6bb4",
-   "name": "解答例 2（お題 285〜）",
-   "md": "docs/お題/お題集/99-2_解答例（お題285〜）.md",
+   "name": "解答例 2（お題 130〜289）",
+   "md": "docs/お題/お題集/99-2_解答例2（お題130〜289）.md",
    "pdf": null,
    "memo": "PDF は分野ごとに lab の mkpdf_md.py で作る（エクスポートしない）"
   },
@@ -414,33 +414,33 @@
   {
    "doc": "手順書",
    "slug": "TXXw9Uc1SwyZG1YxjuVNd4",
+   "tab": "2893a22e-cb10",
+   "name": "BIG-IP と Palo Alto 編（お題 80〜84）",
+   "md": "docs/お題/手順書/01_BIG-IPとPaloAlto編（お題80〜84）.md",
+   "pdf": "artifacts/07_お題系/手順書/手順書（BIG-IP と Palo Alto 編：お題 80〜84）.pdf"
+  },
+  {
+   "doc": "手順書",
+   "slug": "TXXw9Uc1SwyZG1YxjuVNd4",
+   "tab": "25cb09d0-c488",
+   "name": "無線 LAN 編（お題 98〜102）",
+   "md": "docs/お題/手順書/02_無線LAN編（お題98〜102）.md",
+   "pdf": "artifacts/07_お題系/手順書/手順書（無線 LAN 編：お題 98〜102）.pdf"
+  },
+  {
+   "doc": "手順書",
+   "slug": "TXXw9Uc1SwyZG1YxjuVNd4",
    "tab": "e652765b-37cc",
    "name": "ACI",
-   "md": "docs/お題/手順書/01_ACI.md",
+   "md": "docs/お題/手順書/03_ACI.md",
    "pdf": "artifacts/07_お題系/手順書/手順書（ACI）.pdf"
-  },
-  {
-   "doc": "手順書",
-   "slug": "TXXw9Uc1SwyZG1YxjuVNd4",
-   "tab": "e4c24c1c-4ea9",
-   "name": "AWS",
-   "md": "docs/お題/手順書/02_AWS.md",
-   "pdf": "artifacts/07_お題系/手順書/手順書（AWS）.pdf"
-  },
-  {
-   "doc": "手順書",
-   "slug": "TXXw9Uc1SwyZG1YxjuVNd4",
-   "tab": "37d800e9-e786",
-   "name": "監視（JP1・NetFlow）",
-   "md": "docs/お題/手順書/04_監視（JP1・NetFlow）.md",
-   "pdf": "artifacts/07_お題系/手順書/手順書（監視：JP1・NetFlow）.pdf"
   },
   {
    "doc": "手順書",
    "slug": "TXXw9Uc1SwyZG1YxjuVNd4",
    "tab": "10be314b-23b2",
    "name": "SD-WAN",
-   "md": "docs/お題/手順書/10_SD-WAN.md",
+   "md": "docs/お題/手順書/04_SD-WAN.md",
    "pdf": "artifacts/07_お題系/手順書/手順書（SD-WAN）.pdf"
   },
   {
@@ -448,7 +448,7 @@
    "slug": "TXXw9Uc1SwyZG1YxjuVNd4",
    "tab": "c28312a9-a7c4",
    "name": "SD-Access・ISE",
-   "md": "docs/お題/手順書/11_SD-Access・ISE.md",
+   "md": "docs/お題/手順書/05_SD-Access・ISE.md",
    "pdf": "artifacts/07_お題系/手順書/手順書（SD-Access・ISE）.pdf"
   },
   {
@@ -456,7 +456,7 @@
    "slug": "TXXw9Uc1SwyZG1YxjuVNd4",
    "tab": "654e18b1-6322",
    "name": "Linux",
-   "md": "docs/お題/手順書/12_Linux.md",
+   "md": "docs/お題/手順書/06_Linux.md",
    "pdf": "artifacts/07_お題系/手順書/手順書（Linux）.pdf"
   },
   {
@@ -464,8 +464,72 @@
    "slug": "TXXw9Uc1SwyZG1YxjuVNd4",
    "tab": "793e888a-626b",
    "name": "Windows",
-   "md": "docs/お題/手順書/15_Windows.md",
+   "md": "docs/お題/手順書/07_Windows.md",
    "pdf": "artifacts/07_お題系/手順書/手順書（Windows）.pdf"
+  },
+  {
+   "doc": "手順書",
+   "slug": "TXXw9Uc1SwyZG1YxjuVNd4",
+   "tab": "2d2d9848-54fa",
+   "name": "サーバー編 2（Ubuntu・仮想化・コンテナ・自動化）",
+   "md": "docs/お題/手順書/08_サーバー編2（Ubuntu・仮想化・コンテナ・自動化）.md",
+   "pdf": "artifacts/07_お題系/手順書/手順書（サーバー編 2：Ubuntu・仮想化・コンテナ・自動化）.pdf"
+  },
+  {
+   "doc": "手順書",
+   "slug": "TXXw9Uc1SwyZG1YxjuVNd4",
+   "tab": "e1d413f0-77fb",
+   "name": "サーバー編 3（共有・AD・運用・パッチ・IIS・クラスター・メール・HA・Java）",
+   "md": "docs/お題/手順書/09_サーバー編3（共有・AD・運用・パッチ・IIS・クラスター・メール・HA・Java）.md",
+   "pdf": "artifacts/07_お題系/手順書/手順書（サーバー編 3：お題 137〜145）.pdf"
+  },
+  {
+   "doc": "手順書",
+   "slug": "TXXw9Uc1SwyZG1YxjuVNd4",
+   "tab": "e4c24c1c-4ea9",
+   "name": "AWS",
+   "md": "docs/お題/手順書/10_AWS.md",
+   "pdf": "artifacts/07_お題系/手順書/手順書（AWS）.pdf"
+  },
+  {
+   "doc": "手順書",
+   "slug": "TXXw9Uc1SwyZG1YxjuVNd4",
+   "tab": "bfa78064-8a02",
+   "name": "AWS 編（お題 176〜186）",
+   "md": "docs/お題/手順書/11_AWS編（お題176〜186）.md",
+   "pdf": "artifacts/07_お題系/手順書/手順書（AWS 編：お題 176〜186）.pdf"
+  },
+  {
+   "doc": "手順書",
+   "slug": "TXXw9Uc1SwyZG1YxjuVNd4",
+   "tab": "50c8d664-d977",
+   "name": "Azure 編（お題 198〜202）",
+   "md": "docs/お題/手順書/12_Azure編（お題198〜202）.md",
+   "pdf": "artifacts/07_お題系/手順書/手順書（Azure 編：お題 198〜202）.pdf"
+  },
+  {
+   "doc": "手順書",
+   "slug": "TXXw9Uc1SwyZG1YxjuVNd4",
+   "tab": "37d800e9-e786",
+   "name": "監視（JP1・NetFlow）",
+   "md": "docs/お題/手順書/13_監視（JP1・NetFlow）.md",
+   "pdf": "artifacts/07_お題系/手順書/手順書（監視：JP1・NetFlow）.pdf"
+  },
+  {
+   "doc": "手順書",
+   "slug": "TXXw9Uc1SwyZG1YxjuVNd4",
+   "tab": "1dd329e3-ed76",
+   "name": "JP1 編（お題 223〜231）",
+   "md": "docs/お題/手順書/14_JP1編（お題223〜231）.md",
+   "pdf": "artifacts/07_お題系/手順書/手順書（JP1 編：お題 223〜231）.pdf"
+  },
+  {
+   "doc": "手順書",
+   "slug": "TXXw9Uc1SwyZG1YxjuVNd4",
+   "tab": "7c5679f4-ca75",
+   "name": "ネットワークの自動化編（お題 247〜251）",
+   "md": "docs/お題/手順書/15_ネットワークの自動化編（お題247〜251）.md",
+   "pdf": "artifacts/07_お題系/手順書/手順書（ネットワークの自動化編：お題 247〜251）.pdf"
   },
   {
    "doc": "手順書",
@@ -474,70 +538,6 @@
    "name": "総合演習（お題 289）",
    "md": "docs/お題/手順書/16_総合演習（お題289）.md",
    "pdf": "artifacts/07_お題系/手順書/手順書（総合演習：お題 289）.pdf"
-  },
-  {
-   "doc": "手順書",
-   "slug": "TXXw9Uc1SwyZG1YxjuVNd4",
-   "tab": "2d2d9848-54fa",
-   "name": "サーバー編 2（Ubuntu・仮想化・コンテナ・自動化）",
-   "md": "docs/お題/手順書/13_サーバー編2（Ubuntu・仮想化・コンテナ・自動化）.md",
-   "pdf": "artifacts/07_お題系/手順書/手順書（サーバー編 2：Ubuntu・仮想化・コンテナ・自動化）.pdf"
-  },
-  {
-   "doc": "手順書",
-   "slug": "TXXw9Uc1SwyZG1YxjuVNd4",
-   "tab": "e1d413f0-77fb",
-   "name": "サーバー編 3（共有・AD・運用・パッチ・IIS・クラスター・メール・HA・Java）",
-   "md": "docs/お題/手順書/14_サーバー編3（共有・AD・運用・パッチ・IIS・クラスター・メール・HA・Java）.md",
-   "pdf": "artifacts/07_お題系/手順書/手順書（サーバー編 3：お題 106〜114）.pdf"
-  },
-  {
-   "doc": "手順書",
-   "slug": "TXXw9Uc1SwyZG1YxjuVNd4",
-   "tab": "bfa78064-8a02",
-   "name": "AWS 編（お題 145〜155）",
-   "md": "docs/お題/手順書/03_AWS編（お題145〜155）.md",
-   "pdf": "artifacts/07_お題系/手順書/手順書（AWS 編：お題 145〜155）.pdf"
-  },
-  {
-   "doc": "手順書",
-   "slug": "TXXw9Uc1SwyZG1YxjuVNd4",
-   "tab": "1dd329e3-ed76",
-   "name": "JP1 編（お題 167〜175）",
-   "md": "docs/お題/手順書/05_JP1編（お題167〜175）.md",
-   "pdf": "artifacts/07_お題系/手順書/手順書（JP1 編：お題 167〜175）.pdf"
-  },
-  {
-   "doc": "手順書",
-   "slug": "TXXw9Uc1SwyZG1YxjuVNd4",
-   "tab": "25cb09d0-c488",
-   "name": "無線 LAN 編（お題 185〜189）",
-   "md": "docs/お題/手順書/06_無線LAN編（お題185〜189）.md",
-   "pdf": "artifacts/07_お題系/手順書/手順書（無線 LAN 編：お題 185〜189）.pdf"
-  },
-  {
-   "doc": "手順書",
-   "slug": "TXXw9Uc1SwyZG1YxjuVNd4",
-   "tab": "2893a22e-cb10",
-   "name": "BIG-IP と Palo Alto 編（お題 193〜197）",
-   "md": "docs/お題/手順書/07_BIG-IPとPaloAlto編（お題193〜197）.md",
-   "pdf": "artifacts/07_お題系/手順書/手順書（BIG-IP と Palo Alto 編：お題 193〜197）.pdf"
-  },
-  {
-   "doc": "手順書",
-   "slug": "TXXw9Uc1SwyZG1YxjuVNd4",
-   "tab": "7c5679f4-ca75",
-   "name": "ネットワークの自動化編（お題 201〜205）",
-   "md": "docs/お題/手順書/08_ネットワークの自動化編（お題201〜205）.md",
-   "pdf": "artifacts/07_お題系/手順書/手順書（ネットワークの自動化編：お題 201〜205）.pdf"
-  },
-  {
-   "doc": "手順書",
-   "slug": "TXXw9Uc1SwyZG1YxjuVNd4",
-   "tab": "50c8d664-d977",
-   "name": "Azure 編（お題 209〜213）",
-   "md": "docs/お題/手順書/09_Azure編（お題209〜213）.md",
-   "pdf": "artifacts/07_お題系/手順書/手順書（Azure 編：お題 209〜213）.pdf"
   },
   {
    "doc": "機器ガイド",

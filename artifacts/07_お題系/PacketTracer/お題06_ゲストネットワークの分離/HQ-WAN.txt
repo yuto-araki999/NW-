@@ -1,0 +1,44 @@
+! お題 6（Packet Tracer 用）HQ-WAN：IOSv → 2911
+! enable → configure terminal のあとに、まとめて貼り付けます。
+service password-encryption
+hostname HQ-WAN
+enable secret Minato#En4ble
+no ip domain lookup
+ip domain-name minato.local
+crypto key generate rsa general-keys modulus 2048
+ip ssh version 2
+username netadmin privilege 15 secret Minato#Adm1n
+interface GigabitEthernet0/1
+ description to HQ-CORE1
+ ip address 10.0.1.1 255.255.255.252
+ ip ospf network point-to-point
+ ip ospf message-digest-key 1 md5 Minato#Ospf1
+ no shutdown
+interface GigabitEthernet0/2
+ description to HQ-CORE2
+ ip address 10.0.1.5 255.255.255.252
+ ip ospf network point-to-point
+ ip ospf message-digest-key 1 md5 Minato#Ospf1
+ no shutdown
+interface Loopback0
+ ip address 10.0.255.1 255.255.255.255
+router ospf 1
+ router-id 10.0.255.1
+ area 0 authentication message-digest
+ network 10.0.1.0 0.0.0.7 area 0
+ network 10.0.255.1 0.0.0.0 area 0
+ default-information originate always
+ip access-list standard ACL-VTY
+ permit 10.1.99.0 0.0.0.255
+ deny   any log
+banner motd ^CAuthorized access only^C
+line con 0
+ exec-timeout 10 0
+ logging synchronous
+ login local
+line vty 0 4
+ exec-timeout 10 0
+ login local
+ access-class ACL-VTY in
+ transport input ssh
+end

@@ -1,0 +1,64 @@
+! お題 23（Packet Tracer 用）HQ-WAN1：IOSv → 2911
+! enable → configure terminal のあとに、まとめて貼り付けます。
+service password-encryption
+hostname HQ-WAN1
+enable secret Minato#En4ble
+no ip domain lookup
+ip domain-name minato.local
+crypto key generate rsa general-keys modulus 2048
+ip ssh version 2
+username netadmin privilege 15 secret Minato#Adm1n
+interface GigabitEthernet0/0
+ description to HQ-CORE
+ ip address 10.0.2.1 255.255.255.252
+ ip ospf network point-to-point
+ ip ospf message-digest-key 1 md5 Minato#Ospf1
+ no shutdown
+interface GigabitEthernet0/1
+ description IP-VPN (CARRIER-PE)
+ ip address 10.0.2.18 255.255.255.252
+ no shutdown
+interface Loopback0
+ ip address 10.0.255.21 255.255.255.255
+router bgp 65001
+ bgp router-id 10.0.255.21
+ bgp log-neighbor-changes
+ network 10.1.0.0 mask 255.255.0.0
+ neighbor 10.0.2.17 remote-as 64512
+ neighbor 10.0.2.17 description CARRIER-PE
+ neighbor 10.0.2.17 route-map RM-CARRIER-IN in
+ neighbor 10.0.2.17 route-map RM-HQ-OUT out
+ neighbor 10.0.255.22 remote-as 65001
+ neighbor 10.0.255.22 description HQ-WAN2
+ neighbor 10.0.255.22 update-source Loopback0
+ neighbor 10.0.255.22 next-hop-self
+ bgp redistribute-internal
+router ospf 1
+ router-id 10.0.255.21
+ area 0 authentication message-digest
+ redistribute bgp 65001 metric 100 subnets
+ passive-interface default
+ no passive-interface GigabitEthernet0/0
+ network 10.0.2.0 0.0.0.3 area 0
+ network 10.0.255.21 0.0.0.0 area 0
+ip route 10.1.0.0 255.255.0.0 Null0
+ip access-list standard ACL-VTY
+ permit 10.1.99.0 0.0.0.255
+ deny   any log
+ip prefix-list PL-HQ seq 10 permit 10.1.0.0/16
+ip prefix-list PL-OSA seq 10 permit 10.2.0.0/16
+route-map RM-CARRIER-IN permit 10
+ match ip address prefix-list PL-OSA
+route-map RM-HQ-OUT permit 10
+ match ip address prefix-list PL-HQ
+banner motd ^CAuthorized access only^C
+line con 0
+ exec-timeout 10 0
+ logging synchronous
+ login local
+line vty 0 4
+ exec-timeout 10 0
+ login local
+ access-class ACL-VTY in
+ transport input ssh
+end

@@ -1,0 +1,61 @@
+! お題 8（Packet Tracer 用）LC-WAN：IOSv → 2911
+! enable → configure terminal のあとに、まとめて貼り付けます。
+service password-encryption
+hostname LC-WAN
+enable secret Minato#En4ble
+ip dhcp excluded-address 10.6.10.1 10.6.10.10
+ip dhcp excluded-address 10.6.20.1 10.6.20.10
+ip dhcp pool VLAN10
+ network 10.6.10.0 255.255.255.0
+ default-router 10.6.10.1 
+ dns-server 10.1.100.10 
+ domain-name minato.local
+ip dhcp pool VLAN20
+ network 10.6.20.0 255.255.255.0
+ default-router 10.6.20.1 
+ dns-server 10.1.100.10 
+ domain-name minato.local
+no ip domain lookup
+ip domain-name minato.local
+crypto key generate rsa general-keys modulus 2048
+ip ssh version 2
+username netadmin privilege 15 secret Minato#Adm1n
+interface GigabitEthernet0/0
+ description HQ-SRV
+ ip address 10.1.100.1 255.255.255.0
+ no shutdown
+interface GigabitEthernet0/1
+ description to LC-DIST1
+ ip address 10.6.0.1 255.255.255.252
+ ip ospf network point-to-point
+ ip ospf message-digest-key 1 md5 Minato#Ospf1
+ no shutdown
+interface GigabitEthernet0/2
+ description to LC-DIST2
+ ip address 10.6.0.5 255.255.255.252
+ ip ospf network point-to-point
+ ip ospf message-digest-key 1 md5 Minato#Ospf1
+ no shutdown
+interface Loopback0
+ ip address 10.6.255.1 255.255.255.255
+router ospf 1
+ router-id 10.6.255.1
+ area 0 authentication message-digest
+ passive-interface GigabitEthernet0/0
+ network 10.6.0.0 0.0.0.7 area 0
+ network 10.6.255.1 0.0.0.0 area 0
+ network 10.1.100.0 0.0.0.255 area 0
+ip access-list standard ACL-VTY
+ permit 10.6.99.0 0.0.0.255
+ deny   any log
+banner motd ^CAuthorized access only^C
+line con 0
+ exec-timeout 10 0
+ logging synchronous
+ login local
+line vty 0 4
+ exec-timeout 10 0
+ login local
+ access-class ACL-VTY in
+ transport input ssh
+end

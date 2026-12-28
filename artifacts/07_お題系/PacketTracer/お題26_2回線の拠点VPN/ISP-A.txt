@@ -1,0 +1,17 @@
+! お題 26（Packet Tracer 用）ISP-A：IOSv → 2911
+! enable → configure terminal のあとに、まとめて貼り付けます。
+hostname ISP-A
+interface GigabitEthernet0/0
+ description customer SDJ-RT1
+ ip address 198.51.100.9 255.255.255.252
+ no shutdown
+interface GigabitEthernet0/1
+ description to INET
+ ip address 203.0.113.2 255.255.255.252
+ no shutdown
+interface GigabitEthernet0/2
+ description customer EXT
+ ip address 198.51.100.65 255.255.255.252
+ no shutdown
+ip route 0.0.0.0 0.0.0.0 203.0.113.1
+end

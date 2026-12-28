@@ -1,0 +1,51 @@
+! お題 59（Packet Tracer 用）BR-RTR：IOSv → 2911
+! enable → configure terminal のあとに、まとめて貼り付けます。
+hostname BR-RTR
+enable secret Minato#En4ble
+username netadmin privilege 15 secret Minato#Adm1n
+! [Packet Tracer では入らない見込み] crypto ikev2 proposal PROP-HQ
+!   encryption aes-cbc-256
+!   integrity sha256
+!   group 14
+! [Packet Tracer では入らない見込み] crypto ikev2 policy POL-HQ
+!   proposal PROP-HQ
+! [Packet Tracer では入らない見込み] crypto ikev2 keyring KR-HQ
+!   peer HQ-ASA
+!    address 203.0.113.2
+!    pre-shared-key local Minato#L2L67
+!    pre-shared-key remote Minato#L2L67
+! [Packet Tracer では入らない見込み] crypto ikev2 profile PROF-HQ
+!   match identity remote address 203.0.113.2 255.255.255.255 
+!   authentication remote pre-share
+!   authentication local pre-share
+!   keyring local KR-HQ
+crypto ipsec transform-set TS-HQ esp-aes 256 esp-sha256-hmac
+crypto map CMAP-HQ 10 ipsec-isakmp
+ set peer 203.0.113.2
+ set transform-set TS-HQ 
+ ! [Packet Tracer では入らない見込み] set ikev2-profile PROF-HQ
+ match address VPN-HQ
+interface GigabitEthernet0/0
+ ip address 198.51.100.2 255.255.255.252
+ ip nat outside
+ crypto map CMAP-HQ
+ no shutdown
+interface GigabitEthernet0/1
+ ip address 10.68.10.1 255.255.255.0
+ ip nat inside
+ no shutdown
+ip nat inside source list NAT-BR interface GigabitEthernet0/0 overload
+ip route 0.0.0.0 0.0.0.0 198.51.100.1
+ip access-list extended NAT-BR
+ deny   ip 10.68.10.0 0.0.0.255 10.67.10.0 0.0.0.255
+ permit ip 10.68.10.0 0.0.0.255 any
+ip access-list extended VPN-HQ
+ permit ip 10.68.10.0 0.0.0.255 10.67.10.0 0.0.0.255
+! ↓ Packet Tracer 用に足した IKEv1 の行（サンドボックスは IKEv2。入らない値があれば group 5・hash sha などに）
+crypto isakmp policy 10
+ encryption aes 256
+ hash sha256
+ authentication pre-share
+ group 14
+crypto isakmp key Minato#L2L67 address 203.0.113.2
+end
