@@ -703,3 +703,13 @@
     リポジトリになかった 62 題（パラメータシート 362 本・構成図 62 枚）とテンプレート 14 組・draw.io で開く設定（vbs 3 本・url）を入れた。
     番号の対応表.md の 12/24 の表で 前の番号 → 今の番号（総合演習は 279）に直し、フォルダ名・ファイル名と、セルと drawio の中の「お題 N」（710 か所）も直した（/tmp/kz/work/conv.py）。
     00_一覧.xlsx：365 行のフォルダ名・ファイル名を直し、テンプレートは PC のフォルダ名（01_テンプレート_…）に。ファイルがない 7 本は F 列「備考」に書いた（440/447 がそろった）。
+- 12/28 パラメータシートと構成図の作り直し（前の番号 1〜120 の 62 題＋テンプレート 14 組。利用者の選択：GUI の製品も含めて全部・新しいもので置きかえる）：
+  - lab/regen/：build_one.py（完成形と配置のみの状態・TOPO・running-config を out/regen/{snap,init,topo,cfg,cfg_init}/ に。run_all.sh で 2 本ずつ）、
+    build66.py（前の 66 は完成形のテンプレートがないので解答例どおりに。「全機器共通」も入れる）、dhcppass.py（DHCP の PC に ipconfig /renew）、
+    commonpass.py（odai4：HQ-CORE・HQ-CGW1・HQ-CGW2、odai12：DC-CORE と SD-WAN エッジ 4 台に「全機器共通」）、cfgpass.py（running-config と newCfg の初期状態の running-config）、
+    ctxpass.py（ASA マルチコンテキストのコンテキストごとの running-config。cfgpass のあとに流す）、gen_regen.py（xlsx と drawio）、peek.py・heads.py・cmp_old.py（確認用）。
+  - 流す順：run_all.sh（全部）→ dhcppass（odai1 19 28 36 5 7 8 9）→ commonpass（odai4・odai12）→ cfgpass → ctxpass odai69 → gen_regen。out/init/pkgfiles.json も作り直した（dump_init と同じ）。
+  - CLI の機器は running-config を区切って「共通設定」「可変_分類」「可変_インターフェース」に。初期状態（newCfg、ASA・FTD は配置のみの ASA）と同じ行は載せない。VLAN は vlan.dat なので d.vlans から。
+    暗号化や ***** で見えないパスワード・鍵は「参考_パスワードと鍵」に。FortiGate は config／edit を表に。Linux・Windows は新しく入れた状態と比べる（gen_parashi の lx_sheets・win_sheets＋AD・DHCP スコープ・共有）。
+  - GUI の製品はデータ（aci.pol・sda.cc・sda.ise・sdw・fwp・aws・nfv・hv・lx.jp1／nnmi／zbx）を表に分ける（同じ名前の表は 1 枚に、機器の列を付ける）。
+  - 結果：465 本（一覧の 465 行と一致）、構成図 76 枚（テンプレートの 14 枚は新規）。PC のものと比べて抜けた値は cmp_old.py で確かめた（残りは書き方の違い・確認用の機器・証明書の本文・MySQL のレプリケーションの SQL など）。
