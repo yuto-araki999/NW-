@@ -53,7 +53,19 @@
 
 ここからはサーバー（SV）のお題です。ネットワーク機器は設定済みで、サーバーは OS を入れた直後の状態（ホスト名もアドレスもない）から始めます。Web サーバー WEB01 とログサーバー LOG01 の 2 台に Rocky Linux 9 の「最初にやること」をひととおり入れ、WEB01 では追加ディスクを LVM で切り出して Web ページを公開し、LOG01 には WEB01 のログを集めます。どの現場でも最初に行う作業なので、コマンドと「なぜそうするか」を対にして覚えます。
 
-&#91;embedded content: お題 99 の構成 · サーバー 2 台と運用端末\]
+*Diagram: OS を入れた直後の 2 台を、運用できるサーバーに仕上げる (お題 99 の構成 · サーバー 2 台と運用端末)*
+
+サーバーセグメント 10.87.10.0/24\
+運用セグメント 10.87.99.0/24\
+SV-RT（設定済み） · NTP サーバー 10.87.10.1\
+WEB01 10.87.10.11 · httpd :8088（/srv/www/html） · LVM：vdb → vgdata → lvweb\
+LOG01 10.87.10.12 · rsyslog 受信（UDP 514） · /var/log/remote/web01.log\
+OPS01 10.87.99.10 · 鍵（ed25519）を作って配る · ssh opsadmin@web01\
+ログ転送（rsyslog）\
+SSH は鍵だけ・root 不可\
+2 台に共通：ホスト名・固定アドレス・chrony・管理者 opsadmin（wheel）・sshd・firewalld。SELinux は Enforcing のまま\
+WEB01：8088 を http\_port\_t に足し、/srv/www に httpd\_sys\_content\_t を付ける。webope は sudo で httpd の再起動だけ\
+最後に reboot して、マウント・サービス・ファイアウォールが何もしなくても元どおりになることを確かめる
 
 | 仕組み | 何をするものか | おもなコマンド・ファイル |
 | --- | --- | --- |
@@ -187,7 +199,21 @@ Web のコンテンツが増え、/srv/www（lvweb、5 GB）が足りなくな�
 
 社内のどのサーバーも端末も頼りにする「基盤サービス」を、何もないところから 2 台のサーバーに立てます。INF01 は社内ドメイン minato.example のプライマリ DNS と DHCP サーバー、INF02 はセカンダリ DNS とログの集約先です。2 台とも社内の NTP サーバーを兼ねます。名前解決が止まるとほかのすべてが止まるので、DNS は必ず 2 台にし、片方を止めても引けることまで確かめます。
 
-&#91;embedded content: お題 100 の構成 · 基盤サーバー 2 台とクライアント\]
+*Diagram: 名前解決・アドレス配布・時刻・ログを 2 台のサーバーでまかなう (お題 100 の構成 · 基盤サーバー 2 台とクライアント)*
+
+サーバーセグメント 10.88.10.0/24\
+クライアント 10.88.20.0/24\
+PUB-DNS 203.0.113.53 · www.example.com を持つ\
+SV-RT（設定済み） · NTP 上位・DHCP リレー\
+INF01 10.88.10.5 · DNS プライマリ・DHCP · NTP（ntp1）\
+INF02 10.88.10.6 · DNS セカンダリ・NTP（ntp2） · ログ集約（TCP 514）\
+APP01 10.88.10.21 · DNS・NTP・syslog のクライアント\
+PC1：DHCP（.100〜.199） · PC2：予約 10.88.20.50 · DNS 10.88.10.5・ドメイン名\
+ゾーン転送・NOTIFY\
+ゾーン minato.example と 10.88.10.in-addr.arpa：INF01 で編集し、シリアルを増やして rndc reload すると INF02 に伝わる\
+自分のゾーンにない名前（www.example.com）は、フォワーダー PUB-DNS に聞いて答える。問い合わせは社内だけに許す\
+PC の DHCP 要求は SV-RT の ip helper-address で INF01 へ。リレーのアドレス 10.88.20.1 から配る subnet が決まる\
+APP01 の resolv.conf には 2 台とも書く。INF01 の named を止めても INF02 で引ける
 
 | サービス | 役割 | パッケージ・サービス名 | おもなファイル | 確認コマンド |
 | --- | --- | --- | --- | --- |
@@ -338,7 +364,24 @@ firewalld：それぞれのサーバーで、使うサービスだけを開け�
 
 社内向けの小さな通販サイトを、Web 層・AP 層・DB 層の 3 台に分けて立てます。利用者がつなぐのは WEB01 の nginx だけで、nginx が HTTPS を受けて（TLS 終端）、中身を AP01 の httpd＋PHP に取りに行き、PHP が DB01 の MariaDB から商品を読みます。層ごとにセグメントを分け、それぞれのサーバーの firewalld で「前の層からしか受けない」ようにします。SELinux は Enforcing のままで、層をまたぐ通信を 2 か所で許可する必要があります。
 
-&#91;embedded content: お題 101 の構成 · 3 層（WEB・AP・DB）と利用者\]
+*Diagram: 利用者は WEB01 にだけつなぎ、各層は前の層からしか受けない (お題 101 の構成 · 3 層（WEB・AP・DB）と利用者)*
+
+USER 10.89.100.0/24\
+DMZ 10.89.10.0/24\
+AP 10.89.20.0/24\
+DB 10.89.30.0/24\
+CL01・PC1 · 利用者 · HTTPS で接続\
+WEB01 · nginx :80 → 301 · :443 で TLS 終端 · 証明書 shop.crt\
+AP01 · httpd :8080 · PHP（php-fpm）\
+DB01 · MariaDB :3306 · shopdb.products\
+firewalld · http・https\
+firewalld · WEB01 からだけ 8080\
+firewalld · AP01 からだけ 3306\
+SELinux：network\_connect\
+SELinux：connect\_db\
+nginx は X-Forwarded-For・X-Forwarded-Proto で、利用者のアドレスと HTTPS で来たことを AP01 に伝える\
+502 = nginx が AP01 につなげない ／ 503 = php-fpm が止まっている ／ 500 = PHP の中のエラー（DB に入れない など）\
+SELinux のブール値は httpd\_can\_network\_connect（WEB01）と httpd\_can\_network\_connect\_db（AP01）
 
 | 層 | サーバー | 役割 | 待ち受け | 受け付ける相手 |
 | --- | --- | --- | --- | --- |
@@ -500,7 +543,26 @@ echo '</ul>';
 
 1 台が止まってもサービスが止まらないように、どの層も 2 台にします。利用者がつなぐのは仮想アドレス（VIP）10.90.10.100 だけで、VIP はふだん LB01 が持ち、LB01 か その HAProxy が止まると LB02 が引き継ぎます（keepalived の VRRP）。HAProxy は受けたリクエストを AP01 と AP02 に順番に振り分け、ヘルスチェックで止まった方を外します。DB は DB01 の変更を DB02 に写し続けます（レプリケーション）。6 台のサーバーはホスト名・アドレス・時刻だけ設定済みで、ソフトウェアは何も入っていません。
 
-&#91;embedded content: お題 102 の構成 · VIP と 2 台ずつの LB・AP・DB\]
+*Diagram: 利用者は VIP にだけつなぎ、どの層も 2 台で片方が止まっても続く (お題 102 の構成 · VIP と 2 台ずつの LB・AP・DB)*
+
+USER 10.90.100.0/24\
+FRONT 10.90.10.0/24\
+AP 10.90.20.0/24\
+DB 10.90.30.0/24\
+CL01・PC1 · www.minato.example · ＝ VIP 10.90.10.100\
+LB01 10.90.10.11 · MASTER（110） · VIP 10.90.10.100 · HAProxy・keepalived\
+LB02 10.90.10.12 · BACKUP（100） · HAProxy・keepalived\
+AP01 10.90.20.11 · httpd :80 · health.html\
+AP02 10.90.20.12 · httpd :80 · health.html\
+DB01 10.90.30.11 · プライマリ · log-bin\
+DB02 10.90.30.12 · レプリカ · read\_only\
+VRRP\
+複製\
+VIP は MASTER の LB が持つ。LB01 の HAProxy が止まると優先度 110 → 90 で、LB02（100）が引き継ぐ\
+HAProxy は AP01・AP02 に順に振り分け、/health.html に答えないサーバーを外す\
+AP から見た接続元は LB の実アドレス。AP の firewalld は FRONT セグメントを許す\
+LB：ip\_nonlocal\_bind = 1、8404 を http\_port\_t に、firewalld で VRRP（プロトコル 112）を許可\
+DB01 の変更はバイナリログで DB02 に写る。DB02 は read\_only（root には効かない）
 
 | 層 | サーバー | 役割 | 待ち受け | 受け付ける相手 |
 | --- | --- | --- | --- | --- |
@@ -596,7 +658,7 @@ DB01・DB02
 | firewalld（LB01・LB02） | サービス http。rule protocol value="vrrp" accept。rule family="ipv4" source address="10.90.100.10/32" port port="8404" protocol="tcp" accept |
 | MariaDB（DB01） | /etc/my.cnf.d/90-repl.cnf：\[mysqld\] の下に server-id=1、log-bin=mariadb-bin、bind-address=10.90.30.11 |
 | MariaDB（DB02） | /etc/my.cnf.d/90-repl.cnf：\[mysqld\] の下に server-id=2、read\_only=1、relay-log=relay-bin、bind-address=10.90.30.12 |
-| レプリケーションのユーザー | 'repl'@'10.90.30.12'、パスワード Repl#2026、REPLICATION SLAVE ON *.* |
+| レプリケーションのユーザー | 'repl'@'10.90.30.12'、パスワード Repl#2026、REPLICATION SLAVE ON \*.\* |
 | firewalld（DB01） | rule family="ipv4" source address="10.90.30.12/32" service name="mysql" accept |
 | データベース（DB01 で作る） | appdb。表 notes（id INT AUTO\_INCREMENT PRIMARY KEY、body VARCHAR(100)）。行 first・second |
 
@@ -684,7 +746,22 @@ vrrp_instance VI_1 {
 
 社内の利用者とパソコンを 1 か所で管理するために、Active Directory のドメイン corp.minato.example を作ります。Windows Server 2022 を入れたばかりの 2 台（名前は自動の WIN-…、アドレスは 169.254 の自動割り当て）を DC01・DC02 に仕上げ、DC01 から順に「最初のドメインコントローラー」「2 台目のドメインコントローラー」にします。ドメインの名前解決は DC の DNS、利用者のパソコンのアドレスは DC01 の DHCP です。最後に Windows 11 の 2 台をドメインに参加させ、ドメインのユーザーでサインインできるところまで確かめます。作業はすべて各機器のコンソール（PowerShell）で行います。
 
-&#91;embedded content: お題 103 の構成 · DC 2 台とドメインに参加する PC\]
+*Diagram: クライアントは DC の DNS で DC を探し、ドメインに参加してサインインする (お題 103 の構成 · DC 2 台とドメインに参加する PC)*
+
+SRV 10.91.10.0/24\
+CLIENT 10.91.20.0/24\
+EXT 10.91.99.0/24\
+DC01 10.91.10.11 · AD DS・DNS・DHCP · PDC（時刻の親）\
+DC02 10.91.10.12 · AD DS・DNS · グローバルカタログ\
+PC01・PC02 · Windows 11（DHCP） · Add-Computer で参加 · logon MINATO\\tanaka\
+EXT-DNS 10.91.99.53 · プロバイダーの DNS · www.example.net\
+複製\
+フォワーダー\
+クライアントの DNS は DC（10.91.10.11・.12）。SRV レコード \_ldap.\_tcp.dc.\_msdcs で DC を見つける\
+DC どうしは AD の台帳を複製し合う。AD 統合ゾーンも一緒に写るので、DNS は 2 台とも同じ答えを返す\
+インターネットの名前は DC のフォワーダーで EXT-DNS に聞く（フォワーダーはサーバーごとの設定）\
+CLIENT の DHCP 要求は GW-RT の ip helper-address で DC01 に届く。ドメインの DHCP は AD の承認が要る\
+名前の変更・ドメインの作成・参加は、どれも再起動で効く
 
 | 機器 | 役割 | アドレス | おもな作業 |
 | --- | --- | --- | --- |
@@ -828,7 +905,22 @@ PC01・PC02
 
 お題 103 で作ったのと同じドメイン corp.minato.example に、部署ごとのファイルサーバーを用意します。DC01・PC01・PC02 は設定済み（ドメイン・ユーザー・グループ・DHCP・PC のドメイン参加まで終わっている）で、入れたばかりの Windows Server 2022（名前は WIN-…、アドレスは 169.254、空の 100 GB のディスクつき）を FS01 に仕上げます。アクセス権は「グローバルグループ → ドメインローカルグループ → アクセス許可」の AGDLP で組み、あわせてグループポリシー（GPO）で PC と利用者の設定を配ります。
 
-&#91;embedded content: お題 104 の構成：FS01 の共有と NTFS、AGDLP、OU にリンクした GPO\]
+*Diagram: ファイルは「共有」と「NTFS」を通って届き、設定は OU の GPO で配る (お題 104 の構成：FS01 の共有と NTFS、AGDLP、OU にリンクした GPO)*
+
+SRV 10.92.10.0/24\
+CLIENT 10.92.20.0/24\
+DC01 10.92.10.11（設定済み） · AD DS・DNS・DHCP · GPO：PC-Security・Staff-Desktop\
+FS01 10.92.10.21 · E:\\Shares\\Sales・IT・Public · 共有（入口）＋ NTFS（中身）\
+PC01（tanaka） · S: \\\\FS01\\Sales · P: \\\\FS01\\Public\
+PC02（sato） · T: \\\\FS01\\IT · P: \\\\FS01\\Public\
+AGDLP · tanaka・suzuki → GG-Sales · GG-Sales → DL-FS01-Sales-M · DL-FS01-Sales-M → Sales（M）\
+GPO のリンク先 · OU=PCs ← PC-Security · OU=Staff ← Staff-Desktop\
+SMB 445\
+GPO\
+効くのは「共有の許可」と「NTFS の許可」の厳しいほう。共有は Authenticated Users に Change、NTFS で部署ごとに絞る\
+部署のフォルダーは継承を切る（icacls /inheritance:r）。切らないと E:\\ から BUILTIN\\Users の読み取りが降りてくる\
+グループを変えたらトークンを作り直す（サインインし直す・klist purge）。gpresult /r でグループと GPO を確かめる\
+コンピューターの設定（HKLM）は起動時、ユーザーの設定（HKCU）はサインイン時。どちらも gpupdate /force で今すぐ
 
 | 機器 | 役割 | アドレス | おもな作業 |
 | --- | --- | --- | --- |
@@ -976,7 +1068,18 @@ IT 部が営業部の資料を見られるようにします（読み取りだ�
 
 社内向けポータル（Corp Portal）を Ubuntu Server 24.04 の UBU01 に立てます。お題 99 で Rocky Linux にやったことを、Ubuntu の道具（netplan・apt・apache2・ufw）でやり直し、違いを体で覚えます。サイトの更新は webadmin グループの人ができ、運用者 opsuser だけが sudo を使えます。最後に、バックアップを cron で回し、アクセスログを awk で集計します。
 
-&#91;embedded content: お題 105 の構成 · UBU01 に社内ポータル、SSH は運用セグメントからだけ\]
+*Diagram: Ubuntu の UBU01 に社内ポータルを立て、SSH は運用セグメントからだけ受ける (お題 105 の構成 · UBU01 に社内ポータル、SSH は運用セグメントからだけ)*
+
+サーバーセグメント 10.107.10.0/24\
+運用セグメント 10.107.99.0/24\
+GW-RT（設定済み） · 10.107.10.1・10.107.99.1\
+UBU01 10.107.10.21 · apache2：サイト corp（:80） · ufw・cron・SSH の鍵\
+CL01 10.107.10.50 · 利用者（HTTP）\
+OPS01 10.107.99.10 · 鍵で opsuser に SSH\
+SSH（鍵だけ・root 不可・10.107.99.0/24 から）\
+netplan で固定アドレス、apt で apache2、a2ensite corp。/var/www/corp は root:webadmin の 2775\
+ufw：既定は受信拒否、22/tcp は 10.107.99.0/24 から、80/tcp はどこからでも\
+backup-web.sh を /etc/cron.d で毎日 2:30。アクセスログは awk で集計する
 
 ### 機器と配線
 

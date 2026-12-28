@@ -1,0 +1,13 @@
+---
+- name: SNMP（読み取り専用のコミュニティ）
+  hosts: switches
+  gather_facts: false
+  serial: 1
+  max_fail_percentage: 0
+  tasks:
+    - name: コミュニティを入れる（値は vault の vault_snmp_ro）
+      cisco.ios.ios_config:
+        lines:
+          - snmp-server community {{ vault_snmp_ro }} RO
+        save_when: modified
+      no_log: true

@@ -47,7 +47,7 @@ Juniper Networks の機器は Junos OS で動きます。ファイアウォー�
 | 設定モードで show | do show … | run show … |
 | VLAN | vlan 10 → name SALES | set vlans SALES vlan-id 10 |
 | アクセスポート | switchport access vlan 10 | set interfaces ge-0/0/0 unit 0 family ethernet-switching interface-mode access vlan members SALES |
-| トランク | switchport mode trunk・allowed vlan 10,20 | interface-mode trunk vlan members [ SALES GUEST ] |
+| トランク | switchport mode trunk・allowed vlan 10,20 | interface-mode trunk vlan members \[ SALES GUEST \] |
 | 範囲で設定 | interface range Gi1/0/1 - 8 | set interfaces interface-range 名前 member-range ge-0/0/0 to ge-0/0/7 → その名前に設定 |
 | SVI | interface Vlan99 → ip address | set interfaces irb unit 99 family inet address … → set vlans MGMT l3-interface irb.99 |
 | サブインタフェース | interface Gi0/1.10 → encapsulation dot1Q 10 | set interfaces ge-0/0/1 vlan-tagging → unit 10 vlan-id 10 |

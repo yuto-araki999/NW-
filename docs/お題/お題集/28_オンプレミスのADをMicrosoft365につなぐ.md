@@ -1,5 +1,3 @@
-# オンプレミスの AD を Microsoft 365 につなぐ（Entra Connect と条件付きアクセス）
-
 Microsoft 365 は、メール（Exchange Online）・Teams・ファイル（SharePoint・OneDrive）などをクラウドで使うサービスです。だれがサインインできるかは Microsoft Entra ID（前の名前は Azure AD）が決めます。会社にすでに Active Directory（AD）があるときは、Microsoft Entra Connect で AD のユーザーを Entra ID に同期して、同じユーザー名とパスワードで使えるようにします。ネットワークの担当から見ると、「社内の PC からクラウドのサインイン先（login.microsoftonline.com）に届くか」「インターネットに出るときの公開アドレスがどれか」「DNS のレコードが正しいか」が仕事になります。このお題では、オンプレミスの AD を Microsoft 365 につなぎ、条件付きアクセスで社外からのサインインを止めます。構築のお題 256、障害対応のお題 257（257-1〜257-5）。
 
 確かめる項目は、このタブには書かず「試験項目一覧\_Microsoft365.xlsx」（Excel、お題ごとのシート）にまとめています。設定を決めるときは「Microsoft 365 設定シート.xlsx」（書きこみ用。シートは 使い方・ドメインと DNS・ユーザーと同期・条件付きアクセス・作業の手順）を使います。答えは 解答例 タブにあります。
@@ -52,7 +50,7 @@ MX が複数あるときは、優先度の数字が小さいほうにメール�
 | 50057 | Your account has been locked. Contact your support person to unlock it, then try again. | アカウントが無効（AD で無効にして同期した） |
 | 53003 | You cannot access this right now（Your sign-in was successful but does not meet the criteria to access this resource. …） | 条件付きアクセスのポリシーでブロック。画面の More details に IP address が出る |
 
-ブラウザーが login.microsoftonline.com に届かないときは、Edge の「Hmmm… can't reach this page」になります（名前が引けない：DNS_PROBE_FINISHED_NXDOMAIN、TCP がつながらない：ERR_CONNECTION_TIMED_OUT）。
+ブラウザーが login.microsoftonline.com に届かないときは、Edge の「Hmmm… can't reach this page」になります（名前が引けない：DNS\_PROBE\_FINISHED\_NXDOMAIN、TCP がつながらない：ERR\_CONNECTION\_TIMED\_OUT）。
 
 ### サンドボックスでの操作
 
@@ -177,7 +175,7 @@ Microsoft 365 の障害では、まずサインインの画面のエラー（コ
 
 ### 257-5 本社の PC だけ Microsoft 365 につながらない
 
-> 本社から：「PC01 で Microsoft 365 を開くと Hmmm… can't reach this page（ERR_CONNECTION_TIMED_OUT）になる。支店の PC02 は使えている」。ネットワークの担当のメモ：「先週、HQ-RT の ACL-PC-OUT を整理した」
+> 本社から：「PC01 で Microsoft 365 を開くと Hmmm… can't reach this page（ERR\_CONNECTION\_TIMED\_OUT）になる。支店の PC02 は使えている」。ネットワークの担当のメモ：「先週、HQ-RT の ACL-PC-OUT を整理した」
 
 ヒント：PC01 で、名前が引けるか（`Resolve-DnsName`）と、TCP 443 がつながるか（`Test-NetConnection -Port 443`）を分けて見ます。
 

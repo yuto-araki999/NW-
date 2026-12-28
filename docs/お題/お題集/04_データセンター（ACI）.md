@@ -8,6 +8,8 @@
 
 構築のお題（73〜79）の最後に、「考えてみよう」（なぜその設定・その順番にするのか）と「変更課題」（要件が変わったときに自分で設定を直す）があります。答えは解答例タブの各お題の最後です。
 
+ACI がはじめての人は、先に ACI 入門 タブ（お題 66〜71）で、ファブリック・論理の部品・アクセスポリシー・コントラクトを 1 段ずつ確かめてから、このタブに進んでください。
+
 | お題 | 内容 | おもな機器・技術 | 難しさ | 目安 |
 | --- | --- | --- | --- | --- |
 | 73 データセンターの ACI | EPG とコントラクト、L3Out 2 か所、スパイン・リーフの冗長 | ACI 一式・サーバー 5・ルーター 1 | ★★★ | 3 時間 |
@@ -27,7 +29,28 @@
 
 Web・AP・DB の 3 層アプリを Cisco ACI に載せ、必要な通信だけをコントラクトで開けます（ホワイトリスト）。スパイン・リーフ・外部接続のどれが 1 つ止まっても Web が続き、外からは Web の HTTPS しか見えないことがゴールです。設定は APIC の GUI（APIC1 をダブルクリック）で行います。
 
-&#91;embedded content: お題 73 の構成 · EPG とコントラクト、サーバーの置き場所\]
+*Diagram: 通してよい通信だけをコントラクトで開け、それ以外はすべて落ちる (お題 73 の構成 · EPG とコントラクト、サーバーの置き場所)*
+
+上＝テナント MINATO の EPG とコントラクト（矢印は利用→提供）、下＝サーバーと外部接続の置き場所\
+WEB-SVC\
+443・ping\
+APP-SVC\
+8443\
+DB-SVC\
+5432\
+EXT-ALL · 外部 EPG\
+WEB · 10.10.10.0/24\
+APP · 10.10.20.0/24\
+DB · 10.10.30.0/24\
+WEB → DB はコントラクトがないので落ちる\
+ACI ファブリック\
+SPINE201（RR）\
+SPINE202（RR）\
+LEAF101 · WEB1・APP1\
+LEAF102 · WEB2・APP2・DB1\
+LEAF103 · 外部接続のみ\
+L3Out（OSPF）\
+DC-EDGE · EXT 172.16.0.0/24 へ
 
 ### 機器と配線
 
@@ -130,7 +153,22 @@ Web・AP・DB の 3 層アプリを Cisco ACI に載せ、必要な通信だけ�
 
 第 2 データセンター（DC2）の既存網を止めずに、新しく入れる ACI へサーバーを移していきます。第 1 段階では、既存の VLAN 110・120 を L2 だけの BD で ACI に延ばし、既存のコアとは vPC でつなぎます（ゲートウェイは既存のコアのまま）。第 2 段階で VLAN 120 のゲートウェイを ACI に移し、既存網とは L3Out の OSPF で経路を交換します。どちらの段階でも、既存のサーバーと ACI 側のサーバーが同じサブネットのまま通信でき、リーフが 1 台止まっても続くことがゴールです。設定は LEGACY-CORE が CLI、ACI は APIC の GUI（APIC1 をダブルクリック）です。
 
-&#91;embedded content: お題 74 の構成 · LEGACY-CORE と LEAF101・102 の vPC、第 2 段階の L3Out\]
+*Diagram: 既存の VLAN を vPC で ACI に延ばし、ゲートウェイは 2 段階で移す (お題 74 の構成 · LEGACY-CORE と LEAF101・102 の vPC、第 2 段階の L3Out)*
+
+APIC1\
+SPINE201\
+SPINE202\
+vPC ペア（ID 1）\
+LEAF101 · NEW-WEB1（VLAN 110）\
+LEAF102 · NEW-WEB2（VLAN 110）\
+LEAF103 · NEW-DB1（VLAN 120）\
+vPC · VLAN 110・120 を Trunk\
+第 2 段階の L3Out（OSPF）\
+LEGACY-CORE · Po10（LACP）・既存のゲートウェイ\
+OLD-WEB1 · VLAN 110\
+OLD-DB1 · VLAN 120\
+USER1 · VLAN 50\
+第 1 段階 · BD は L2 だけ（ルーティングなし） · ゲートウェイは LEGACY-CORE · 第 2 段階 · VLAN 120 の GW（10.11.120.1）を ACI へ
 
 LEGACY-CORE からは LEAF101・102 が 1 台の相手に見え（vPC）、VLAN 110・120 が ACI の中までそのまま延びます。点線は第 2 段階で足す L3Out です。
 
@@ -254,7 +292,23 @@ LEGACY-CORE（CLI。共通の値も入れる）：
 
 第 3 データセンター（DC3）の ACI に、本社キャンパスと WAN（インターネット）の 2 つの L3Out をつなぎ、経路の出し入れを絞ります。本番（PROD）と開発（DEV）は別のテナント・VRF に分け、DNS と NTP だけは tenant common の共有サービスとして両方から使わせます（VRF 間の経路漏らし）。外から見えるのは Web の HTTPS だけ、開発環境は共有サービスのほかにはどこにも出られず、キャンパスのインターネット通信は ACI を通り抜けて WAN に出る（トランジット）ことがゴールです。
 
-&#91;embedded content: お題 75 の構成 · L3Out 2 つと VRF 3 つ、共有サービスへの経路漏らし\]
+*Diagram: 外から見えるのは BD-WEB だけ、VRF をまたぐのは共有サービスだけ (お題 75 の構成 · L3Out 2 つと VRF 3 つ、共有サービスへの経路漏らし)*
+
+CAMPUS-CORE · 10.1.0.0/16（OSPF）\
+WAN-RTR · AS 65100・デフォルト\
+ISP · INET-HOST\
+ACI ファブリック（AS 65040）\
+L3OUT-CAMPUS（OSPF） · 受ける：10.1.0.0/16 · 出す：BD-WEB・0.0.0.0/0\
+L3OUT-WAN（BGP） · 受ける：0.0.0.0/0 だけ（Import） · 出す：BD-WEB・10.1.0.0/16\
+トランジット\
+VRF PROD（テナント PROD）\
+common:SHARED\
+VRF DEV\
+WEB1 · 10.12.40.0/24 · 外へ出す\
+APP1 · 10.12.41.0/24 · 外へ出さない\
+SHR1 · 10.12.99.0/24 · DNS・NTP\
+DEV1 · 10.12.50.0/24 · 共有サービスだけ\
+SHARED-SVC（Scope：Global）で PROD と DEV から SHR1 へ。経路は Shared between VRFs で漏らす
 
 L3Out はどちらも VRF PROD にあり、キャンパスと WAN の間の通信は ACI を通り抜けます。DEV から出られるのは SHR1 だけです。
 
@@ -404,7 +458,27 @@ ip route 10.0.0.0 255.0.0.0 203.0.113.2
 
 EC サイトのテナント MINATO-EC は、EPG が増えるたびにコントラクトを足してきたため、どの EPG の間で何が通るのかが分かりにくくなっています。そこで、コントラクトのほかの仕組みも使って整理し直します。ping のように VRF の全員に許す通信は vzAny にまとめます。運用端末と DB の間はコントラクトを書かずに Preferred Group にします。同じ EPG の Web サーバーどうしは Intra EPG Isolation で隔離します。telnet は Taboo で止め、ほかのどの許可よりも先に捨てます。旧 DB サーバー DB-OLD は、アドレスで uSeg EPG に切り出して隔離します。決済系の VRF PCI では、同じ EPG にいるサーバーを ESG（Endpoint Security Group）で役割ごとに分けます。
 
-&#91;embedded content: お題 76 の構成：VRF PROD はコントラクト・vzAny・Preferred Group・隔離・Taboo・uSeg EPG で、VRF PCI は ESG で整理する\]
+*Diagram: VRF の中の通信を、コントラクト以外の仕組みも使って整理する (お題 76 の構成：VRF PROD はコントラクト・vzAny・Preferred Group・隔離・Taboo・uSeg EPG で、VRF PCI は ESG で整理する)*
+
+VRF PROD：enforced・Preferred Group 有効・vzAny が COMMON-ICMP を提供と利用\
+VRF PCI：EPG PCI-SRV（PAY1・PAY2・LOG1・TEMP）の中を ESG で分ける\
+EPG WEB · WEB1・WEB2 は互いに隔離\
+EPG APP · APP1・Taboo\
+EPG DB · DB1・Preferred・Taboo\
+EPG MGMT · OPS・Preferred\
+uSeg EPG · DB-QUARANTINE（DB-OLD）\
+ESG PAY-ESG · PAY1 .11・PAY2 .12（IP セレクタ）\
+ESG LOG-ESG · LOG1 .20\
+TEMP .30 · どの ESG にも入らない\
+WEB → APP：WEB-TO-APP（http）\
+APP → DB：APP-TO-DB（3306）\
+DB と MGMT：Preferred Group（コントラクトなし）\
+IP 10.79.30.66/32 で\
+DB から切り出す\
+コントラクトなし\
+LOG-WEB\
+Taboo NO-TELNET：APP と DB あての telnet（23）は、ほかのどの許可よりも先に捨てる\
+ESG のメンバーは ESG のコントラクトで判定され、元の EPG（PCI-SRV）のコントラクトは使われない
 
 | 仕組み | 何をまとめるか | 書く場所 | 使いどころ |
 | --- | --- | --- | --- |
@@ -522,7 +596,19 @@ DB-OLD（10.79.30.66）の調査が終わり、問題がなかったので、隔
 
 EC サイトのテナント MINATO-SG で、Web サーバーからアプリケーションサーバーへの通信だけを、ファイアウォール FW1（ASA）に通して検査することになりました。サーバーのアドレスやゲートウェイ（ACI の BD）は変えずに、コントラクト WEB-TO-APP に合った通信だけを、PBR（Policy-Based Redirect）で FW1 に寄り道させます。これがサービスグラフです。FW1 の 2 本の足はサービス用の 2 つの BD にいて、行き（WEB → APP）は consumer 側、戻り（APP → WEB）は provider 側の PBR で FW1 に送られます。運用端末 OPS から APP への SSH（別のコントラクト）は FW1 を通しません。
 
-&#91;embedded content: お題 77 の構成：WEB-TO-APP に合った通信だけ、PBR で FW1 を通す\]
+*Diagram: WEB → APP の通信だけを、PBR で FW1 に寄り道させる (お題 77 の構成：WEB-TO-APP に合った通信だけ、PBR で FW1 を通す)*
+
+WEB1 10.80.10.11 · EPG WEB（consumer）\
+OPS 10.80.99.10 · EPG MGMT\
+APP1 10.80.20.11 · EPG APP（provider）\
+LEAF101 · WEB1（eth1/3）・OPS（eth1/10）・FW1 の outside（eth1/20）\
+LEAF102 · APP1・FW1 の inside\
+FW1（ASA） · outside 10.80.91.10（SVC-CONS-BD） · inside 10.80.92.10（SVC-PROV-BD）\
+スパイン\
+consumer 側の PBR → 10.80.91.10\
+provider 側の PBR → 10.80.92.10\
+WEB-TO-APP（サービスグラフ FW-GRAPH）に合った通信：行きは consumer 側、戻りは provider 側の PBR で FW1 へ\
+MGMT-SSH（グラフなし）の OPS → APP1 は、FW1 を通らずに直接届く
 
 | 部品 | 役割 | このお題の値 |
 | --- | --- | --- |
@@ -634,7 +720,17 @@ APP1 で HTTPS も使うことになりました。WEB から APP への HTTPS�
 
 データセンターのテナント MINATO-BD に、性格の違う 2 つの BD を作り、ACI が端末（エンドポイント）をどう覚えるかを確かめます。APP-BD は ACI がゲートウェイ（エニーキャストゲートウェイ）を持つ、ルーティングする BD です。端末の IP も学習し、ARP はフラッディングせずにスパインの情報で目的のリーフに届けます。LEGACY-BD は、ゲートウェイを外の古いルーター OLD-GW に残したままの、L2 だけの BD です。端末は MAC だけを学習し、ARP や宛先の分からないフレームはフラッディングします。あわせて、BD のサブネットにない IP を覚えない設定（Limit IP Learning To Subnet）、端末を別のリーフにつなぎ替えたときの学習し直し、同じ IP を 2 台が使ったときのフォルトを確かめます。
 
-&#91;embedded content: お題 78 の構成：ACI がゲートウェイを持つ APP-BD と、外の OLD-GW を使う L2 だけの LEGACY-BD\]
+*Diagram: ルーティングする BD と、ゲートウェイを外に置いた L2 だけの BD (お題 78 の構成：ACI がゲートウェイを持つ APP-BD と、外の OLD-GW を使う L2 だけの LEGACY-BD)*
+
+APP-BD：Unicast Routing・Limit IP Learning\
+LEGACY-BD：L2 だけ（Flood・ARP Flooding）\
+エニーキャストゲートウェイ 10.81.10.1 · 両方のリーフにある（同じ IP と MAC）\
+APP1 .11・APP2 .12・APP3 .13 · BAD1 10.81.11.20 は IP を学習しない\
+LEG1 10.81.50.11・LEG2 .12 · ゲートウェイは OLD-GW 10.81.50.1\
+OLD-GW（ファブリックの外） · 192.168.81.0/24 の OLD-SRV へ\
+ルーティングする BD：端末の IP も学習し、どのリーフにいるかをスパインと共有する（ARP もフラッディングしない）\
+L2 だけの BD：MAC だけを学習し、ARP や宛先の分からないフレームを BD の全ポートにフラッディングする\
+つなぎ替えた端末は、移った先のポートに EPG が展開されていれば学習し直されて通信が続く
 
 | BD の設定 | APP-BD（ルーティングする） | LEGACY-BD（L2 だけ） |
 | --- | --- | --- |
@@ -748,7 +844,20 @@ BAD1 は、本当は APP-BD のサーバーで、アドレスの設定を間違�
 
 テナント MINATO-NET を、回線事業者のルーター EXT-RTR と BGP でつなぎ（L3Out）、出す経路と入れる経路を絞ります。外に出すのは Web の BD（WEB-BD）のサブネットだけで、AS パスに自分の AS を 2 回足して（プリペンド）広告します。この回線は将来バックアップになる予定で、本線ができたときに外からの行きの通信を本線に寄せるためです。取り込むのは、デフォルトルートと支店の 172.16.0.0/16 の中の経路だけにします（Route Control Enforcement の Import）。あわせて、古いスイッチ OLD-SW の VLAN 160 の端末を、L2Out で BD OLD-BD に入れます。旧端末のゲートウェイは ACI（10.82.60.1）で、外部 EPG OLD-HOSTS としてコントラクトで許可します。
 
-&#91;embedded content: お題 79 の構成：BGP の L3Out（広告・取り込み・プリペンド）と L2Out\]
+*Diagram: BGP の L3Out で経路の出し入れを絞り、L2Out で旧ネットワークを BD につなぐ (お題 79 の構成：BGP の L3Out（広告・取り込み・プリペンド）と L2Out)*
+
+ACI（AS 65082・VRF PROD）\
+BR-PC · 172.16.82.10\
+EXT-RTR（AS 65182） · 0/0・172.16.82.0/24・198.51.100.0/24\
+OLD-SW・OLD1 · VLAN 160・10.82.60.21\
+LEAF101：L3Out WAN-L3OUT · eth1/10 10.82.255.1/30・eBGP\
+LEAF102：L2Out OLD-L2OUT · eth1/11 VLAN 160 → OLD-BD\
+WEB-BD 10.82.10.0/24（広告する）・APP-BD 10.82.20.0/24（広告しない）・OLD-BD 10.82.60.0/24\
+広告：WEB-BD だけ（65082 65082 65082）\
+取り込み：0/0 と 172.16.0.0/16 の中だけ\
+外部 EPG OLD-HOSTS\
+外部 EPG WAN-ALL：0.0.0.0/0 で外の端末を分類して WEB-SVC を利用。OLD-HOSTS は OLD-TO-WEB を利用\
+Import の強制：Import Route Control Subnet にしたものだけ取り込む（198.51.100.0/24 は入れない）
 
 | 設定の場所 | 何を決めるか | このお題の値 |
 | --- | --- | --- |

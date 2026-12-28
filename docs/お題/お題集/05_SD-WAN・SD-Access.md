@@ -18,7 +18,28 @@ Catalyst SD-WAN と SD-Access（Catalyst Center・ISE）のお題です。構築
 
 データセンター（DC）と大阪・名古屋の拠点を結ぶ WAN を、Cisco Catalyst SD-WAN に置き換えます。コントローラー（Manager・Validator・Controller 2 台）はインターネット上のクラウドに置き、拠点のエッジ（Catalyst 8300）は MPLS 閉域網とインターネットの 2 回線の上にトンネルを張ります。拠点どうしの通信は DC を経由させ（DC で検査するため）、音声は MPLS を優先します。回線・エッジ・コントローラーのどれが 1 つ止まっても業務が続き、登録していない機器はオーバーレイに入れないことがゴールです。
 
-&#91;embedded content: お題 85 の構成 · コントローラーはクラウド、エッジは 2 回線\]
+*Diagram: 制御はクラウドのコントローラー、データは 2 回線の IPsec トンネル (お題 85 の構成 · コントローラーはクラウド、エッジは 2 回線)*
+
+コントローラー（インターネット上のクラウド）\
+MANAGER · GUI・WAN Edge リスト\
+VALIDATOR · 最初の接続先・認証\
+CONTROLLER1 · OMP・ポリシー\
+CONTROLLER2 · OMP・ポリシー\
+制御（DTLS）\
+INTERNET · color biz-internet 制御とデータ\
+MPLS-PE（閉域網） · color mpls restrict・データだけ\
+データセンター（site 100）\
+DC-ED1 · ハブ・10.255.1.1\
+DC-ED2 · ハブ・10.255.1.2\
+DC-CORE · OSPF・OMP を再配布\
+DC-SRV1 10.10.10.10\
+名古屋（site 300）\
+NGY-ED1 · インターネット 1 回線\
+NGY-PC1 10.3.10.0/24\
+大阪（site 200）\
+OSA-ED1 · インターネット＋MPLS\
+OSA-PC1 10.2.10.0/24\
+回線（トランスポート・VPN 0）。この上にエッジどうしの IPsec トンネル（BFD）が張られる · 拠点どうしは DC のエッジで折り返す（ハブ＆スポーク）。音声（DSCP 46）は mpls を優先
 
 制御の接続（DTLS）はインターネット側だけで張り、MPLS 側はデータのトンネル専用にします。DC-ED1・DC-ED2 は OSPF で DC-CORE とつながり、OMP と OSPF のあいだで経路を再配布します。エッジは IOS XE のコントローラーモードなので、設定は config-transaction で入って commit で反映します。
 
@@ -164,7 +185,26 @@ Web 会議の通信（DSCP 34、AF41）も、音声と同じように MPLS の�
 
 本社の新館のフロアを Cisco SD-Access で作ります。スイッチのオーバーレイは Catalyst Center の GUI から配り、端末は ISE で 802.1X か MAB の認証を受けて VLAN と SGT（グループ）をもらいます。社員・IoT カメラ・来客を VN（VRF）と SGT で分け、ボーダー 2 台とフュージョンで共有サービス（DHCP・サーバー）につなぎます。ボーダー・アップリンク・ISE のどれが 1 つ止まっても業務が続き、認証を通らない端末は何もできないことがゴールです。
 
-&#91;embedded content: お題 86 の構成 · ボーダー 2 台・エッジ 2 台・共有サービス\]
+*Diagram: 端末は認証で VN と SGT が決まり、ボーダー 2 台からフュージョンへ出る (お題 86 の構成 · ボーダー 2 台・エッジ 2 台・共有サービス)*
+
+共有サービス（FUSION の VLAN 100）\
+CATC · Catalyst Center・設定を配る\
+ISE · 認証・VLAN 名と SGT を返す\
+SRV1 · 社内サーバー 10.5.100.30\
+VLAN 100\
+FUSION · CORP はグローバル・GUEST は vrf GUEST・DHCP\
+OSPF（アンダーレイ）と VN ごとの BGP（ハンドオフ）\
+ファブリック（Global/Tokyo/HQ-ANNEX）\
+BORDER1 · CP + ボーダー・AS 65005\
+BORDER2 · CP + ボーダー・AS 65005\
+EDGE1 · Edge・C9300 ×2・802.1X / MAB\
+EDGE2 · Edge・C9300 ×2・802.1X / MAB\
+VXLAN RLOC＝Lo0\
+PC1 · 社員・SGT 4\
+GUEST1 · 来客・SGT 6\
+PC2 · 社員・SGT 4\
+CAM1 · IoT・SGT 20（MAB）\
+VN CORP（社員と IoT カメラ）。中は SGACL：社員 → カメラは HTTPS だけ · VN GUEST（来客）。別の VRF なので社内にも共有サービスにも届かない（DHCP だけ）
 
 アンダーレイ（OSPF と Loopback0）は CLI で作り、VRF・LISP・エニーキャストゲートウェイ・802.1X・BGP のハンドオフは Catalyst Center がスイッチに入れます。社員の VN（CORP）は FUSION のグローバルの経路表へ、来客の VN（GUEST）は FUSION の vrf GUEST へつなぎ、来客は DHCP 以外どこにも届かないようにします。
 

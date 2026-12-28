@@ -15,10 +15,10 @@ Catalyst 9300・9200L の IOS XE を、新しい版にあげる練習です。�
 
 Catalyst 9000 は、2 つの動かし方のどちらかで動いています。いまどちらかは `show version` のいちばん下の表（Mode の列）で分かります。
 
-| | INSTALL モード（おすすめ） | BUNDLE モード（昔のやり方） |
+|  | INSTALL モード（おすすめ） | BUNDLE モード（昔のやり方） |
 | --- | --- | --- |
 | 起動のしかた | フラッシュに広げた .pkg ファイルと、その一覧の packages.conf から起動する | .bin ファイル（1 つの大きなファイル）から、そのまま起動する |
-| show version の System image file | "flash:packages.conf" | "flash:cat9k_iosxe.17.06.04.SPA.bin" など |
+| show version の System image file | "flash:packages.conf" | "flash:cat9k\_iosxe.17.06.04.SPA.bin" など |
 | BOOT 変数 | flash:packages.conf だけ | その .bin |
 | 版のあげ方 | install add file … activate commit（1 回でまとめて） | 新しい .bin をコピーして、boot system を書きかえて reload |
 | よいところ | メモリーを使う量が少ない・起動が速い。戻し方（install abort・自動ロールバック）がある | 手順が単純 |
@@ -29,9 +29,9 @@ Cisco は INSTALL モードをすすめています。BUNDLE モードのスイ�
 
 | もの | 例 | 説明 |
 | --- | --- | --- |
-| イメージ（.bin） | cat9k_iosxe.17.12.01.SPA.bin | Catalyst 9300 用。9200 は cat9k_lite_iosxe.…（軽い版）で、まちがえると入らない |
+| イメージ（.bin） | cat9k\_iosxe.17.12.01.SPA.bin | Catalyst 9300 用。9200 は cat9k\_lite\_iosxe.…（軽い版）で、まちがえると入らない |
 | 広げたファイル（.pkg） | cat9k-rpbase.17.12.01.SPA.pkg など 11 個 | install add で .bin から広げる |
-| 一覧（.conf） | packages.conf と cat9k_iosxe.17.12.01.SPA.conf | どの .pkg で起動するかの一覧。packages.conf がいま使うもの |
+| 一覧（.conf） | packages.conf と cat9k\_iosxe.17.12.01.SPA.conf | どの .pkg で起動するかの一覧。packages.conf がいま使うもの |
 | 版 | 17.12.01（17.12.1） | 17 が大きな版、12 が列車（リリースの系統）、01 が何回目の修正か。17.12 は長く保守される版（EM）の 1 つ |
 | ROMMON（ブートローダー） | 17.12.1r | 電源を入れて最初に動く小さなプログラム。新しい版を入れると、必要なら自動であがる（戻らない） |
 
@@ -81,7 +81,7 @@ install activate（commit なし）を実行すると、自動ロールバック
 | ACC-SW1 | Catalyst 9300 の 2 台のスタック（1 号機・2 号機）。INSTALL モードの 17.06.04 | 管理（VLAN 99）10.224.99.11 |
 | ACC-SW2 | Catalyst 9300（1 台）。BUNDLE モードの 17.06.04（前の担当者が .bin で起動するようにした） | 10.224.99.12 |
 | ACC-SW3 | Catalyst 9200L（1 台）。INSTALL モードの 17.06.04 | 10.224.99.13 |
-| TFTP-SRV | イメージ置き場（サーバー VLAN 100）。cat9k_iosxe.17.12.01.SPA.bin と cat9k_lite_iosxe.17.12.01.SPA.bin を置いてある | 10.224.100.10 |
+| TFTP-SRV | イメージ置き場（サーバー VLAN 100）。cat9k\_iosxe.17.12.01.SPA.bin と cat9k\_lite\_iosxe.17.12.01.SPA.bin を置いてある | 10.224.100.10 |
 | PC1・PC2 | ACC-SW1 の PC（PC1 は 1 号機の Gi1/0/1、PC2 は 2 号機の Gi2/0/1） | 10.224.10.11・10.224.10.12 |
 | PC3・PC4 | ACC-SW2・ACC-SW3 の PC | 10.224.10.13・10.224.10.14 |
 
@@ -116,13 +116,13 @@ ACC-SW1：show version（いちばん下の表：台数・版・Mode）
 6. **事後確認**：再起動が終わったら、show version（2 台とも 17.12.01・INSTALL）・show install summary（C）・PC からの ping・SSH
 7. **片づけ**：`install remove inactive`。消すファイルの一覧を見て、使っているもの（File is in use）が残ることを確かめてから y
 8. **ACC-SW2（BUNDLE → INSTALL）**：先に BOOT 変数を packages.conf だけにする（`no boot system`・`boot system flash:packages.conf`・`write memory`）。そのあと手順 3〜7 と同じ
-9. **ACC-SW3（9200L）**：イメージは cat9k_lite_iosxe.17.12.01.SPA.bin（MD5 3c9e0a7b41d2f58e6a0b7c3d9e1f2a48）。ほかは同じ
+9. **ACC-SW3（9200L）**：イメージは cat9k\_lite\_iosxe.17.12.01.SPA.bin（MD5 3c9e0a7b41d2f58e6a0b7c3d9e1f2a48）。ほかは同じ
 10. **手順書**：作業シートの「手順」と「切り戻し」に、当日の順番・判定基準（何が確かめられたら成功か）・切り戻しの方法と時刻を書く
 
 ### つまずきやすい点
 
-- copy の Destination filename [ … ]? は、そのまま Enter でよい（同じ名前で保存）。ここで別の文字を入れると、その名前で保存される
-- 9300 のイメージ（cat9k_iosxe）を 9200L に入れると、install add で is corrupt or is not a valid package と出て止まる。9200L は cat9k_lite_iosxe
+- copy の Destination filename \[ … \]? は、そのまま Enter でよい（同じ名前で保存）。ここで別の文字を入れると、その名前で保存される
+- 9300 のイメージ（cat9k\_iosxe）を 9200L に入れると、install add で is corrupt or is not a valid package と出て止まる。9200L は cat9k\_lite\_iosxe
 - BUNDLE モードのスイッチで install add file …（activate commit なし）だけを実行すると、Booted in bundle mode と出て止まる。BUNDLE から INSTALL への切りかえは、1 回でまとめて行う形だけが使える
 - boot system は「足す」コマンド。no boot system をせずに boot system flash:packages.conf を足すと、BOOT 変数が「古い .bin;packages.conf」になり、前にある古い .bin から起動してしまう（お題 231-4）
 - install add … activate（commit なし）で終わると、2 時間後に元の版に戻る（お題 231-3）
@@ -164,27 +164,27 @@ ACC-SW1：show version（いちばん下の表：台数・版・Mode）
 
 ### 231-2 ACC-SW3（9200L）にイメージが入らない
 
-> 申告（情報システム部）：ACC-SW3（Catalyst 9200L）に 17.12.01 のイメージ（cat9k_lite_iosxe.17.12.01.SPA.bin）を入れようとしたら、copy の途中で No space left on device と出て止まった。ACC-SW1・ACC-SW2 では同じ手順で入った。作業記録：このスイッチは 2 年前に 17.3 から 17.6 にあげたきり、フラッシュの片づけはしていない。
+> 申告（情報システム部）：ACC-SW3（Catalyst 9200L）に 17.12.01 のイメージ（cat9k\_lite\_iosxe.17.12.01.SPA.bin）を入れようとしたら、copy の途中で No space left on device と出て止まった。ACC-SW1・ACC-SW2 では同じ手順で入った。作業記録：このスイッチは 2 年前に 17.3 から 17.6 にあげたきり、フラッシュの片づけはしていない。
 
 ヒント：9200L のフラッシュは 9300 より小さい（約 2 GB）。dir flash: で、版ごとのファイルを数えます。いま使っている版（show version）のファイルは消してはいけません。
 
 ### 231-3 あげたはずの版が、朝には戻っていた
 
-> 申告（監視の担当）：昨夜 22 時、ACC-SW1 を 17.12.01 にあげた。作業した山田さんは install add file flash:cat9k_iosxe.17.12.01.SPA.bin activate を実行し、再起動のあと show version で 17.12.01 になったのを確かめて帰った。けさ、監視の担当から「ACC-SW1 が深夜に再起動して、版が 17.06.04 に戻っている」と連絡があった。
+> 申告（監視の担当）：昨夜 22 時、ACC-SW1 を 17.12.01 にあげた。作業した山田さんは install add file flash:cat9k\_iosxe.17.12.01.SPA.bin activate を実行し、再起動のあと show version で 17.12.01 になったのを確かめて帰った。けさ、監視の担当から「ACC-SW1 が深夜に再起動して、版が 17.06.04 に戻っている」と連絡があった。
 
 ヒント：show version の Last reload reason。show install summary（17.12.01 の状態は？）。show logging | include INSTALL。
 
 ### 231-4 再起動したのに版があがらない
 
-> 申告（情報システム部）：ACC-SW2（BUNDLE モード）を、前の担当者のやり方であげようとした。17.12.01 の .bin を flash: にコピーし（MD5 も確認ずみ）、boot system flash:cat9k_iosxe.17.12.01.SPA.bin を設定して write memory し、reload した。ところが show version は 17.06.04 のまま。
+> 申告（情報システム部）：ACC-SW2（BUNDLE モード）を、前の担当者のやり方であげようとした。17.12.01 の .bin を flash: にコピーし（MD5 も確認ずみ）、boot system flash:cat9k\_iosxe.17.12.01.SPA.bin を設定して write memory し、reload した。ところが show version は 17.06.04 のまま。
 
 ヒント：show version の System image file（どのファイルで起動した？）。show boot の BOOT variable（並び順）。ROMMON は BOOT 変数の前から順に探して、最初に起動できたもので起動します。
 
 ### 231-5 install add で「is corrupt」と出て止まる
 
-> 申告（情報システム部）：ACC-SW1 で install add file flash:cat9k_iosxe.17.12.01.SPA.bin activate commit を実行したら、is corrupt or is not a valid package と出て止まった。イメージは 3 時間前に TFTP-SRV から copy で入れた（エラーは出なかった）。Cisco のサイトに載っている MD5 は 8f7a1c0d5e2b9a64c3f18e7d0b5a2c91。作業記録：TFTP-SRV のイメージは、ダウンロードが途中で一度切れたのを、そのまま使った。情報システム部が、正しいイメージを入れた USB メモリを ACC-SW1 の 1 号機に差してくれた。
+> 申告（情報システム部）：ACC-SW1 で install add file flash:cat9k\_iosxe.17.12.01.SPA.bin activate commit を実行したら、is corrupt or is not a valid package と出て止まった。イメージは 3 時間前に TFTP-SRV から copy で入れた（エラーは出なかった）。Cisco のサイトに載っている MD5 は 8f7a1c0d5e2b9a64c3f18e7d0b5a2c91。作業記録：TFTP-SRV のイメージは、ダウンロードが途中で一度切れたのを、そのまま使った。情報システム部が、正しいイメージを入れた USB メモリを ACC-SW1 の 1 号機に差してくれた。
 
-ヒント：dir flash:*.bin の大きさを、Cisco のサイトの大きさ（601216545 バイト）と比べる。verify /md5。USB メモリは usbflash0:。
+ヒント：dir flash:\*.bin の大きさを、Cisco のサイトの大きさ（601216545 バイト）と比べる。verify /md5。USB メモリは usbflash0:。
 
 ### 直したあとの確認
 

@@ -33,7 +33,7 @@ Cisco ThousandEyes は、「社員から見て、アプリやサイトがちゃ�
 ### サンドボックスでの操作
 
 - TE をクリックすると、右に ThousandEyes の画面が出ます。タブは Agent Settings・Test Settings・Views・Alerts です（実際の画面を簡単にした画面です）
-- エージェントは TE-AGT-HQ・TE-AGT-BR（Linux）に、Agent Settings に出ている 3 行（curl -Os・chmod +x・sudo ./install_thousandeyes.sh -b トークン）で入れます。サービスは te-agent、設定は /etc/te-agent.cfg、ログは /var/log/agent/te-agent.log です。エージェントの名前は、Linux のホスト名（te-agt-hq・te-agt-br）になります
+- エージェントは TE-AGT-HQ・TE-AGT-BR（Linux）に、Agent Settings に出ている 3 行（curl -Os・chmod +x・sudo ./install\_thousandeyes.sh -b トークン）で入れます。サービスは te-agent、設定は /etc/te-agent.cfg、ログは /var/log/agent/te-agent.log です。エージェントの名前は、Linux のホスト名（te-agt-hq・te-agt-br）になります
 - （シミュレーター）ThousandEyes のクラウドは、ラボでは 1 台（TE、192.0.2.60）にしました。c1.thousandeyes.com と downloads.thousandeyes.com の名前は PUB-DNS に登録してあります。実機のエージェントは、c1 のほかにもデータの送り先などへ TCP 443 でつなぎます
 - （シミュレーター）実機はテストの間隔（2 分など）ごとに測りますが、ラボでは、つながり・電源・設定が変わるとすぐに測り直します（Run Now でも測れます）。応答時間・遅れの数字と、アラートの判定（1 回の結果で決める）はこのラボのものです。Cloud Agent の Tokyo, Japan は、TE の機器から測ります
 

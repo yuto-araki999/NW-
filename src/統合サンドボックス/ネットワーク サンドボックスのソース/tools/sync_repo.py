@@ -19,7 +19,8 @@ BUILT = os.path.join(REPO, "src", "統合サンドボックス", "統合サン�
 ART = os.path.join(REPO, "artifacts", "07_お題系")
 DOCS = os.path.join(REPO, "docs")
 EXTRA = ["drawio_open/関連付けを解除する.vbs", "drawio_open/drawioで開く.vbs", "drawio_open/関連付けを設定する.vbs",
-         "cfn/network.yaml", "cfn/app.yaml", "snapall.sh"]
+         "cfn/network.yaml", "cfn/app.yaml", "snapall.sh",
+         "sa/reg1.sh", "sa/reg2.sh", "sa/reg3.sh", "sa/snmp_fixed.yml", "docs_aci0/diagram.jsx", "docs_aci0/diagram71.jsx"]
 BUILT_FILES = ["index.html", "lab.html", "srv.html", "aws.html", "jp1.html", "win.html", "wlan.html"]
 
 

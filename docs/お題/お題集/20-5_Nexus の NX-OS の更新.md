@@ -45,7 +45,7 @@ LEAF1 と LEAF2 は vPC のペアです。1 台が再起動しているあいだ
 
 ### reload と install all のちがい
 
-| | reload | install all |
+|  | reload | install all |
 | --- | --- | --- |
 | 起動するファイル | boot の変数（`show boot` の Boot Variables on next reload）のファイル | 新しいファイル（boot の変数を自動で変える） |
 | 設定の保存 | しない（保存していない設定は消える） | する（Performing configuration copy） |

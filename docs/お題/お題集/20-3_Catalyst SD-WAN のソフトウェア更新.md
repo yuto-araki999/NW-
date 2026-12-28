@@ -18,7 +18,7 @@ Catalyst SD-WAN では、Manager（vManage）の画面から、Manager 自身・
 | 順番 | 機器 | 止まるもの | 理由 |
 | --- | --- | --- | --- |
 | 1 | Manager | Manager の画面（再起動のあいだ。実機では最大 60 分） | 管理する側がいちばん新しい版でないといけない |
-| 2 | Validator | 新しくつながる機器の認証（いまつながっている機器はそのまま） | |
+| 2 | Validator | 新しくつながる機器の認証（いまつながっている機器はそのまま） |  |
 | 3 | Controller | 経路やポリシーの配布。データの通信は止まらない（OMP の graceful restart で、受け取った経路を持ち続ける） | Cisco は、Controller が何台もあるときは半分ずつあげて 24 時間様子を見ることを勧めている |
 | 4 | WAN Edge | その拠点の通信（再起動のあいだ） | コントローラーは WAN Edge と同じか新しい版でないといけない（17.15 の WAN Edge には 20.15 以上のコントローラー） |
 
@@ -49,8 +49,8 @@ Set Default Version を忘れると、停電などで再起動したとき、前
 
 | 機器 | ファイル |
 | --- | --- |
-| Manager | vmanage-20.15.1-x86_64.tar.gz |
-| Validator・Controller（同じファイル） | viptela-20.15.1-x86_64.tar.gz |
+| Manager | vmanage-20.15.1-x86\_64.tar.gz |
+| Validator・Controller（同じファイル） | viptela-20.15.1-x86\_64.tar.gz |
 | WAN Edge（C8300・C8200） | c8000be-universalk9.17.15.01a.SPA.bin |
 | WAN Edge（Catalyst 8000V） | c8000v-universalk9.17.15.01a.SPA.bin |
 

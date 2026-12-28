@@ -36,7 +36,25 @@ AWS（VPC・EC2・ALB・RDS・S3・Route 53・監視・Systems Manager・社内�
 
 本社と AWS の本番 VPC を Site-to-Site VPN でつなぎます。本社側のルーター（カスタマーゲートウェイ）と回線を 2 つずつにして、どれが止まっても VPC と通信できること、ふだんは往復とも HQ-CGW1 を通ること、VPC には必要な通信だけ入れることがゴールです。
 
-&#91;embedded content: お題 144 の構成 · CGW 2 台と VGW の間の VPN 4 本\]
+*Diagram: VPN は 4 本、ふだんは HQ-CGW1 の 2 本を使い、HQ-CGW2 は控え (お題 144 の構成 · CGW 2 台と VGW の間の VPN 4 本)*
+
+太線＝通常時、点線＝待機（HQ-CGW2 は AS パスを 2 回プリペンド）\
+東京本社（AS 65001）\
+INTERNET\
+AWS（AS 64512）\
+HQ-CORE · OSPF\
+PC1・ADM1 · VLAN 10・99\
+HQ-CGW1 · ISP-A · metric 100\
+HQ-CGW2 · ISP-B · metric 200\
+HQ-CGW1 の 2 本（通常）\
+HQ-CGW2 の 2 本（待機）\
+各トンネルで BGP\
+VGW1 · VPN 接続 2 つ\
+VPC1（10.100.0.0/16）\
+APP1 · app-a・10.100.1.10\
+APP2 · app-c・10.100.2.10\
+app-sg：ICMP・443 ← 本社\
+app-sg：SSH ← 管理 VLAN
 
 ### 機器と配線
 
@@ -301,7 +319,7 @@ AWS アカウントに、2 つの AZ にまたがる VPC minato-vpc を作りま
 
 /admin/\* は ALB が 403 を返していますが、会社（198.51.100.2/32）からだけは管理画面を使えるようにしてください。リスナーに、パス /admin/\* かつ送信元 198.51.100.2/32 のときは web-tg に転送するルール（優先度 5）を足します。
 
-- 確かめ方：describe-rules で 5（/admin/*・forward）が 10（/admin/*・fixed-response）より先。ADMIN から http://ALB の DNS 名/admin/ は Web サーバーの応答（このラボでは管理画面が無いので 404）、bastion から（送信元は bastion の Elastic IP）は 403 のまま
+- 確かめ方：describe-rules で 5（/admin/\*・forward）が 10（/admin/\*・fixed-response）より先。ADMIN から http://ALB の DNS 名/admin/ は Web サーバーの応答（このラボでは管理画面が無いので 404）、bastion から（送信元は bastion の Elastic IP）は 403 のまま
 - ヒント：`create-rule` の `--conditions` に `Field=path-pattern` と `Field=source-ip,SourceIpConfig={Values=…}` を並べると、両方に合うとき（AND）だけ当たります
 
 ### 確かめる項目
@@ -395,10 +413,10 @@ AWS アカウントに、2 つの AZ にまたがる VPC minato-vpc を作りま
 | 項目 | 値 |
 | --- | --- |
 | バケット | minato-assets-123456789012、ap-northeast-1、BPA すべて有効、バージョニング Enabled、SSE-S3 |
-| web-s3-read（web-role） | s3:ListBucket（s3:prefix web/*）、s3:GetObject arn:aws:s3:::minato-assets-123456789012/web/* |
+| web-s3-read（web-role） | s3:ListBucket（s3:prefix web/\*）、s3:GetObject arn:aws:s3:::minato-assets-123456789012/web/\* |
 | バケットポリシー | Deny s3:GetObject web/\* 条件 StringNotEquals aws:SourceVpce ＝ s3-gw の ID。Deny s3:\* 条件 Bool aws:SecureTransport false |
 | エンドポイントのポリシー | Allow s3:\* このバケット、Allow s3:GetObject arn:aws:s3:::al2023-repos-ap-northeast-1-de612dc2/\* |
-| dev-s3（developers） | s3:ListBucket（prefix dev/*）、s3:GetObject・PutObject・DeleteObject dev/* |
+| dev-s3（developers） | s3:ListBucket（prefix dev/\*）、s3:GetObject・PutObject・DeleteObject dev/\* |
 | IAM ユーザー | dev-tanaka（グループ developers、アクセスキーを ADMIN のプロファイル tanaka に） |
 
 ### 進める順番
@@ -807,7 +825,7 @@ Web サーバー 2 台（web1：1a、web2：1c）で同じファイルを使う�
 | マウントターゲット | private-a（1a）・private-c（1c）、efs-sg |
 | マウント | ＜fs-ID＞:/ /var/www/html/shared efs \_netdev,tls 0 0 |
 | app-ap | PosixUser 1000:1000、RootDirectory /app（CreationInfo 1000:1000 0755）、タグ Name=app-ap |
-| ポリシー | Deny（Principal *）elasticfilesystem:* 条件 Bool aws:SecureTransport false。ライフサイクル TransitionToIA AFTER\_30\_DAYS、TransitionToPrimaryStorageClass AFTER\_1\_ACCESS |
+| ポリシー | Deny（Principal \*）elasticfilesystem:\* 条件 Bool aws:SecureTransport false。ライフサイクル TransitionToIA AFTER\_30\_DAYS、TransitionToPrimaryStorageClass AFTER\_1\_ACCESS |
 | minato-backup-role | 信頼 backup.amazonaws.com、AWSBackupServiceRolePolicyForBackup・AWSBackupServiceRolePolicyForRestores |
 | minato-daily | ルール daily-2am-jst：minato-vault、cron(0 17 \* \* ? \*)（UTC）、開始 60 分・完了 180 分、35 日で削除。選択 tag-daily：backup=daily |
 
