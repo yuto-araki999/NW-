@@ -42730,10 +42730,13 @@ function gitMain(sh,sub,args,io){ const L=sh.L, net=sh.net, dv=gitDv(sh); L.git=
       const start=args.filter(function(x){ return !/^-/.test(x); })[0]; let id=start&&!pth?gitResolve(R,start):head; const out=[]; const seen=new Set(); const q=[id];
       const all=[]; while(q.length){ const x=q.shift(); if(!x||seen.has(x)) continue; seen.add(x); all.push(R.commits[x]); (R.commits[x].parents||[]).forEach(function(p){ q.push(p); }); } all.sort(function(a,b){ return b.t-a.t; });
       for(const c of all){ if(n--<=0) break; if(pth){ const pt=c.parents[0]?R.commits[c.parents[0]].tree:{}; if(!pth.some(function(p){ return c.tree[p]!==pt[p]; })){ n++; continue; } }
-        if(one) out.push(c.id.slice(0,7)+gitRefsAt(R,c.id)+" "+c.msg.split("\n")[0]); else { if(out.length) out.push(""); out.push("commit "+c.id+gitRefsAt(R,c.id)); if(c.parents.length>1) out.push("Merge: "+c.parents.map(function(p){ return p.slice(0,7); }).join(" ")); out.push("Author: "+c.a+" <"+c.e+">","Date:   "+gitDate(c.t),""); c.msg.split("\n").forEach(function(l){ out.push("    "+l); }); } }
+        if(one) out.push(c.id.slice(0,7)+gitRefsAt(R,c.id)+" "+c.msg.split("\n")[0]); else { if(out.length) out.push(""); out.push("commit "+c.id+gitRefsAt(R,c.id)); if(c.parents.length>1) out.push("Merge: "+c.parents.map(function(p){ return p.slice(0,7); }).join(" ")); out.push("Author: "+c.a+" <"+c.e+">","Date:   "+gitDate(c.t),""); c.msg.split("\n").forEach(function(l){ out.push("    "+l); });
+          if(args.indexOf("-p")>=0||args.indexOf("--patch")>=0){ const pt=c.parents[0]?R.commits[c.parents[0]].tree:{}; out.push(""); Array.from(new Set(Object.keys(pt).concat(Object.keys(c.tree)))).sort().forEach(function(p){ if(pt[p]!==c.tree[p]&&(!pth||pth.some(function(x){ return p===x||p.indexOf(x.replace(/\/$/,"")+"/")===0; }))) gitDiffFile(p,pt[p]==null?null:pt[p],c.tree[p]==null?null:c.tree[p]).forEach(function(l){ out.push(l); }); }); } } }
       io.out(out); return 0; }
-    case "diff": { const stg=args.indexOf("--staged")>=0||args.indexOf("--cached")>=0; const stat=args.indexOf("--stat")>=0, nameOnly=args.indexOf("--name-only")>=0; const revs=args.filter(function(x){ return !/^-/.test(x); }); const dd=args.indexOf("--"); const paths=dd>=0?args.slice(dd+1).map(rel):null;
-      let A, B; if(revs.length&&dd<0&&revs.every(function(r){ return gitResolve(R,r.split("..")[0]); })){ if(revs.length===1&&revs[0].indexOf("..")>0){ const pr=revs[0].split(".."); A=gitTree(R,gitResolve(R,pr[0])); B=gitTree(R,gitResolve(R,pr[1]||"HEAD")); } else if(revs.length===2){ A=gitTree(R,gitResolve(R,revs[0])); B=gitTree(R,gitResolve(R,revs[1])); } else { A=gitTree(R,gitResolve(R,revs[0])); B=stg?R.index:Object.assign({},R.index,W); Object.keys(B).forEach(function(p){ if(!(p in R.index)&&!(p in A)) delete B[p]; }); } }
+    case "diff": { const stg=args.indexOf("--staged")>=0||args.indexOf("--cached")>=0; const stat=args.indexOf("--stat")>=0, nameOnly=args.indexOf("--name-only")>=0; const dd=args.indexOf("--"); const revs=(dd>=0?args.slice(0,dd):args).filter(function(x){ return !/^-/.test(x); }); let paths=dd>=0?args.slice(dd+1).map(rel):null;
+      /* -- のないとき、うしろの「リビジョンでないもの」はパス（git diff HEAD~1 backup/HQ-ACC1.cfg） */
+      if(dd<0){ const pp=[]; while(revs.length&&!gitResolve(R,revs[revs.length-1].split("..")[0])) pp.unshift(revs.pop()); if(pp.length) paths=pp.map(rel); }
+      let A, B; if(revs.length&&revs.every(function(r){ return gitResolve(R,r.split("..")[0]); })){ if(revs.length===1&&revs[0].indexOf("..")>0){ const pr=revs[0].split(".."); A=gitTree(R,gitResolve(R,pr[0])); B=gitTree(R,gitResolve(R,pr[1]||"HEAD")); } else if(revs.length===2){ A=gitTree(R,gitResolve(R,revs[0])); B=gitTree(R,gitResolve(R,revs[1])); } else { A=gitTree(R,gitResolve(R,revs[0])); B=stg?R.index:Object.assign({},R.index,W); Object.keys(B).forEach(function(p){ if(!(p in R.index)&&!(p in A)) delete B[p]; }); } }
       else if(stg){ A=HT; B=R.index; } else { A=R.index; B={}; Object.keys(R.index).forEach(function(p){ B[p]=W[p]; }); }
       const ps=Array.from(new Set(Object.keys(A).concat(Object.keys(B)))).sort().filter(function(p){ return A[p]!==B[p]&&(!paths||under(p,paths)); });
       if(nameOnly){ io.out(ps); return 0; } if(stat){ const AA={}, BB={}; ps.forEach(function(p){ if(A[p]!=null) AA[p]=A[p]; if(B[p]!=null) BB[p]=B[p]; }); if(ps.length) io.out(gitStatLines(gitStat(AA,BB),true)); return 0; }
@@ -50176,6 +50179,274 @@ MV_TUNWHY.nop2="phase2-interface がない（phase1name でこの phase1 を指�
       out.push("    end"); });
     out.push("end"); let j=L.findIndex(function(x){ return x==="config system admin"; }); if(j<0) j=L.length; L.splice.apply(L,[j,0].concat(out)); }
   return L; }; })();
+
+/* =====================================================================
+   V43 ENGINE — 運用で起きること（お題 279〜284）
+   Zabbix（ZBX_TPL のホスト監視）の拡張：
+     ・ホストグループ・ホストのマクロ（{$SNMP_COMMUNITY}・{$IF.UTIL.MAX}・{$IF.ERRORS.WARN}・{$CPU.UTIL.CRIT}・{$VFS.FS.PUSED.MAX.WARN／CRIT}）
+     ・依存関係（上位のホスト）：上位のホストが ICMP で落ちているあいだ、下のホストのトリガーは変わらない
+       （本物はトリガーごとに依存を設定する。この画面ではホスト単位でまとめて設定する）
+     ・監視項目とトリガーの追加：CPU 使用率、インターフェースの送受信（bps）・エラー（毎秒）、FS [/] の使用率（Zabbix agent）
+       判定はいまの値（本物は「5 分間の平均」などの式。シミュレーター）
+     ・メンテナンス（データ収集あり）：期間中に出た障害は「メンテナンス中」として通知しない。期間が終わっても続いていれば通知する
+     ・通知：メディアタイプ（Email：SMTP サーバー）・ユーザー（メールアドレス・通知する深刻度）・アクション（深刻度が○以上・ホストグループ）
+       メールは ZBX から SMTP サーバーの 25 番に届くかで「送信済み／失敗」をアクションログに残す（届いたメールの中身は作らない）
+     ・履歴とグラフ：いまの値（5 秒ごと）と、お題の筋書きで用意した過去の値（D.series）
+     ・障害の更新：確認（コメント）と手動クローズ
+   IOS：service sequence-numbers、show interfaces counters errors、
+        速度とデュプレックスの不一致のエラー（端末の cfg.opsBg＝流れている通信の分だけ時間とともに増える）
+   ===================================================================== */
+var ZBX_MDEF={"{$SNMP_COMMUNITY}":"public","{$IF.UTIL.MAX}":"90","{$IF.ERRORS.WARN}":"2","{$CPU.UTIL.CRIT}":"90","{$VFS.FS.PUSED.MAX.WARN}":"80","{$VFS.FS.PUSED.MAX.CRIT}":"90"};
+var ZBX_MLIST=["{$SNMP_COMMUNITY}","{$IF.UTIL.MAX}","{$IF.ERRORS.WARN}","{$CPU.UTIL.CRIT}","{$VFS.FS.PUSED.MAX.WARN}","{$VFS.FS.PUSED.MAX.CRIT}"];
+function zbxX(D){ if(!D.media) D.media=null; if(!D.users) D.users=[]; if(!D.actions) D.actions=[]; if(!D.maint) D.maint=[]; if(!D.series) D.series={}; if(!D.seedProb) D.seedProb=[]; if(!D.seedLog) D.seedLog=[]; if(!D.aseq) D.aseq=1; if(!D.mseq) D.mseq=1; return D; }
+function zbxMac(H,k){ const M=H.macros||{}; if(M[k]!=null&&String(M[k]).trim()!=="") return String(M[k]).trim(); if(k==="{$SNMP_COMMUNITY}") return H.comm||"public"; return ZBX_MDEF[k]; }
+function zbxNum(H,k){ const v=parseFloat(zbxMac(H,k)); return isNaN(v)?parseFloat(ZBX_MDEF[k]):v; }
+function zbxShortIf(n){ return String(n).replace(/^GigabitEthernet/,"Gi").replace(/^FastEthernet/,"Fa").replace(/^TenGigabitEthernet/,"Te").replace(/^Port-channel/,"Po"); }
+function zbxBps(v){ v=+v||0; return v>=1e9?(v/1e9).toFixed(2)+" Gbps":v>=1e6?(v/1e6).toFixed(2)+" Mbps":v>=1e3?(v/1e3).toFixed(1)+" Kbps":Math.round(v)+" bps"; }
+function zbxSevName(s){ return ZBX_SEV[s]||String(s); }
+/* メンテナンス：いまその時刻にかかっているもの */
+function zbxMaintOf(D,name,t){ return (D.maint||[]).filter(function(m){ return m.on!==false&&(m.hosts||[]).indexOf(name)>=0&&t>=m.from&&t<m.to; })[0]||null; }
+/* 上位のホスト（依存）をたどる：どれかが ICMP で落ちていれば true */
+function zbxParentDown(D,R,H){ const seen={}; let p=H.parent;
+  while(p&&!seen[p]){ seen[p]=1; const P=D.hosts.find(function(x){ return x.name===p; }); if(!P) return false; const st=R.st[P.id]; if(P.on&&st&&st.trig&&st.trig.icmp) return true; p=P.parent; } return false; }
+/* 履歴（いまの値）：5 秒ごと、2 時間ぶん */
+function zbxHist(R,hid,k,v,t){ const H=R.hist||(R.hist={}), a=H[hid+"|"+k]||(H[hid+"|"+k]=[]); a.push([t,+v]); if(a.length>1440) a.splice(0,a.length-1440); }
+
+/* ---------- 速度とデュプレックスの不一致：時間とともにエラーを増やす（流れている通信がある端末だけ） ---------- */
+Net.prototype.opsAccrue=function(){ const now=Date.now(), self=this, last=this._opsAcT||now, dt=Math.min(600,Math.max(0,(now-last)/1000)); this._opsAcT=now;
+  this.opsInit(); if(!dt) return;
+  this.data.links.forEach(function(l){ const A=self.dev(l.a.d), B=self.dev(l.b.d); if(!A||!B) return; const h=isHost(A.type)&&A.cfg.opsBg?A:isHost(B.type)&&B.cfg.opsBg?B:null; if(!h) return;
+    let g=null; try{ g=self.linkNeg(l); }catch(e){ return; } if(!g||g.a.dup===g.b.dup) return; if(!self.view) self.recompute(); const V=self.view;
+    const sw=h===A?l.b:l.a, st=(V.ifs[sw.d]||{})[sw.i]; if(!st||st.st!=="up") return;
+    const pps=+h.cfg.opsBg.pps||40, half=g.a.dup==="half"?l.a.d:l.b.d;
+    [[l.a.d,l.a.i],[l.b.d,l.b.i]].forEach(function(z){ const dv=self.dev(z[0]); if(!dv||isHost(dv.type)) return; const Q=self.r(z[0]).qos||(self.r(z[0]).qos={}), I=Q.__if||(Q.__if={}), x=I[z[1]]||(I[z[1]]={});
+      const k=(x._acc||0)+pps*dt*0.12; const n=Math.floor(k); x._acc=k-n; if(!n) return;
+      if(z[0]===half){ x.late=(x.late||0)+Math.ceil(n/3); x.col=(x.col||0)+n; }
+      else { x.crc=(x.crc||0)+n; x.runt=(x.runt||0)+Math.ceil(n/2); x.ierr=(x.ierr||0)+n+Math.ceil(n/2); }
+      x.ip=(x.ip||0)+Math.round(pps*dt); x.ib=(x.ib||0)+Math.round(pps*dt*620); }); }); };
+/* お題の筋書き：これまでのカウンター（機器の opsCnt）とログ（opsLog）を、開いたあと 1 回だけ入れる */
+Net.prototype.opsInit=function(){ const self=this; this.data.devs.forEach(function(dv){ if(!dv.opsCnt&&!dv.opsLog) return; const rt=self.r(dv.id); if(rt.opsInitDone) return; rt.opsInitDone=true;
+  if(dv.opsCnt){ const Q=rt.qos||(rt.qos={}), I=Q.__if||(Q.__if={}); Object.keys(dv.opsCnt).forEach(function(n){ const x=I[n]||(I[n]={}), y=dv.opsCnt[n]; Object.keys(y).forEach(function(k){ x[k]=(x[k]||0)+y[k]; }); }); }
+  if(dv.opsLog){ rt.logbuf=dv.opsLog.concat(rt.logbuf||[]); rt.logCnt=(rt.logCnt||0)+dv.opsLog.length; rt.logSeqNo=Math.max(rt.logSeqNo||0,dv.opsLogSeq||0); } }); };
+(function(){ const r0=Net.prototype.recompute; Net.prototype.recompute=function(){ const v=r0.apply(this,arguments); try{ this.opsInit(); }catch(e){} return v; }; })();
+(function(){ if(typeof shInt!=="function") return; const s0=shInt; shInt=function(s){ try{ s.net.opsAccrue(); }catch(e){} return s0.apply(this,arguments); }; })();
+
+/* ---------- show interfaces counters errors ---------- */
+function opsIfShort(n){ return zbxShortIf(n); }
+def("U P","show interfaces counters errors",function(s){ try{ s.net.opsAccrue(); }catch(e){}
+  const Q=((s.net.r(s.id).qos||{}).__if)||{}, ns=Object.keys(s.c.ifs).filter(function(n){ return ifKind(n)==="phys"||ifKind(n)==="po"; }).sort(function(a,b){ return (ifKind(a)==="po")-(ifKind(b)==="po")||ifCmp(a,b); });
+  const L=["","Port        Align-Err     FCS-Err    Xmit-Err     Rcv-Err  UnderSize  OutDiscards"];
+  ns.forEach(function(n){ const I=Q[n]||{}; L.push(padR(opsIfShort(n),10)+padL(Math.floor((I.crc||0)/4),11)+padL(I.crc||0,12)+padL(0,12)+padL(I.ierr||0,12)+padL(I.runt||0,11)+padL(I.od||0,13)); });
+  L.push("","Port      Single-Col  Multi-Col   Late-Col  Excess-Col  Carri-Sen      Runts     Giants");
+  ns.forEach(function(n){ const I=Q[n]||{}, c=I.col||0; L.push(padR(opsIfShort(n),9)+padL(Math.ceil(c*0.6),11)+padL(Math.floor(c*0.4),11)+padL(I.late||0,11)+padL(0,12)+padL(0,11)+padL(I.runt||0,11)+padL(0,11)); });
+  L.push(""); return L; },{user:true,types:["switch","l3switch"]});
+Object.assign(KWP,{"show interfaces counters":"Show interface counters","show interfaces counters errors":"Show interface error counters"});
+Object.assign(KW,{counters:"Show interface counters",errors:"Show interface error counters"});
+
+/* ---------- service sequence-numbers ---------- */
+def("G","service sequence-numbers",function(s,a,neg){ s.c.seqNum=neg?false:true; changed(s); },{neg:true,types:["router","switch","l3switch"]});
+Object.assign(KWP,{"service sequence-numbers":"Stamp logger messages with a sequence number"});
+Object.assign(KW,{"sequence-numbers":"Stamp logger messages with a sequence number"});
+(function(){ const r0=runningConfig; runningConfig=function(net,dv,c){ const L=r0.apply(this,arguments); if(c&&c.seqNum&&Array.isArray(L)){ const i=L.findIndex(function(x){ return /^(no )?service password-encryption/.test(x); }); if(i>=0) L.splice(i+1,0,"service sequence-numbers"); } return L; }; })();
+/* 1 つのメッセージに 1 つの番号：コンソール・バッファ・syslog に同じ番号が付く（IOS の形：000045: *Dec 28 10:12:03.456: %…） */
+(function(){ const l0=Net.prototype.log; Net.prototype.log=function(d,msg,delay){ const dv=this.dev(d); if(!dv||!dv.cfg||!dv.cfg.seqNum||isHost(dv.type)||fwOf(dv)) return l0.apply(this,arguments);
+  const rt=this.r(d), n=(rt.logSeqNo=(rt.logSeqNo||0)+1), pre=String(n).padStart(6,"0")+": ";
+  let synced=false; try{ synced=!!(dv.cfg.ntp&&this.view&&this.ntpState(d).sync); }catch(e){}
+  const ds=devStamp; devStamp=function(x,t){ const s0=ds.apply(this,arguments); if(x!==dv) return s0; const bare=String(s0).replace(/^\*/,""); return synced?"*"+pre+bare:pre+"*"+bare; };
+  try{ return l0.apply(this,arguments); } finally { devStamp=ds; } }; })();
+
+/* ---------- Zabbix：1 回の取得（もとの zbxPoll を置きかえる） ---------- */
+Net.prototype.zbxPoll=function(d,force){ const dv=this.dev(d); if(!dv||!dv.lx||!zbxOn(dv)) return false; const L=lxOf(dv), D=zbxX(zbxDb(L)), R=zbxRt(this,d), now=Date.now(), self=this;
+  if(!force&&now-R.last<5000) return false; R.last=now; if(!this.view) this.recompute(); try{ this.opsAccrue(); }catch(e){}
+  const zip=lxIp(dv), newP=[], endP=[];
+  /* 上位のホストを先に（依存の判定のため） */
+  const depth=function(H){ let n=0, p=H.parent; const seen={}; while(p&&!seen[p]&&n<10){ seen[p]=1; n++; const P=D.hosts.find(function(x){ return x.name===p; }); p=P?P.parent:null; } return n; };
+  D.hosts.slice().sort(function(a,b){ return depth(a)-depth(b); }).forEach(function(H){ const st=R.st[H.id]||(R.st[H.id]={items:{},avail:{},trig:{}}), ip=ip2n(H.ip), I=st.items, T={};
+    if(!H.on){ st.avail={}; st.trig={}; R.prob.forEach(function(p){ if(p.host===H.id&&!p.end){ p.end=now; endP.push(p); } }); return; }
+    const set=function(k,name,v,unit,num){ I[k]={name:name,v:v,unit:unit||"",t:now}; if(num!=null) zbxHist(R,H.id,k,num,now); };
+    if(H.tpl.indexOf("icmp")>=0){ let ok=false; try{ ok=ip!=null&&zip!=null&&self.ping(d,ip,null,false).ok; }catch(e){} const rtt=ok?(0.4+(h32(H.ip+String(Math.floor(now/30000)))%40)/10):0;
+      set("icmpping","ICMP ping",ok?1:0,"",ok?1:0); set("icmppingloss","ICMP loss",ok?0:100,"%"); set("icmppingsec","ICMP response time",ok?rtt.toFixed(1)+"ms":"0ms");
+      st.avail.icmp=ok; T.icmp={name:"Unavailable by ICMP ping",sev:4,on:!ok}; }
+    if(H.iface==="snmp"){ let r=null; const comm=zbxMac(H,"{$SNMP_COMMUNITY}"); try{ r=ip!=null?self.lxSnmpQuery(d,ip,{ver:"2c",comm:comm}):{err:"host"}; }catch(e){ r={err:"x"}; } const ok=!!r&&!r.err;
+      st.avail.snmp=ok; T.nosnmp={name:"No SNMP data collection",sev:2,on:!ok};
+      if(ok){ const rows=r.rows.filter(function(x){ return lxInView(r.view,x.o); }), g=function(o){ const x=rows.find(function(y){ return lxOidCmp(y.o,o)===0; }); return x?x.v:null; };
+        const up=g([1,3,6,1,2,1,1,3,0]); set("sysname","System name",g([1,3,6,1,2,1,1,5,0])); set("uptime","Uptime (network)",up!=null?lxTicks(up).replace(/\.\d+$/,""):null);
+        if(up!=null) T.restart={name:"Host has been restarted (uptime < 10m)",sev:2,on:up<60000};
+        const tdv=r.dev?self.dev(r.dev):null;
+        if(tdv&&!isHost(tdv.type)&&!tdv.lx&&!fwOf(tdv)&&(H.tpl.indexOf("ios-snmp")>=0||H.tpl.indexOf("generic-snmp")>=0)){
+          let cpu=2; try{ const cs=self.coppState(tdv.id); if(cs) cpu=cs.cpu; }catch(e){} if(tdv.cfg.opsCpu!=null) cpu=+tdv.cfg.opsCpu;
+          set("cpu","CPU utilization",cpu+" %","",cpu); const cmax=zbxNum(H,"{$CPU.UTIL.CRIT}"); T.cpu={name:"High CPU utilization (over "+cmax+"% for 5m)",sev:2,on:cpu>cmax}; }
+        if(H.tpl.some(function(t){ return ZBX_TPL[t]&&ZBX_TPL[t].ifs; })){ const ifs=rows.filter(function(x){ return lxOidPre([1,3,6,1,2,1,2,2,1,2],x.o); });
+          const Qi=tdv?(((self.r(tdv.id).qos||{}).__if)||{}):{}, E=st.errPrev||(st.errPrev={});
+          ifs.forEach(function(x){ const ix=x.o[x.o.length-1], adm=g([1,3,6,1,2,1,2,2,1,7,ix]), op=g([1,3,6,1,2,1,2,2,1,8,ix]), dsc=x.v, nm=g([1,3,6,1,2,1,31,1,1,1,1,ix])||dsc, al=g([1,3,6,1,2,1,31,1,1,1,18,ix])||""; if(/^(Null|Loopback|Lo\d|Nu\d|Vlan|Vl\d)/.test(dsc)) return;
+            const tag="Interface "+nm+"("+al+")";
+            set("if.oper["+nm+"]",tag+": Operational status",String(op||"").replace(/\(\d\)/,""));
+            const U=H.up||(H.up={}); if(/^up/.test(op||"")) U[nm]=true;
+            T["link:"+nm]={name:tag+": Link down",sev:3,on:!!U[nm]&&/^up/.test(adm||"")&&/^down/.test(op||"")};
+            if(!tdv) return; const full=dsc, inb=qRateOf(self,"ifin|"+tdv.id+"|"+full,"i"), outb=qRateOf(self,"if|"+tdv.id+"|"+full,"o");
+            let sp=0; try{ const lk=self.linkAt(tdv.id,full); if(lk&&/^up/.test(op||"")) sp=self.linkNeg(lk).mbps*1e6; }catch(e){}
+            if(/^up/.test(op||"")||I["if.in["+nm+"]"]){ set("if.in["+nm+"]",tag+": Bits received",zbxBps(inb),"",inb); set("if.out["+nm+"]",tag+": Bits sent",zbxBps(outb),"",outb); if(sp) set("if.speed["+nm+"]",tag+": Speed",zbxBps(sp)); }
+            const umax=zbxNum(H,"{$IF.UTIL.MAX}"), util=sp?Math.max(inb,outb)/sp*100:0; T["util:"+nm]={name:tag+": High bandwidth usage (>"+umax+"%)",sev:2,on:sp>0&&util>umax};
+            const ie=(Qi[full]||{}).ierr||0, pv=E[nm], ER=st.errRate||(st.errRate={}); let rate=ER[nm]||0;
+            /* 毎秒のエラーは 4 秒以上あけた 2 回の値の差で出す（続けて取ったときは前の値のまま） */
+            if(!pv||ie<pv.v){ E[nm]={v:ie,t:now}; if(pv) rate=0; } else if(now-pv.t>=4000){ rate=Math.max(0,(ie-pv.v)/((now-pv.t)/1000)); E[nm]={v:ie,t:now}; } ER[nm]=rate;
+            if(ie||I["if.err["+nm+"]"]) set("if.err["+nm+"]",tag+": Inbound packets with errors",rate.toFixed(2)+" /s","",rate);
+            const ewarn=zbxNum(H,"{$IF.ERRORS.WARN}"); T["err:"+nm]={name:tag+": High error rate (>"+ewarn+" for 5m)",sev:2,on:rate>ewarn}; }); }
+        else if(H.tpl.indexOf("linux-snmp")>=0){ set("sysdescr","System description",g([1,3,6,1,2,1,1,1,0])); } }
+      else { if(I.sysname) I.sysname.stale=true; } }
+    if(H.iface==="agent"){ let ok=false; try{ const f=ip!=null?self.flow(d,ip,10050,false):{ok:false}; ok=!!f.ok; }catch(e){}
+      st.avail.agent=ok; T.agent={name:"Zabbix agent is not available (for 3m)",sev:3,on:!ok};
+      if(ok){ const ep=self.view.eps.find(function(e){ return e.ip===ip&&e.up; }), td=ep?self.dev(ep.d):null; set("agent.ping","Zabbix agent ping","Up (1)");
+        if(td){ const upS=Math.floor((now-(self.r(td.id).boot||now))/1000); set("system.uptime","System uptime",Math.floor(upS/86400)+"d "+p2(Math.floor(upS/3600)%24)+":"+p2(Math.floor(upS/60)%60)+":"+p2(upS%60)); set("system.hostname","System hostname",td.lx?lxOf(td).host:td.label);
+          const cu=(1+(h32(td.id+String(Math.floor(now/20000)))%120)/10); set("system.cpu.util","CPU utilization",cu.toFixed(2)+" %","",cu); set("vm.memory.utilization","Memory utilization",(28+(h32(td.id+"m")%25)+(h32(String(Math.floor(now/60000)))%30)/10).toFixed(1)+" %");
+          T.restart={name:"Linux: "+(td.lx?lxOf(td).host:td.label)+" has been restarted (uptime < 10m)",sev:2,on:upS<600};
+          if(td.lx&&typeof opsFsState==="function"){ let rows=[]; try{ rows=opsFsState(self,td); }catch(e){}
+            rows.filter(function(x){ return x.mp==="/"||x.mp==="/var"||x.mp==="/var/log"; }).forEach(function(x){ const gb=(x.size/1073741824).toFixed(1);
+              set("vfs.fs.pused["+x.mp+"]","FS ["+x.mp+"]: Space: Used, in %",x.pct+" %","",x.pct); set("vfs.fs.total["+x.mp+"]","FS ["+x.mp+"]: Space: Total",gb+" GB");
+              const w=zbxNum(H,"{$VFS.FS.PUSED.MAX.WARN}"), c=zbxNum(H,"{$VFS.FS.PUSED.MAX.CRIT}");
+              T["fs:"+x.mp]={name:"FS ["+x.mp+"]: Space is low (used > "+w+"%, total "+gb+"GB)",sev:2,on:x.pct>w&&x.pct<=c};
+              T["fscrit:"+x.mp]={name:"FS ["+x.mp+"]: Space is critically low (used > "+c+"%, total "+gb+"GB)",sev:3,on:x.pct>c}; }); } } }
+      else set("agent.ping","Zabbix agent ping","Down (0)"); }
+    /* ICMP 以外は、ICMP で落ちているあいだは状態を変えない。上位のホスト（依存）が落ちているあいだは、どのトリガーも変えない */
+    const down=T.icmp&&T.icmp.on, pdown=zbxParentDown(D,R,H), mt=zbxMaintOf(D,H.name,now);
+    Object.keys(T).forEach(function(k){ const t=T[k], prev=st.trig[k]; if(pdown) return; if(down&&k!=="icmp") return; const on=t.on;
+      if(on&&!prev){ const p={id:R.seq++,host:H.id,hname:H.name,key:k,name:t.name,sev:t.sev,since:now,end:null,maint:mt?mt.name:null,grp:H.grp||null}; R.prob.push(p); newP.push(p); zbxLogLine(self,d,"trigger \""+t.name+"\" on host \""+H.name+"\" changed to PROBLEM"); }
+      if(!on&&prev){ R.prob.forEach(function(p){ if(p.host===H.id&&p.key===k&&!p.end){ p.end=now; endP.push(p); } }); zbxLogLine(self,d,"trigger \""+t.name+"\" on host \""+H.name+"\" changed to OK"); }
+      st.trig[k]=on; });
+    Object.keys(st.trig).forEach(function(k){ const tk=k==="icmp"?"icmp":k==="agent"?"linux-agent":null; if(tk&&H.tpl.indexOf(tk)<0&&!(k==="agent"&&H.iface==="agent")&&st.trig[k]){ R.prob.forEach(function(p){ if(p.host===H.id&&p.key===k&&!p.end){ p.end=now; endP.push(p); } }); delete st.trig[k]; } }); });
+  /* 通知：新しい障害（メンテナンス中は送らない）・メンテナンスが終わっても続いている障害・復旧 */
+  newP.forEach(function(p){ if(!p.maint) self.zbxNotify(d,p,"problem"); });
+  R.prob.forEach(function(p){ if(p.end||!p.maint||p.notified||p.mNote) return; const H=D.hosts.find(function(x){ return x.id===p.host; }); if(H&&!zbxMaintOf(D,H.name,now)){ p.mNote=true; self.zbxNotify(d,p,"problem"); } });
+  endP.forEach(function(p){ if(p.notified) self.zbxNotify(d,p,"recovery"); });
+  if(R.prob.length>200) R.prob=R.prob.filter(function(p){ return !p.end||now-p.end<6*3600000; }).slice(-200);
+  return true; };
+/* アクション → ユーザー → メディアタイプ（Email）。届いたかは SMTP サーバーの 25 番につながるかで決める */
+Net.prototype.zbxNotify=function(d,p,kind){ const dv=this.dev(d), D=zbxX(zbxDb(lxOf(dv))), R=zbxRt(this,d), now=Date.now(), self=this, A=R.alog||(R.alog=[]);
+  D.actions.forEach(function(ac){ if(ac.on===false) return; if(p.sev<(+ac.minSev||0)) return; if(ac.grp&&ac.grp!==p.grp) return; if(kind==="recovery"&&ac.recovery===false) return;
+    if(kind==="problem") p.notified=true;
+    (ac.users||[]).forEach(function(un){ const u=D.users.find(function(x){ return x.name===un; });
+      const e={id:D.aseq++,t:now,action:ac.name,kind:kind,host:p.hname,pname:p.name,sev:p.sev,user:un,to:u&&u.email||"",status:"Sent",info:""};
+      if(!u||u.on===false){ e.status="Failed"; e.info="（シミュレーター：ユーザー "+un+" がいないか、無効です）"; }
+      else if(!u.email){ e.status="Failed"; e.info="（シミュレーター：ユーザーにメールアドレス（メディア）がありません）"; }
+      else if(u.sev&&u.sev.indexOf(p.sev)<0){ return; }
+      else if(!D.media||D.media.on===false){ e.status="Failed"; e.info="（シミュレーター：メディアタイプ Email が無効です）"; }
+      else { const ip=ip2n(D.media.smtp||""); let f={ok:false}; try{ f=ip!=null?self.flow(d,ip,+D.media.port||25,false):{ok:false}; }catch(x){}
+        if(!f.ok){ e.status="Failed"; e.info="（シミュレーター：SMTP サーバー "+(D.media.smtp||"")+" の "+(+D.media.port||25)+" 番につながりません）"; } }
+      A.push(e); if(A.length>300) A.splice(0,A.length-300); }); }); };
+/* 画面・テスト・テンプレートから使う操作 */
+Net.prototype.zbxHost=function(d,name){ return zbxDb(lxOf(this.dev(d))).hosts.find(function(x){ return x.name===name; })||null; };
+Net.prototype.zbxSetHost=function(d,name,patch){ const H=this.zbxHost(d,name); if(!H) return {err:"no host"}; Object.keys(patch).forEach(function(k){ if(k==="macros"){ H.macros=Object.assign({},H.macros||{},patch.macros); Object.keys(H.macros).forEach(function(m){ if(H.macros[m]===""||H.macros[m]==null) delete H.macros[m]; }); if(patch.macros["{$SNMP_COMMUNITY}"]!=null) H.comm=patch.macros["{$SNMP_COMMUNITY}"]||"public"; } else H[k]=patch[k]; }); return {ok:true}; };
+Net.prototype.zbxAddMaint=function(d,m){ const D=zbxX(zbxDb(lxOf(this.dev(d)))); if(!m.name) return {err:"名前を入れてください"}; if(!(m.to>m.from)) return {err:"終了は開始より後にしてください"}; if(!(m.hosts||[]).length) return {err:"ホストを 1 台以上選んでください"};
+  D.maint.push({id:D.mseq++,name:m.name,hosts:m.hosts.slice(),from:+m.from,to:+m.to,on:true,collect:true}); return {ok:true}; };
+Net.prototype.zbxDelMaint=function(d,id){ const D=zbxX(zbxDb(lxOf(this.dev(d)))); D.maint=D.maint.filter(function(m){ return m.id!==id; }); };
+Net.prototype.zbxAck=function(d,pid,msg,close){ const R=zbxRt(this,d), p=R.prob.find(function(x){ return x.id===pid; }); if(!p) return {err:"no problem"}; p.ack={t:Date.now(),msg:msg||""}; if(close&&!p.end){ p.end=Date.now(); p.closed=true; const st=R.st[p.host]; if(st&&st.trig) st.trig[p.key]=true; } return {ok:true}; };
+/* 過去の障害・アクションログ（筋書き）といまのものを合わせる */
+function zbxAllProb(D,R){ return (D.seedProb||[]).map(function(p){ return Object.assign({seed:true},p); }).concat(R.prob); }
+function zbxAllLog(D,R){ return (D.seedLog||[]).concat(R.alog||[]).slice().sort(function(a,b){ return b.t-a.t; }); }
+/* グラフに出す値：筋書きの過去の値（D.series[ホスト名|項目]）＋いまの値 */
+function zbxSeries(D,R,H,k){ const S=(D.series||{})[H.name+"|"+k], live=S&&S.noLive?[]:((R.hist||{})[H.id+"|"+k])||[]; return (S&&S.pts?S.pts:[]).concat(live); }
+
+/* ---------- show archive config differences（startup-config と running-config の差） ---------- */
+function opsCtx(lines){ const B=[], skip=/^(Building configuration|Current configuration|! Last configuration change|! NVRAM config|end$|!|version )/; let cur=null;
+  lines.forEach(function(l){ if(!l||!l.trim()||skip.test(l)) { if(/^!/.test(l)) cur=null; return; } if(/^\s/.test(l)){ if(cur) cur.ch.push(l.trim()); return; } cur={p:l,ch:[]}; B.push(cur); }); return B; }
+function opsCfgDiff(a,b){ const A=opsCtx(a), Bb=opsCtx(b), out=[], ma={}; A.forEach(function(x){ ma[x.p]=x; }); const mb={}; Bb.forEach(function(x){ mb[x.p]=x; });
+  Bb.forEach(function(x){ const y=ma[x.p]; if(!y){ out.push("+"+x.p); x.ch.forEach(function(c){ out.push(" +"+c); }); return; }
+    const add=x.ch.filter(function(c){ return y.ch.indexOf(c)<0; }), del=y.ch.filter(function(c){ return x.ch.indexOf(c)<0; }); if(!add.length&&!del.length) return;
+    out.push(x.p); del.forEach(function(c){ out.push(" -"+c); }); add.forEach(function(c){ out.push(" +"+c); }); });
+  A.forEach(function(y){ if(!mb[y.p]){ out.push("-"+y.p); y.ch.forEach(function(c){ out.push(" -"+c); }); } }); return out; }
+def("P","show archive config differences nvram:startup-config system:running-config",function(s){ const dv=s.dv;
+  if(!dv.start) return ["%Error opening nvram:startup-config (No such file or directory)"];
+  const a=runningConfig(s.net,dv,dv.start,false), b=runningConfig(s.net,dv,dv.cfg,false), d=opsCfgDiff(a,b);
+  return ["!Contextual Config Diffs:"].concat(d.length?d:["!No changes were found"]); },{types:["router","switch","l3switch"]});
+def("P","show archive config differences",function(s){ const dv=s.dv; if(!dv.start) return ["%Error opening nvram:startup-config (No such file or directory)"];
+  const a=runningConfig(s.net,dv,dv.start,false), b=runningConfig(s.net,dv,dv.cfg,false), d=opsCfgDiff(a,b); return ["!Contextual Config Diffs:"].concat(d.length?d:["!No changes were found"]); },{types:["router","switch","l3switch"]});
+Object.assign(KWP,{"show archive config":"Configuration information","show archive config differences":"Show the differences between two configurations"});
+Object.assign(KW,{differences:"Show the differences between two configurations","nvram:startup-config":"Startup configuration","system:running-config":"Running configuration"});
+/* clear counters はスイッチでも（ルーターと同じ動き） */
+def("P","clear counters",function(s){ const rt=s.net.r(s.id); rt.qos={}; rt.tunCnt={}; s.net.log(s.id,"%CLEAR-5-COUNTERS: Clear counter on all interfaces by console",100); },{types:["switch","l3switch"]});
+
+/* =====================================================================
+   V43 ENGINE — 自動化トラック（お題 285〜288：構成をコードにする）
+     ・Linux の diff（diffutils）：通常の形・-u（unified）・-r（ディレクトリ）・-q、終了コード 0／1／2
+     ・Ansible の delegate_to: localhost（ネットワーク機器の結果を、コントロールノードのファイルに書く）
+   ===================================================================== */
+function autLcs(a,b){ const n=a.length, m=b.length, W=m+1, T=new Uint32Array((n+1)*(m+1));
+  for(let i=n-1;i>=0;i--) for(let j=m-1;j>=0;j--) T[i*W+j]=a[i]===b[j]?T[(i+1)*W+j+1]+1:Math.max(T[(i+1)*W+j],T[i*W+j+1]);
+  const ops=[]; let i=0, j=0; while(i<n&&j<m){ if(a[i]===b[j]){ ops.push(["=",i,j]); i++; j++; } else if(T[(i+1)*W+j]>=T[i*W+j+1]){ ops.push(["-",i,j]); i++; } else { ops.push(["+",i,j]); j++; } }
+  while(i<n){ ops.push(["-",i,j]); i++; } while(j<m){ ops.push(["+",i,j]); j++; } return ops; }
+function autLines(t){ if(t==null) return null; const L=String(t).split("\n"); if(L.length&&L[L.length-1]==="") L.pop(); return L; }
+function autTs(L,t){ const d=lxDate(L,t), off=Math.round((d.getTime()-t)/60000), s=off<0?"-":"+", a=Math.abs(off);
+  return d.getUTCFullYear()+"-"+p2(d.getUTCMonth()+1)+"-"+p2(d.getUTCDate())+" "+p2(d.getUTCHours())+":"+p2(d.getUTCMinutes())+":"+p2(d.getUTCSeconds())+"."+String(t%1000).padStart(3,"0")+"000000 "+s+p2(Math.floor(a/60))+p2(a%60); }
+function autMt(net,dv,p){ const L=lxOf(dv), rt=lxRt(net,dv.id); return (rt.mt&&rt.mt[p])||(L.fmt&&L.fmt[p])||(L.mt&&L.mt[p])||Date.now(); }
+/* 1 つのファイルの差分（行の配列）。同じなら [] */
+function autDiffFiles(net,dv,pa,pb,na,nb,o){ const A=autLines(lxRead(net,dv,pa)), B=autLines(lxRead(net,dv,pb)); const ops=autLcs(A,B); if(!ops.some(function(x){ return x[0]!=="="; })) return [];
+  const out=[];
+  if(o.u){ const L=lxOf(dv); out.push("--- "+na+"\t"+autTs(L,autMt(net,dv,pa)),"+++ "+nb+"\t"+autTs(L,autMt(net,dv,pb))); const C=3;
+    const chg=[]; ops.forEach(function(x,k){ if(x[0]!=="=") chg.push(k); });
+    let k=0; while(k<chg.length){ let s=Math.max(0,chg[k]-C), e=chg[k]; while(k<chg.length&&chg[k]<=e+2*C){ e=chg[k]; k++; } e=Math.min(ops.length-1,e+C);
+      const seg=ops.slice(s,e+1); let a0=null, b0=null, an=0, bn=0;
+      seg.forEach(function(x){ if(x[0]!=="+"){ if(a0==null) a0=x[1]; an++; } if(x[0]!=="-"){ if(b0==null) b0=x[2]; bn++; } });
+      if(a0==null) a0=seg[0][1]; if(b0==null) b0=seg[0][2];
+      const rng=function(st,n){ return n===1?String(st+1):n===0?String(st)+",0":(st+1)+","+n; };
+      out.push("@@ -"+rng(a0,an)+" +"+rng(b0,bn)+" @@"); seg.forEach(function(x){ out.push(x[0]==="="?" "+A[x[1]]:x[0]==="-"?"-"+A[x[1]]:"+"+B[x[2]]); }); } return out; }
+  /* 通常の形：1,2c1,2 / 3a4 / 5d4 */
+  let i=0; while(i<ops.length){ if(ops[i][0]==="="){ i++; continue; } const s=i; while(i<ops.length&&ops[i][0]!=="=") i++; const seg=ops.slice(s,i), del=seg.filter(function(x){ return x[0]==="-"; }), add=seg.filter(function(x){ return x[0]==="+"; });
+    const ra=del.length?(del[0][1]+1)+(del.length>1?","+(del[del.length-1][1]+1):""):String(seg[0][1]), rb=add.length?(add[0][2]+1)+(add.length>1?","+(add[add.length-1][2]+1):""):String(seg[0][2]);
+    out.push(ra+(del.length&&add.length?"c":del.length?"d":"a")+rb); del.forEach(function(x){ out.push("< "+A[x[1]]); }); if(del.length&&add.length) out.push("---"); add.forEach(function(x){ out.push("> "+B[x[2]]); }); }
+  return out; }
+lxCmd("diff",function(sh,a,io){ const o={u:false,r:false,q:false}, F=[];
+  (a||[]).forEach(function(x){ if(x==="-u"||x==="--unified") o.u=true; else if(x==="-r"||x==="--recursive") o.r=true; else if(x==="-q"||x==="--brief") o.q=true; else if(/^-[urqN]+$/.test(x)){ if(x.indexOf("u")>=0) o.u=true; if(x.indexOf("r")>=0) o.r=true; if(x.indexOf("q")>=0) o.q=true; } else if(/^--color/.test(x)||x==="-N"||x==="--new-file") {} else F.push(x); });
+  if(F.length!==2){ io.err(F.length<2?"diff: missing operand after '"+(F[0]||"diff")+"'":"diff: extra operand '"+F[2]+"'"); io.err("diff: Try 'diff --help' for more information."); return 2; }
+  const net=sh.net, dv=sh.dv, pa=sh.path(F[0]), pb=sh.path(F[1]);
+  const ex=function(p,n){ if(!lxExists(net,dv,p)){ io.err("diff: "+n+": No such file or directory"); return false; } return true; }; if(!ex(pa,F[0])||!ex(pb,F[1])) return 2;
+  const da=lxIsDir(net,dv,pa), db=lxIsDir(net,dv,pb);
+  if(!da&&!db){ const d=autDiffFiles(net,dv,pa,pb,F[0],F[1],o); if(!d.length) return 0; if(o.q) io.out("Files "+F[0]+" and "+F[1]+" differ"); else io.out(d); return 1; }
+  if(da!==db){ const dir=da?pa:pb, f=da?pb:pa, nm=f.split("/").pop(), p2_=dir.replace(/\/$/,"")+"/"+nm; if(!lxExists(net,dv,p2_)){ io.err("diff: "+(da?F[0]:F[1]).replace(/\/$/,"")+"/"+nm+": No such file or directory"); return 2; }
+    const d=da?autDiffFiles(net,dv,p2_,pb,F[0].replace(/\/$/,"")+"/"+nm,F[1],o):autDiffFiles(net,dv,pa,p2_,F[0],F[1].replace(/\/$/,"")+"/"+nm,o); if(!d.length) return 0; io.out(o.q?["Files differ"]:d); return 1; }
+  let rc=0; const walk=function(A,Bp,na,nb){ const LA=lxList(net,dv,A), LB=lxList(net,dv,Bp), names=Object.keys(LA).concat(Object.keys(LB).filter(function(x){ return !(x in LA); })).sort();
+    names.forEach(function(n){ const xa=A.replace(/\/$/,"")+"/"+n, xb=Bp.replace(/\/$/,"")+"/"+n, sa=na.replace(/\/$/,"")+"/"+n, sb=nb.replace(/\/$/,"")+"/"+n;
+      if(!(n in LB)){ io.out("Only in "+na.replace(/\/$/,"")+": "+n); rc=1; return; } if(!(n in LA)){ io.out("Only in "+nb.replace(/\/$/,"")+": "+n); rc=1; return; }
+      const ia=LA[n]==="d", ib=LB[n]==="d";
+      if(ia&&ib){ if(o.r) walk(xa,xb,sa,sb); else io.out("Common subdirectories: "+sa+" and "+sb); return; }
+      if(ia!==ib){ io.out("File "+(ia?sa:sb)+" is a directory while file "+(ia?sb:sa)+" is a regular file"); rc=1; return; }
+      const d=autDiffFiles(net,dv,xa,xb,sa,sb,o); if(!d.length) return; rc=1;
+      if(o.q){ io.out("Files "+sa+" and "+sb+" differ"); return; } io.out("diff "+(o.r||o.u?"-"+(o.r?"r":"")+(o.u?"u":"")+" ":"")+sa+" "+sb); io.out(d); }); };
+  walk(pa,pb,F[0],F[1]); return rc; });
+
+/* ---------- Ansible：delegate_to: localhost ---------- */
+(function(){ const m0=ansModule; ansModule=async function(ctx,h,M,A,T){ let dl=T&&T.delegate_to; if(dl!=null){ try{ dl=String(ansT(dl,ctx.vars(h))); }catch(e){ dl=String(dl); } }
+  /* テンプレートの変数が未定義：本物はそのホストのタスクだけ失敗し、ほかのホストは続ける */
+  const run=async function(){ try{ return await m0.call(this,ctx,h,M,A,T); }catch(e){ const m=String(e&&e.message||e); if(/is undefined/.test(m)&&/(ios_config|template)$/.test(M.fq||"")){ const v=m.replace(/^ERROR!\s*/,""); return {failed:true,changed:false,msg:"AnsibleUndefinedVariable: "+v+". "+v}; } throw e; } };
+  if(!dl||!/^(localhost|127\.0\.0\.1)$/.test(dl.trim())) return await run.call(this);
+  const H0=ctx.H[h]; ctx.H[h]=Object.assign({},H0,{conn:"local",name:"localhost"}); try{ return await run.call(this); } finally { ctx.H[h]=H0; } }; })();
+/* ios_config：全体の設定（親のない行）の「no …」は、running-config にその行がなければ足りないものとして送る
+   （no ip domain lookup のように、IOS は no の形で running-config に書く）。インターフェースの中の no shutdown などは今までどおり */
+(function(){ const c0=ansCfgMissing; ansCfgMissing=function(run,parents,lines,match){ if(match==="none"||(parents&&parents.length)) return c0.apply(this,arguments);
+  const top=ansCfgTree(run).kids.map(function(k){ return k.txt; });
+  const pos=lines.filter(function(l){ return !/^no /.test(ansNorm(l)); }), neg=lines.filter(function(l){ return /^no /.test(ansNorm(l)); });
+  const miss=pos.length?c0.call(this,run,parents,pos,match):[];
+  neg.forEach(function(l){ const n=ansNorm(l), b=n.slice(3); if(top.indexOf(n)<0||top.some(function(x){ return x===b||x.indexOf(b+" ")===0; })) miss.push(l); });
+  return lines.filter(function(l){ return miss.indexOf(l)>=0; }); }; })();
+
+/* Jinja2（Ansible の template・ios_config の src）：{% if %}・{% for %} の中で、外側の for の変数（例：p.shutdown）を使えるようにする。
+   もとの実装は、if の条件と for の一覧を、テンプレートを読んだときに外側の変数だけで決めていた */
+function ansJinja(text,V){ const parts=String(text).split(/(\{%-?[\s\S]*?-?%\})/), toks=parts.map(function(p){ const m=/^\{%-?\s*([\s\S]*?)\s*-?%\}$/.exec(p); return m?{tag:m[1]}:{text:p}; });
+  let i=0; const block=function(stop){ const out=[]; while(i<toks.length){ const t=toks[i]; if(t.tag!=null){ const w=t.tag.split(/\s+/)[0]; if(stop.indexOf(w)>=0) return out; i++;
+        if(w==="for"){ const m=/^for\s+(\w+)(?:\s*,\s*(\w+))?\s+in\s+(.+)$/.exec(t.tag); if(!m) throw AnsErr("template error: bad for"); const body=block(["endfor"]); if(!toks[i]) throw AnsErr("template error: missing endfor"); i++; out.push({loop:m,body:body}); continue; }
+        if(w==="if"){ const br=[{c:t.tag.replace(/^if\s+/,""),body:block(["elif","else","endif"])}]; for(;;){ const e=toks[i]; i++; if(!e||e.tag==null) throw AnsErr("template error: missing endif"); const w2=e.tag.split(/\s+/)[0]; if(w2==="endif") break; if(w2==="elif") br.push({c:e.tag.replace(/^elif\s+/,""),body:block(["elif","else","endif"])}); else br.push({c:null,body:block(["endif"])}); }
+          out.push({ifs:br}); continue; }
+        if(w==="set"){ const m=/^set\s+(\w+)\s*=\s*(.+)$/.exec(t.tag); if(m) out.push({set:m}); continue; }
+        throw AnsErr("template error: unknown tag '"+w+"'"); }
+      out.push({text:t.text}); i++; } return out; };
+  const tree=block([]);
+  const render=function(nodes,VV){ return nodes.map(function(n){
+      if(n.text!=null) return n.text.replace(/\{\{([\s\S]*?)\}\}/g,function(z,e){ const r=ansEval(e,VV); if(r===ANS_UNDEF) throw AnsErr("'"+e.trim()+"' is undefined"); return ansStr(r); });
+      if(n.set){ VV[n.set[1]]=ansEval(n.set[2],VV); return ""; }
+      if(n.ifs){ const hit=n.ifs.find(function(b){ return b.c==null||ansTruthy(ansEval(b.c,VV)); }); return hit?render(hit.body,VV):""; }
+      const m=n.loop; let L=ansEval(m[3],VV); if(L===ANS_UNDEF) throw AnsErr("'"+m[3]+"' is undefined");
+      const items=Array.isArray(L)?L:Object.keys(L||{}).map(function(k){ return m[2]?[k,L[k]]:k; });
+      return items.map(function(it,ix){ const V2=Object.assign({},VV,{loop:{index:ix+1,index0:ix,first:ix===0,last:ix===items.length-1,length:items.length}}); if(m[2]){ V2[m[1]]=it[0]; V2[m[2]]=it[1]; } else V2[m[1]]=it; return render(n.body,V2); }).join(""); }).join(""); };
+  return render(tree,Object.assign({},V)); }
 
 /* =====================================================================
    CCNP Lab — guided labs (topology, preconfig, tasks with live checks)
@@ -68218,6 +68489,397 @@ const CAP_TPL=[{id:"odai277",name:"お題 277 性能とキャパシティの設�
   notes:odaiNote(-320,100,["お題 277 性能とキャパシティの設計","","① 計算シートで帯域を見積もる","② BR-BULK：iperf3 -c 10.20.0.10 -t 5","③ BR-BULK：iperf3 -c 10.20.0.10 -t 60 -P 4 &","   → BR-PC1：call 10.20.0.21","④ BR-RTR に QoS（shape＋priority）","⑤ もう一度 ③、show policy-map interface","（数字は計算のモデル）"])}];
 TEMPLATES.push.apply(TEMPLATES,CAP_TPL);
 
+/* =====================================================================
+   V43 GUI — Zabbix の画面の追加（お題 279〜284）
+     障害（確認・手動クローズ・メンテナンス中の印）／ホスト（グループ・上位のホスト・マクロ）／最新データ／
+     グラフ（過去の値は筋書き＋いまの値）／メンテナンス／通知（メディアタイプ・ユーザー・アクション）／アクションログ
+   ===================================================================== */
+(function(){ const css=[
+  ".zbo-tag{font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:5px;background:var(--sunken);color:var(--muted);margin-left:4px}",
+  ".zbo-tag.m{background:var(--accent-soft);color:var(--accent)}.zbo-tag.a{background:var(--ok-soft);color:var(--ok)}",
+  ".zbo-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}",
+  ".zbo-form{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}",
+  ".zbo-form>div{min-width:0}.zbo-form input:not([type=checkbox]){width:100%;min-width:0;box-sizing:border-box}.zbo-form .full{grid-column:1/-1}.zbo-form label.lb{font-size:11.5px;color:var(--muted);display:block;margin-bottom:2px}",
+  ".zbo-list{list-style:none;margin:6px 0;padding:0;border:1px solid var(--line);border-radius:10px;overflow:hidden}",
+  ".zbo-list li{padding:7px 10px;border-bottom:1px solid var(--line);font-size:12.5px}.zbo-list li:last-child{border-bottom:0}",
+  ".zbo-list .sub{color:var(--muted);font-size:11.5px;margin-top:2px}",
+  "table.zbo-log{width:100%;border-collapse:collapse;font-size:11.5px}table.zbo-log td,table.zbo-log th{border-bottom:1px solid var(--line);padding:4px 5px;text-align:left;vertical-align:top}",
+  "table.zbo-log .ng{color:var(--ng);font-weight:700}table.zbo-log .ok{color:var(--ok);font-weight:700}",
+  ".zbo-g{width:100%;height:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px}",
+  ".zbo-g .ax{stroke:var(--line);stroke-width:1}.zbo-g .ln{fill:none;stroke:var(--accent);stroke-width:1.6}.zbo-g .th{stroke:var(--ng);stroke-width:1;stroke-dasharray:4 3}",
+  ".zbo-g text{font-size:9px;fill:var(--muted);font-family:var(--font-mono)}",
+  ".zbo-keys{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}.zbo-keys button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}"].join("\n");
+  const st=document.createElement("style"); st.textContent=css; document.head.appendChild(st); })();
+
+function zboLocal(t){ const d=new Date(t); return d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate())+"T"+p2(d.getHours())+":"+p2(d.getMinutes()); }
+function zboTs(t){ const d=new Date(t); return d.getFullYear()+"/"+p2(d.getMonth()+1)+"/"+p2(d.getDate())+" "+p2(d.getHours())+":"+p2(d.getMinutes())+":"+p2(d.getSeconds()); }
+function zboUi(id){ const U=App.zbo||(App.zbo={}); return U[id]||(U[id]={edit:null,pall:false,ack:null,g:null,range:"7d"}); }
+function zboSevOpts(){ return ZBX_SEV.map(function(n,i){ return [String(i),n]; }); }
+function zboGroups(D){ const g={}; D.hosts.forEach(function(h){ if(h.grp) g[h.grp]=1; }); return Object.keys(g).sort(); }
+
+/* ---------- グラフ（SVG） ---------- */
+function zboGraph(D,R,H,k){ const now=Date.now(), U=zboUi(App.sel), span=U.range==="2h"?2*3600000:U.range==="1d"?86400000:U.range==="30d"?30*86400000:7*86400000, t0=now-span;
+  const P=zbxSeries(D,R,H,k).filter(function(p){ return p[0]>=t0&&p[0]<=now; }); if(!P.length) return '<p class="sylog-empty">この期間の値がありません。</p>';
+  const it=((R.st[H.id]||{}).items||{})[k]||{}, isBps=/^if\.(in|out)\[/.test(k), nm=it.name||((D.series||{})[H.name+"|"+k]||{}).name||k;
+  let th=null, thl=""; const m=/^if\.(?:in|out)\[(.+)\]$/.exec(k);
+  if(m){ const sp=((R.st[H.id]||{}).items||{})["if.speed["+m[1]+"]"], sv=((D.series||{})[H.name+"|"+k]||{}).speed||(sp?parseFloat(sp.v)*(/Gbps/.test(sp.v)?1e9:/Mbps/.test(sp.v)?1e6:1e3):null); const u=zbxNum(H,"{$IF.UTIL.MAX}"); if(sv){ th=sv*u/100; thl="しきい値 "+u+"%（"+zbxBps(th)+"）"; } }
+  if(/^vfs\.fs\.pused/.test(k)){ th=zbxNum(H,"{$VFS.FS.PUSED.MAX.WARN}"); thl="しきい値 "+th+"%"; }
+  if(k==="cpu"){ th=zbxNum(H,"{$CPU.UTIL.CRIT}"); thl="しきい値 "+th+"%"; }
+  if(/^if\.err\[/.test(k)){ th=zbxNum(H,"{$IF.ERRORS.WARN}"); thl="しきい値 "+th+" /s"; }
+  let vmax=Math.max.apply(null,P.map(function(p){ return p[1]; }).concat([th||0,1])); if(/pused|^cpu$/.test(k)) vmax=Math.max(100,vmax); vmax*=1.08;
+  const W=320, Hh=150, x0=34, y0=8, w=W-x0-6, h=Hh-y0-22, X=function(t){ return (x0+(t-t0)/span*w).toFixed(1); }, Y=function(v){ return (y0+h-v/vmax*h).toFixed(1); };
+  const fv=function(v){ return isBps?zbxBps(v).replace(" ",""):/pused|^cpu$/.test(k)?Math.round(v)+"%":(+v).toFixed(1); };
+  let s='<svg class="zbo-g" viewBox="0 0 '+W+' '+Hh+'" role="img" aria-label="'+esc(nm)+'">';
+  [0,0.5,1].forEach(function(f){ const y=y0+h-f*h; s+='<line class="ax" x1="'+x0+'" x2="'+(x0+w)+'" y1="'+y+'" y2="'+y+'"/><text x="2" y="'+(y+3)+'">'+esc(fv(vmax*f))+'</text>'; });
+  const pts=P.map(function(p){ return X(p[0])+","+Y(p[1]); }).join(" "); s+='<polyline class="ln" points="'+pts+'"/>';
+  if(th!=null&&th<vmax){ s+='<line class="th" x1="'+x0+'" x2="'+(x0+w)+'" y1="'+Y(th)+'" y2="'+Y(th)+'"/><text x="'+(x0+4)+'" y="'+(+Y(th)-3)+'">'+esc(thl)+'</text>'; }
+  const lab=function(t){ const d=new Date(t); return U.range==="2h"?p2(d.getHours())+":"+p2(d.getMinutes()):(d.getMonth()+1)+"/"+d.getDate()+(U.range==="1d"?" "+p2(d.getHours())+"時":""); };
+  [0,0.5,1].forEach(function(f){ const t=t0+span*f; s+='<text x="'+(x0+f*w-(f===1?30:f===0.5?14:0))+'" y="'+(Hh-6)+'">'+esc(lab(t))+'</text>'; });
+  s+='</svg>'; const last=P[P.length-1];
+  return '<div class="fineline" style="margin:6px 0 2px">'+esc(nm)+'</div>'+s+'<p class="fineline">最新 '+esc(fv(last[1]))+' ・ 最大 '+esc(fv(Math.max.apply(null,P.map(function(p){ return p[1]; }))))+(D.series&&D.series[H.name+"|"+k]?'　（過去の値は、お題の筋書きで用意したものです：シミュレーター）':'')+'</p>'; }
+
+/* ---------- 画面 ---------- */
+zbxPaneHtml=function(dv){ const net=App.net, L=lxOf(dv), D=zbxX(zbxDb(L)), R=zbxRt(net,dv.id), tab=(App.zbxTab&&App.zbxTab[dv.id])||"problems", U=zboUi(dv.id), now=Date.now();
+  let h='<div class="h3">Zabbix 7.0<span>http://'+esc(dv.cfg.ip||"〈IP〉")+'/zabbix</span></div>';
+  if(!zbxWeb(dv)){ return h+'<p class="sylog-empty">Web 画面は httpd と php-fpm が動いていると開けます（systemctl enable --now httpd php-fpm）。</p>'; }
+  if(!zbxOn(dv)) h+='<p class="dhst bad">Zabbix server is not running: the information displayed may not be current.'+(lxOf(dv).run["zabbix-server"]&&lxOf(dv).run["zabbix-server"].failed?"（mariadb が止まっていると起動できません）":"")+'</p>';
+  net.zbxPoll(dv.id,false);
+  const open=R.prob.filter(function(p){ return !p.end; });
+  h+='<div class="seg zbxseg" role="tablist" style="flex-wrap:wrap">'+[["problems","障害"],["hosts","ホスト"],["latest","最新データ"],["graph","グラフ"],["maint","メンテナンス"],["notify","通知"],["alog","アクションログ"]].map(function(t){ return '<button role="tab" data-zbx="tab" data-v="'+t[0]+'" aria-selected="'+(tab===t[0])+'">'+t[1]+(t[0]==="problems"?' <span class="mono">'+open.length+'</span>':'')+'</button>'; }).join("")+'</div>';
+  const hostName=function(id){ const x=D.hosts.find(function(y){ return y.id===id; }); return x?x.name:"?"; };
+  if(tab==="problems"){ let P=zbxAllProb(D,R).slice().sort(function(a,b){ return (a.end?1:0)-(b.end?1:0)||b.since-a.since; }); if(!U.pall) P=P.filter(function(p){ return !p.end||now-p.end<3600000; });
+    h+='<div class="zbo-row"><button class="btn sm" data-zbx="pall">'+(U.pall?"最近の障害だけを出す":"過去の障害も出す（7 日）")+'</button><span class="fineline" style="margin:0">未解決 '+open.length+' 件</span></div>';
+    h+=P.length?'<ul class="zbxpl">'+P.slice(0,60).map(function(p){ const mt=p.maint?'<span class="zbo-tag m">メンテナンス中：'+esc(p.maint)+'</span>':'', ak=p.ack?'<span class="zbo-tag a">確認済み</span>':'', cl=p.closed?'<span class="zbo-tag">手で閉じた</span>':'';
+      return '<li class="'+(p.end?"res":"")+'"><div class="z1"><span class="zsev s'+p.sev+(p.end?" ok":"")+'">'+esc(p.end?"RESOLVED":ZBX_SEV[p.sev])+'</span><b>'+esc(p.hname)+'</b><span class="mono zt">'+esc(zboTs(p.since).slice(5,16))+' ・ '+esc(zbxDur((p.end||now)-p.since))+'</span>'+mt+ak+cl+'</div><div class="z2">'+esc(p.name)+'</div>'+
+        (p.ack&&p.ack.msg?'<div class="fineline" style="margin:2px 0 0">コメント：'+esc(p.ack.msg)+'</div>':'')+
+        (!p.end&&!p.seed?(U.ack===p.id?'<div class="zbo-row"><input id="zbAckMsg" class="io-in2" placeholder="コメント（例：キャリアに連絡済み）" style="flex:1;min-width:140px"><label class="chk"><input type="checkbox" id="zbAckClose">障害を閉じる</label><button class="btn sm pri" data-zbx="psend" data-id="'+p.id+'">更新</button></div>':'<div class="zbo-row"><button class="btn sm" data-zbx="pack" data-id="'+p.id+'">確認・コメント</button></div>'):'')+'</li>'; }).join("")+'</ul>':'<p class="sylog-empty">'+(D.hosts.length?"障害はありません。":"監視するホストがまだありません。「ホスト」で追加します。")+'</p>'; }
+  if(tab==="hosts"){ const others=function(x){ return [["","（なし）"]].concat(D.hosts.filter(function(y){ return y.id!==(x&&x.id); }).map(function(y){ return [y.name,y.name]; })); };
+    h+=D.hosts.length?'<ul class="zbxh">'+D.hosts.map(function(x){ const st=(R.st[x.id]||{}).avail||{}, b=function(k,lab,on){ return on==null?'':'<span class="zav '+(on?"ok":"ng")+'">'+lab+'</span>'; };
+      const mc=Object.keys(x.macros||{}).filter(function(k){ return k!=="{$SNMP_COMMUNITY}"; }).map(function(k){ return k+"="+x.macros[k]; });
+      let li='<li><div class="zh1"><b>'+esc(x.name)+'</b><span class="mono">'+esc(x.ip)+(x.iface==="snmp"?":161 SNMP":x.iface==="agent"?":10050 Agent":"")+'</span>'+(x.tpl.indexOf("icmp")>=0?b("icmp","ICMP",st.icmp):"")+(x.iface==="snmp"?b("snmp","SNMP",st.snmp):"")+(x.iface==="agent"?b("agent","ZBX",st.agent):"")+'</div>'+
+        '<div class="zh2">'+esc((x.grp?"グループ "+x.grp+" ・ ":"")+(x.tpl.map(function(t){ return ZBX_TPL[t].name; }).join("、")||"テンプレートなし")+(x.iface==="snmp"?" ・ {$SNMP_COMMUNITY}="+zbxMac(x,"{$SNMP_COMMUNITY}"):"")+(x.parent?" ・ 上位のホスト "+x.parent:"")+(mc.length?" ・ "+mc.join(" "):""))+'</div>'+
+        '<div class="row"><button class="btn sm" data-zbx="edit" data-id="'+x.id+'">'+(U.edit===x.id?"閉じる":"編集")+'</button><button class="btn sm" data-zbx="toggle" data-id="'+x.id+'">'+(x.on?"無効にする":"有効にする")+'</button><button class="btn sm danger" data-zbx="del" data-id="'+x.id+'">削除</button>'+(x.on?'':'<span class="fineline" style="margin:0">Disabled</span>')+'</div>';
+      if(U.edit===x.id){ li+='<div class="zbo-form"><div><label class="lb">ホストグループ</label><input id="zeGrp" class="io-in2" value="'+esc(x.grp||"")+'" placeholder="例：本社"></div><div><label class="lb">上位のホスト（依存）</label>'+sel("zePar",others(x),x.parent||"")+'</div>'+
+        ZBX_MLIST.filter(function(k){ return x.iface==="agent"?/VFS/.test(k):!/VFS/.test(k)||x.iface!=="snmp"; }).filter(function(k){ return !(x.iface!=="snmp"&&k==="{$SNMP_COMMUNITY}"); }).map(function(k){ const v=(x.macros||{})[k]!=null?x.macros[k]:(k==="{$SNMP_COMMUNITY}"&&x.comm&&x.comm!=="public"?x.comm:""); return '<div><label class="lb mono">'+esc(k)+'</label><input class="io-in2 zeMac" data-k="'+esc(k)+'" value="'+esc(v)+'" placeholder="既定 '+esc(ZBX_MDEF[k])+'"></div>'; }).join("")+
+        '<div class="full"><button class="btn sm pri" data-zbx="hsave" data-id="'+x.id+'">保存</button> <span class="fineline">マクロを空にすると、テンプレートの既定値に戻ります</span></div></div>'; }
+      return li+'</li>'; }).join("")+'</ul>':'<p class="sylog-empty">ホストがありません。</p>';
+    h+='<div class="ftdgrid zbxform"><input id="zbName" class="io-in2" placeholder="ホスト名（例 R1）" aria-label="ホスト名"><input id="zbIp" class="io-in2" placeholder="IP アドレス" inputmode="decimal" aria-label="IP アドレス">'+
+      sel("zbIf",[["snmp","インターフェース：SNMP"],["agent","インターフェース：Agent"],["none","インターフェースなし"]],"snmp")+'<input id="zbComm" class="io-in2" placeholder="{$SNMP_COMMUNITY}（public）" aria-label="SNMP community">'+
+      '<input id="zbGrp" class="io-in2" placeholder="ホストグループ（例 本社）" aria-label="ホストグループ">'+sel("zbPar",others(null),"")+
+      '<div class="row zbtpl" style="grid-column:1/-1;gap:12px;flex-wrap:wrap">'+Object.keys(ZBX_TPL).map(function(t){ return '<label class="chk"><input type="checkbox" class="zbT" value="'+t+'"'+(t==="icmp"||t==="ios-snmp"?" checked":"")+'>'+esc(ZBX_TPL[t].name)+'</label>'; }).join("")+'</div>'+
+      '<button class="btn sm pri" data-zbx="add2">ホストを追加</button></div><p class="fineline">下の 2 つ目の選択は「上位のホスト（依存）」です。上位のホストが ICMP で落ちているあいだ、このホストの障害は出ません。</p><p class="dhst bad" id="zbErr" hidden></p>'; }
+  if(tab==="latest"){ h+=D.hosts.filter(function(x){ return x.on; }).map(function(x){ const I=(R.st[x.id]||{}).items||{}, ks=Object.keys(I);
+      return '<details class="box"><summary>'+esc(x.name)+'<span class="mono">'+ks.length+' items</span></summary><div class="in">'+(ks.length?'<table class="addr zbxl"><tbody>'+ks.map(function(k){ const it=I[k]; return '<tr><td>'+esc(it.name)+'</td><td class="mono">'+esc(it.v==null?"—":String(it.v)+(it.unit&&!/ms$/.test(String(it.v))?" "+it.unit:""))+'</td><td class="mono">'+esc(fmtTs(it.t).split(" ")[1]||"")+'</td></tr>'; }).join("")+'</tbody></table>':'<p class="sylog-empty">まだデータがありません。</p>')+'</div></details>'; }).join("")||'<p class="sylog-empty">有効なホストがありません。</p>'; }
+  if(tab==="graph"){ const hs=D.hosts.filter(function(x){ return x.on; }); if(!hs.length) h+='<p class="sylog-empty">ホストがありません。</p>'; else {
+      if(!U.g||!hs.some(function(x){ return x.id===U.g.h; })){ const sk=Object.keys(D.series||{})[0], sh=sk?hs.find(function(x){ return sk.indexOf(x.name+"|")===0; }):null; U.g={h:(sh||hs[0]).id,k:null}; } const H=hs.find(function(x){ return x.id===U.g.h; });
+      const keysOf=function(H){ const ks={}; Object.keys(R.hist||{}).forEach(function(k){ const i=k.indexOf("|"); if(+k.slice(0,i)===H.id) ks[k.slice(i+1)]=1; }); Object.keys(D.series||{}).forEach(function(k){ const i=k.indexOf("|"); if(k.slice(0,i)===H.name) ks[k.slice(i+1)]=1; }); return Object.keys(ks).filter(function(k){ return k!=="icmpping"; }).sort(); };
+      const ks=keysOf(H); if(!U.g.k||ks.indexOf(U.g.k)<0){ const sk=Object.keys(D.series||{}).filter(function(k){ return k.indexOf(H.name+"|")===0; })[0]; U.g.k=sk?sk.slice(H.name.length+1):ks[0]||null; }
+      h+='<div class="zbo-keys">'+hs.map(function(x){ return '<button class="btn sm" data-zbx="gh" data-id="'+x.id+'" aria-pressed="'+(x.id===H.id)+'">'+esc(x.name)+'</button>'; }).join("")+'</div>';
+      h+='<div class="zbo-keys">'+ks.map(function(k){ const it=((R.st[H.id]||{}).items||{})[k], nm=(it&&it.name)||((D.series||{})[H.name+"|"+k]||{}).name||k; return '<button class="btn sm" data-zbx="gk" data-k="'+esc(k)+'" aria-pressed="'+(k===U.g.k)+'">'+esc(nm.replace(/^Interface /,""))+'</button>'; }).join("")+'</div>';
+      h+='<div class="zbo-keys">'+[["2h","2 時間"],["1d","1 日"],["7d","7 日"],["30d","30 日"]].map(function(r){ return '<button class="btn sm" data-zbx="gr" data-v="'+r[0]+'" aria-pressed="'+(U.range===r[0])+'">'+r[1]+'</button>'; }).join("")+'</div>';
+      h+=U.g.k?zboGraph(D,R,H,U.g.k):'<p class="sylog-empty">まだ値がありません。</p>'; } }
+  if(tab==="maint"){ h+=D.maint.length?'<ul class="zbo-list">'+D.maint.map(function(m){ const s=now<m.from?"予定":now<m.to?"実施中":"終了";
+      return '<li><b>'+esc(m.name)+'</b> <span class="zbo-tag'+(s==="実施中"?" m":"")+'">'+s+'</span><div class="sub mono">'+esc(zboTs(m.from).slice(0,16))+' 〜 '+esc(zboTs(m.to).slice(0,16))+' ・ データ収集あり</div><div class="sub">ホスト：'+esc(m.hosts.join("、"))+'</div><div class="zbo-row"><button class="btn sm danger" data-zbx="mdel" data-id="'+m.id+'">削除</button></div></li>'; }).join("")+'</ul>':'<p class="sylog-empty">メンテナンスはありません。</p>';
+    h+='<div class="zbo-form"><div class="full"><label class="lb">名前</label><input id="zmName" class="io-in2" placeholder="例：HQ-ACC2 の交換"></div><div><label class="lb">開始</label><input id="zmFrom" type="datetime-local" class="io-in2" value="'+zboLocal(now)+'"></div><div><label class="lb">終了</label><input id="zmTo" type="datetime-local" class="io-in2" value="'+zboLocal(now+2*3600000)+'"></div>'+
+      '<div class="full"><label class="lb">ホスト</label><div class="row" style="flex-wrap:wrap;gap:10px">'+D.hosts.map(function(x){ return '<label class="chk"><input type="checkbox" class="zmH" value="'+esc(x.name)+'">'+esc(x.name)+'</label>'; }).join("")+'</div></div>'+
+      '<div class="full"><button class="btn sm pri" data-zbx="madd">メンテナンスを追加</button> <span class="fineline">期間中に出た障害は通知しません（データ収集あり）</span></div></div><p class="dhst bad" id="zmErr" hidden></p>'; }
+  if(tab==="notify"){ const M=D.media||{smtp:"",port:25,helo:"",from:"",on:false};
+    h+='<div class="h3">メディアタイプ<span>Email</span></div><div class="zbo-form"><div><label class="lb">SMTP サーバー</label><input id="znSmtp" class="io-in2" value="'+esc(M.smtp||"")+'" placeholder="例 10.55.100.25"></div><div><label class="lb">ポート</label><input id="znPort" class="io-in2" value="'+esc(M.port||25)+'"></div>'+
+      '<div><label class="lb">SMTP helo</label><input id="znHelo" class="io-in2" value="'+esc(M.helo||"")+'"></div><div><label class="lb">送信元（From）</label><input id="znFrom" class="io-in2" value="'+esc(M.from||"")+'"></div>'+
+      '<div class="full"><label class="chk"><input type="checkbox" id="znOn"'+(M.on!==false&&D.media?" checked":"")+'>有効</label> <button class="btn sm pri" data-zbx="nmedia">保存</button></div></div>';
+    h+='<div class="h3">ユーザー<span>メディア：Email</span></div>'+(D.users.length?'<ul class="zbo-list">'+D.users.map(function(u){ return '<li><b>'+esc(u.name)+'</b> <span class="mono">'+esc(u.email||"（メディアなし）")+'</span>'+(u.on===false?' <span class="zbo-tag">無効</span>':'')+'<div class="sub">通知する深刻度：'+esc((u.sev||[0,1,2,3,4,5]).map(zbxSevName).join("、"))+'</div><div class="zbo-row"><button class="btn sm danger" data-zbx="udel" data-v="'+esc(u.name)+'">削除</button></div></li>'; }).join("")+'</ul>':'<p class="sylog-empty">ユーザーがいません。</p>')+
+      '<div class="zbo-form"><div><label class="lb">ユーザー名</label><input id="zuName" class="io-in2" placeholder="例 ops"></div><div><label class="lb">メールアドレス</label><input id="zuMail" class="io-in2" placeholder="例 ops@minato.local"></div><div class="full"><label class="lb">通知する深刻度</label><div class="row" style="flex-wrap:wrap;gap:10px">'+ZBX_SEV.map(function(n,i){ return '<label class="chk"><input type="checkbox" class="zuSev" value="'+i+'" checked>'+esc(n)+'</label>'; }).join("")+'</div></div><div class="full"><button class="btn sm pri" data-zbx="uadd">ユーザーを追加（同じ名前は上書き）</button></div></div>';
+    const gs=zboGroups(D);
+    h+='<div class="h3">アクション<span>トリガーアクション</span></div>'+(D.actions.length?'<ul class="zbo-list">'+D.actions.map(function(a){ return '<li><b>'+esc(a.name)+'</b>'+(a.on===false?' <span class="zbo-tag">無効</span>':'')+'<div class="sub">条件：深刻度が '+esc(zbxSevName(+a.minSev||0))+' 以上'+(a.grp?" かつ ホストグループ "+esc(a.grp):"")+'</div><div class="sub">実行内容：ユーザー '+esc((a.users||[]).join("、")||"（なし）")+' に Email ・ 復旧時の通知 '+(a.recovery===false?"なし":"あり")+'</div><div class="zbo-row"><button class="btn sm" data-zbx="aon" data-id="'+a.id+'">'+(a.on===false?"有効にする":"無効にする")+'</button><button class="btn sm danger" data-zbx="adel" data-id="'+a.id+'">削除</button></div></li>'; }).join("")+'</ul>':'<p class="sylog-empty">アクションがありません。</p>')+
+      '<div class="zbo-form"><div class="full"><label class="lb">名前</label><input id="zaName" class="io-in2" placeholder="例：障害を運用担当に通知"></div><div><label class="lb">深刻度が次以上</label>'+sel("zaSev",zboSevOpts(),"3")+'</div><div><label class="lb">ホストグループ</label>'+sel("zaGrp",[["","（すべて）"]].concat(gs.map(function(g){ return [g,g]; })),"")+'</div>'+
+      '<div class="full"><label class="lb">送る相手（ユーザー）</label><div class="row" style="flex-wrap:wrap;gap:10px">'+(D.users.map(function(u){ return '<label class="chk"><input type="checkbox" class="zaU" value="'+esc(u.name)+'" checked>'+esc(u.name)+'</label>'; }).join("")||'<span class="fineline">先にユーザーを作ります</span>')+'</div></div>'+
+      '<div class="full"><label class="chk"><input type="checkbox" id="zaRec" checked>復旧したときも通知する</label> <button class="btn sm pri" data-zbx="aadd">アクションを追加（同じ名前は上書き）</button></div></div>'; }
+  if(tab==="alog"){ const A=zbxAllLog(D,R).slice(0,80);
+    h+=A.length?'<table class="zbo-log"><thead><tr><th>時刻</th><th>内容</th><th>宛先</th><th>状態</th></tr></thead><tbody>'+A.map(function(e){ return '<tr><td class="mono">'+esc(zboTs(e.t).slice(5,16))+'</td><td>'+esc((e.kind==="recovery"?"［復旧］":"［障害］")+e.host+"："+e.pname)+'<div class="fineline" style="margin:0">'+esc(e.action)+'</div></td><td class="mono">'+esc(e.to||e.user)+'</td><td class="'+(e.status==="Sent"?"ok":"ng")+'">'+esc(e.status)+(e.info?'<div class="fineline" style="margin:0;font-weight:400">'+esc(e.info)+'</div>':'')+'</td></tr>'; }).join("")+'</tbody></table>':'<p class="sylog-empty">まだ通知はありません。</p>'; }
+  return h; };
+
+(function(){ const c0=moreClick; moreClick=function(b){ if(!b.dataset||!b.dataset.zbx) return c0(b); const dv=App.sel?App.net.dev(App.sel):null; if(!dv||!dv.lx) return c0(b);
+  const net=App.net, act=b.dataset.zbx, D=zbxX(zbxDb(lxOf(dv))), U=zboUi(dv.id), v=function(id){ const e=$(id); return e?e.value.trim():""; }, done=function(msg){ net.zbxPoll(dv.id,true); scheduleSave(); renderDevPane(); if(msg) toast(msg); return true; };
+  const err=function(id,m){ const e=$(id); if(e){ e.hidden=false; e.textContent=m; } return true; };
+  if(act==="add2"){ const tpl=Array.from(document.querySelectorAll(".zbT")).filter(function(x){ return x.checked; }).map(function(x){ return x.value; });
+    const r=net.zbxAddHost(dv.id,{name:v("zbName"),ip:v("zbIp"),iface:v("zbIf"),comm:v("zbComm")||"public",tpl:tpl}); if(r.err) return err("zbErr",r.err);
+    net.zbxSetHost(dv.id,v("zbName"),{grp:v("zbGrp")||null,parent:v("zbPar")||null,macros:v("zbComm")?{"{$SNMP_COMMUNITY}":v("zbComm")}:{}}); return done("ホストを追加しました"); }
+  if(act==="edit"){ U.edit=U.edit===+b.dataset.id?null:+b.dataset.id; renderDevPane(); return true; }
+  if(act==="hsave"){ const H=D.hosts.find(function(x){ return x.id===+b.dataset.id; }); if(!H) return true; const mac={}; Array.from(document.querySelectorAll(".zeMac")).forEach(function(e){ mac[e.dataset.k]=e.value.trim(); });
+    if(mac["{$SNMP_COMMUNITY}"]==="") mac["{$SNMP_COMMUNITY}"]="public"; net.zbxSetHost(dv.id,H.name,{grp:v("zeGrp")||null,parent:v("zePar")||null,macros:mac}); U.edit=null; return done("ホストを更新しました"); }
+  if(act==="pall"){ U.pall=!U.pall; renderDevPane(); return true; }
+  if(act==="pack"){ U.ack=+b.dataset.id; renderDevPane(); return true; }
+  if(act==="psend"){ const c=$("zbAckClose"); net.zbxAck(dv.id,+b.dataset.id,v("zbAckMsg"),!!(c&&c.checked)); U.ack=null; return done("障害を更新しました"); }
+  if(act==="gh"){ U.g={h:+b.dataset.id,k:null}; renderDevPane(); return true; }
+  if(act==="gk"){ if(U.g) U.g.k=b.dataset.k; renderDevPane(); return true; }
+  if(act==="gr"){ U.range=b.dataset.v; renderDevPane(); return true; }
+  if(act==="madd"){ const f=new Date(v("zmFrom")).getTime(), t=new Date(v("zmTo")).getTime(), hs=Array.from(document.querySelectorAll(".zmH")).filter(function(x){ return x.checked; }).map(function(x){ return x.value; });
+    const r=net.zbxAddMaint(dv.id,{name:v("zmName"),from:f,to:t,hosts:hs}); if(r.err) return err("zmErr",r.err); return done("メンテナンスを追加しました"); }
+  if(act==="mdel"){ net.zbxDelMaint(dv.id,+b.dataset.id); return done(); }
+  if(act==="nmedia"){ const on=$("znOn"); D.media={smtp:v("znSmtp"),port:+v("znPort")||25,helo:v("znHelo"),from:v("znFrom"),on:!!(on&&on.checked)}; return done("メディアタイプを保存しました"); }
+  if(act==="uadd"){ const nm=v("zuName"); if(!nm) return true; const sv=Array.from(document.querySelectorAll(".zuSev")).filter(function(x){ return x.checked; }).map(function(x){ return +x.value; });
+    D.users=D.users.filter(function(u){ return u.name!==nm; }); D.users.push({name:nm,email:v("zuMail"),sev:sv,on:true}); return done("ユーザーを保存しました"); }
+  if(act==="udel"){ D.users=D.users.filter(function(u){ return u.name!==b.dataset.v; }); return done(); }
+  if(act==="aadd"){ const nm=v("zaName"); if(!nm) return true; const us=Array.from(document.querySelectorAll(".zaU")).filter(function(x){ return x.checked; }).map(function(x){ return x.value; }), rc=$("zaRec");
+    const old=D.actions.find(function(a){ return a.name===nm; }); const A={id:old?old.id:D.aseq++,name:nm,minSev:+v("zaSev"),grp:v("zaGrp")||null,users:us,recovery:!!(rc&&rc.checked),on:true};
+    D.actions=D.actions.filter(function(a){ return a.name!==nm; }); D.actions.push(A); return done("アクションを保存しました"); }
+  if(act==="adel"){ D.actions=D.actions.filter(function(a){ return a.id!==+b.dataset.id; }); return done(); }
+  if(act==="aon"){ const a=D.actions.find(function(x){ return x.id===+b.dataset.id; }); if(a) a.on=a.on===false; return done(); }
+  return c0(b); }; })();
+
+/* テンプレートを開きなおしたら、Zabbix の画面の選択（グラフのホストなど）を最初に戻す */
+(function(){ const o0=openTemplate; openTemplate=function(){ App.zbo={}; if(App.zbxTab) App.zbxTab={}; return o0.apply(this,arguments); }; })();
+
+/* =====================================================================
+   V43 GUI — お題 279〜284「運用で起きること」のテンプレート
+     本社：HQ-WAN（IOSv）・HQ-CORE1／2（C9407R、Po1・HSRP・STP の root は CORE1）・HQ-ACC1／2（2960）
+           ZBX1（Zabbix 7.0・rsyslog）・MAIL1（Postfix、通知メールの SMTP）・SRV1・PC1・PC2・PRN1（複合機）・ADM1（管理用 PC）
+     支店：BR-RTR・BR-SW・BR-PC1・BR-PC2。本社と支店は CARRIER（キャリアの閉域網を 1 台で表したもの）でつなぐ
+     アドレス：本社 10.55.0.0/16（VLAN 10 利用者・99 管理・100 サーバー、リンク 10.55.0.0/24、ループバック 10.55.255.0/24）、支店 10.56.0.0/16
+   ===================================================================== */
+var OPS_COMM="Minato#Mon", OPS_ZBX="10.55.100.10", OPS_MAIL="10.55.100.25";
+var OPS_HOSTS=[["HQ-WAN","10.55.255.1","snmp","本社",null],["HQ-CORE1","10.55.99.2","snmp","本社",null],["HQ-CORE2","10.55.99.3","snmp","本社",null],["HQ-ACC1","10.55.99.11","snmp","本社",null],["HQ-ACC2","10.55.99.12","snmp","本社",null],
+  ["BR-RTR","10.56.255.1","snmp","支店","HQ-WAN"],["BR-SW","10.56.10.2","snmp","支店","BR-RTR"],["SRV1","10.55.100.20","none","サーバー",null],["MAIL1",OPS_MAIL,"none","サーバー",null],["ZBX1",OPS_ZBX,"agent","サーバー",null]];
+function opsCommon(h,o){ return ["hostname "+h,"no ip domain-lookup","ip domain-name minato.local","enable secret Minato#En4ble","username netadmin privilege 15 secret Minato#Adm1n","clock timezone JST 9 0","crypto key generate rsa modulus 2048","ip ssh version 2","line vty 0 4"," login local"," transport input ssh"].join("\n"); }
+function opsMon(o,src){ const L=[];
+  if(o.snmp){ L.push("access-list 99 permit "+OPS_ZBX,"snmp-server community "+(o.comm||OPS_COMM)+" RO 99","snmp-server location Tokyo-HQ","snmp-server contact netops@minato.local","snmp-server ifindex persist"); }
+  if(o.log){ L.push("service timestamps log datetime msec localtime show-timezone","service sequence-numbers","logging buffered 64000 informational","logging trap informational","logging source-interface "+src,"logging host "+OPS_ZBX); }
+  return L.join("\n"); }
+function opsSvi(v,ip,pr,o){ const L=["interface Vlan"+v," ip address "+ip+" 255.255.255.0"," standby "+v+" ip 10.55."+v+".1"]; if(pr) L.push(" standby "+v+" priority "+pr); L.push(" standby "+v+" preempt"," no shutdown"); return L.join("\n"); }
+function opsBase(B,o){ o=o||{}; const N=B.net;
+  B.dev("router","wan","HQ-WAN",470,40); B.dev("router","car","CARRIER",800,40); B.dev("router","br","BR-RTR",1080,40);
+  B.dev("l3switch","core1","HQ-CORE1",300,190); B.dev("l3switch","core2","HQ-CORE2",640,190); B.dev("switch","acc1","HQ-ACC1",230,370); B.dev("switch","acc2","HQ-ACC2",700,370); B.dev("switch","bsw","BR-SW",1080,190);
+  B.dev("pc","pc1","PC1",100,530); B.dev("pc","pc2","PC2",230,560); B.dev("pc","adm1","ADM1",360,530); B.dev("server","srv1","SRV1",540,540);
+  B.linux("zbx1","ZBX1",680,560,OPS_ZBX,"255.255.255.0",o.zbxGw||"10.55.100.1"); B.linux("mail1","MAIL1",820,540,OPS_MAIL,"255.255.255.0","10.55.100.1"); B.dev("pc","prn1","PRN1",950,500);
+  B.dev("pc","bpc1","BR-PC1",1000,350); B.dev("pc","bpc2","BR-PC2",1160,350);
+  B.links([["wan","GigabitEthernet0/0","car","GigabitEthernet0/0"],["car","GigabitEthernet0/1","br","GigabitEthernet0/0"],["br","GigabitEthernet0/1","bsw","GigabitEthernet0/1"],
+    ["wan","GigabitEthernet0/1","core1","GigabitEthernet1/0/1"],["wan","GigabitEthernet0/2","core2","GigabitEthernet1/0/1"],
+    ["core1","GigabitEthernet1/0/2","core2","GigabitEthernet1/0/2"],["core1","GigabitEthernet1/0/3","core2","GigabitEthernet1/0/3"],
+    ["core1","GigabitEthernet1/0/4","acc1","GigabitEthernet0/1"],["core2","GigabitEthernet1/0/4","acc1","GigabitEthernet0/2"],["core1","GigabitEthernet1/0/5","acc2","GigabitEthernet0/1"],["core2","GigabitEthernet1/0/5","acc2","GigabitEthernet0/2"],
+    ["acc1","FastEthernet0/1","pc1","Ethernet0"],["acc1","FastEthernet0/2","pc2","Ethernet0"],["acc1","FastEthernet0/8","adm1","Ethernet0"],
+    ["acc2","FastEthernet0/1","srv1","Ethernet0"],["acc2","FastEthernet0/2","zbx1","Ethernet0"],["acc2","FastEthernet0/3","mail1","Ethernet0"],["acc2","FastEthernet0/5","prn1","Ethernet0"],
+    ["bsw","FastEthernet0/1","bpc1","Ethernet0"],["bsw","FastEthernet0/2","bpc2","Ethernet0"]]);
+  B.pc("pc1","10.55.10.11","255.255.255.0","10.55.10.1"); B.pc("pc2","10.55.10.12","255.255.255.0","10.55.10.1"); B.pc("prn1","10.55.10.50","255.255.255.0","10.55.10.1"); B.pc("adm1","10.55.99.100","255.255.255.0","10.55.99.1");
+  B.pc("srv1","10.55.100.20","255.255.255.0","10.55.100.1"); B.pc("bpc1","10.56.10.11","255.255.255.0","10.56.10.1"); B.pc("bpc2","10.56.10.12","255.255.255.0","10.56.10.1");
+  const vl="vlan 10\n name USERS\nvlan 99\n name MGMT\nvlan 100\n name SERVERS";
+  B.conf("wan",opsCommon("HQ-WAN",o)+"\ninterface Loopback0\n ip address 10.55.255.1 255.255.255.255\ninterface GigabitEthernet0/0\n description to CARRIER (IP-VPN)\n ip address 172.16.55.1 255.255.255.252\n no shutdown\n"+
+    "interface GigabitEthernet0/1\n description to HQ-CORE1\n ip address 10.55.0.1 255.255.255.252\n no shutdown\ninterface GigabitEthernet0/2\n description to HQ-CORE2\n ip address 10.55.0.5 255.255.255.252\n no shutdown\n"+
+    "router ospf 1\n router-id 10.55.255.1\n network 10.55.0.0 0.0.255.255 area 0\n network 172.16.55.0 0.0.0.3 area 0\nntp master 3\n"+opsMon(o,"Loopback0"));
+  B.conf("car","hostname CARRIER\nno ip domain-lookup\nenable secret Minato#En4ble\ninterface GigabitEthernet0/0\n description to MINATO HQ\n ip address 172.16.55.2 255.255.255.252\n no shutdown\ninterface GigabitEthernet0/1\n description to MINATO OSAKA\n ip address 172.16.55.5 255.255.255.252\n"+(o.carDown?" shutdown\n":" no shutdown\n")+"router ospf 1\n network 172.16.55.0 0.0.0.255 area 0");
+  B.conf("br",opsCommon("BR-RTR",o)+"\ninterface Loopback0\n ip address 10.56.255.1 255.255.255.255\ninterface GigabitEthernet0/0\n description WAN (IP-VPN)\n ip address 172.16.55.6 255.255.255.252\n no shutdown\ninterface GigabitEthernet0/1\n description to BR-SW\n ip address 10.56.10.1 255.255.255.0\n no shutdown\n"+
+    "router ospf 1\n router-id 10.56.255.1\n network 172.16.55.4 0.0.0.3 area 0\n network 10.56.0.0 0.0.255.255 area 0\nntp server "+(o.brNtp||"10.55.255.1")+"\n"+opsMon(o,"Loopback0"));
+  B.conf("bsw",opsCommon("BR-SW",o)+"\ninterface FastEthernet0/1\n description BR-PC1\n switchport mode access\n spanning-tree portfast\ninterface FastEthernet0/2\n description BR-PC2\n switchport mode access\n spanning-tree portfast\ninterface GigabitEthernet0/1\n description to BR-RTR\ninterface Vlan1\n ip address 10.56.10.2 255.255.255.0\n no shutdown\nip default-gateway 10.56.10.1\nntp server 10.55.255.1\n"+opsMon(o,"Vlan1"));
+  const core=function(id,h,me,lo,stp,pr){ const mem=function(n){ return "interface "+n+"\n description to "+(id==="core1"?"HQ-CORE2":"HQ-CORE1")+" (Po1)\n switchport mode trunk\n"+(o.poBad&&id==="core1"&&n==="GigabitEthernet1/0/3"?" switchport trunk allowed vlan 10,99\n":"")+" channel-group 1 mode active"; };
+    const tr=function(n,d){ return "interface "+n+"\n description to "+d+"\n switchport mode trunk"+(o.trunkNo99?"\n switchport trunk allowed vlan 10,100":""); };
+    B.conf(id,opsCommon(h,o)+"\nip routing\n"+vl+"\nspanning-tree mode rapid-pvst\nspanning-tree vlan 10,99,100 priority "+stp+"\ninterface Loopback0\n ip address 10.55.255."+lo+" 255.255.255.255\n"+
+      "interface GigabitEthernet1/0/1\n description to HQ-WAN\n no switchport\n ip address 10.55.0."+me+" 255.255.255.252\n no shutdown\n"+mem("GigabitEthernet1/0/2")+"\n"+mem("GigabitEthernet1/0/3")+"\ninterface Port-channel1\n description to "+(id==="core1"?"HQ-CORE2":"HQ-CORE1")+"\n switchport mode trunk\n"+
+      tr("GigabitEthernet1/0/4","HQ-ACC1")+"\n"+tr("GigabitEthernet1/0/5","HQ-ACC2")+"\n"+
+      opsSvi(10,"10.55.10."+(id==="core1"?2:3),pr&&!(o.hsrpDrift&&id==="core1")?pr:null)+"\n"+opsSvi(99,"10.55.99."+(id==="core1"?2:3),pr)+"\n"+opsSvi(100,"10.55.100."+(id==="core1"?2:3),pr)+"\n"+
+      "router ospf 1\n router-id 10.55.255."+lo+"\n network 10.55.0.0 0.0.255.255 area 0\nntp server 10.55.255.1\n"+opsMon(o,"Vlan99")); };
+  core("core1","HQ-CORE1",2,2,4096,110); core("core2","HQ-CORE2",6,3,8192,null);
+  const acc=function(id,h,ip,ports){ B.conf(id,opsCommon(h,o)+"\n"+vl+"\nspanning-tree mode rapid-pvst\ninterface GigabitEthernet0/1\n description to HQ-CORE1\n switchport mode trunk\ninterface GigabitEthernet0/2\n description to HQ-CORE2\n switchport mode trunk\n"+
+      ports.map(function(p){ return "interface "+p[0]+"\n description "+p[1]+"\n switchport mode access\n switchport access vlan "+p[2]+"\n spanning-tree portfast"+(p[3]?"\n"+p[3]:""); }).join("\n")+
+      "\ninterface Vlan99\n ip address "+ip+" 255.255.255.0\n no shutdown\nip default-gateway 10.55.99.1\nntp server 10.55.255.1\n"+opsMon(o,"Vlan99")); };
+  acc("acc1","HQ-ACC1","10.55.99.11",[["FastEthernet0/1","PC1",10],["FastEthernet0/2","PC2",10],["FastEthernet0/6","DESK (free)",10,o.bpdu?" spanning-tree bpduguard enable":""],["FastEthernet0/8","ADM1",99]]);
+  acc("acc2","HQ-ACC2","10.55.99.12",[["FastEthernet0/1","SRV1",100],["FastEthernet0/2","ZBX1",100],["FastEthernet0/3","MAIL1",100],["FastEthernet0/4","AUTO1",100],["FastEthernet0/5","PRN1 (MFP)",10,o.duplex?" speed 100\n duplex full":""]]);
+  N.recompute();
+  /* MAIL1：Postfix（通知メールの受け口） */
+  B.lxPkg("mail1",["postfix"]); B.lx("mail1",["postconf -e 'inet_interfaces = all'","postconf -e 'mynetworks = 127.0.0.0/8, 10.55.0.0/16'","systemctl enable --now postfix","firewall-cmd --add-service=smtp --permanent","firewall-cmd --reload"]);
+  /* ZBX1：Zabbix 7.0（サーバー・Web・エージェント）と MariaDB はキッティング済み */
+  B.lxPkg("zbx1",["zabbix-release"]); B.lxPkg("zbx1",["zabbix-server-mysql","zabbix-web-mysql","zabbix-apache-conf","zabbix-sql-scripts","zabbix-selinux-policy","zabbix-agent","mariadb-server"]); B.lxPkg("zbx1",["net-snmp-utils"]);
+  B.lx("zbx1",["sed -i 's/^Server=127.0.0.1$/Server=127.0.0.1,"+OPS_ZBX+"/' /etc/zabbix/zabbix_agentd.conf","systemctl enable --now mariadb","systemctl enable --now zabbix-server zabbix-agent httpd php-fpm","firewall-cmd --add-service={http,zabbix-server,zabbix-agent} --permanent","firewall-cmd --reload"]);
+  if(o.rsys) B.lx("zbx1",("cat > /etc/rsyslog.d/remote.conf <<'EOF'\n# ネットワーク機器のログを UDP 514 で受け取り、送信元ごとのファイルに書く\nmodule(load=\"imudp\")\ninput(type=\"imudp\" port=\"514\")\ntemplate(name=\"RemoteLogs\" type=\"string\" string=\"/var/log/remote/%FROMHOST-IP%.log\")\nif $fromhost-ip != '127.0.0.1' then ?RemoteLogs\n& stop\nEOF\nsystemctl restart rsyslog\nfirewall-cmd --add-service=syslog --permanent\nfirewall-cmd --reload").split("\n"));
+  if(o.zbx){ const D=zbxX(zbxDb(lxOf(N.dev("zbx1"))));
+    OPS_HOSTS.forEach(function(x){ const tpl=x[2]==="snmp"?["icmp","ios-snmp"]:x[2]==="agent"?["icmp","linux-agent"]:["icmp"]; N.zbxAddHost("zbx1",{name:x[0],ip:x[1],iface:x[2],comm:OPS_COMM,tpl:tpl});
+      N.zbxSetHost("zbx1",x[0],{grp:x[3],parent:o.noDeps?null:x[4],macros:x[2]==="snmp"?{"{$SNMP_COMMUNITY}":OPS_COMM}:{}}); });
+    D.media={smtp:o.smtp||OPS_MAIL,port:25,helo:"minato.local",from:"zabbix@minato.local",on:true};
+    D.users=[{name:"ops",email:"ops@minato.local",sev:[0,1,2,3,4,5],on:true}];
+    D.actions=[{id:D.aseq++,name:"障害を運用担当に通知",minSev:o.actSev!=null?o.actSev:3,grp:null,users:["ops"],recovery:true,on:true}]; }
+  ["wan","car","br","bsw","core1","core2","acc1","acc2"].forEach(function(id){ B.cli(id,["enable","write memory"],"Minato#En4ble"); });
+  N.recompute(); }
+/* 過去の値（筋書き）：1 時間ごと。fn(t,日の何時,何日前) */
+function opsSeries(D,host,key,name,days,fn,extra){ const now=Date.now(), P=[]; const h0=new Date(now); h0.setMinutes(0,0,0);
+  for(let i=days*24;i>=0;i--){ const t=h0.getTime()-i*3600000; const d=new Date(t); P.push([t,Math.max(0,+fn(t,d.getHours(),i/24,d.getDay()).toFixed(2))]); }
+  D.series[host+"|"+key]=Object.assign({name:name,pts:P},extra||{}); }
+function opsDay(off,h,m){ const d=new Date(); d.setDate(d.getDate()+off); d.setHours(h,m||0,0,0); return d.getTime(); }
+function opsSeedP(D,host,key,name,sev,since,end,x){ const H=D.hosts.find(function(y){ return y.name===host; }); D.seedProb.push(Object.assign({id:"s"+D.seedProb.length,host:H?H.id:0,hname:host,key:key,name:name,sev:sev,since:since,end:end,grp:H?H.grp:null},x||{})); }
+function opsSeedL(D,t,kind,host,pname,sev,status,info){ D.seedLog.push({id:"l"+D.seedLog.length,t:t,action:"障害を運用担当に通知",kind:kind,host:host,pname:pname,sev:sev,user:"ops",to:"ops@minato.local",status:status||"Sent",info:info||""}); }
+function opsZ(N){ return zbxX(zbxDb(lxOf(N.dev("zbx1")))); }
+function opsOk(N,src,ip,port){ N.recompute(); const r=port?N.flow(src,ip2n(ip),port,false):N.ping(src,ip2n(ip),null,false); return !!(r&&r.ok); }
+function opsPoll(N){ try{ N.zbxPoll("zbx1",true); }catch(e){} return zbxRt(N,"zbx1"); }
+function opsOpen(N,host,key){ const R=opsPoll(N), H=N.zbxHost("zbx1",host); return !!H&&R.prob.some(function(p){ return p.host===H.id&&!p.end&&(!key||p.key===key); }); }
+function opsOpenCnt(N,noRestart){ const R=opsPoll(N); return R.prob.filter(function(p){ return !p.end&&!(noRestart&&p.key==="restart"); }).length; }
+
+const OPS_FULL={snmp:true,log:true,zbx:true,rsys:true};
+const OPS_TPL=[
+{id:"odai279",name:"お題 279 Zabbix で機器を監視し、障害を通知する（監視の設定の前）",tag:"お題",_renum:1,_renum2:1,_renum3:1,_renum4:1,_renum5:1,_renum6:1,_renum7:1,saved:true,
+  desc:"お題集のお題 279。本社と支店のネットワークは動いています。ZBX1 には Zabbix 7.0（サーバー・Web・エージェント）が入って起動済みですが、監視するホストはまだありません。機器の SNMP もまだです。① 機器に SNMP（読み取りだけ、ZBX1 だけに許す）→ ② ZBX1 の機器ペインの「Zabbix」でホストを登録（グループ・テンプレート・{$SNMP_COMMUNITY}・上位のホスト）→ ③ 通知（メディアタイプ・ユーザー・アクション）→ ④ ポートを止めて、障害とメールの記録（アクションログ）を確かめる。",
+  build:function(B){ opsBase(B,{rsys:false}); },
+  notes:odaiNote(-320,60,["お題 279 Zabbix で監視し、通知する","","① 機器に SNMP（RO・ACL 99）","② ZBX1 → 機器ペインの「Zabbix」","   ホスト・グループ・上位のホスト","③ 通知：メディアタイプ・ユーザー・","   アクション（Average 以上）","④ ポートを止めて、障害と","   アクションログを見る"])},
+{id:"odai280",name:"お題 280 毎朝の定期点検（点検の前）",tag:"お題",_renum:1,_renum2:1,_renum3:1,_renum4:1,_renum5:1,_renum6:1,_renum7:1,saved:true,
+  desc:"お題集のお題 280。監視と syslog は設定済みのネットワークで、月曜の朝の定期点検をします。点検表（作業シート）の項目を上から順に見て、気になるところを記録し、直せるものは直します。このテンプレートには、点検で見つけてほしいことがいくつか入っています。",
+  build:function(B){ opsBase(B,Object.assign({},OPS_FULL,{hsrpDrift:true,brNtp:"10.55.255.11",bpdu:true})); const N=B.net;
+    B.dev("switch","desk","DESK-SW",100,400); B.conf("desk","hostname DESK-SW"); B.link("desk","GigabitEthernet0/1","acc1","FastEthernet0/6"); N.recompute();
+    const D=opsZ(N); N.zbxSetHost("zbx1","BR-SW",{on:false});
+    N.dev("br").opsStart=clone(N.dev("br").cfg); B.cli("br",["enable","configure terminal","ip access-list extended TEST-TMP"," permit ip host 10.56.10.11 any","end"],"Minato#En4ble");
+    const wd=N.dev("wan"), lg=[]; const tz=function(t){ const d=new Date(t); return MON[d.getMonth()]+" "+p2(d.getDate())+" "+p2(d.getHours())+":"+p2(d.getMinutes())+":"+p2(d.getSeconds())+"."+String(d.getMilliseconds()).padStart(3,"0")+" JST"; };
+    for(let i=0;i<12;i++){ const t=opsDay(-1,2,13)+i*47000; lg.push(String(100+i).padStart(6,"0")+": "+tz(t)+": %SEC_LOGIN-4-LOGIN_FAILED: Login failed [user: admin] [Source: 10.55.10.12] [localport: 22] [Reason: Login Authentication Failed] at "+tz(t).replace(/\.\d+ JST$/," JST")); }
+    wd.opsLog=lg; wd.opsLogSeq=111; },
+  notes:odaiNote(-320,60,["お題 280 毎朝の定期点検","","点検表（作業シート）の順に：","① Zabbix の障害とホスト","② show logging（重大度 0〜4）","③ インターフェース・err-disabled","④ 冗長（HSRP・Po・STP）と OSPF","⑤ 時刻（NTP）と設定の保存","→ 気づいたことを記録して直す"])},
+{id:"odai281",name:"お題 281 ログを集めて読む（syslog の設定の前）",tag:"お題",_renum:1,_renum2:1,_renum3:1,_renum4:1,_renum5:1,_renum6:1,_renum7:1,saved:true,
+  desc:"お題集のお題 281。Zabbix の監視は設定済みです。機器のログはまだ ZBX1 に集めていません。① ZBX1 の rsyslog で UDP 514 を受けて、送信元ごとのファイルに書く → ② 機器にログの設定（時刻の形・番号・重大度・送信元・宛先）→ ③ お題集の 3 つの出来事を起こして、届いたログを読む。",
+  build:function(B){ opsBase(B,{snmp:true,zbx:true,log:false,rsys:false}); },
+  notes:odaiNote(-320,60,["お題 281 ログを集めて読む","","① ZBX1：rsyslog（UDP 514・","   送信元ごとのファイル）","② 機器：timestamps・sequence-","   numbers・logging trap・host","③ 出来事を起こす","   → /var/log/remote/ を読む"])}];
+
+/* 障害対応 282〜284 */
+const OPS_TS=[
+/* 282 アラートが一斉に上がった */
+["282","1","支店の 2 台が同時に落ちた","監視担当から：「いま、Zabbix に BR-RTR と BR-SW の Unavailable by ICMP ping（High）が同時に出て、メールも 2 通来た。支店の BR-PC1 からも『ネットワークが全部使えない』と電話があった」。作業記録：きのう、支店の機器を Zabbix に足した（上位のホストは入れていない）。キャリア（閉域網）からの工事の連絡は来ていない。",
+ Object.assign({},OPS_FULL,{carDown:true,noDeps:true}),function(N){ return [["BR-PC1 → SRV1（ping）",opsOk(N,"bpc1","10.55.100.20")],["ZBX1 → BR-SW（ping）",opsOk(N,"zbx1","10.56.10.2")],["BR-SW の上位のホストが BR-RTR",((N.zbxHost("zbx1","BR-SW")||{}).parent)==="BR-RTR"],["BR-RTR の上位のホストが HQ-WAN",((N.zbxHost("zbx1","BR-RTR")||{}).parent)==="HQ-WAN"]]; },
+ ["BR-RTR と BR-SW が同時に High","","HQ-WAN：show ip ospf neighbor","ping 172.16.55.2・172.16.55.6","→ どこまで届くか"]],
+["282","2","本社の 7 件の障害が同時に出た","監視担当から：「8:42 ごろ、Zabbix に HQ-CORE1 の Unavailable by ICMP ping と、リンクダウン（Link down）がいくつも同時に出た。利用者からの問い合わせはまだない」。作業記録：なし（ゆうべからの作業はない）。",
+ Object.assign({},OPS_FULL,{coreOff:true}),function(N){ return [["HQ-CORE1 の電源が入っている",!N.dev("core1").off],["ZBX1 → HQ-CORE1（ping）",opsOk(N,"zbx1","10.55.99.2")],["Zabbix の未解決の障害が 0 件（再起動の Warning は 10 分で消えるので数えない）",opsOpenCnt(N,true)===0]]; },
+ ["HQ-CORE1 と Link down がまとめて","","どの機器が落ちて、どのリンクが","その機器に向いているか","PC1 → SRV1 の ping（利用者は？）"]],
+["282","3","全部の機器で SNMP が取れなくなった","監視担当から：「10:00 ちょうどから、ネットワーク機器 7 台すべてに No SNMP data collection（Warning）が出ている。ping（ICMP）は通っている」。作業記録：けさ 9:30〜10:00、セキュリティ対策の作業（担当は別チーム）で、全機器の設定を Ansible で一括変更した。",
+ Object.assign({},OPS_FULL,{comm:"Minato#Mon2"}),function(N){ const hs=OPS_HOSTS.filter(function(x){ return x[2]==="snmp"; }); return [["7 台とも SNMP が取れる",hs.every(function(x){ const H=N.zbxHost("zbx1",x[0]); opsPoll(N); const st=H&&zbxRt(N,"zbx1").st[H.id]; return !!(st&&st.avail&&st.avail.snmp); })],["機器の community は Minato#Mon2 のまま（作業の結果を戻さない）",JSON.stringify(N.dev("core1").cfg).indexOf("Minato#Mon2")>=0]]; },
+ ["7 台に No SNMP（ICMP は OK）","","ZBX1：snmpget -v2c -c …","機器：show snmp community","作業記録の中身を見る"]],
+["282","4","ほとんど全部の機器が落ちた（利用者は困っていない）","監視担当から：「いま Zabbix に、ネットワーク機器の Unavailable by ICMP ping（High）がずらっと出ている。メールも何通も来た。でも利用者からの電話は 1 本もない。SRV1 と MAIL1 は落ちていない」。作業記録：きのうの夕方、ZBX1 の OS の更新をして、ネットワークの設定ファイルを入れなおした。",
+ Object.assign({},OPS_FULL,{zbxGw:"10.55.100.254"}),function(N){ return [["ZBX1 → HQ-WAN（ping）",opsOk(N,"zbx1","10.55.255.1")],["ZBX1 → BR-SW（ping）",opsOk(N,"zbx1","10.56.10.2")],["Zabbix の未解決の障害が 0 件",opsOpenCnt(N)===0]]; },
+ ["SRV1・MAIL1 以外が High","","PC1 → HQ-WAN の ping","ZBX1：ip route","→ 監視する側を疑う"]],
+/* 283 誤報と鳴らない監視 */
+["283","1","メンテナンスを入れたのに、作業中にメールが来た","夜間作業の担当から：「きのうの夜 22:00〜23:40、HQ-ACC2 を交換した。Zabbix にメンテナンス（HQ-ACC2 の交換）を入れておいたのに、作業中にメールが 6 通来た。今夜 22:00〜24:00 は、同じように HQ-ACC1 を交換する。今夜はメールを出さないようにしたい」。",
+ Object.assign({},OPS_FULL,{seed:"maint"}),function(N){ const D=opsZ(N), a=opsDay(0,22), b=opsDay(0,23,59); const cov=function(h){ return D.maint.some(function(m){ return m.on!==false&&m.hosts.indexOf(h)>=0&&m.from<=a&&m.to>=b; }); };
+   return [["今夜 22:00〜24:00 に HQ-ACC1 がメンテナンス",cov("HQ-ACC1")],["同じ時間に HQ-CORE1 もメンテナンス（相手側のリンクダウン）",cov("HQ-CORE1")],["同じ時間に HQ-CORE2 もメンテナンス",cov("HQ-CORE2")]]; },
+ ["きのうのメール 6 通","","アクションログ・障害（過去 7 日）","メンテナンスの期間とホスト","→ どの障害が通知されたか"]],
+["283","2","リンクが切れていたのに、メールが来なかった","サーバー担当から：「きのう 10:12〜13:20、SRV1 のつながっている HQ-ACC2 の Fa0/1 が切れていた（ケーブルが抜けかけていた）。Zabbix の障害の一覧には出ていたが、メールは来なかった」。作業記録：先週、運用のチームで「メールが多すぎる」という話になり、アクションを見直した。",
+ Object.assign({},OPS_FULL,{actSev:4,seed:"nosend"}),function(N){ const D=opsZ(N); const a=D.actions.find(function(x){ return x.on!==false&&(x.users||[]).indexOf("ops")>=0&&!x.grp; }); return [["Average（リンクダウン）以上を ops に通知するアクション",!!D.actions.some(function(x){ return x.on!==false&&(+x.minSev||0)<=3&&(x.users||[]).indexOf("ops")>=0&&!x.grp; })],["High 以上も ops に届く",!!a]]; },
+ ["障害は出たが、メールなし","","アクションログに何もない","→ アクションの条件","   （深刻度）を見る"]],
+["283","3","毎晩 2 時の帯域のアラートが邪魔","夜間の監視担当から：「毎晩 2:00 ごろ、HQ-WAN の Interface Gi0/0(to CARRIER (IP-VPN)): High bandwidth usage（Warning）が出て、30〜40 分で消える。毎回調べているが、毎晩の大阪へのバックアップ（2:00〜2:40）以外に何も起きていない」。作業記録：12/10、回線の試験のときに HQ-WAN のマクロを変えた（戻したかは不明）。",
+ Object.assign({},OPS_FULL,{seed:"util"}),function(N){ const H=N.zbxHost("zbx1","HQ-WAN"); const u=H?zbxNum(H,"{$IF.UTIL.MAX}"):0; return [["HQ-WAN の {$IF.UTIL.MAX} が 70 以上（毎晩のバックアップ 60〜65% では出ない）",u>=70],["しきい値は 100 より小さい（監視をやめていない）",u<100]]; },
+ ["毎晩 2:00 の Warning","","グラフ：HQ-WAN の Bits sent","（7 日）としきい値の線","ホストのマクロを見る"]],
+["283","4","3 日前からメールが 1 通も来ない","監視担当から：「Zabbix に障害は出ているのに、3 日前からメールが 1 通も来ない。アクションログを見ると Failed が並んでいる」。作業記録：12/26、メールサーバーを新しい MAIL1（10.55.100.25）に入れかえた。古いサーバー（10.55.100.24）は撤去した。",
+ Object.assign({},OPS_FULL,{smtp:"10.55.100.24",seed:"smtp"}),function(N){ const D=opsZ(N); return [["メディアタイプの SMTP サーバーが MAIL1（10.55.100.25）",!!D.media&&D.media.smtp==="10.55.100.25"],["ZBX1 → MAIL1 の 25 番",opsOk(N,"zbx1",OPS_MAIL,25)]]; },
+ ["アクションログに Failed","","Failed の理由を読む","メディアタイプの SMTP サーバー","ZBX1 → 新旧のサーバーの 25 番"]],
+/* 284 傾向から気づく */
+["284","1","複合機のエラーが日ごとに増えている","総務から：「先週から、複合機（PRN1）の印刷やスキャンの送信が遅い。ときどき失敗する」。監視担当から：「Zabbix に HQ-ACC2 の Interface Fa0/5(PRN1 (MFP)): High error rate（Warning）が出ている。グラフでは 12/18 から増えている」。作業記録：12/18、複合機を新しい機種に入れかえた。同じ日に、つながっているポートの設定を『100 Mbps 全二重に固定』に変えた（前の機種の取扱説明書のとおり）。",
+ Object.assign({},OPS_FULL,{duplex:true,seed:"crc"}),function(N){ const l=N.linkAt("acc2","FastEthernet0/5"); let g=null; try{ g=N.linkNeg(l); }catch(e){} return [["HQ-ACC2 Fa0/5 と PRN1 のデュプレックスがそろっている",!!g&&g.a.dup===g.b.dup],["速度が 100 Mbps 以上",!!g&&g.mbps>=100],["PC1 → PRN1（ping）",opsOk(N,"pc1","10.55.10.50")]]; },
+ ["Fa0/5 のエラーが増え続ける","","show interfaces Fa0/5","show interfaces counters errors","速度とデュプレックスの両側"]],
+["284","2","コアの間の 1 本だけ使用率が倍になった","監視担当から：「月次の報告をまとめていたら、HQ-CORE1 の Gi1/0/2（HQ-CORE2 との Po1 の 1 本目）の Bits sent が 12/15 から倍くらいになっている。昼の山がもうすぐしきい値の 90% に届きそう。Gi1/0/3 のほうは 12/15 から 0」。作業記録：12/15 の夜、VLAN の許可リストを見直す作業をした（作業者の記録：Gi1/0/3 だけ設定を入れなおした）。12/15 にリンクダウンのアラートが出たが、作業の影響と思って手で閉じた。",
+ Object.assign({},OPS_FULL,{poBad:true,seed:"po"}),function(N){ N.recompute(); const V=N.view; const f=function(d,n){ const x=(V.chOf||{})[d+"|"+n]; return !!x&&x.flag==="P"; }; return [["HQ-CORE1 の Gi1/0/2・Gi1/0/3 が束ねられている（P）",f("core1","GigabitEthernet1/0/2")&&f("core1","GigabitEthernet1/0/3")],["HQ-CORE2 の Gi1/0/2・Gi1/0/3 も（P）",f("core2","GigabitEthernet1/0/2")&&f("core2","GigabitEthernet1/0/3")]]; },
+ ["Gi1/0/2 だけ倍、Gi1/0/3 は 0","","show etherchannel summary","show interfaces Gi1/0/3 switchport","Po1 と Gi1/0/3 の設定を比べる"]],
+["284","3","監視サーバーのディスクが毎日 3% ずつ増える","監視担当から：「Zabbix に ZBX1 の FS [/]: Space is low（used > 80%）の Warning が出た。グラフでは、毎日 3% くらいずつ増え続けている。このままだと 1 週間ほどで 100% になる」。作業記録：去年の 12 月に ZBX1 を入れてから、機器のログ（/var/log/remote/）は一度も消していない。",
+ Object.assign({},OPS_FULL,{seed:"disk"}),function(N){ const dv=N.dev("zbx1"); let pct=100; try{ pct=(opsFsState(N,dv).find(function(r){ return r.mp==="/"; })||{}).pct; }catch(e){} const L=lxOf(dv), conf=Object.keys(L.fs).filter(function(p){ return p.indexOf("/etc/logrotate.d/")===0||p==="/etc/logrotate.conf"; }).map(function(p){ return L.fs[p]||""; }).join("\n");
+   return [["logrotate の設定に /var/log/remote/ がある",/\/var\/log\/remote\//.test(conf)],["FS [/] の使用率が 80% 以下",pct<=80]]; },
+ ["FS [/] が毎日 3% 増える","","df -h・du -sh /var/log/*","ls -lh /var/log/remote/","/etc/logrotate.d/ を見る"]]];
+
+/* 障害の中身と、過去の値（筋書き）を入れる */
+function opsTsBuild(B,x){ const o=x[4], N=B.net; opsBase(B,o); const D=opsZ(N);
+  if(o.coreOff){ opsPoll(N); N.powerOff("core1"); N.recompute(); }
+  if(o.seed==="maint"){ const s=opsDay(-1,22), e1=opsDay(-1,23,40);
+    D.maint.push({id:D.mseq++,name:"HQ-ACC2 の交換",hosts:["HQ-ACC2"],from:opsDay(-1,22),to:opsDay(-1,23),on:true,collect:true});
+    opsSeedP(D,"HQ-CORE1","link:Gi1/0/5","Interface Gi1/0/5(to HQ-ACC2): Link down",3,s+3*60000,e1+60000); opsSeedP(D,"HQ-CORE2","link:Gi1/0/5","Interface Gi1/0/5(to HQ-ACC2): Link down",3,s+3*60000,e1+60000);
+    opsSeedP(D,"HQ-ACC2","icmp","Unavailable by ICMP ping",4,s+3*60000,e1+2*60000,{maint:"HQ-ACC2 の交換"});
+    opsSeedL(D,s+3*60000+5000,"problem","HQ-CORE1","Interface Gi1/0/5(to HQ-ACC2): Link down",3); opsSeedL(D,s+3*60000+5000,"problem","HQ-CORE2","Interface Gi1/0/5(to HQ-ACC2): Link down",3);
+    opsSeedL(D,opsDay(-1,23)+5000,"problem","HQ-ACC2","Unavailable by ICMP ping",4);
+    opsSeedL(D,e1+60000,"recovery","HQ-CORE1","Interface Gi1/0/5(to HQ-ACC2): Link down",3); opsSeedL(D,e1+60000,"recovery","HQ-CORE2","Interface Gi1/0/5(to HQ-ACC2): Link down",3); opsSeedL(D,e1+2*60000,"recovery","HQ-ACC2","Unavailable by ICMP ping",4); }
+  if(o.seed==="nosend"){ opsSeedP(D,"HQ-ACC2","link:Fa0/1","Interface Fa0/1(SRV1): Link down",3,opsDay(-1,10,12),opsDay(-1,13,20)); opsSeedP(D,"SRV1","icmp","Unavailable by ICMP ping",4,opsDay(-1,10,12)+20000,opsDay(-1,13,20)+20000);
+    opsSeedL(D,opsDay(-1,10,12)+25000,"problem","SRV1","Unavailable by ICMP ping",4); opsSeedL(D,opsDay(-1,13,20)+25000,"recovery","SRV1","Unavailable by ICMP ping",4); }
+  if(o.seed==="util"){ N.zbxSetHost("zbx1","HQ-WAN",{macros:{"{$IF.UTIL.MAX}":"50"}});
+    opsSeries(D,"HQ-WAN","if.out[Gi0/0]","Interface Gi0/0(to CARRIER (IP-VPN)): Bits sent",7,function(t,h,dd,w){ const base=h>=9&&h<19&&w%6?180e6+40e6*Math.sin(h):30e6; const bk=h===2?580e6+(h32(String(Math.floor(dd)))%40)*1e6:0; return base+bk; },{speed:1e9});
+    for(let i=1;i<=7;i++){ const a=opsDay(-i+1,2,1+(i%3)), b=a+(31+(i*7)%9)*60000; if(a<Date.now()) opsSeedP(D,"HQ-WAN","util:Gi0/0","Interface Gi0/0(to CARRIER (IP-VPN)): High bandwidth usage (>50%)",2,a,b); } }
+  if(o.seed==="smtp"){ for(let i=3;i>=1;i--){ [[9,14,"HQ-ACC1","Interface Fa0/2(PC2): Link down",3],[16,40,"BR-SW","Unavailable by ICMP ping",4]].forEach(function(z){ const t=opsDay(-i,z[0],z[1]);
+      opsSeedP(D,z[2],"x"+i+z[0],z[3],z[4],t,t+12*60000); opsSeedL(D,t+5000,"problem",z[2],z[3],z[4],"Failed","（シミュレーター：SMTP サーバー 10.55.100.24 の 25 番につながりません）"); opsSeedL(D,t+12*60000+5000,"recovery",z[2],z[3],z[4],"Failed","（シミュレーター：SMTP サーバー 10.55.100.24 の 25 番につながりません）"); }); }
+    for(let i=6;i>=4;i--){ const t=opsDay(-i,11,5); opsSeedP(D,"HQ-ACC1","y"+i,"Interface Fa0/1(PC1): Link down",3,t,t+8*60000); opsSeedL(D,t+5000,"problem","HQ-ACC1","Interface Fa0/1(PC1): Link down",3); opsSeedL(D,t+8*60000+5000,"recovery","HQ-ACC1","Interface Fa0/1(PC1): Link down",3); } }
+  if(o.seed==="crc"){ N.dev("prn1").cfg.opsBg={pps:40}; N.dev("acc2").opsCnt={"FastEthernet0/5":{crc:184213,runt:92107,ierr:276320,ip:8421090,ib:5221075800}};
+    const c=new Date(); c.setDate(c.getDate()-10); c.setHours(10,0,0,0); const ch=c.getTime();
+    opsSeries(D,"HQ-ACC2","if.err[Fa0/5]","Interface Fa0/5(PRN1 (MFP)): Inbound packets with errors",14,function(t,h,dd,w){ if(t<ch) return 0; const busy=h>=8&&h<20&&w%6; return busy?(5+(h32(String(t))%30)/10)*(1+(ch-t)/-86400000*0.05):0.2; }); }
+  if(o.seed==="po"){ const c=new Date(); c.setDate(c.getDate()-13); c.setHours(22,30,0,0); const ch=c.getTime();
+    const day=function(h,w){ return h>=9&&h<19&&w%6?1:0.25; };
+    opsSeries(D,"HQ-CORE1","if.out[Gi1/0/2]","Interface Gi1/0/2(to HQ-CORE2 (Po1)): Bits sent",21,function(t,h,dd,w){ const g=1+(21-dd)*0.012, v=day(h,w)*(380e6+(h32(String(t))%60)*1e6)*g; return t<ch?v/2:v; },{speed:1e9,noLive:true});
+    opsSeries(D,"HQ-CORE1","if.out[Gi1/0/3]","Interface Gi1/0/3(to HQ-CORE2 (Po1)): Bits sent",21,function(t,h,dd,w){ const g=1+(21-dd)*0.012, v=day(h,w)*(380e6+(h32(String(t)+"b")%60)*1e6)*g; return t<ch?v/2:0; },{speed:1e9,noLive:true});
+    opsSeedP(D,"HQ-CORE1","link:Gi1/0/3","Interface Gi1/0/3(to HQ-CORE2 (Po1)): Link down",3,ch+60000,ch+25*60000,{closed:true,ack:{t:ch+25*60000,msg:"VLAN の許可リストの作業の影響。様子見で閉じる"}});
+    opsSeedL(D,ch+65000,"problem","HQ-CORE1","Interface Gi1/0/3(to HQ-CORE2 (Po1)): Link down",3); }
+  if(o.seed==="disk"){ const dv=N.dev("zbx1"), L=opsL(dv), now=Date.now();
+    const files=[["10.55.99.2",3.3],["10.55.99.3",3.1],["10.55.255.1",2.4],["10.55.99.11",1.2],["10.55.99.12",1.1],["10.56.255.1",0.7],["10.56.10.2",0.5]];
+    B.lx("zbx1",["mkdir -p /var/log/remote"]);
+    files.forEach(function(f){ const p="/var/log/remote/"+f[0]+".log"; L.fs[p]=MON[new Date(now).getMonth()]+" "+p2(new Date(now).getDate())+" 08:00:01 "+f[0]+" 4512: %SYS-5-CONFIG_I: Configured from console by netadmin on vty0\n"; L.fsz[p]=f[1]*1073741824; L.fmt[p]=now-3600000; });
+    let pct=80; try{ pct=(opsFsState(N,dv).find(function(r){ return r.mp==="/"; })||{}).pct; }catch(e){}
+    opsSeries(D,"ZBX1","vfs.fs.pused[/]","FS [/]: Space: Used, in %",14,function(t,h,dd){ return Math.max(12,pct-dd*3-(24-h)*0.02); }); } }
+OPS_TS.forEach(function(x){ const no=x[0]+"-"+x[1];
+  OPS_TPL.push({id:"ts"+x[0]+"_"+x[1],name:"お題 "+no+" "+x[2]+"（障害あり）",tag:"障害対応",_renum:1,_renum2:1,_renum3:1,_renum4:1,_renum5:1,_renum6:1,_renum7:1,saved:true,tsNo:no,tsTicket:x[3],tsLive:[],tsCheck:x[5],
+    desc:"お題集のお題 "+no+"。"+x[3]+"［お題 279〜281 を組み終えた形（Zabbix・SNMP・syslog は設定済み）に、この申告の原因となる障害を入れてあります］",
+    build:function(B){ opsTsBuild(B,x); },
+    notes:odaiNote(-320,80,["お題 "+no+" "+x[2],"障害対応：お題集の「お題 "+no+"」",""].concat(x[6]))}); });
+/* 保存していない変更を残す：テンプレートの「保存済み」のあとで、startup-config を作業前のものに戻す */
+(function(){ const b0=buildTemplate; buildTemplate=function(T){ const D=b0.apply(this,arguments); (D.devs||[]).forEach(function(d){ if(d.opsStart){ d.start=d.opsStart; delete d.opsStart; } }); return D; }; })();
+TS_TPL.push.apply(TS_TPL,OPS_TPL.filter(function(T){ return /^ts/.test(T.id); })); TEMPLATES.push.apply(TEMPLATES,OPS_TPL);
+
+/* =====================================================================
+   V43 GUI — お題 285〜288「構成をコードにする（自動化トラック）」のテンプレート
+     お題 279〜284 のネットワーク（Zabbix・SNMP・syslog は設定済み）に、自動化サーバー AUTO1（10.55.100.30、Ansible と Git）を足す。
+     コードにするのは本社のアクセススイッチ HQ-ACC1・HQ-ACC2（データ＝group_vars・host_vars、テンプレート＝templates/access.j2）。
+     バックアップ（show running-config）は全 7 台。
+   ===================================================================== */
+var AUT_IP="10.55.100.30";
+var AUT_FILES={
+".gitignore":"# コードから作ったファイル（build/）は記録しない\nbuild/\n",
+"ansible.cfg":"[defaults]\ninventory = ./inventory.ini\nhost_key_checking = False\n",
+"inventory.ini":"[access]\nHQ-ACC1 ansible_host=10.55.99.11\nHQ-ACC2 ansible_host=10.55.99.12\n\n[core]\nHQ-CORE1 ansible_host=10.55.99.2\nHQ-CORE2 ansible_host=10.55.99.3\n\n[router]\nHQ-WAN ansible_host=10.55.255.1\nBR-RTR ansible_host=10.56.255.1\n\n[branch]\nBR-SW ansible_host=10.56.10.2\n\n[cisco:children]\naccess\ncore\nrouter\nbranch\n\n[cisco:vars]\nansible_network_os=cisco.ios.ios\nansible_connection=ansible.netcommon.network_cli\nansible_user=netadmin\nansible_password=Minato#Adm1n\nansible_become=yes\nansible_become_method=enable\nansible_become_password=Minato#En4ble\n",
+"backup.yml":"- name: いまの running-config を backup/ に保存する\n  hosts: cisco\n  gather_facts: false\n  tasks:\n    - name: show running-config\n      cisco.ios.ios_command:\n        commands:\n          - show running-config\n      register: run\n\n    - name: 1 台 1 ファイル（名前は毎回同じ）に書く\n      ansible.builtin.copy:\n        content: \"{{ run.stdout[0] }}\\n\"\n        dest: \"{{ playbook_dir }}/backup/{{ inventory_hostname }}.cfg\"\n      delegate_to: localhost\n",
+"render.yml":"- name: コードから設定ファイルを作る（機器には触らない）\n  hosts: access\n  gather_facts: false\n  tasks:\n    - name: テンプレートとデータから build/ に書く\n      ansible.builtin.template:\n        src: templates/access.j2\n        dest: \"{{ playbook_dir }}/build/{{ inventory_hostname }}.cfg\"\n      delegate_to: localhost\n",
+"deploy.yml":"- name: コードの設定を機器に入れる（足りないものだけ）\n  hosts: access\n  gather_facts: false\n  serial: 1\n  tasks:\n    - name: VLAN（running-config に出ないので、リソースモジュールで）\n      cisco.ios.ios_vlans:\n        config: \"{{ vlans }}\"\n        state: merged\n\n    - name: テンプレートの設定を入れる\n      cisco.ios.ios_config:\n        src: templates/access.j2\n        save_when: modified\n",
+"group_vars/access.yml":"# 本社のアクセススイッチ（HQ-ACC1・HQ-ACC2）に共通の値\nvlans:\n  - vlan_id: 10\n    name: USERS\n  - vlan_id: 99\n    name: MGMT\n  - vlan_id: 100\n    name: SERVERS\nuplinks:\n  - name: GigabitEthernet0/1\n    desc: to HQ-CORE1\n  - name: GigabitEthernet0/2\n    desc: to HQ-CORE2\nmgmt_vlan: 99\nmgmt_gw: 10.55.99.1\nntp_server: 10.55.255.1\nsyslog_server: 10.55.100.10\nsnmp_community: \"Minato#Mon\"\nsnmp_manager: 10.55.100.10\n",
+"host_vars/HQ-ACC1.yml":"mgmt_ip: 10.55.99.11\nports:\n  - name: FastEthernet0/1\n    desc: PC1\n    vlan: 10\n  - name: FastEthernet0/2\n    desc: PC2\n    vlan: 10\n  - name: FastEthernet0/6\n    desc: DESK (free)\n    vlan: 10\n  - name: FastEthernet0/8\n    desc: ADM1\n    vlan: 99\n",
+"host_vars/HQ-ACC2.yml":"mgmt_ip: 10.55.99.12\nports:\n  - name: FastEthernet0/1\n    desc: SRV1\n    vlan: 100\n  - name: FastEthernet0/2\n    desc: ZBX1\n    vlan: 100\n  - name: FastEthernet0/3\n    desc: MAIL1\n    vlan: 100\n  - name: FastEthernet0/4\n    desc: AUTO1\n    vlan: 100\n  - name: FastEthernet0/5\n    desc: PRN1 (MFP)\n    vlan: 10\n",
+"templates/access.j2":"hostname {{ inventory_hostname }}\nno ip domain lookup\nip domain name minato.local\nclock timezone JST 9 0\nservice timestamps log datetime msec localtime show-timezone\nservice sequence-numbers\nspanning-tree mode rapid-pvst\n{% for u in uplinks %}\ninterface {{ u.name }}\n description {{ u.desc }}\n switchport mode trunk\n{% endfor %}\n{% for p in ports %}\ninterface {{ p.name }}\n description {{ p.desc }}\n switchport mode access\n switchport access vlan {{ p.vlan }}\n spanning-tree portfast\n{% endfor %}\ninterface Vlan{{ mgmt_vlan }}\n ip address {{ mgmt_ip }} 255.255.255.0\n no shutdown\nip default-gateway {{ mgmt_gw }}\nntp server {{ ntp_server }}\naccess-list 99 permit {{ snmp_manager }}\nsnmp-server community {{ snmp_community }} RO 99\nsnmp-server location Tokyo-HQ\nsnmp-server contact netops@minato.local\nsnmp-server ifindex persist\nlogging buffered 64000 informational\nlogging source-interface Vlan{{ mgmt_vlan }}\nlogging host {{ syslog_server }}\n"};
+var AUT_README="ここに、本社のネットワークの設定をコードにして置きます（お題 285）。\n\n機器のログイン：netadmin / Minato#Adm1n（enable は Minato#En4ble）\nAnsible：ansible-core と cisco.ios は入っています。Git も入っています。\n\n作るもの（例）\n  ansible.cfg・inventory.ini … 機器の一覧\n  backup.yml   … 全台の running-config を backup/<ホスト名>.cfg に保存\n  group_vars/access.yml・host_vars/<ホスト名>.yml … アクセススイッチのデータ\n  templates/access.j2 … データから設定を作るテンプレート\n  render.yml   … build/<ホスト名>.cfg を作る（機器には触らない）\n  deploy.yml   … テンプレートの設定を機器に入れる\n";
+function autWrite(B,files,base){ const net=B.net, dv=net.dev("auto1"), L=lxOf(dv); Object.keys(files).forEach(function(f){ const p=(base||"/root/netcode")+"/"+f; const D=L.dirs||(L.dirs=[]); let q=lxParent(p); while(q&&q!=="/"&&D.indexOf(q)<0&&!lxIsDir(net,dv,q)){ D.push(q); q=lxParent(q); } lxWrite(net,dv,p,files[f]); }); }
+function autBackups(B,ids){ const N=B.net, out={}; N.recompute(); (ids||["wan","core1","core2","acc1","acc2","br","bsw"]).forEach(function(id){ const dv=N.dev(id); const rt=N.r(dv.id), at=rt.cfgAt; rt.cfgAt=null; /* テンプレートを開いたあと（実行時の状態なし）の show running-config と同じ形にする */
+    out["backup/"+dv.cfg.host+".cfg"]=runningConfig(N,dv,dv.cfg,true).join("\n").replace(/\n+$/,"")+"\n"; rt.cfgAt=at; }); return out; }
+function autBase(B,o){ o=o||{}; const N=B.net; opsBase(B,Object.assign({},OPS_FULL,o.ops||{}));
+  B.linux("auto1","AUTO1",420,680,AUT_IP,"255.255.255.0","10.55.100.1"); B.link("acc2","FastEthernet0/4","auto1","Ethernet0"); N.recompute();
+  B.lxPkg("auto1",["ansible-core","git"]); lxOf(N.dev("auto1")).cols=["cisco.ios","ansible.netcommon","ansible.utils"];
+  B.lx("auto1",["mkdir -p /root/netcode","git config --global user.name netops","git config --global user.email netops@minato.local","git config --global init.defaultBranch main"]);
+  if(!o.done){ autWrite(B,{"README.txt":AUT_README}); return; }
+  const F=Object.assign({},AUT_FILES,o.files||{}); (o.drop||[]).forEach(function(k){ delete F[k]; }); autWrite(B,F);
+  autWrite(B,autBackups(B)); B.lx("auto1",["cd /root/netcode","git init","git add .","git commit -m 'いまの設定と、アクセススイッチのコード（お題 285）'"]); }
+function autOk(N,src,ip,port){ N.recompute(); const r=port?N.flow(src,ip2n(ip),port,false):N.ping(src,ip2n(ip),null,false); return !!(r&&r.ok); }
+function autRead(N,p){ return lxRead(N,N.dev("auto1"),"/root/netcode/"+p); }
+function autIf(N,d,n){ return (N.dev(d).cfg.ifs[n]||{}); }
+const AUT_TPL=[
+{id:"odai285",name:"お題 285 動いている構成をコードに書き起こす（コードにする前）",tag:"お題",_renum:1,_renum2:1,_renum3:1,_renum4:1,_renum5:1,_renum6:1,_renum7:1,saved:true,
+  desc:"お題集のお題 285。本社と支店のネットワーク（お題 279〜284 と同じ）に、自動化サーバー AUTO1（Ansible・Git）を足した状態です。/root/netcode は空です。① 全台の running-config をバックアップして Git に記録 → ② アクセススイッチ 2 台の設定を、データ（group_vars・host_vars）とテンプレート（Jinja2）に書き起こす → ③ コードから作った設定と、機器のいまの設定が同じになるまで直す（render と --check）→ ④ Git に記録。",
+  build:function(B){ autBase(B,{}); },
+  notes:odaiNote(-320,60,["お題 285 構成をコードに書き起こす","","AUTO1：cd /root/netcode","① inventory.ini・backup.yml","   → backup/ → git commit","② group_vars・host_vars・","   templates/access.j2","③ render.yml・deploy.yml --check","   → changed=0 になるまで直す"])},
+{id:"odai286",name:"お題 286 コードから組み直す（交換した HQ-ACC1）",tag:"お題",_renum:1,_renum2:1,_renum3:1,_renum4:1,_renum5:1,_renum6:1,_renum7:1,saved:true,
+  desc:"お題集のお題 286。お題 285 のコードは /root/netcode に Git で記録してあります。HQ-ACC1 が壊れたので、新しいスイッチに交換しました（工場出荷の状態。配線は前と同じ）。PC1・PC2・ADM1 は使えません。① コンソールで最小限の設定（管理の IP・ユーザー・SSH）→ ② deploy.yml で残りをコードから入れる → ③ 利用者・監視・バックアップの差分で、前と同じになったか確かめる。",
+  build:function(B){ autBase(B,{done:true}); const N=B.net, d=N.dev("acc1"); d.cfg=newCfg(d.type,"Switch"); d.vlans={"1":"default"}; d.start=null; d.opsBlank=true; N.recompute(); },
+  notes:odaiNote(-320,60,["お題 286 コードから組み直す","","HQ-ACC1 は工場出荷の状態","① コンソール：hostname・Vlan99・","   ip default-gateway・ユーザー・SSH","② AUTO1：ansible-playbook deploy.yml","   --limit HQ-ACC1","③ PC1 → SRV1・Zabbix・","   backup.yml → git diff"])},
+{id:"odai287",name:"お題 287 設定の差分を記録し、変更の前後を比べる",tag:"お題",_renum:1,_renum2:1,_renum3:1,_renum4:1,_renum5:1,_renum6:1,_renum7:1,saved:true,
+  desc:"お題集のお題 287。お題 285 のコードとバックアップは Git に記録してあります。① 毎朝のバックアップ（backup.sh と cron）→ ② きのうとの差分（git diff）と、コードとの差分（deploy.yml --check）を見る → ③ 変更の前後の状態（state.yml）を記録して比べる。このテンプレートには、ゆうべ誰かが手で入れた変更が 1 つあります。",
+  build:function(B){ autBase(B,{done:true}); B.cli("acc1",["enable","configure terminal","interface FastEthernet0/2"," description TEST"," switchport access vlan 99","end"],"Minato#En4ble"); },
+  notes:odaiNote(-320,60,["お題 287 差分を記録し、前後を比べる","","① backup.sh（バックアップ → commit）","   と crontab","② git diff・deploy.yml --check","③ state.yml -e phase=before／after","   → diff -r state/before state/after"])}];
+/* 障害対応 288 */
+const AUT_TS=[
+["1","ADM1 から機器に入れなくなった","ネットワーク担当から：「けさ、HQ-ACC1 のポートの設定を Ansible で流した（l2.yml）。そのあとから、管理用 PC の ADM1 から HQ-CORE1 などに ssh できない。PC1・PC2 は使えている」。作業記録：l2.yml は、ネットで見つけた例をもとに作った（cisco.ios.ios_l2_interfaces、state: overridden）。",
+ {files:{"l2.yml":"- name: HQ-ACC1 の利用者のポートをそろえる\n  hosts: HQ-ACC1\n  gather_facts: false\n  tasks:\n    - name: ポートの L2 の設定\n      cisco.ios.ios_l2_interfaces:\n        config:\n          - name: GigabitEthernet0/1\n            mode: trunk\n          - name: GigabitEthernet0/2\n            mode: trunk\n          - name: FastEthernet0/1\n            mode: access\n            access:\n              vlan: 10\n          - name: FastEthernet0/2\n            mode: access\n            access:\n              vlan: 10\n        state: overridden\n"},after:function(B){ B.cli("acc1",["enable","configure terminal","interface FastEthernet0/6"," no switchport mode"," no switchport access vlan","interface FastEthernet0/8"," no switchport mode"," no switchport access vlan","end"],"Minato#En4ble"); }},
+ function(N){ const f=autIf(N,"acc1","FastEthernet0/8"), y=autRead(N,"l2.yml")||""; return [["ADM1 → HQ-CORE1（ping）",autOk(N,"adm1","10.55.99.2")],["HQ-ACC1 Fa0/8 が VLAN 99",!!f.sw&&f.sw.acc===99],["l2.yml が overridden のままなら、Fa0/6・Fa0/8 もデータにある",!/overridden/.test(y)||/FastEthernet0\/8/.test(y)&&/FastEthernet0\/6/.test(y)]]; },
+ ["ADM1 だけ NG","","HQ-ACC1：show interfaces status","l2.yml の state","→ データにないポートはどうなる？"]],
+["2","HQ-ACC2 だけコードが入らない","ネットワーク担当から：「HQ-ACC2 の Fa0/6 に新しいカメラ（CAM1、VLAN 10）をつなぐので、コードに足して deploy.yml を流した。HQ-ACC1 は ok なのに、HQ-ACC2 だけ失敗する」。作業記録：HQ-ACC2 のデータは、きのう別の人が作りなおした（host_vars のファイルを作りなおした）。",
+ {drop:["host_vars/HQ-ACC2.yml"],files:{"host_vars/hq-acc2.yml":"mgmt_ip: 10.55.99.12\nports:\n  - name: FastEthernet0/1\n    desc: SRV1\n    vlan: 100\n  - name: FastEthernet0/2\n    desc: ZBX1\n    vlan: 100\n  - name: FastEthernet0/3\n    desc: MAIL1\n    vlan: 100\n  - name: FastEthernet0/4\n    desc: AUTO1\n    vlan: 100\n  - name: FastEthernet0/5\n    desc: PRN1 (MFP)\n    vlan: 10\n  - name: FastEthernet0/6\n    desc: CAM1\n    vlan: 10\n"}},
+ function(N){ const f=autIf(N,"acc2","FastEthernet0/6"); return [["host_vars/HQ-ACC2.yml がある（インベントリの名前と同じ）",autRead(N,"host_vars/HQ-ACC2.yml")!=null],["HQ-ACC2 Fa0/6 の説明が CAM1",f.desc==="CAM1"],["HQ-ACC2 Fa0/6 が VLAN 10",!!f.sw&&f.sw.acc===10]]; },
+ ["HQ-ACC2 だけ失敗","","失敗のメッセージを読む","ls host_vars/","ansible-inventory --host HQ-ACC2"]],
+["3","毎朝の --check で、何も変えていないのに changed","ネットワーク担当から：「毎朝 6:00 に deploy.yml --check（コードと機器の差分の確認）を流している。きのうテンプレートを書きなおしてから、何も変えていないのに 2 台とも changed=1 になる。本当に流すと ok になるが、次の --check でまた changed になる」。作業記録：きのう、templates/access.j2 を、昔の手順書の書き方に合わせて書きなおした。",
+ {files:{"templates/access.j2":AUT_FILES["templates/access.j2"].replace("no ip domain lookup\nip domain name minato.local","no ip domain-lookup\nip domain-name minato.local")}},
+ function(N){ const t=autRead(N,"templates/access.j2")||""; return [["テンプレートが機器の保存する形（ip domain name）",/^ip domain name /m.test(t)&&!/ip domain-name/.test(t)],["テンプレートが no ip domain lookup",/^no ip domain lookup$/m.test(t)&&!/domain-lookup/.test(t)]]; },
+ ["毎回 changed","","ansible-playbook deploy.yml --check -v","→ どの行が「足りない」と出る？","show running-config | include domain"]]];
+AUT_TS.forEach(function(x){ const no="288-"+x[0];
+  AUT_TPL.push({id:"ts288_"+x[0],name:"お題 "+no+" "+x[1]+"（障害あり）",tag:"障害対応",_renum:1,_renum2:1,_renum3:1,_renum4:1,_renum5:1,_renum6:1,_renum7:1,saved:true,tsNo:no,tsTicket:x[2],tsLive:[],tsCheck:x[4],
+    desc:"お題集のお題 "+no+"。"+x[2]+"［お題 285 のコード（/root/netcode）を Git に記録した形に、この申告の原因となる障害を入れてあります］",
+    build:function(B){ autBase(B,{done:true,files:x[3].files,drop:x[3].drop}); if(x[3].after) x[3].after(B); },
+    notes:odaiNote(-320,80,["お題 "+no+" "+x[1],"障害対応：お題集の「お題 "+no+"」",""].concat(x[5]))}); });
+TS_TPL.push.apply(TS_TPL,AUT_TPL.filter(function(T){ return /^ts/.test(T.id); })); TEMPLATES.push.apply(TEMPLATES,AUT_TPL);
+
 /* ======================================================================
    12/24 お題の番号の振り直し（旧 → 新。お題集のタブの順に、構築 → 障害対応の順で 1〜243。12/24 に総合演習を 255 に移した）
    テンプレートの名前・説明・申告・キャンバスのメモを新しい番号にし、「新しく始める」の一覧を新しい番号の順に並べる。
@@ -68387,9 +69049,27 @@ function renum6Apply(){ let n=0;
   od.sort(function(p,q){ const a=renumKey(p.T), b=renumKey(q.T); return a[0]-b[0]||a[1]-b[1]||p.i-q.i; });
   const all=rest.concat(od).map(function(x){ return x.T; }); TEMPLATES.length=0; Array.prototype.push.apply(TEMPLATES,all);
   if(typeof TS_TPL!=="undefined"&&Array.isArray(TS_TPL)) TS_TPL.sort(function(p,q){ const a=renumKey(p), b=renumKey(q); return a[0]-b[0]||a[1]-b[1]; }); }
-renumApply(); renum2Apply(); renum3Apply(); renum4Apply(); renum5Apply(); renum6Apply();
+/* ======================================================================
+   12/29 7 回目の振り直し：総合演習 279 → 289（タブ「運用で起きること」279〜284 と「構成をコードにする」285〜288 を総合演習の前に入れたため）
+   6 回目までのあとの名前に当てる。新しいお題 279〜288 のテンプレート（_renum7:1）は当てない
+   ====================================================================== */
+function renum7Text(s){ if(typeof s!=="string"||!s) return s;
+  return s.replace(/(お題[ （]|総合演習（お題 ?)279(?![\d\-])/g,"$1289").replace(/(お題[ （])279-(\d{1,2})(?![\d])/g,"$1289-$2"); }
+function renum7Apply(){ let n=0;
+  TEMPLATES.forEach(function(T){ if(T._renum7||!renumIsOdai(T)) return; T._renum7=1;
+    const nm=renum7Text(T.name), ds=T.desc?renum7Text(T.desc):T.desc, nt=Array.isArray(T.notes)?T.notes.map(function(x){ return renum7Text(x.text); }):null;
+    if(nm===T.name&&ds===T.desc&&!(nt&&nt.some(function(x,i){ return x!==T.notes[i].text; }))) return; n++;
+    if(nm!==T.name){ if(!T._oldName) T._oldName=T.name; T._oldName7=T.name; T.name=nm; }
+    T.desc=ds; if(T.tsNo) T.tsNo=String(T.tsNo).replace(/^279-/,"289-"); if(T.tsTicket) T.tsTicket=renum7Text(T.tsTicket);
+    if(nt) T.notes=T.notes.map(function(x,i){ const y={}; Object.keys(x).forEach(function(k){ y[k]=x[k]; }); y.text=nt[i]; return y; }); });
+  if(!n) return;
+  const rest=[], od=[]; TEMPLATES.forEach(function(T,i){ (renumIsOdai(T)?od:rest).push({T:T,i:i}); });
+  od.sort(function(p,q){ const a=renumKey(p.T), b=renumKey(q.T); return a[0]-b[0]||a[1]-b[1]||p.i-q.i; });
+  const all=rest.concat(od).map(function(x){ return x.T; }); TEMPLATES.length=0; Array.prototype.push.apply(TEMPLATES,all);
+  if(typeof TS_TPL!=="undefined"&&Array.isArray(TS_TPL)) TS_TPL.sort(function(p,q){ const a=renumKey(p), b=renumKey(q); return a[0]-b[0]||a[1]-b[1]; }); }
+renumApply(); renum2Apply(); renum3Apply(); renum4Apply(); renum5Apply(); renum6Apply(); renum7Apply();
 /* あとから足されたテンプレート（統合サンドボックスなど）も、一覧を開くときに振り直す */
-(function(){ const r0=renderCfgDlg; renderCfgDlg=function(){ renumApply(); renum2Apply(); renum3Apply(); renum4Apply(); renum5Apply(); renum6Apply(); return r0.apply(this,arguments); }; })();
+(function(){ const r0=renderCfgDlg; renderCfgDlg=function(){ renumApply(); renum2Apply(); renum3Apply(); renum4Apply(); renum5Apply(); renum6Apply(); renum7Apply(); return r0.apply(this,arguments); }; })();
 
 /* ---------------- boot ---------------- */
 function boot(snap){

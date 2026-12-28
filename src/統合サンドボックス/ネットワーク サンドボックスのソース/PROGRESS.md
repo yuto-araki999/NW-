@@ -725,3 +725,20 @@
   - D GitHub Actions「お題系の点検」：.github/workflows/odai-check.yml と .github/scripts/odai_check.py。
   - C ファイルの見分け方.md（old_test.html は t_compat.py、old_src は make_integrated.py、base_v38.html は build.py が使う → 消さない）。
   - gen_regen.py：SECK に psk を足し、ラベル（rpsk・lpsk・pskL・pskR・tg・krs・peers・vpn・fwp）を日本語に。odai2 4 6 11 25 67 75 と tpl 3 組を作り直し、変わった 10 本をリポジトリへ。
+
+## V43（12/28 夜〜12/29）運用で起きること（279〜284）と構成をコードにする（285〜288）、7 回目の振り直し（総合演習 279 → 289）
+- 利用者：12/28 23:54「お願い」（別の AI の指摘 5. 運用系の追加）、12/29 00:12「あとここも。内容は任せる。3. 自動化トラック」。
+- エンジン（ENGINE の最後）：add_zbo.js（Zabbix の運用：依存・メンテナンス・メディア・アクション・アクションログ・グラフ、show interfaces counters errors、service sequence-numbers、
+  show archive config differences、スイッチの clear counters）、add_aut.js（Linux の diff、ansModule の delegate_to・未定義の変数、ansCfgMissing。ansJinja を AST にして if・for の入れ子が外側の値を見ていたのを直した）、
+  add_git.js の git diff のパス・log -p。GUI：add_zbo_gui.js（Zabbix の画面のタブ：障害・ホスト・最新データ・グラフ・メンテナンス・通知・アクションログ）。
+- テンプレート：add_ops_tpl.js（odai279〜281・ts282_1〜4・ts283_1〜4・ts284_1〜3）、add_aut_tpl.js（odai285〜287・ts288_1〜3。autBackups は cfgAt を外して、本物の show running-config と同じ形のバックアップを置く）。
+  add_renum.js の renum7（総合演習 279 → 289。旧は old_src/add_renum_v42.js、add_git も old_src/add_git_v42.js）。テンプレート 749。
+- テスト：shiken/ft/t_ops.py・t_aut.py（0 エラー）。回帰 out/reg43（104 本すべて rc=0）、Jinja の直しのあと t_aut・t_sa・ts_auto 202-1〜3・henkou_auto_199 を流し直して rc=0。
+- Docs：お題集に「運用で起きること」（file 4eaeff17-d011）・「構成をコードにする（自動化トラック）」（dd3413c8-5fa2）・「解答例 2（お題 285〜）」（4cb89c59-6bb4、解答例のタブがいっぱいのため）。
+  解答例に 279〜284 と 285〜288 への案内、はじめに（ロードマップ・タブの表・アドレス 10.55／10.56）、テーマ別の道順（監視・自動化の組む・直す、仕上げ 289）、総合演習・総合演習 手順書・手順書の総合演習タブ（名前も 289）・構成図の caption を 289 に。
+  機器ガイド：「Zabbix の運用の機能（お題 279〜284）」「運用と自動化で使うコマンド（お題 279〜288）」。学習ログ（Sheets）に 279〜288 の 10 行、総合演習は 289。
+- Excel：shiken/gen_shiken_ops.py（ops → 試験項目一覧_運用で起きること.xlsx 33 件、aut → 試験項目一覧_構成をコードにする.xlsx 21 件）、shiken/gen_sagyo_ops.py（運用の作業シート.xlsx：定期点検表・アラートの記録）。
+  tools/renum7_files.py：パラメータシートのフォルダ お題279_総合演習 → お題289_総合演習、構成図、00_一覧.xlsx、試験項目一覧_総合演習.xlsx のシート名。
+- PDF：お題集_38・39・00・00-1・10・10-2、手順書（総合演習：お題 289）、機器ガイドは Docs の export。解答例 3 本（運用で起きること 279〜284／構成をコードにする 285〜288／総合演習 289）は tools/renum7_pdfs.py。
+- シミュレーターの制限（解答例に書いた）：rsyslog の <= は使えない（== の行を並べる）、grep の '|' がすべての行に当たる、PC の ssh のパスワード違いでは SEC_LOGIN が出ない、curl の telnet:// は使えない（/dev/tcp で確かめる）。
+- 統合サンドボックス Version 43（1798476285-5104）：index.html だけ（相手は 1798349834-caa8＝こちらの V42、sha256 一致）。make_integrated（相手の行 182）。integ_smoke：タイル 57・テンプレート 749・お題 726・並び OK・エラー 0。
