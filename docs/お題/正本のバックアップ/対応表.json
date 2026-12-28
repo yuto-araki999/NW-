@@ -379,6 +379,31 @@
    "pdf": "artifacts/07_お題系/お題集と解答/お題集_37_設計・更改・性能.pdf"
   },
   {
+   "doc": "お題集",
+   "slug": "GcZnrhmhL9WDS364bkWiKX",
+   "tab": "4eaeff17-d011",
+   "name": "運用で起きること",
+   "md": "docs/お題/お題集/38_運用で起きること.md",
+   "pdf": "artifacts/07_お題系/お題集と解答/お題集_38_運用で起きること.pdf"
+  },
+  {
+   "doc": "お題集",
+   "slug": "GcZnrhmhL9WDS364bkWiKX",
+   "tab": "dd3413c8-5fa2",
+   "name": "構成をコードにする（自動化トラック）",
+   "md": "docs/お題/お題集/39_構成をコードにする（自動化トラック）.md",
+   "pdf": "artifacts/07_お題系/お題集と解答/お題集_39_構成をコードにする（自動化トラック）.pdf"
+  },
+  {
+   "doc": "お題集",
+   "slug": "GcZnrhmhL9WDS364bkWiKX",
+   "tab": "4cb89c59-6bb4",
+   "name": "解答例 2（お題 285〜）",
+   "md": "docs/お題/お題集/99-2_解答例（お題285〜）.md",
+   "pdf": null,
+   "memo": "PDF は分野ごとに lab の mkpdf_md.py で作る（エクスポートしない）"
+  },
+  {
    "doc": "手順書",
    "slug": "TXXw9Uc1SwyZG1YxjuVNd4",
    "tab": "fb30130b-4159",
@@ -446,9 +471,9 @@
    "doc": "手順書",
    "slug": "TXXw9Uc1SwyZG1YxjuVNd4",
    "tab": "188a204b-4a13",
-   "name": "総合演習（お題 279）",
-   "md": "docs/お題/手順書/16_総合演習（お題279）.md",
-   "pdf": "artifacts/07_お題系/手順書/手順書（総合演習：お題 279）.pdf"
+   "name": "総合演習（お題 289）",
+   "md": "docs/お題/手順書/16_総合演習（お題289）.md",
+   "pdf": "artifacts/07_お題系/手順書/手順書（総合演習：お題 289）.pdf"
   },
   {
    "doc": "手順書",
