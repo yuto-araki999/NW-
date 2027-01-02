@@ -34,13 +34,13 @@
 
 | 資料 | 枚数 | テキスト |
 | --- | --- | --- |
-| 資料11 LAN / WAN | 11 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/doc_11.md |
-| 資料12 高速有線規格　10GBASE-Tから1.6Tまで | 11 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/doc_12.md |
-| 資料13 スイッチングとVLAN設計 | 11 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/doc_13.md |
-| 資料14 STP　スパニングツリー | 11 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/doc_14.md |
-| 資料15 EtherChannel / LACP | 13 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/doc_15.md |
-| 資料16 スタック / SSO・NSF / VSS・StackWise Virtual | 12 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/doc_16.md |
-| 資料17 ゲートウェイ冗長化　HSRP / VRRP / GLBP | 12 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/doc_17.md |
+| 資料11 LAN / WAN | 12 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/doc_11.md |
+| 資料12 高速有線規格　10GBASE-Tから1.6Tまで | 12 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/doc_12.md |
+| 資料13 スイッチングとVLAN設計 | 12 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/doc_13.md |
+| 資料14 STP　スパニングツリー | 12 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/doc_14.md |
+| 資料15 EtherChannel / LACP | 14 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/doc_15.md |
+| 資料16 スタック / SSO・NSF / VSS・StackWise Virtual | 13 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/doc_16.md |
+| 資料17 ゲートウェイ冗長化　HSRP / VRRP / GLBP | 13 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/doc_17.md |
 | 確認問題02 LAN | 14 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/quiz_02.md |
 
 ## 段階3 基本サービスと通信制御
