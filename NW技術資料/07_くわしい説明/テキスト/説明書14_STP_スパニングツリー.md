@@ -273,7 +273,7 @@ STPには「形が変わったので、覚えた口を忘れてください」�
 
 ### 見る所
 
-下のコードの show spanning-tree vlan 120 detail で、次の2つを見ます。
+このページのコードの show spanning-tree vlan 120 detail で、次の2つを見ます。
 
 - Number of topology changes: 変わった回数。1日で何十回も増えるなら、多すぎます。
 - from GigabitEthernet1/0/37: 最後の知らせが来た口。
