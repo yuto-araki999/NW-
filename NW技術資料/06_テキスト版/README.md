@@ -129,11 +129,11 @@
 
 | 資料 | 枚数 | テキスト |
 | --- | --- | --- |
-| 資料64 障害切り分け　トラブルシューティングの型 | 14 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/doc_64.md |
-| 資料65 可用性設計とBCP・災害対策 | 14 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/doc_65.md |
-| 資料66 NW更改プロジェクト　設計から移行まで | 14 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/doc_66.md |
-| 資料67 ネットワーク自動化 | 13 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/doc_67.md |
-| 資料68 IOWNと6G | 13 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/doc_68.md |
+| 資料64 障害切り分け　トラブルシューティングの型 | 15 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/doc_64.md |
+| 資料65 可用性設計とBCP・災害対策 | 15 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/doc_65.md |
+| 資料66 NW更改プロジェクト　設計から移行まで | 15 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/doc_66.md |
+| 資料67 ネットワーク自動化 | 14 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/doc_67.md |
+| 資料68 IOWNと6G | 14 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/doc_68.md |
 | 確認問題09 実務 | 15 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/quiz_09.md |
 
 ## 総合の確認問題
