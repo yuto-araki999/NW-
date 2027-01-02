@@ -31,7 +31,7 @@
 
 - **統合サンドボックス**: https://claude.ai/artifact/C7w9z4bExP8GQMFPSuxCXW
 - **お題の全文**: リポジトリの docs/お題/お題集。解答例は最後のファイル
-- **番号について**: 2026年12月28日の時点の番号 (1〜279)。変わったときは、同じ場所の「番号の対応表」を見る
+- **番号について**: 2027年1月2日の時点の番号 (1〜289)。変わったときは、同じ場所の「番号の対応表」を見る
 
 | 戻し方 | 使う場面 |
 | --- | --- |
@@ -42,17 +42,19 @@
 
 ## スライド4: LAN: スイッチングと冗長化
 
-**要旨**: まずお題1。ほかのお題の土台になる
+**要旨**: まずお題5。ほかのお題の土台になる
 
 | 資料 | お題 (番号と題) | まず打つコマンド | できた合図 | よくある間違い |
 | --- | --- | --- | --- | --- |
-| 13 スイッチング | 1 本社キャンパスLAN | show vlan brief、show interfaces trunk | 要るVLANだけがトランクに載る | allowed vlan に add を付け忘れる |
-| 14 STP | 4 物流センターのL2、14 障害対応 | show spanning-tree root | 思ったとおりの台が親 | 優先度を決めず、古い台が親になる |
-| 15 EtherChannel | 4 物流センターのL2 | show etherchannel summary | (P) が本数分ある | 片方の口だけ設定を変える |
-| 16 スタック / SSO | 3 止まらないコア、15 障害対応 | show redundancy、show switch | 待機側が STANDBY HOT | 切り替えの試験をしない |
-| 17 HSRP | 1、11 切り替わらない① | show standby brief | 主役が決めた台。STPの親と同じ | 上の線が切れても譲らない |
-| 22 LANの保護、34 AAA | 7 アクセス層を守る、5 と6 (AAA、802.1X) | show ip dhcp snooping binding | 一覧に端末が載る | 上位の口の trust 忘れ |
-| 42 無線、深掘り19 | 185〜189、190〜192 障害対応 | show ap summary、show wireless client summary | APが登録され、端末がRUN | タグの割り当て忘れ |
+| 13 スイッチング | 5 本社キャンパスLAN | show vlan brief、show interfaces trunk | 要るVLANだけがトランクに載る | allowed vlan に add を付け忘れる |
+| 14 STP | 8 物流センターのL2、18 障害対応 | show spanning-tree root | 思ったとおりの台が親 | 優先度を決めず、古い台が親になる |
+| 15 EtherChannel | 8 物流センターのL2 | show etherchannel summary | (P) が本数分ある | 片方の口だけ設定を変える |
+| 16 スタック / SSO | 7 止まらないコア、19 障害対応 | show redundancy、show switch | 待機側が STANDBY HOT | 切り替えの試験をしない |
+| 17 HSRP | 5、15 切り替わらない① | show standby brief | 主役が決めた台。STPの親と同じ | 上の線が切れても譲らない |
+| 22 LANの保護、34 AAA | 11 アクセス層を守る、9 と10 (AAA、802.1X) | show ip dhcp snooping binding | 一覧に端末が載る | 上位の口の trust 忘れ |
+| 42 無線、深掘り19 | 98〜102、103〜105 障害対応 | show ap summary、show wireless client summary | APが登録され、端末がRUN | タグの割り当て忘れ |
+
+**※ 用語**: スヌーピング = スイッチが通信をのぞいて、必要な口を覚えること / SSO = 待機側へ、状態を引き継いで切り替える機能 / 802.1X = つなぐ前に、人や端末を確かめる仕組み / HSRP = 2台で1つのゲートウェイのIPを守る、Ciscoの方式 / EtherChannel / LACP = 複数の線を、1本として束ねること / その相談の約束
 
 ## スライド5: ルーティング
 
@@ -60,14 +62,16 @@
 
 | 資料 | お題 (番号と題) | まず打つコマンド | できた合図 | よくある間違い |
 | --- | --- | --- | --- | --- |
-| 24 OSPF、深掘り4 | 19 拠点をつなぐL3、31 障害対応 | show ip ospf neighbor | FULL | MTUとエリアの違い |
-| 25 BGP、深掘り5 | 22 2社のISPで冗長化、32 障害対応 | show ip bgp summary、advertised-routes | 出す経路が自社の分だけ | 相手の経路を、もう片方へ流す |
-| 27 再配布、26 ルートマップ | 21 EIGRPの統合、28 経路の出し入れ、39 障害対応 | show ip route、show route-map | 同じ経路が戻ってこない | タグで止めていない |
-| 28 VRF、48 MPLS、深掘り18 | 25 MPLS、27 L3VPN、42 障害対応 | show ip route vrf、show mpls forwarding-table | VRFの表に相手の経路 | RTの出す・受けるの違い |
-| 31 IP SLA、30 BFD | 222 予備回線への切りかえ、89 1秒で検知 | show track、show bfd neighbors | 奥を止めても切り替わる | 隣のルータだけを監視 |
-| 32 IPv6 | 23 IPv6に対応、33 障害対応 | show ipv6 neighbors、show ipv6 route | GWと外へpingが通る | ICMPv6を全部止める |
-| 07、深掘り16 | 24 ライブ配信、34 障害対応 | show ip mroute、show ip rpf | (S,G) があり、数が増える | 途中の口のPIM忘れ |
-| 33 行きと戻り、深掘り1 | 272 通信の流れを1台ずつ | show ip cef exact-route | 両側の道を紙に書ける | 行きだけを確かめる |
+| 24 OSPF、深掘り4 | 25 拠点をつなぐL3、37 障害対応 | show ip ospf neighbor | FULL | MTUとエリアの違い |
+| 25 BGP、深掘り5 | 28 2社のISPで冗長化、38 障害対応 | show ip bgp summary、advertised-routes | 出す経路が自社の分だけ | 相手の経路を、もう片方へ流す |
+| 27 再配布、26 ルートマップ | 27 EIGRPの統合、34 経路の出し入れ、45 障害対応 | show ip route、show route-map | 同じ経路が戻ってこない | タグで止めていない |
+| 28 VRF、48 MPLS、深掘り18 | 31 MPLS、33 L3VPN、48 障害対応 | show ip route vrf、show mpls forwarding-table | VRFの表に相手の経路 | RTの出す・受けるの違い |
+| 31 IP SLA、30 BFD | 279 予備回線への切りかえ、209 1秒で検知 | show track、show bfd neighbors | 奥を止めても切り替わる | 隣のルータだけを監視 |
+| 32 IPv6 | 29 IPv6に対応、39 障害対応 | show ipv6 neighbors、show ipv6 route | GWと外へpingが通る | ICMPv6を全部止める |
+| 07、深掘り16 | 30 ライブ配信、40 障害対応 | show ip mroute、show ip rpf | (S,G) があり、数が増える | 途中の口のPIM忘れ |
+| 33 行きと戻り、深掘り1 | 1 通信の流れを1台ずつ | show ip cef exact-route | 両側の道を紙に書ける | 行きだけを確かめる |
+
+**※ 用語**: PIM = ルータ同士が、番組を流す道を作る約束 / (S,G) = 「Sさんが送る、番組Gをください」 / MTU = 1回に運べるIPパケットの最大の大きさ。普通は1500バイト / BFD = 短い間隔で合図を送り、相手の故障を1秒前後で見つける / MPLS = 札を付けて運ぶ、主に事業者の網の方式 / 再配布 = ある方式で覚えた経路を、別の方式へ伝えること / ルートマップ = 条件に合う経路だけ、値を変えたり止めたりする書き方 / IP SLA = 機器が自分で、到達性や遅れを測る機能 / VRF = 1台の中で、経路表を部屋ごとに分けること
 
 ## スライド6: 基本サービスとWAN・VPN
 
@@ -75,13 +79,15 @@
 
 | 資料 | お題 (番号と題) | まず打つコマンド | できた合図 | よくある間違い |
 | --- | --- | --- | --- | --- |
-| 18 DHCP、19 DNS | 100 基盤サービス、116 障害対応 | show ip dhcp binding、dig | 貸した一覧に載る、名前が引ける | 中継 (ip helper-address) の忘れ |
-| 21 NAT、20 ACL | 44 境界とDMZ、35 障害対応、223 ACLとFW | show ip nat translations | 変換の一覧に載る。ACLの matches が増える | 順番。上の拒否が先に当たる |
-| 43 MTU / MSS、深掘り2 | 37 MTU・MSSとNHRP | ping … size 1400 df-bit | 決めた大きさが通る | TCPしか試さない |
-| 44 GRE、46 VPN、深掘り7 | 17 拠点間WAN、20 2回線のVPN、30・40 障害対応 | show crypto ipsec sa | encaps と decaps が両方増える | 「接続中」だけを見て終わる |
-| 47 DMVPN | 18 多拠点VPN | show dmvpn detail | 拠点同士が直接つながる | NHRPの相手の間違い |
-| 40 QoS、深掘り13 | 26 WANのQoS、41 障害対応、277 性能の設計 | show policy-map interface | 混ませると、class-default だけ捨てる | 混んでいないのに「効かない」と判断 |
-| 61 SD-WAN / SASE | 85 SD-WAN、258 Secure Access、259 障害対応 | show sdwan control connections | 制御の接続が up | 時刻と証明書のずれ |
+| 18 DHCP、19 DNS | 131 基盤サービス、147 障害対応 | show ip dhcp binding、dig | 貸した一覧に載る、名前が引ける | 中継 (ip helper-address) の忘れ |
+| 21 NAT、20 ACL | 58 境界とDMZ、41 障害対応、280 ACLとFW | show ip nat translations | 変換の一覧に載る。ACLの matches が増える | 順番。上の拒否が先に当たる |
+| 43 MTU / MSS、深掘り2 | 43 MTU・MSSとNHRP | ping … size 1400 df-bit | 決めた大きさが通る | TCPしか試さない |
+| 44 GRE、46 VPN、深掘り7 | 23 拠点間WAN、26 2回線のVPN、36・46 障害対応 | show crypto ipsec sa | encaps と decaps が両方増える | 「接続中」だけを見て終わる |
+| 47 DMVPN | 24 多拠点VPN | show dmvpn detail | 拠点同士が直接つながる | NHRPの相手の間違い |
+| 40 QoS、深掘り13 | 32 WANのQoS、47 障害対応、287 性能の設計 | show policy-map interface | 混ませると、class-default だけ捨てる | 混んでいないのに「効かない」と判断 |
+| 61 SD-WAN / SASE | 127 SD-WAN、88 Secure Access、89 障害対応 | show sdwan control connections | 制御の接続が up | 時刻と証明書のずれ |
+
+**※ 用語**: MSS = TCPが1回に運ぶデータの最大量。MTUから見出しを引いた値 / NHRP = 相手の拠点の、本当のIPを聞く仕組み / SASE = WANとセキュリティを、クラウドでまとめて受ける形 / DMZ = 外と内の間に置く、公開サーバ用の区画 / MTU = 1回に運べるIPパケットの最大の大きさ。普通は1500バイト
 
 ## スライド7: セキュリティ
 
@@ -89,27 +95,31 @@
 
 | 資料 | お題 (番号と題) | まず打つコマンド | できた合図 | よくある間違い |
 | --- | --- | --- | --- | --- |
-| 49 FW、設計03 | 45 ASA、48 FortiGate、195 Palo Alto、57・60・199 障害対応 | show conn (ASA)、各製品のログ | 拒否が、狙った規則で出る | 行きと戻りで違うFWを通る |
-| 50 IPS | 55 NGIPSの調整 | FMCの分析画面 | 誤りを除き、止める設定で動く | 検知だけのまま放置 |
-| 51 負荷分散 | 193・194 BIG-IP、102 HAProxy、198 障害対応 | メンバーの状態、画面の番号 | 1台止めても続く | ポートだけの正常判定 |
-| 52 プロキシ / WAF | 264 Secure Web、153 ACMとWAF | アクセスの記録 | 許可と遮断が記録で分かる | WAFを検知なしで遮断にする |
-| 38 堅牢化、41 CoPP | 89 機器を守る、92 機器の保護、98 障害対応 | show policy-map control-plane | 管理の網以外から入れない | 自分の接続元を許可し忘れる |
-| 53 インシデント対応 | 244 事故の一次対応、245 障害対応 | show logging、show users | 記録を取ってから切り離せた | 先に再起動して、跡を消す |
-| 運用09 証明書 | 101 Web、110 社内CA | openssl s_client | 外から見た期限が新しい | 中間の証明書の忘れ |
+| 49 FW、設計03 | 59 ASA、62 FortiGate、82 Palo Alto、71・74・86 障害対応 | show conn (ASA)、各製品のログ | 拒否が、狙った規則で出る | 行きと戻りで違うFWを通る |
+| 50 IPS | 69 NGIPSの調整 | FMCの分析画面 | 誤りを除き、止める設定で動く | 検知だけのまま放置 |
+| 51 負荷分散 | 80・81 BIG-IP、133 HAProxy、85 障害対応 | メンバーの状態、画面の番号 | 1台止めても続く | ポートだけの正常判定 |
+| 52 プロキシ / WAF | 94 Secure Web、184 ACMとWAF | アクセスの記録 | 許可と遮断が記録で分かる | WAFを検知なしで遮断にする |
+| 38 堅牢化、41 CoPP | 209 機器を守る、212 機器の保護、218 障害対応 | show policy-map control-plane | 管理の網以外から入れない | 自分の接続元を許可し忘れる |
+| 53 インシデント対応 | 96 事故の一次対応、97 障害対応 | show logging、show users | 記録を取ってから切り離せた | 先に再起動して、跡を消す |
+| 運用09 証明書 | 132 Web、141 社内CA | openssl s_client | 外から見た期限が新しい | 中間の証明書の忘れ |
+
+**※ 用語**: CoPP = 機器自身のCPUに届く通信の量を、制限する機能 / WAF = Webの入力の中身を見て、攻撃を止める装置 / IPS = 攻撃の型に合う通信を、見つけて止める機能
 
 ## スライド8: サーバ・データセンター・クラウド
 
-**要旨**: ACIは66から順番に。途中から始めると、部品のつながりが見えない
+**要旨**: ACIは106から順番に。途中から始めると、部品のつながりが見えない
 
 | 資料 | お題 (番号と題) | まず打つコマンド | できた合図 | よくある間違い |
 | --- | --- | --- | --- | --- |
-| 54 サーバとOS | 99 Linuxの初期構築、103 Windows Server | ip addr、ip route、ss -lntup | 待ち受けと経路を言える | OSのFWを忘れる |
-| 55 仮想化 | 132 ESXi、138 障害対応 | ホストの仮想スイッチの画面 | 別のホストへ移しても通る | 移動先の口のVLAN漏れ |
-| 57 Nexus / vPC | 254 vPCとVXLAN EVPN、255 障害対応 | show vpc brief | success がそろう | 片側だけ設定を変える |
-| 58 オーバーレイ、深掘り6 | 254 (後半) | show nve peers | 相手のVTEPが up | 下の道のMTU |
-| 59 ACI、深掘り10 | 66〜71 入門、72 障害対応、73〜79 | APICの Fault、リーフの show endpoint | EPGに端末が載る | 提供と利用の向きが逆 |
-| 60 SD-Access | 86 本社新館 | show lisp session、ISEの記録 | 端末がSGT付きで載る | 下の道のMTUと時刻 |
-| 62 クラウド | 145〜152 AWS、209〜213 Azure | 到達性の分析、フローログ | 両側から始めた通信が通る | NW ACLの戻りのポート |
+| 54 サーバとOS | 130 Linuxの初期構築、134 Windows Server | ip addr、ip route、ss -lntup | 待ち受けと経路を言える | OSのFWを忘れる |
+| 55 仮想化 | 163 ESXi、169 障害対応 | ホストの仮想スイッチの画面 | 別のホストへ移しても通る | 移動先の口のVLAN漏れ |
+| 57 Nexus / vPC | 125 vPCとVXLAN EVPN、126 障害対応 | show vpc brief | success がそろう | 片側だけ設定を変える |
+| 58 オーバーレイ、深掘り6 | 125 (後半) | show nve peers | 相手のVTEPが up | 下の道のMTU |
+| 59 ACI、深掘り10 | 106〜111 入門、112 障害対応、113〜119 | APICの Fault、リーフの show endpoint | EPGに端末が載る | 提供と利用の向きが逆 |
+| 60 SD-Access | 128 本社新館 | show lisp session、ISEの記録 | 端末がSGT付きで載る | 下の道のMTUと時刻 |
+| 62 クラウド | 176〜183 AWS、198〜202 Azure | 到達性の分析、フローログ | 両側から始めた通信が通る | NW ACLの戻りのポート |
+
+**※ 用語**: VTEP = VXLANの包みを、付けたり外したりする機器 / オーバーレイ = 下の網の上に、仮想的に作った網 / EPG = ACIで、同じ扱いをする端末のグループ / VXLAN = L2の通信をUDPに包み、離れた所へ運ぶ方式 / EVPN = MACやIPの場所を、BGPで教え合う仕組み / SGT = 利用者や端末に付ける、グループの札 / APIC = ACIの全体を管理する装置 / MTU = 1回に運べるIPパケットの最大の大きさ。普通は1500バイト
 
 ## スライド9: 監視・運用・自動化・設計
 
@@ -117,11 +127,13 @@
 
 | 資料 | お題 (番号と題) | まず打つコマンド | できた合図 | よくある間違い |
 | --- | --- | --- | --- | --- |
-| 35 SNMP、36 Syslog | 88 監視の組み込み、93 障害対応 | show snmp user、show logging | 止めたら、通知が来る | 時刻が合っていない |
-| 37 NetFlow | 91 見える化、97 障害対応 | show flow monitor … cache | 上位の会話が見える | 向きと、送る間隔 |
-| 10 キャプチャ | 217 通信を読む、218 障害対応 | monitor capture、tcpdump | どこで消えたかを言える | 1か所だけで決めつける |
-| 39 IOS更新、運用06 | 230・231 IOS XE、234 SWIM、240 Nexus | show install summary | 版が C (確定) になる | 確認の前に commit |
-| 運用05・08 ライセンス | 90 スマートライセンス、96 障害対応 | show license summary | 使用中の状態が正しい | 定義を先に入れて、再起動 |
-| 67 自動化、深掘り17 | 203 RESTCONF、205 Ansible、219 安全に変更を流す、208 障害対応 | ansible-playbook --check --diff | 2回目は changed=0 | 全台へ一度に流す |
-| 運用10 性能、設計01・02 | 277 性能の設計、274 設計を選ぶ、278 更改プロジェクト | 計算の表 | 数字の根拠を言える | ピークを見ずに平均で決める |
-| 64 切り分け、運用02 | 273 本社と支店、242 設定のレビュー、279 総合演習 | 記録と報告書 | 別の人が読んで分かる | 直したことだけを書く |
+| 35 SNMP、36 Syslog | 208 監視の組み込み、213 障害対応 | show snmp user、show logging | 止めたら、通知が来る | 時刻が合っていない |
+| 37 NetFlow | 211 見える化、217 障害対応 | show flow monitor … cache | 上位の会話が見える | 向きと、送る間隔 |
+| 10 キャプチャ | 3 通信を読む、4 障害対応 | monitor capture、tcpdump | どこで消えたかを言える | 1か所だけで決めつける |
+| 39 IOS更新、運用06 | 264・265 IOS XE、268 SWIM、274 Nexus | show install summary | 版が C (確定) になる | 確認の前に commit |
+| 運用05・08 ライセンス | 210 スマートライセンス、216 障害対応 | show license summary | 使用中の状態が正しい | 定義を先に入れて、再起動 |
+| 67 自動化、深掘り17 | 249 RESTCONF、251 Ansible、255 安全に変更を流す、254 障害対応 | ansible-playbook --check --diff | 2回目は changed=0 | 全台へ一度に流す |
+| 運用10 性能、設計01・02 | 287 性能の設計、284 設計を選ぶ、288 更改プロジェクト | 計算の表 | 数字の根拠を言える | ピークを見ずに平均で決める |
+| 64 切り分け、運用02 | 2 本社と支店、276 設定のレビュー、289 総合演習 | 記録と報告書 | 別の人が読んで分かる | 直したことだけを書く |
+
+**※ 用語**: RESTCONF = Webと同じ方法で使う、機械用の窓口 / NetFlow = だれがどれだけ通信したかの、記録
