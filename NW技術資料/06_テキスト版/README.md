@@ -58,17 +58,17 @@
 
 | 資料 | 枚数 | テキスト |
 | --- | --- | --- |
-| 資料23 ルーティング基礎とスタティックルート | 12 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/doc_23.md |
-| 資料24 OSPF | 12 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/doc_24.md |
-| 資料25 BGP | 12 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/doc_25.md |
-| 資料26 ルートマップとPBR | 12 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/doc_26.md |
-| 資料27 再配布　ルーティングプロトコル間の経路交換 | 11 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/doc_27.md |
-| 資料28 VRF　仮想ルーティング | 11 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/doc_28.md |
-| 資料29 CEF　Cisco Express Forwarding | 11 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/doc_29.md |
-| 資料30 BFD　双方向フォワーディング検出 | 11 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/doc_30.md |
-| 資料31 IP SLA | 12 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/doc_31.md |
-| 資料32 IPv6 | 13 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/doc_32.md |
-| 資料33 通信の行きと戻り | 17 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/doc_33.md |
+| 資料23 ルーティング基礎とスタティックルート | 13 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/doc_23.md |
+| 資料24 OSPF | 13 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/doc_24.md |
+| 資料25 BGP | 13 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/doc_25.md |
+| 資料26 ルートマップとPBR | 13 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/doc_26.md |
+| 資料27 再配布　ルーティングプロトコル間の経路交換 | 12 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/doc_27.md |
+| 資料28 VRF　仮想ルーティング | 12 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/doc_28.md |
+| 資料29 CEF　Cisco Express Forwarding | 12 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/doc_29.md |
+| 資料30 BFD　双方向フォワーディング検出 | 12 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/doc_30.md |
+| 資料31 IP SLA | 13 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/doc_31.md |
+| 資料32 IPv6 | 14 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/doc_32.md |
+| 資料33 通信の行きと戻り | 18 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/doc_33.md |
 | 確認問題04 ルーティング | 14 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/quiz_04.md |
 
 ## 段階5 管理・監視・保守・品質・無線
@@ -146,7 +146,7 @@
 
 | 資料 | 枚数 | テキスト |
 | --- | --- | --- |
-| 深掘り01 通信の行きと戻り | 16 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/deep_01.md |
+| 深掘り01 通信の行きと戻り | 17 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/deep_01.md |
 | 深掘り02 MTUとMSS | 16 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/deep_02.md |
 | 深掘り03 TCPの内部動作 | 17 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/deep_03.md |
 | 深掘り04 OSPFの内部動作 | 16 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/deep_04.md |
