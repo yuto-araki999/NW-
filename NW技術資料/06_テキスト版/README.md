@@ -146,25 +146,25 @@
 
 | 資料 | 枚数 | テキスト |
 | --- | --- | --- |
-| 深掘り01 通信の行きと戻り | 16 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/deep_01.md |
-| 深掘り02 MTUとMSS | 16 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/deep_02.md |
-| 深掘り03 TCPの内部動作 | 17 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/deep_03.md |
-| 深掘り04 OSPFの内部動作 | 16 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/deep_04.md |
-| 深掘り05 BGPの内部動作 | 16 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/deep_05.md |
-| 深掘り06 VXLANとEVPN | 18 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/deep_06.md |
-| 深掘り07 IPsecとIKEv2 | 17 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/deep_07.md |
-| 深掘り08 TLSと証明書 | 16 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/deep_08.md |
-| 深掘り09 STPとLACP | 17 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/deep_09.md |
-| 深掘り10 ACIの通信の流れ | 17 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/deep_10.md |
-| 深掘り11 802.1Xと無線の接続 | 18 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/deep_11.md |
-| 深掘り12 DNSの名前解決 | 18 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/deep_12.md |
-| 深掘り13 QoSと待ち行列 | 18 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/deep_13.md |
-| 深掘り14 フレームとMACアドレステーブル | 13 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/deep_14.md |
-| 深掘り15 IS-ISの内部動作 | 12 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/deep_15.md |
-| 深掘り16 マルチキャストの内部動作 | 13 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/deep_16.md |
-| 深掘り17 ネットワークAPIとデータモデル | 13 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/deep_17.md |
-| 深掘り18 MPLS L3VPNの内部動作 | 11 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/deep_18.md |
-| 深掘り19 無線の電波 | 14 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/deep_19.md |
+| 深掘り01 通信の行きと戻り | 17 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/deep_01.md |
+| 深掘り02 MTUとMSS | 17 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/deep_02.md |
+| 深掘り03 TCPの内部動作 | 18 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/deep_03.md |
+| 深掘り04 OSPFの内部動作 | 17 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/deep_04.md |
+| 深掘り05 BGPの内部動作 | 17 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/deep_05.md |
+| 深掘り06 VXLANとEVPN | 19 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/deep_06.md |
+| 深掘り07 IPsecとIKEv2 | 18 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/deep_07.md |
+| 深掘り08 TLSと証明書 | 17 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/deep_08.md |
+| 深掘り09 STPとLACP | 18 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/deep_09.md |
+| 深掘り10 ACIの通信の流れ | 18 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/deep_10.md |
+| 深掘り11 802.1Xと無線の接続 | 19 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/deep_11.md |
+| 深掘り12 DNSの名前解決 | 19 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/deep_12.md |
+| 深掘り13 QoSと待ち行列 | 19 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/deep_13.md |
+| 深掘り14 フレームとMACアドレステーブル | 14 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/deep_14.md |
+| 深掘り15 IS-ISの内部動作 | 13 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/deep_15.md |
+| 深掘り16 マルチキャストの内部動作 | 14 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/deep_16.md |
+| 深掘り17 ネットワークAPIとデータモデル | 14 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/deep_17.md |
+| 深掘り18 MPLS L3VPNの内部動作 | 12 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/deep_18.md |
+| 深掘り19 無線の電波 | 15 | https://raw.githubusercontent.com/yuto-araki999/NW-/main/NW%E6%8A%80%E8%A1%93%E8%B3%87%E6%96%99/06_%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E7%89%88/deep_19.md |
 
 ## 運用編
 
